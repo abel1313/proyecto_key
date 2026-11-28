@@ -30,7 +30,7 @@ La pantalla del panel (**Sistema → WhatsApp**) usa `GET/POST /mis-productos/v1
 | `WHATSAPP_VERIFY_TOKEN` | sí | Lo inventa el dueño: texto largo y difícil de adivinar. Tiene que ser **idéntico** aquí y en la configuración del webhook en Meta |
 | `WHATSAPP_API_VERSION` | no (`v26.0`) | Versión de la Graph API. Meta cambia las versiones: confirmar la vigente en su documentación oficial (v26.0 se publicó el 2026-07-29) |
 | `WHATSAPP_METODO_PAGO_ACTIVO` | no (`false`) | Ponerla en `true` **solo** cuando Meta ya tenga un método de pago válido y plantillas aprobadas (ver §5) |
-| `WHATSAPP_BOT_PAUSA_MINUTOS` | no (`30`) | Cuánto se aparta el bot después de que una persona contesta |
+| `WHATSAPP_BOT_PAUSA_MINUTOS` | no (`5`) | Ventana en que el bot se aparta después de que una persona contesta (cada respuesta la renueva); vencida, el bot retoma (R23) |
 
 Sin `WHATSAPP_APP_SECRET`/`FACEBOOK_APP_SECRET` el webhook rechaza todo. Sin token o número, enviar falla y
 queda registrado en el historial (no truena nada más).

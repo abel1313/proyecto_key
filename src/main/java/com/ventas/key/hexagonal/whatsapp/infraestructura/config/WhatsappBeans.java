@@ -64,7 +64,7 @@ public class WhatsappBeans {
             ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes, CerebroWhatsappPort cerebro,
             ControlDeAbusoWhatsappPort abuso, EnvioConVentanaService envio,
             HorarioDeAtencionPort horario, AvisoAlAdministradorPort aviso, PedidoPorWhatsappCasoUso pedidos,
-            @Value("${whatsapp.bot.pausa-minutos:30}") long pausaMinutos,
+            @Value("${whatsapp.bot.pausa-minutos:5}") long pausaMinutos,
             @Value("${whatsapp.bot.pedidos-habilitado:false}") boolean pedidosHabilitado) {
         // R16: con el interruptor apagado (lo normal hasta probarlo en QA) el bot no toma pedidos y ni lo menciona.
         return new RecibirMensajeWhatsappService(clientes, mensajes, cerebro, abuso, envio, RELOJ,
@@ -88,7 +88,7 @@ public class WhatsappBeans {
     public AdministrarConversacionesWhatsappCasoUso administrarConversacionesWhatsappCasoUso(
             ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes, EnvioConVentanaService envio,
             BorradoresDePedidoPort borradores,
-            @Value("${whatsapp.bot.pausa-minutos:30}") long pausaMinutos) {
+            @Value("${whatsapp.bot.pausa-minutos:5}") long pausaMinutos) {
         return new AdministrarConversacionesService(clientes, mensajes, envio, RELOJ, Duration.ofMinutes(pausaMinutos), borradores);
     }
 }

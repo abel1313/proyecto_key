@@ -147,8 +147,8 @@ whatsapp:
     # Poner en true SOLO cuando Meta ya tenga un método de pago válido (Billing Hub) y plantillas aprobadas.
     metodo-pago-activo: ${WHATSAPP_METODO_PAGO_ACTIVO:false}
   bot:
-    # Cuánto se aparta el bot después de que una persona contesta (se reinicia con cada respuesta suya).
-    pausa-minutos: ${WHATSAPP_BOT_PAUSA_MINUTOS:30}
+    # Ventana en que el bot se aparta después de que una persona contesta o de que él escala (5 min; cada respuesta suya la renueva). Vencida, el bot retoma y contesta lo que quedó sin respuesta (R23).
+    pausa-minutos: ${WHATSAPP_BOT_PAUSA_MINUTOS:5}
     # Fase 2: que el bot tome pedidos (Apartado). Apagado por defecto: se prende primero en QA.
     pedidos-habilitado: ${WHATSAPP_BOT_PEDIDOS_HABILITADO:false}
     # Cuenta que figura como «vendedor» del pedido. 0 = la primera cuenta ROLE_ADMIN activa.
