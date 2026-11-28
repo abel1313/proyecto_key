@@ -18,7 +18,7 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 | Horario de atención con persona | El **horario del negocio** (Sistema → Negocio y contactos), el mismo todos los días. Si no hay horario configurado, el bot no da ninguno. |
 | Pide un admin dentro del horario | Pasa a una persona: el bot se aparta, la conversación queda marcada y llega **correo**. |
 | Pide un admin fuera del horario | El bot NO pasa la conversación: dice el horario con amabilidad y pregunta si quiere seguir con él. Queda marcada para verla al abrir, **sin correo**. |
-| Si el administrador no contesta | El bot retoma tras 30 min (pausa de R10). |
+| Si el administrador no contesta | El bot se aparta una ventana de 5 min desde que una persona contesta (la renueva cada respuesta suya; si escaló y nadie contesta, 5 min desde que escaló) y al vencer **retoma y contesta lo que el cliente dejó sin respuesta** (R10 y R23, 2026-11-28). «Tomar» sigue siendo permanente. |
 | Fuera de tema / abuso | Los mismos bloqueos del chat de la tienda (20 mensajes por hora, cooldown). |
 | Entregas | El bot **no** habla de fines de semana por su cuenta. Pregunta **en qué lugar** se lo llevamos; solo los lugares del catálogo de zonas. Si está: «una persona se pondrá en contacto para acordar día y hora». Si no: no se entrega ahí, puede recoger en el local. |
 | Ubicación del local | El bot da la liga del login de la tienda (ahí está la ubicación). Sin mapa por WhatsApp. |
@@ -54,6 +54,10 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 - [x] **Ajuste tras la prueba de QA del dueño (2026-11-27, R22):** el bot confundía «¿dónde te ubicas?» con las zonas de entrega y decía que no había ubicación. Ahora lee dirección, mapa, horario y redes del negocio (solo lectura, caché 1 min), separa ubicación de entregas en las reglas, y la presentación vive en una sola constante (`PoliticaDeRespuestaWhatsapp.PRESENTACION`, hoy «Soy la ayuda virtual de Novedades Jade 💖», ya sin «asistente automático»).
 - [x] **Presentación decidida (2026-11-27):** «Te atiende Jade, la asistente virtual de Novedades Jade 💖» (constante `PRESENTACION`). Ubicación («dónde te ubicas / tienes local / algo físico») y entregas («dónde entregas / zonas / envíos») se separan; los datos del negocio y las redes se dan siempre, esté abierto o cerrado.
 - [ ] En QA: con la dirección capturada, «¿dónde te ubicas?» da dirección + mapa + horario sin listar zonas; «¿entregan en Tejupilco?» da las zonas; el token de WhatsApp vigente (si falla el envío, el bot se vuelve a presentar en cada mensaje).
+
+### Ajuste 2026-11-28 — Ventana de 5 min y retomado automático ✅ (sin subir)
+- [x] `whatsapp.bot.pausa-minutos` pasa de 30 a **5** (R10). [x] Job `WhatsappRetomarJob` cada 60 s que retoma las conversaciones con pausa vencida y contesta el último mensaje sin responder (R23). Detalle de decisiones en el README del dominio.
+- ❓ Las pruebas P-131 y P-140 de `PRUEBAS_BOT_WHATSAPP.md` hablan de 30 min: quedaron viejas (ver `TESTS_PENDIENTES.md`).
 
 ### Fase 2 — El bot genera el Apartado 🟡 (construida el 2026-11-27, sin subir)
 - [x] Flujo: identificar artículo → confirmar → pedir datos → confirmar correo → resumen → crear (R16 a R19). El modelo solo propone (`##PEDIDO{..}##`); el sistema valida, arma el resumen con precios de la base y espera el «sí» (regla fija, no IA).

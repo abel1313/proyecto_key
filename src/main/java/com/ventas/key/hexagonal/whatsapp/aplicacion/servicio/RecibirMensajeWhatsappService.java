@@ -105,6 +105,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         clientes.registrarEntrante(cliente.id(), enviadoEn, ahora, EnvioConVentanaService.resumen(textoParaLista(mensaje)));
 
         ClienteWhatsapp actual = clientes.porId(cliente.id()).orElse(cliente);
+        if (actual.pausaBotDesde() != null && !actual.botPausado(ahora, pausaDelBot)) {
+            // R23: la pausa ya venció y este mensaje lo contesta el bot de inmediato: se apaga la marca para que el job
+            // de retomado no la tome después y conteste algo que ya se contestó.
+            clientes.limpiarPausaVencida(actual.id(), ahora.minus(pausaDelBot));
+        }
         if (actual.botPausado(ahora, pausaDelBot)) {
             // I5: con una persona atendiendo no puede quedar un resumen vivo que luego cree un segundo Apartado.
             descartarBorrador(actual.id());
@@ -128,6 +133,63 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                         clienteId, estado.waMessageId(), estado.codigoError());
             }
         });
+    }
+
+    @Override
+    public List<ClienteWhatsapp> conversacionesConPausaVencida() {
+        return clientes.conPausaVencida(reloj.instant().minus(pausaDelBot));
+    }
+
+    /**
+     * R23. Pasada la ventana de pausa el bot RETOMA. Primero se apaga la marca de pausa de forma atómica (quien la apaga es
+     * el único que sigue: dos corridas del job, o dos pods, nunca contestan dos veces). Si el cliente dejó mensajes sin
+     * respuesta y la ventana de 24 h sigue abierta, el bot contesta el ÚLTIMO por el mismo camino de un mensaje nuevo
+     * ({@link #atenderConElBot}: control de abuso, horario, pedidos…), con el historial completo (los mensajes de personas
+     * ya van marcados al modelo). Si no hay nada sin responder (por ejemplo la persona ya había contestado todo, o el bot
+     * escaló y el cliente no escribió más) solo se apaga la pausa: no se manda nada ni se vuelve a escalar.
+     */
+    @Override
+    public void retomarConversacion(long clienteId) {
+        Instant ahora = reloj.instant();
+        if (!clientes.limpiarPausaVencida(clienteId, ahora.minus(pausaDelBot))) {
+            return; // ya la retomó otro, la renovó una persona, o la tomaron a mano
+        }
+        ClienteWhatsapp cliente = clientes.porId(clienteId).orElse(null);
+        if (cliente == null) {
+            return;
+        }
+        Optional<MensajeWhatsapp> pendiente = mensajes.ultimoEntranteSinResponder(clienteId);
+        if (pendiente.isEmpty()) {
+            log.info("WhatsApp cliente {}: venció la pausa del bot y no hay nada sin responder, solo se reanuda", clienteId);
+            return;
+        }
+        if (!cliente.ventanaAbierta(ahora)) {
+            // R2: pasaron 24 h desde su último mensaje: no hay mensaje libre posible. Queda como estaba para una persona.
+            log.info("WhatsApp cliente {}: venció la pausa pero la ventana de 24 h ya cerró, el bot no contesta", clienteId);
+            return;
+        }
+        MensajeWhatsapp m = pendiente.get();
+        List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 30);
+        for (MensajeWhatsapp x : recientes) {
+            if (x.id() > m.id() && x.direccion() == DireccionMensaje.SALIENTE && x.origen() == OrigenMensaje.BOT) {
+                // Ya hay un mensaje del bot DESPUÉS del pendiente (aunque no haya salido): contestar de nuevo repetiría
+                // el escalado o el fallo cada 5 min. Solo se apaga la pausa; la marca de atención no se toca.
+                log.info("WhatsApp cliente {}: el bot ya intentó contestar ese mensaje, no se repite", clienteId);
+                return;
+            }
+        }
+        long ultimoAntes = recientes.isEmpty() ? 0 : recientes.get(recientes.size() - 1).id();
+        log.info("WhatsApp cliente {}: venció la pausa del bot, retoma y contesta el último mensaje sin responder", clienteId);
+        boolean estabaMarcada = cliente.requiereAtencion();
+        clientes.marcarAtencion(clienteId, false);
+        atenderConElBot(cliente, new MensajeEntrante(m.waMessageId(), cliente.telefono(), cliente.nombre(), m.tipo(),
+                m.contenido(), m.enviadoEn()));
+        List<MensajeWhatsapp> despues = mensajes.ultimos(clienteId, 1);
+        boolean algoNuevo = !despues.isEmpty() && despues.get(despues.size() - 1).id() > ultimoAntes;
+        if (!algoNuevo && estabaMarcada) {
+            // El bot no contestó (espera, bloqueo, límite por hora): la marca sigue para una persona.
+            clientes.marcarAtencion(clienteId, true);
+        }
     }
 
     private void atenderConElBot(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
@@ -330,7 +392,14 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             log.info("WhatsApp cliente {}: necesita una persona fuera del horario ({}), el bot sigue", cliente.id(), h.get().aTexto());
             return;
         }
-        envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoEnHorario);
+        MensajeWhatsapp aviso1 = envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoEnHorario);
+        if (aviso1 == null || aviso1.estado() == null || !aviso1.estado().salioAlCliente()) {
+            // R23: si el aviso de escalado NO salió (Meta lo rechazó, ventana…), el bot no se aparta ni se manda correo: la
+            // conversación solo queda marcada. Apartarlo dejaría un mensaje sin responder que se reescalaría cada 5 min.
+            clientes.marcarAtencion(cliente.id(), true);
+            log.warn("WhatsApp cliente {}: el aviso de escalado no salió, el bot no se aparta y no se manda correo", cliente.id());
+            return;
+        }
         descartarBorrador(cliente.id());
         clientes.pausarBot(cliente.id(), reloj.instant());
         clientes.marcarAtencion(cliente.id(), true);
@@ -392,9 +461,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     /** El hilo reciente, sin el mensaje que se está contestando y sin lo que nunca salió al cliente. */
     private List<TurnoDeConversacion> historialPara(long clienteId, MensajeEntrante actual) {
         List<MensajeWhatsapp> recientes = new ArrayList<>(mensajes.ultimos(clienteId, MAX_HISTORIAL + 1));
-        if (!recientes.isEmpty() && actual.waMessageId().equals(recientes.get(recientes.size() - 1).waMessageId())) {
-            recientes.remove(recientes.size() - 1);
-        }
+        recientes.removeIf(r -> actual.waMessageId() != null && actual.waMessageId().equals(r.waMessageId()));
         List<TurnoDeConversacion> turnos = new ArrayList<>();
         for (MensajeWhatsapp m : recientes) {
             if (m.contenido() == null || m.contenido().isBlank() || !"text".equals(m.tipo())) {

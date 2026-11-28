@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest;
 
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ClienteWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.EstadoDeEntrega;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeEntrante;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.RecibirMensajeWhatsappCasoUso;
@@ -8,6 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.locks.ReentrantLock;
@@ -26,6 +29,8 @@ class WhatsappProcesador {
 
     private final Executor ejecutor;
     private final RecibirMensajeWhatsappCasoUso casoUso;
+    /** Conversaciones que ya esperan en la cola para retomarse: no se vuelven a encolar (R23). */
+    private final Set<Long> retomando = ConcurrentHashMap.newKeySet();
     private final ReentrantLock[] candados = new ReentrantLock[CANDADOS];
 
     WhatsappProcesador(@Qualifier("whatsappExecutor") Executor ejecutor, RecibirMensajeWhatsappCasoUso casoUso) {
@@ -44,6 +49,43 @@ class WhatsappProcesador {
         } catch (RejectedExecutionException e) {
             log.warn("WhatsApp: la cola de procesamiento está llena, se pide a Meta que reintente");
             return false;
+        }
+    }
+
+    /**
+     * R23: el job de retomado pide aquí que el bot retome una conversación. Corre en el mismo pool y con el mismo candado por
+     * número que el webhook, así no se cruza con un mensaje nuevo del mismo cliente. {@code false} si la cola está llena (el
+     * job lo vuelve a intentar en su siguiente vuelta: la pausa sigue marcada como vencida).
+     */
+    boolean encolarRetomar(ClienteWhatsapp cliente) {
+        if (!retomando.add(cliente.id())) {
+            return true; // ya está esperando en la cola o corriendo
+        }
+        try {
+            ejecutor.execute(() -> {
+                try {
+                    retomar(cliente);
+                } finally {
+                    retomando.remove(cliente.id());
+                }
+            });
+            return true;
+        } catch (RejectedExecutionException e) {
+            retomando.remove(cliente.id());
+            log.warn("WhatsApp: la cola está llena, el retomado de la conversación {} espera a la siguiente vuelta", cliente.id());
+            return false;
+        }
+    }
+
+    void retomar(ClienteWhatsapp cliente) {
+        ReentrantLock candado = candados[Math.floorMod(String.valueOf(cliente.telefono()).hashCode(), CANDADOS)];
+        candado.lock();
+        try {
+            casoUso.retomarConversacion(cliente.id());
+        } catch (Exception e) {
+            log.error("WhatsApp: error retomando la conversación {}", cliente.id(), e);
+        } finally {
+            candado.unlock();
         }
     }
 

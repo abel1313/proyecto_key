@@ -59,10 +59,12 @@ texto: no van a la IA, se saluda y pasa a una persona. Si la IA falla o menciona
 **Fase 1: solo texto** (nada de prometer fotos; manda a la tienda en línea). Las reglas propias de este canal
 se editan en `REGLAS_WHATSAPP` y `seccionMostrarProductos()` de esa clase.
 
-**R10 — Quién atiende.** Cuando una persona contesta desde la pantalla, el bot se aparta
-`whatsapp.bot.pausa-minutos` (30 por defecto), y cada respuesta suya reinicia la cuenta (igual que R5 de
-`botredes`). «Tomar» apaga el bot hasta que alguien pulse «Devolver al bot». Mientras el bot está apartado,
-los mensajes del cliente solo se guardan y marcan la conversación.
+**R10 — Quién atiende (2026-11-28: ventana de 5 min).** Cuando una persona contesta desde la pantalla, el bot se aparta una
+**ventana de `whatsapp.bot.pausa-minutos` (5 por defecto)** contada desde esa respuesta; cada respuesta nueva de la persona
+la **renueva** otros 5 min. Si el bot escaló a una persona (`##HUMANO##`) y nadie contesta, la ventana cuenta 5 min desde que
+escaló. Mientras el bot está apartado, los mensajes del cliente solo se guardan y marcan la conversación. Pasada la ventana el
+bot **retoma** solo (R23). «Tomar» apaga el bot de forma permanente (`bot_fijo_humano`) hasta que alguien pulse «Devolver al bot»:
+esa no vence nunca. Fuera del horario de atención el bot ya no se aparta al escalar (R12).
 
 **R11 — Control de abuso:** los mismos bloqueos, cooldown y 20 mensajes por hora del chat del sitio
 (`ChatbotBlockService`), con la clave `whatsapp:<número>`. Sin respuesta del bot, el mensaje igual se guarda.
@@ -205,6 +207,27 @@ una persona). La usan `saludo(...)` (todas las respuestas del dominio y los text
 Novedades Jade», «Soy Jade, la ayuda virtual de Novedades Jade», «Te atiende Jade, la asistente virtual de Novedades Jade».
 (d) **Si los envíos fallan** (p. ej. error 190 de token vencido), `esPrimeraVez` se calcula con mensajes **ENVIADOS**, así que el
 bot cree que es la primera vez y se vuelve a presentar en cada mensaje; se arregla el token, no esta lógica.
+
+**R23 — El bot RETOMA al vencer la ventana (2026-11-28).** Un job (`WhatsappRetomarJob`, `@Scheduled` cada 60 s,
+`whatsapp.bot.retomar-cada-ms`; se apaga con `whatsapp.bot.retomar-habilitado=false`) busca las conversaciones con pausa vencida
+(`pausa_bot_desde` + 5 min ya pasó, no tomadas a mano) y, **en el pool y con el candado por número del webhook**
+(`WhatsappProcesador`), llama `RecibirMensajeWhatsappService.retomarConversacion`: (1) apaga la pausa con un `UPDATE` atómico
+condicionado a que siga vencida (`limpiarPausaVencida`): solo quien lo logra continúa, así dos corridas del job, dos pods o una
+persona que renovó justo antes no producen doble respuesta ni pisan la ventana; (2) si el cliente tiene mensajes **sin
+respuesta** (ENTRANTES posteriores al último saliente que sí salió) **y la ventana de 24 h sigue abierta**, el bot contesta **solo
+el ÚLTIMO** por el mismo camino de un mensaje nuevo (`atenderConElBot`: abuso, horario, pedidos…) con **todo el historial** (los
+anteriores sin responder y los de personas, marcados «(persona del negocio)»), no uno por uno; (3) apaga la marca «requiere
+atención» antes de contestar (si el bot escala otra vez o el envío falla, se vuelve a encender sola). Casos: **escalado sin
+respuesta y el cliente no escribió más** → solo se apaga la pausa (el bot ya le había contestado; no se vuelve a escalar ni a
+mandar correo cada 5 min) y la marca sigue para una persona; **ventana de 24 h cerrada** → no se contesta ni se deja pendiente, solo
+se apaga la pausa (queda para una persona); **conversación sin pausa previa** → el job ni la ve; **pausa vencida pero llega un
+mensaje antes de que corra el job** → `recibir` contesta de inmediato y apaga la marca vieja, así el job no repite. **Fallos de envío (sin bucle):** si el aviso de escalado NO salió (Meta lo rechazó, ventana…), el bot no se aparta ni se manda correo
+(solo queda la marca); y al retomar, si ya hay un mensaje del bot (en cualquier estado) después del pendiente, no se contesta de
+nuevo: solo se apaga la pausa. La marca «requiere atención» se apaga únicamente si el bot de verdad mandó algo; si no contestó
+(bloqueo, límite por hora) se restaura. El job toma máximo 20 conversaciones por vuelta y no re-encola una que ya espera en la
+cola; el mensaje que se contesta no se repite en el historial que ve la IA. Un reenvío de
+Meta no duplica (R7: no se vuelve a guardar el mensaje). Si el bot falla a media respuesta, la pausa ya está apagada y no se
+reintenta (mismo criterio que un mensaje nuevo; la conversación queda marcada). Sin migración: usa `pausa_bot_desde` que ya existe.
 
 ## Capas
 

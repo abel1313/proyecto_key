@@ -4,6 +4,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ClienteWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Pagina;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -30,6 +31,19 @@ public interface ClientesWhatsappPort {
     void tomarConversacion(long id, Instant desde);
 
     void reanudarBot(long id);
+
+    /**
+     * Conversaciones cuya ventana de pausa del bot ya venció ({@code pausa_bot_desde <= limite}) y que NO están tomadas
+     * a mano («Tomar» no vence). Las más viejas primero, con un tope.
+     */
+    List<ClienteWhatsapp> conPausaVencida(Instant limite);
+
+    /**
+     * Apaga la marca de pausa de forma atómica SOLO si sigue vencida ({@code pausa_bot_desde <= limite}) y no está tomada a mano.
+     * Devuelve {@code true} solo a quien de verdad la apagó: así, dos corridas del job (o dos pods) nunca retoman dos veces, y una
+     * respuesta de una persona que renovó la ventana justo antes no se pisa.
+     */
+    boolean limpiarPausaVencida(long id, Instant limite);
 
     void marcarAtencion(long id, boolean requiere);
 

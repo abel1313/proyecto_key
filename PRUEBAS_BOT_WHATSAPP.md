@@ -867,3 +867,109 @@ porque el 30 % que más ve el cliente (lo que contesta el modelo) no se ha ejecu
 
 **Pueden esperar (no bloquean):** B2 (no ocurre en Java 17; arreglar antes de subir de JDK), B3 (documentar), H3, H5, H6, H8, H9, H10,
 N2 (si P-002 pasa en QA), N4 (corregir README), G3, G7, G8, G9, G11.
+
+---
+
+## Revisión del cambio de pausa 5 min (2026-11-28)
+
+**Revisor independiente** (no escribió el cambio). Alcance: cambios sin commit de la rama `feature/whatsapp-cloud-api` — pausa de
+30 → 5 min, `WhatsappRetomarJob`, `conPausaVencida` / `limpiarPausaVencida` / `ultimoEntranteSinResponder`,
+`RecibirMensajeWhatsappService.retomarConversacion`, `WhatsappProcesador.encolarRetomar`, y la documentación (README R10/R23,
+`PLAN_WHATSAPP_BOT.md`, `TESTS_PENDIENTES.md`, `PASO_A_PROD_WHATSAPP.md`). No se tocó código del producto.
+
+### Veredicto: **CON CONDICIONES** — no subir hasta corregir C1 y C2
+
+El diseño base es correcto (UPDATE atómico como «candado» entre corridas y pods, mismo pool y candado por número que el webhook,
+«Tomar» nunca vence, R12 respetado, ventana de 24 h revisada, sin migración). Pero hay **un bucle real** cuando Meta falla
+(C1) y **una pérdida de la marca «requiere atención»** (C2). Los dos los reproduje con un programa propio.
+
+### Qué se ejecutó (evidencia)
+
+| Qué | Resultado |
+|---|---|
+| `mvn -q -o compile` | ✅ compila sin errores |
+| Programa del desarrollador `scratchpad/pausa5/PruebaPausa.java` | ✅ `OK=32 MAL=0` |
+| Pruebas viejas del ejecutor (copia adaptada en `scratchpad/revisor_pausa/ej/`: solo se agregaron los 3 métodos nuevos de los puertos a los fakes; el original no compila contra las interfaces nuevas) | 187 casos. Fallan **P-067, P-081, P-219**, que **ya fallaban antes** (`consolidado.json`): **sin regresiones**. P-131 y P-140 siguen pasando porque inyectan 30 min a mano; su texto («29:59/30:00», «31 min») queda viejo, como ya anota `TESTS_PENDIENTES.md` |
+| Consultas JPA **reales** (Spring Data + Hibernate 6.4.4, mismo de producción) sobre H2 en modo MySQL — `scratchpad/revisor_pausa/jpa/RevisorJpa.java` | ✅ `findTop100…LessThanEqual…` devuelve solo vencidas no tomadas (excluye NULL, excluye `bot_fijo_humano`, incluye el límite exacto); `limpiarPausaVencida` devuelve 1 la primera vez y 0 la segunda, 0 para no vencida / NULL / tomada; `entrantesSinResponder` devuelve el último ENTRANTE posterior al último saliente que salió (un FALLIDO posterior no cuenta), igual que `contarEntrantesSinResponder` |
+| Casos propios del revisor — `scratchpad/revisor_pausa/src/RevisorPausa.java` | 5 FALLA de 8 (detalle abajo) |
+
+⚠️ No hay MySQL en el contenedor: el redondeo de MySQL (el `sql_mode` documentado no trae `TIME_TRUNCATE_FRACTIONAL`, así que
+`DATETIME` **redondea** al segundo) se razonó, no se ejecutó: `pausa_bot_desde` puede guardarse hasta 0.5 s después; la pausa dura
+como mucho ~0.5 s de más, y como `recibir`, el job y el UPDATE comparan contra el **mismo** valor guardado, no hay incoherencia.
+Inofensivo con un job cada 60 s.
+
+### Hallazgos
+
+**C1 — 🔴 Bucle cada ~5 min con IA y CORREO repetidos si Meta falla (bloqueante).** `RecibirMensajeWhatsappService.escalar()`
+(líneas 379–384) manda el texto de escalado y **pausa el bot y manda el correo aunque el envío haya fallado**. El texto fallido no
+cuenta como respuesta, así que el mensaje sigue «sin responder»; a los 5 min el job retoma (línea 175), el bot vuelve a escalar, el
+envío vuelve a fallar, se vuelve a pausar… hasta que cierra la ventana de 24 h. Reproducido (R1 adjunto, R2 texto que pide persona):
+**12 correos y 12 llamadas a la IA en 60 min** → ~250 correos/día por conversación. Con un adjunto es determinista (todo adjunto
+escala). Pasa igual si Meta acepta y luego avisa `FALLIDO` por el webhook (el estado cambia y el mensaje vuelve a quedar sin
+responder). El control de abuso no lo frena (≈12/h < 20/h). Es justo el caso del token vencido (error 190) que el README ya
+documenta como real, y contradice lo que dice R23 («si el bot falla… no se reintenta»).
+*Corrección:* en `retomarConversacion` (≈línea 162), **no contestar si después del mensaje pendiente ya hay un saliente del BOT en
+cualquier estado** (el bot ya lo intentó: R6 «jamás se reintenta») — solo reanudar y dejar la marca. Además, en `escalar()`
+(línea 381) pausar solo si el texto salió (`estado().salioAlCliente()`); y no repetir el correo si el escalado nace de un retomado.
+
+**C2 — 🟠 Se pierde la marca «requiere atención» si el bot no contesta al retomar (bloqueante).** Línea 174 apaga la marca
+**antes** de `atenderConElBot`; si éste sale por cooldown/bloqueo/límite por hora (línea 181) no la vuelve a encender, y la pausa
+ya se apagó: el cliente queda **sin respuesta y sin marca** en la pantalla. Reproducido (R3: marca antes=true, después=false, IA=0).
+*Corrección:* apagar la marca solo cuando el bot de verdad mandó algo (o volver a encenderla en la salida por abuso cuando viene de
+un retomado), p. ej. pasar a `atenderConElBot` un indicador «retomado» o mover el `marcarAtencion(false)` después de un envío que salió.
+
+**M1 — 🟡 El job puede llenar la cola que comparte con el webhook.** Tope 100 = `setQueueCapacity(100)` del `whatsappExecutor`
+(`WhatsappBeans.java`). Con muchas pausas vencidas a la vez la cola queda llena y el webhook responde 503 (Meta reintenta, no se
+pierde, pero se retrasa todo). Además, mientras una tarea sigue esperando en la cola su pausa no se ha apagado, así que la siguiente
+vuelta la **vuelve a encolar** (R4: 2 tareas para la misma conversación; la segunda no hace nada gracias al UPDATE, pero ocupa lugar).
+Reproducido (R5: cola 100/100, `encolar` del webhook = false). Las que no entran **sí** se atienden en vueltas siguientes (la consulta
+ordena por la pausa más vieja y las atendidas salen de la lista), y tras reiniciar el pod no se pierde nada (la pausa sigue en BD y el
+job la toma al minuto). Poco probable en este negocio, pero barato de evitar.
+*Sugerencia:* tope más chico por vuelta (p. ej. 20) en `WhatsappRetomarJob.java:47` / `findTop100…` y un `Set` de ids en vuelo en
+el procesador para no encolar dos veces la misma.
+
+**M2 — 🟡 El mensaje que se contesta sale duplicado en el historial.** `historialPara` (línea 442) solo quita el mensaje actual si es
+el **último** del hilo; al retomar, si después del pendiente hay un saliente fallido (p. ej. la persona intentó contestar y Meta
+rechazó), el pendiente va en el historial **y** como pregunta. Reproducido (R7). Efecto menor (la IA ve la pregunta dos veces).
+*Corrección:* quitarlo por `waMessageId` en cualquier posición.
+
+**B1 — 🔵 (ya existía) Persona y bot pueden contestar casi a la vez.** El UPDATE atómico protege solo si la persona renueva
+**antes** de que el job apague la pausa; si contesta mientras la IA del retomado está pensando (segundos), salen las dos respuestas
+(R6). Igual pasa hoy con un mensaje nuevo normal. *Opcional:* volver a revisar `botPausado` justo antes de enviar.
+
+**B2 — 🔵 Dos pods.** Entre pods, el UPDATE evita dos retomados; pero un mensaje nuevo procesado en otro pod mientras éste retoma
+puede hacer que los dos contesten el mismo mensaje (el candado es por pod). El proyecto ya asume un solo pod (javadoc de
+`WhatsappProcesador`); dejarlo dicho en R23.
+
+**B3 — 🔵 Informativo.** «Devolver al bot» deja la pausa en NULL, así que lo que el cliente escribió durante «Tomar» no se contesta
+solo (R8); se contesta al siguiente mensaje. Es coherente con «el job solo ve pausas», pero conviene decírselo al dueño.
+
+### Lo que sí está bien (verificado)
+
+- **Sin dobles respuestas por el job:** dos corridas, cola duplicada y mensaje nuevo con pausa vencida → una sola respuesta
+  (`PruebaPausa` 3.0, 9.2; revisor R4). La renovación de una persona justo antes del UPDATE no se pisa (10.0).
+- **Nunca retoma una tomada a mano ni una sin pausa** (consulta y UPDATE exigen `bot_fijo_humano = false` y pausa no nula;
+  comprobado en H2).
+- **Ventana de 24 h:** cerrada → no contesta ni crea PENDIENTE, solo apaga la pausa (no se repite cada minuto). **Horario (R12):**
+  fuera de horario no pausa al escalar y el job no hace nada.
+- **Escalado sin más mensajes del cliente:** solo apaga la pausa, sin texto ni correo, la marca sigue (4.2–4.4) — siempre que el
+  texto de escalado **sí** haya salido (si no, ver C1).
+- **Arquitectura:** `dominio` sin Spring/JPA (los puertos solo usan `java.time`/`java.util`); el servicio es Java puro; Spring solo en
+  infraestructura. El job solo consulta y reparte: la IA y Meta corren en el pool `whatsapp-` con el candado por número, nunca en el
+  hilo del scheduler (que solo hace una consulta corta). Detalle de estilo: el job vive en `infraestructura/entrada/rest` aunque no es
+  REST (para ver el `WhatsappProcesador` package-private); aceptable.
+- **SQL/JPA:** nombres de campos correctos contra `WhatsappClienteEntidad` / `WhatsappMensajeEntidad`; fechas en UTC con el mismo
+  `aUtc` del adaptador; `@Modifying(clearAutomatically, flushAutomatically)` dentro de `@Transactional` del adaptador, como los demás
+  `@Modifying` del proyecto; la consulta de pendientes es la misma condición que `contarEntrantesSinResponder` ya en uso.
+
+### Correcciones exigidas para el visto bueno
+
+1. **C1** — `RecibirMensajeWhatsappService.java` ≈162 (no reintentar si ya hay un saliente del BOT posterior al pendiente) y
+   `:379–384` (pausar/correo solo si el escalado salió). Agregar un caso «Meta falla + adjunto durante la pausa → a lo más 1 correo».
+2. **C2** — `RecibirMensajeWhatsappService.java:174` (no perder la marca cuando el bot no contesta por abuso/límite).
+3. Recomendado: M1 (`WhatsappRetomarJob.java:47`, `ClientesWhatsappJpaAdapter.java:112`) y M2 (`:442`); actualizar R23 del README
+   con el comportamiento final de C1 (hoy afirma que no se reintenta) y B2.
+
+**Archivos del revisor:** `/tmp/claude-0/-home-user/d4a10eda-9a67-52a9-bc7f-02f29dcd7300/scratchpad/revisor_pausa/src/RevisorPausa.java`,
+`/tmp/claude-0/-home-user/d4a10eda-9a67-52a9-bc7f-02f29dcd7300/scratchpad/revisor_pausa/jpa/RevisorJpa.java`,
+`/tmp/claude-0/-home-user/d4a10eda-9a67-52a9-bc7f-02f29dcd7300/scratchpad/revisor_pausa/ej/` (copia adaptada de las pruebas del ejecutor).

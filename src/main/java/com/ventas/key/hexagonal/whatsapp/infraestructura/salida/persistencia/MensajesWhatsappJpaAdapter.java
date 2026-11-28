@@ -112,6 +112,13 @@ public class MensajesWhatsappJpaAdapter implements MensajesWhatsappPort {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<MensajeWhatsapp> ultimoEntranteSinResponder(long clienteId) {
+        return repositorio.entrantesSinResponder(clienteId, PageRequest.of(0, 1)).stream().findFirst()
+                .map(MensajesWhatsappJpaAdapter::aDominio);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean yaLeHabiamosEscrito(long clienteId) {
         return repositorio.existsByClienteIdAndDireccionAndEstadoIn(clienteId, DireccionMensaje.SALIENTE.name(),
                 List.of(EstadoMensaje.ENVIADO.name(), EstadoMensaje.ENTREGADO.name(), EstadoMensaje.LEIDO.name()));
