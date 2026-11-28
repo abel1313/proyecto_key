@@ -66,15 +66,22 @@ escaló. Mientras el bot está apartado, los mensajes del cliente solo se guarda
 bot **retoma** solo (R23). «Tomar» apaga el bot de forma permanente (`bot_fijo_humano`) hasta que alguien pulse «Devolver al bot»:
 esa no vence nunca. Fuera del horario de atención el bot ya no se aparta al escalar (R12).
 
-**R11 — Control de abuso:** los mismos bloqueos, cooldown y 20 mensajes por hora del chat del sitio
-(`ChatbotBlockService`), con la clave `whatsapp:<número>`. Sin respuesta del bot, el mensaje igual se guarda.
+**R11 — Control de abuso (cambiado 2026-11-28):** los mismos bloqueos y cooldown del chat del sitio
+(`ChatbotBlockService`), con la clave `whatsapp:<número>`, y un tope de mensajes **propio de WhatsApp: 20 por día y por número**
+(`whatsapp.bot.max-mensajes-por-dia`, variable `WHATSAPP_BOT_MAX_MENSAJES_POR_DIA`). El día es el de **México** y el contador se
+reinicia a las 00:00; no bloquea a nadie, solo el bot deja de contestar hasta el día siguiente. Cuando un cliente escribe **después**
+de gastar sus 20: la conversación queda marcada en la pantalla y llega **un correo al administrador por número y por día**
+(`AvisoAlAdministradorPort.clienteLlegoAlLimiteDelDia`). **Excepción:** si está en medio de una venta (hay un resumen esperando su «sí»,
+`PedidoPorWhatsappCasoUso.hayResumenEsperando`) el bot sigue. Los pasos anteriores al resumen (elegir artículo, dar datos) no son un
+estado guardado, por eso no cuentan como «en medio de una venta». El límite por hora (200) del sitio y de Facebook/Instagram no cambia.
+Los contadores viven en memoria (un reinicio del servidor los reinicia). Sin respuesta del bot, el mensaje igual se guarda.
 
 **R12 — Horario de atención (2026-11-27).** Hay una persona disponible solo dentro del horario del negocio
 (Sistema → Negocio y contactos: hora de apertura y de cierre, la de apertura cuenta y la de cierre no; mismo horario
 todos los días; hora de México). Cuando el cliente pide una persona, manda un archivo que el bot no lee o el bot no
 puede contestar: **dentro del horario** el bot avisa que lo atienden, se aparta (R10), la conversación queda marcada y
 se avisa por correo (R13). **Fuera del horario** el bot NO se aparta ni promete que "en un momento" lo atienden: le dice
-el horario y le ofrece seguir con el asistente o esperar; la conversación queda marcada para verla al abrir, sin correo.
+el horario y le ofrece seguir con el asistente o esperar; la conversación queda marcada para verla al abrir **y, desde 2026-11-28, también llega el correo** (una vez, la primera que lo pide: si ya estaba marcada no se repite). El correo tampoco depende de que el mensaje al cliente haya salido. Destino: `whatsapp.aviso-email` (`WHATSAPP_AVISO_EMAIL`; si no existe, `CHAT_ADMIN_EMAIL`).
 **Horario con días (2026-11-27):** lunes a viernes tiene su horario y sábado/domingo puede tener otro (`hora_apertura_fin_semana` /
 `hora_cierre_fin_semana` en `configuracion_negocio`, migración `migration_horario_fin_semana.sql`; vacíos = igual que entre semana).
 El bot dice los días tal cual; «¿abierto ahora?» (`HorarioDeAtencion.abiertoEn(Instant)`) usa el horario del día.

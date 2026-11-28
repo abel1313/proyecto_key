@@ -40,7 +40,8 @@ El deployment lee **cada variable por separado** (`secretKeyRef`): no basta con 
 | `WHATSAPP_BOT_USUARIO_ID` | Usuario con el que el bot registra las ventas | Definir cuál (ver §6) |
 | `WHATSAPP_BOT_PAUSA_MINUTOS` | Ventana en que el bot se aparta cuando una persona contesta o él escala; vencida, el bot retoma y contesta lo pendiente (R10/R23) | **Default 5** (antes 30, 2026-11-28). Si el deployment la tiene fijada en 30, quitarla o ponerla en 5. Opcionales: `WHATSAPP_BOT_RETOMAR_HABILITADO`/`whatsapp.bot.retomar-habilitado` (default true) y `whatsapp.bot.retomar-cada-ms` (60000) |
 | `APP_TIENDA_BASE_URL` | Base de la tienda (`https://shop.novedades-jade.com.mx`) | Sin ella el bot no sabe a dónde mandar al login/privacidad |
-| `CHAT_ADMIN_EMAIL` | A dónde llega el aviso «necesita una persona» | Confirmar que la lee alguien |
+| `WHATSAPP_AVISO_EMAIL` | A dónde llegan los avisos de WhatsApp («necesita una persona», límite diario). Si no se define, usa `CHAT_ADMIN_EMAIL` | Poner el correo que se revise seguido (p. ej. contacto@…). Medir con `echo ${#WHATSAPP_AVISO_EMAIL}` |
+| `CHAT_ADMIN_EMAIL` | Respaldo del anterior y destino de otros avisos (chat en vivo, pedidos del bot) | Confirmar que la lee alguien |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | Cuenta SMTP | Necesarias para los avisos por correo |
 
 Después de cambiar variables: `kubectl rollout restart deployment proyecto-key-deployment -n default`.

@@ -40,7 +40,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
                 return t;
             });
 
-    public AvisoAdministradorCorreoAdapter(EmailService correo, @Value("${chat.admin-email:}") String destinatario) {
+    public AvisoAdministradorCorreoAdapter(EmailService correo, @Value("${whatsapp.aviso-email:${chat.admin-email:}}") String destinatario) {
         this.correo = correo;
         this.destinatario = destinatario;
     }
@@ -64,14 +64,41 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
         }
     }
 
+    @Override
+    public void clienteLlegoAlLimiteDelDia(String telefono, String nombre, String ultimoMensaje, int limiteDiario) {
+        if (destinatario == null || destinatario.isBlank()) {
+            log.warn("WhatsApp: no hay correo de administrador configurado (chat.admin-email), no se manda el aviso del límite diario");
+            return;
+        }
+        String quien = nombre == null || nombre.isBlank() ? "Un cliente" : nombre;
+        String html = "<p><strong>" + esc(quien) + "</strong> (+" + esc(telefono) + ") ya usó sus " + limiteDiario
+                + " mensajes de hoy con el asistente de WhatsApp y volvió a escribir.</p>"
+                + "<p>El asistente <strong>ya no le contesta</strong> hasta mañana. Si no es spam, atiéndelo tú.</p>"
+                + "<p><strong>Su último mensaje:</strong><br>" + esc(recortar(ultimoMensaje)) + "</p>"
+                + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
+        String asunto = "WhatsApp: " + paraAsunto(quien) + " llegó al límite de mensajes de hoy";
+        try {
+            ejecutor.execute(() -> enviar(asunto, html));
+        } catch (RejectedExecutionException e) {
+            log.warn("WhatsApp: la cola de avisos por correo está llena, no se manda el aviso del límite diario (la conversación sí quedó marcada)");
+        }
+    }
+
     private void enviar(String asunto, String html) {
         try {
-            if (!correo.enviarTicket(destinatario, asunto, html)) {
-                log.warn("WhatsApp: el correo de aviso al administrador no salió (la conversación sí quedó marcada)");
+            if (correo.enviarTicket(destinatario, asunto, html)) {
+                log.info("WhatsApp: correo de aviso al administrador enviado a {}", enmascarar(destinatario));
+            } else {
+                log.error("WhatsApp: el correo de aviso al administrador NO salió hacia {} (la conversación sí quedó marcada)", enmascarar(destinatario));
             }
         } catch (RuntimeException e) {
             log.warn("WhatsApp: falló el correo de aviso al administrador ({})", e.toString());
         }
+    }
+
+    private static String enmascarar(String correo) {
+        int arroba = correo == null ? -1 : correo.indexOf('@');
+        return arroba <= 1 ? "***" : correo.charAt(0) + "***" + correo.substring(arroba);
     }
 
     /** El nombre lo escribe el propio cliente en su perfil de WhatsApp: sin saltos de línea ni caracteres raros, y corto. */
