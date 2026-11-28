@@ -38,7 +38,7 @@ El deployment lee **cada variable por separado** (`secretKeyRef`): no basta con 
 | `WHATSAPP_BOT_PEDIDOS_HABILITADO` | Interruptor de que el bot genere Apartados | **Dejar `false`** al subir; encender solo cuando el dueño lo decida |
 | `WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS` | Tope de Apartados por número | Default 0 = ninguno (recomendado 3 cuando se encienda) |
 | `WHATSAPP_BOT_USUARIO_ID` | Usuario con el que el bot registra las ventas | Definir cuál (ver §6) |
-| `WHATSAPP_BOT_PAUSA_MINUTOS` | Pausa del bot al tomar una persona | Default 30 |
+| `WHATSAPP_BOT_PAUSA_MINUTOS` | Ventana en que el bot se aparta cuando una persona contesta o él escala; vencida, el bot retoma y contesta lo pendiente (R10/R23) | **Default 5** (antes 30, 2026-11-28). Si el deployment la tiene fijada en 30, quitarla o ponerla en 5. Opcionales: `WHATSAPP_BOT_RETOMAR_HABILITADO`/`whatsapp.bot.retomar-habilitado` (default true) y `whatsapp.bot.retomar-cada-ms` (60000) |
 | `APP_TIENDA_BASE_URL` | Base de la tienda (`https://shop.novedades-jade.com.mx`) | Sin ella el bot no sabe a dónde mandar al login/privacidad |
 | `CHAT_ADMIN_EMAIL` | A dónde llega el aviso «necesita una persona» | Confirmar que la lee alguien |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | Cuenta SMTP | Necesarias para los avisos por correo |

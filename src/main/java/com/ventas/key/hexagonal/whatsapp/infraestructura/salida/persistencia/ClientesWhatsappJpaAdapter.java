@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 /** [Hexagonal: Driven Adapter] [Clean: Interface Adapter] Guarda los clientes de WhatsApp en MySQL. Fechas en UTC. */
@@ -103,6 +104,19 @@ public class ClientesWhatsappJpaAdapter implements ClientesWhatsappPort {
             e.setBotFijoHumano(false);
             e.setPausaBotDesde(null);
         });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ClienteWhatsapp> conPausaVencida(Instant limite) {
+        return repositorio.findTop20ByBotFijoHumanoFalseAndPausaBotDesdeLessThanEqualOrderByPausaBotDesdeAsc(aUtc(limite))
+                .stream().map(ClientesWhatsappJpaAdapter::aDominio).toList();
+    }
+
+    @Override
+    @Transactional
+    public boolean limpiarPausaVencida(long id, Instant limite) {
+        return repositorio.limpiarPausaVencida(id, aUtc(limite)) > 0;
     }
 
     @Override

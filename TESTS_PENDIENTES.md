@@ -16,6 +16,35 @@ Formato de cada entrada:
 
 ---
 
+### 2026-11-28 — WhatsApp: ventana de 5 min del bot y retomado automático (R10 y R23)
+
+**Qué se hizo:** la pausa del bot pasó de 30 a 5 min (`whatsapp.bot.pausa-minutos`) y un job cada 60 s retoma las conversaciones con
+pausa vencida y contesta el último mensaje del cliente sin responder.
+**Dónde vive:** `RecibirMensajeWhatsappService.retomarConversacion` / `conversacionesConPausaVencida`; `WhatsappRetomarJob` y
+`WhatsappProcesador.retomar/encolarRetomar` (infraestructura/entrada/rest); puertos `ClientesWhatsappPort.conPausaVencida/limpiarPausaVencida`
+(UPDATE atómico en `IWhatsappClienteRepository.limpiarPausaVencida`) y `MensajesWhatsappPort.ultimoEntranteSinResponder`
+(`IWhatsappMensajeRepository.entrantesSinResponder`).
+
+**Debe comprobar:**
+- Persona contesta a las 12:00 → pausa desde 12:00; mensaje del cliente a las 12:01 solo se guarda (el bot no contesta, la conversación queda marcada).
+- Segunda respuesta de la persona a las 12:04 → la ventana pasa a vencer a las 12:09; el job a las 12:06 NO retoma.
+- A las 12:09:01 el job retoma: el bot contesta **una sola vez** el ÚLTIMO mensaje del cliente, con los anteriores y los de la persona en el historial; `pausa_bot_desde` queda en NULL y se apaga «requiere atención».
+- Dos corridas seguidas del job (o dos pods a la vez) y un reenvío de Meta del mismo `wa_message_id` no producen una segunda respuesta.
+- Escalado (`##HUMANO##`) dentro de horario y nadie contesta: a los 5:01 solo se apaga la pausa, el bot no manda nada ni vuelve a escalar ni manda otro correo; la marca de atención sigue. Si el cliente escribió durante la pausa, contesta solo el último.
+- «Tomar» (bot_fijo_humano): el job nunca la retoma, ni a las 2 h; tras «Devolver al bot» el bot contesta normal.
+- Fuera del horario de atención el bot NO se aparta al escalar (`pausa_bot_desde` queda NULL) y el job no hace nada.
+- Mensaje pendiente con ventana de 24 h cerrada: no se contesta, no se crea mensaje PENDIENTE_PLANTILLA, la pausa se apaga.
+- Conversación que nunca tuvo pausa pero tiene un mensaje sin responder: el job no la toca.
+- Pausa ya vencida y llega un mensaje nuevo antes de que corra el job: el bot contesta de inmediato, la marca vieja se apaga y el job no contesta de nuevo.
+- La persona renueva justo después de que el job listó la conversación: el retomado no pisa la ventana (UPDATE condicionado devuelve 0).
+- Con MySQL real: `IWhatsappClienteRepository.limpiarPausaVencida` devuelve 1 la primera vez y 0 la segunda; `entrantesSinResponder` con un saliente FALLIDO/PENDIENTE_PLANTILLA posterior sigue contando el entrante.
+
+- **Sin bucle con Meta fallando:** el aviso de escalado rechazado por Meta → el bot NO se aparta, NO hay correo y el job (60 min de vueltas) no reescala ni reenvía; con un mensaje del bot (fallido) posterior al pendiente, el retomado solo apaga la pausa.
+- **Marca de atención:** si el bot retoma y no contesta (bloqueo/límite por hora) la marca queda encendida; si contesta, se apaga.
+- Más de 20 pausas vencidas: cada vuelta toma máximo 20 y una conversación ya encolada no se vuelve a encolar. El historial a la IA no repite el mensaje que se contesta aunque haya mensajes nuestros posteriores.
+
+**Tests existentes que quedaron viejos:** `PRUEBAS_BOT_WHATSAPP.md` P-131 (pausa a 29:59/30:00) y P-140 (retoma a los 31 min): ahora son 5 min.
+
 ### 2026-11-26 — WhatsApp con la API de Meta (webhook, ventana de 24 h, bot y contestar a mano)
 **Dónde:** `hexagonal/whatsapp` → `VentanaDe24Horas`, `PoliticaDeEnvio`, `PoliticaDeRespuestaWhatsapp`, `EnvioConVentanaService`, `RecibirMensajeWhatsappService`, `AdministrarConversacionesService`, `PlantillaWhatsapp`, `EstadoMensaje`; `WhatsappPayloadParser`, `FirmaDeMeta`, `WhatsappProcesador`, `WhatsappWebhookController`, `WhatsappCloudClient`; `ClientesWhatsappJpaAdapter`, `MensajesWhatsappJpaAdapter`; `ChatbotWhatsappService`; `SecurityConfig` (`/v1/whatsapp/**`)
 **Tipo:** unitario (dominio y servicios con puertos simulados) · MySQL (SQL nativo y llave única) · controller (URL y status) · prueba real contra Meta

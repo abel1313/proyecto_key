@@ -40,6 +40,12 @@ public interface MensajesWhatsappPort {
     /** Mensajes del cliente después de nuestra última respuesta que sí salió. */
     long contarSinResponder(long clienteId);
 
+    /**
+     * El último mensaje ENTRANTE del cliente, solo si quedó sin respuesta (no hay después de él ningún saliente que sí salió
+     * al cliente). Vacío si no hay ninguno pendiente.
+     */
+    Optional<MensajeWhatsapp> ultimoEntranteSinResponder(long clienteId);
+
     /** ¿Ya le mandamos algo antes a este cliente? (para presentarse solo la primera vez, regla R9). */
     boolean yaLeHabiamosEscrito(long clienteId);
 }
