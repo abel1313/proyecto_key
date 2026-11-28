@@ -10,4 +10,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MotivoDeEscalada;
 public interface AvisoAlAdministradorPort {
 
     void conversacionNecesitaPersona(String telefono, String nombre, String ultimoMensaje, MotivoDeEscalada motivo);
+
+    /** Un cliente escribió después de gastar sus mensajes del día: el bot ya no le contesta hasta mañana (R11). Uno por número y por día. */
+    void clienteLlegoAlLimiteDelDia(String telefono, String nombre, String ultimoMensaje, int limiteDiario);
 }
