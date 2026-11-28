@@ -91,6 +91,17 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     @Override
+    public boolean hayResumenEsperando(long clienteId) {
+        try {
+            return borradores.porCliente(clienteId)
+                    .map(b -> b.vigente(reloj.instant(), vigenciaDelResumen))
+                    .orElse(false);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    @Override
     public Optional<RespuestaDePedido> alResponder(long clienteId, String telefonoWhatsapp, String nombrePerfil,
                                                    String mensajeDelCliente, Instant enviadoEn) {
         Optional<BorradorDePedido> pendiente = borradores.porCliente(clienteId);

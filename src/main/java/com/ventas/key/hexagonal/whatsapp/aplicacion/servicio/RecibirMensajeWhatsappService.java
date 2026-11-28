@@ -192,11 +192,34 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
     }
 
+    /** R11: el bot ya no contesta hoy a este número. Queda marcada en la pantalla y se avisa por correo una vez al día. */
+    private void limiteDelDia(ClienteWhatsapp cliente, MensajeEntrante mensaje, String clave) {
+        clientes.marcarAtencion(cliente.id(), true);
+        log.info("WhatsApp cliente {}: llegó al límite de mensajes del día, el bot no contesta hasta mañana", cliente.id());
+        if (!abuso.primerAvisoDeLimiteDelDia(clave)) {
+            return;
+        }
+        try {
+            aviso.clienteLlegoAlLimiteDelDia(cliente.telefono(), cliente.nombre(), textoParaLista(mensaje), abuso.limiteDiario());
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo avisar al administrador del límite diario ({})", cliente.id(), e.toString());
+        }
+    }
+
     private void atenderConElBot(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
         String clave = "whatsapp:" + cliente.telefono();
-        if (abuso.bloqueado(clave) || abuso.limiteExcedido(clave)) {
-            log.info("WhatsApp cliente {}: el bot no contesta (cooldown, bloqueo o límite por hora)", cliente.id());
+        if (abuso.bloqueado(clave)) {
+            log.info("WhatsApp cliente {}: el bot no contesta (cooldown o bloqueo)", cliente.id());
             return;
+        }
+        if (abuso.limiteExcedido(clave)) {
+            // R11: gastó los mensajes del día. Si está en medio de una venta (resumen esperando su «sí») el bot sigue; si no, se
+            // detiene hasta mañana, la conversación queda marcada y el administrador recibe UN correo por número y por día.
+            if (pedidos == null || !pedidos.hayResumenEsperando(cliente.id())) {
+                limiteDelDia(cliente, mensaje, clave);
+                return;
+            }
+            log.info("WhatsApp cliente {}: pasó el límite del día pero está en medio de una venta, el bot sigue", cliente.id());
         }
         abuso.registrarMensaje(clave);
 
@@ -388,25 +411,43 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         Optional<HorarioDeAtencion> h = consultarHorario();
         if (h.isPresent() && !h.get().abiertoEn(reloj.instant())) {
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoFueraDeHorario(cliente, motivo, esPrimeraVez, h.get()));
+            // 2026-11-28: el administrador no está todo el día en la pantalla, así que el correo sale SIEMPRE que alguien pide una
+            // persona, también fuera de horario. Para no mandar uno por cada insistencia, solo se manda si la conversación todavía
+            // no estaba marcada (la primera vez que lo pide).
+            boolean yaEstabaMarcada = cliente.requiereAtencion();
             clientes.marcarAtencion(cliente.id(), true);
             log.info("WhatsApp cliente {}: necesita una persona fuera del horario ({}), el bot sigue", cliente.id(), h.get().aTexto());
+            if (!yaEstabaMarcada) {
+                avisarPorCorreo(cliente, motivo, ultimoMensaje, true);
+            }
             return;
         }
         MensajeWhatsapp aviso1 = envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoEnHorario);
         if (aviso1 == null || aviso1.estado() == null || !aviso1.estado().salioAlCliente()) {
             // R23: si el aviso de escalado NO salió (Meta lo rechazó, ventana…), el bot no se aparta ni se manda correo: la
             // conversación solo queda marcada. Apartarlo dejaría un mensaje sin responder que se reescalaría cada 5 min.
+            boolean yaEstabaMarcada = cliente.requiereAtencion();
             clientes.marcarAtencion(cliente.id(), true);
-            log.warn("WhatsApp cliente {}: el aviso de escalado no salió, el bot no se aparta y no se manda correo", cliente.id());
+            log.warn("WhatsApp cliente {}: el aviso de escalado no salió al cliente, el bot no se aparta", cliente.id());
+            // El correo NO depende de que el mensaje al cliente haya salido: la persona pidió a alguien y alguien tiene que enterarse.
+            if (!yaEstabaMarcada) {
+                avisarPorCorreo(cliente, motivo, ultimoMensaje, false);
+            }
             return;
         }
         descartarBorrador(cliente.id());
         clientes.pausarBot(cliente.id(), reloj.instant());
         clientes.marcarAtencion(cliente.id(), true);
+        avisarPorCorreo(cliente, motivo, ultimoMensaje, false);
+    }
+
+    /** Un solo lugar para el correo de «necesita una persona»; si falla, la conversación ya quedó marcada en la pantalla. */
+    private void avisarPorCorreo(ClienteWhatsapp cliente, MotivoDeEscalada motivo, String ultimoMensaje, boolean fueraDeHorario) {
+        log.info("WhatsApp cliente {}: se manda el correo de «necesita una persona» ({}{})", cliente.id(), motivo,
+                fueraDeHorario ? ", fuera de horario" : "");
         try {
             aviso.conversacionNecesitaPersona(cliente.telefono(), cliente.nombre(), ultimoMensaje, motivo);
         } catch (RuntimeException e) {
-            // El correo es un extra: si falla, la conversación ya quedó marcada en la pantalla.
             log.warn("WhatsApp cliente {}: no se pudo avisar al administrador ({})", cliente.id(), e.toString());
         }
     }

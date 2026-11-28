@@ -146,7 +146,11 @@ whatsapp:
     api-version: ${WHATSAPP_API_VERSION:v26.0}
     # Poner en true SOLO cuando Meta ya tenga un método de pago válido (Billing Hub) y plantillas aprobadas.
     metodo-pago-activo: ${WHATSAPP_METODO_PAGO_ACTIVO:false}
+  # A dónde llegan los avisos de WhatsApp («necesita una persona», límite diario). Si no se define, usa CHAT_ADMIN_EMAIL.
+  aviso-email: ${WHATSAPP_AVISO_EMAIL:${CHAT_ADMIN_EMAIL:admin@novedades-jade.com.mx}}
   bot:
+    # Tope de mensajes por número y por DÍA de México (se reinicia a las 00:00; no bloquea). Pasado el tope el bot no contesta a ese número hasta mañana, salvo que esté en medio de una venta; llega UN correo al administrador por número y por día y el mensaje igual se guarda (R11).
+    max-mensajes-por-dia: ${WHATSAPP_BOT_MAX_MENSAJES_POR_DIA:20}
     # Ventana en que el bot se aparta después de que una persona contesta o de que él escala (5 min; cada respuesta suya la renueva). Vencida, el bot retoma y contesta lo que quedó sin respuesta (R23).
     pausa-minutos: ${WHATSAPP_BOT_PAUSA_MINUTOS:5}
     # Fase 2: que el bot tome pedidos (Apartado). Apagado por defecto: se prende primero en QA.

@@ -16,6 +16,42 @@ Formato de cada entrada:
 
 ---
 
+### 2026-11-28 — WhatsApp: el correo de «necesita una persona» sale siempre (R12/R13)
+
+**Qué se hizo:** el correo al administrador ya no depende del horario ni de que el aviso al cliente haya salido; destino propio `whatsapp.aviso-email`.
+**Dónde vive:** `RecibirMensajeWhatsappService.escalar/avisarPorCorreo`, `AvisoAdministradorCorreoAdapter`.
+**Debe comprobar:**
+- [ ] Dentro de horario y el aviso sale → correo (como antes).
+- [ ] Fuera de horario, primera vez que pide una persona → correo; la segunda insistencia (ya marcada) → sin otro correo.
+- [ ] Dentro de horario pero el envío al cliente falla (131047, token) → conversación marcada Y correo.
+- [ ] `WHATSAPP_AVISO_EMAIL` definido → llega ahí; sin definir → a `CHAT_ADMIN_EMAIL`; ambos vacíos → log de aviso, sin excepción.
+- [ ] SMTP caído → log de error con el destino enmascarado (`c***@dominio`), sin romper la conversación.
+
+---
+
+### 2026-11-28 — WhatsApp: tope de 20 mensajes por día por número, con correo al administrador (R11)
+
+**Qué se hizo:** el bot de WhatsApp tiene su propio tope: 20 mensajes por número y por día de México (reinicia a las 00:00, no bloquea).
+Pasado el tope, el siguiente mensaje del cliente marca la conversación y manda UN correo al administrador por número y por día; el bot no
+contesta, salvo que el cliente esté en medio de una venta (resumen esperando su «sí»).
+**Dónde vive:** `ControlDeAbusoWhatsappAdapter` (contador por día, `limiteExcedido`, `primerAvisoDeLimiteDelDia`, `limiteDiario`),
+`RecibirMensajeWhatsappService.atenderConElBot/limiteDelDia`, `PedidoPorWhatsappService.hayResumenEsperando`,
+`AvisoAdministradorCorreoAdapter.clienteLlegoAlLimiteDelDia`.
+
+**Debe comprobar:**
+- [ ] 20 mensajes del mismo número en un día → el bot contesta los 20; el 21.º no se contesta, la conversación queda marcada y sale UN correo.
+- [ ] 22.º y 23.º mensajes del mismo día → sin respuesta y sin más correos.
+- [ ] Al día siguiente (00:00 de México; con reloj fijo en la prueba) → el contador vuelve a 0 y el bot contesta; si vuelve a pasar el tope, sale otro correo.
+- [ ] 23:59 del lunes y 00:01 del martes (hora de México) → cuentan en días distintos, aunque estén a 2 minutos.
+- [ ] Con el tope pasado y un resumen vigente esperando el «sí» → el bot contesta y el pedido se crea; sin resumen (o vencido) → no contesta.
+- [ ] Dos números distintos → contadores y correos independientes.
+- [ ] Sin `chat.admin-email` → no truena, solo log de aviso.
+- [ ] El chat del sitio y Facebook/Instagram siguen con 200 por hora.
+- [ ] `WHATSAPP_BOT_MAX_MENSAJES_POR_DIA=5` → el tope baja a 5 sin tocar código.
+- Ver también: P-122, P-123 y H1 de `PRUEBAS_BOT_WHATSAPP.md` quedaron viejas (hablaban de 200 por hora).
+
+---
+
 ### 2026-11-28 — WhatsApp: ventana de 5 min del bot y retomado automático (R10 y R23)
 
 **Qué se hizo:** la pausa del bot pasó de 30 a 5 min (`whatsapp.bot.pausa-minutos`) y un job cada 60 s retoma las conversaciones con

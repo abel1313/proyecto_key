@@ -17,9 +17,9 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 | Bot | Contesta 24/7. Solo habla de lo acordado; todo lo demás está bloqueado. |
 | Horario de atención con persona | El **horario del negocio** (Sistema → Negocio y contactos), el mismo todos los días. Si no hay horario configurado, el bot no da ninguno. |
 | Pide un admin dentro del horario | Pasa a una persona: el bot se aparta, la conversación queda marcada y llega **correo**. |
-| Pide un admin fuera del horario | El bot NO pasa la conversación: dice el horario con amabilidad y pregunta si quiere seguir con él. Queda marcada para verla al abrir, **sin correo**. |
+| Pide un admin fuera del horario | El bot NO pasa la conversación: dice el horario con amabilidad y pregunta si quiere seguir con él. Queda marcada para verla al abrir **y llega el correo** (cambio 2026-11-28: el dueño no está todo el día en la pantalla; una vez por conversación marcada). |
 | Si el administrador no contesta | El bot se aparta una ventana de 5 min desde que una persona contesta (la renueva cada respuesta suya; si escaló y nadie contesta, 5 min desde que escaló) y al vencer **retoma y contesta lo que el cliente dejó sin respuesta** (R10 y R23, 2026-11-28). «Tomar» sigue siendo permanente. |
-| Fuera de tema / abuso | Los mismos bloqueos del chat de la tienda (20 mensajes por hora, cooldown). |
+| Fuera de tema / abuso | Los mismos bloqueos del chat de la tienda (cooldown, bloqueo) y un tope propio de WhatsApp: **20 mensajes por día por número**, reinicia cada día a las 00:00 (México), no bloquea; al pasarlo llega un correo al administrador (uno por número y día) y el bot sigue solo si el cliente está en medio de una venta (2026-11-28). |
 | Entregas | El bot **no** habla de fines de semana por su cuenta. Pregunta **en qué lugar** se lo llevamos; solo los lugares del catálogo de zonas. Si está: «una persona se pondrá en contacto para acordar día y hora». Si no: no se entrega ahí, puede recoger en el local. |
 | Ubicación del local | El bot da la liga del login de la tienda (ahí está la ubicación). Sin mapa por WhatsApp. |
 | Privacidad | El bot menciona el aviso de privacidad (`/privacidad`) cuando pida datos o pregunten por ellos. |
@@ -93,6 +93,15 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 - El pedido lleva como «vendedor» la cuenta ROLE_ADMIN activa con el id más bajo (o `WHATSAPP_BOT_USUARIO_ID`). Un Apartado no genera venta, solo valida que exista. ¿Se quiere una cuenta propia del bot?
 - Un correo de aviso al administrador por cada pedido (a `CHAT_ADMIN_EMAIL`, el mismo del aviso de «necesita una persona»). Los administradores con cuenta no reciben copia.
 - El mensaje del pedido (resumen y confirmaciones) lo escribe el sistema con texto fijo, no la IA: se ve menos «conversacional» a cambio de que precio y confirmación nunca dependan del modelo.
+
+### Pendiente anotado 2026-11-28 — Aviso dentro de la aplicación cuando piden a una persona ⏳
+Pedido del dueño (no está construido). Como no está todo el día en la pantalla de WhatsApp, debe verse en **cualquier página** de la app:
+- Un **icono propio que parpadea**, **distinto** al icono de WhatsApp de las redes sociales que ya existe (junto a Facebook/Instagram), para no confundirlos: ese es el link al WhatsApp del negocio; este es «hay un mensaje que necesita a una persona».
+- Aparece **solo cuando es dentro del horario del negocio** y una conversación pide a una persona (el bot se aparta y la conversación queda marcada, `requiere_atencion`). **Fuera de horario NO sale el icono: llega solo el correo** (el correo ya sale siempre, una vez por conversación marcada).
+- Al tocarlo lleva a **Sistema → WhatsApp**; deja de parpadear cuando se atiende la conversación (`Marcar atendida` / se contesta).
+- **Sonido configurable** (con sonido o sin sonido): cada persona elige; **debe ser una opción, no fijo**.
+- **Solo para ROLE_ADMIN por ahora.** Ojo: queda como permiso configurable (Gestión de roles) para abrirlo a otros roles después, no como `if (esAdmin)` fijo.
+- Hace falta: un endpoint ligero que diga cuántas conversaciones esperan a una persona (el front lo consulta cada pocos segundos, como la lista), el icono en el navbar/layout, y la preferencia de sonido (por persona, guardada; ver `preferencia_filtro` como ejemplo de preferencias por usuario).
 
 ### Fase 3 — Campañas y cancelación ⏳
 - [ ] El bot explica la campaña vigente. ❓ Aplicar el precio de campaña solo si la persona ya cumple la meta (se busca por teléfono). Revisar `hexagonal/campana` antes.

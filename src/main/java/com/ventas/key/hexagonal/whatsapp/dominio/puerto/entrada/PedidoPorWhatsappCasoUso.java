@@ -30,6 +30,9 @@ public interface PedidoPorWhatsappCasoUso {
     /** El resumen salió de verdad hacia el cliente (estado ENVIADO): desde ahora puede confirmarlo. */
     void resumenEnviado(long clienteId, BorradorDePedido borrador, Instant enviadoEn);
 
+    /** ¿Hay un resumen vigente esperando el «sí» de este cliente? Es lo que el bot entiende por «está en medio de una venta» (R11). */
+    boolean hayResumenEsperando(long clienteId);
+
     /** Se descarta el resumen pendiente (el bot se pausó, una persona tomó la conversación…). */
     void descartar(long clienteId);
 
