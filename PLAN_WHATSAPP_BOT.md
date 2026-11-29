@@ -81,6 +81,10 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 - **Tope de Apartados abiertos por número: 3** (ya es el valor por defecto en código). Al pedir el 4.º, el bot no crea otro y avisa que una persona se pondrá en contacto.
 - **Tope de 20 mensajes por día, sin venta en curso:** el bot manda UNA vez al día «un administrador te seguirá atendiendo», manda el correo y deja la conversación marcada (icono dentro de horario). Antes se quedaba en silencio.
 
+### Decisiones del dueño 2026-11-29 (cuarta ronda, tras la primera prueba en QA)
+- **La campaña se menciona sola, sin esperar a que el cliente arme un pedido:** al saludar (primer mensaje) y cuando el cliente vuelve después de unas horas, el bot dice en una línea que hay una campaña y pregunta si quiere que se la explique; solo si dice que sí la explica; si no, sigue normal. Esto no depende de que el bot tome pedidos.
+- **Pedir una persona FUERA de horario:** el bot NO insiste en que «no hay nadie». Dice que ya avisó al equipo y que en cuanto una persona vea su mensaje le responde por aquí; el correo sale igual (uno) y la conversación queda marcada para verla después. Si insiste, confirma que ya se avisó.
+
 ## 3. Fases
 ### Fase 0 — Conexión ✅
 - [x] Back y front en `dev` y `qa`; migración corrida en QA; variables cargadas; webhook verificado con Meta.

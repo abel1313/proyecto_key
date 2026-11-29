@@ -16,6 +16,21 @@ Formato de cada entrada:
 
 ---
 
+### 2026-11-29 — WhatsApp: la campaña se menciona al saludar / al volver, y texto de «fuera de horario» (R25, R12)
+
+**Qué se hizo:** `ContextoDeCampana` se manda siempre que haya campaña vigente (con o sin pedidos); visita nueva = primer mensaje o 6 h+ sin escribir. El texto de «fuera de horario» promete que ya se avisó al equipo y que le responderán.
+**Dónde vive:** `ContextoDeCampana`, `RecibirMensajeWhatsappService.contextoDeCampana/haceMuchoQueNoEscribia`, `CerebroWhatsappPort`/`CerebroWhatsappAdapter`, `ChatbotWhatsappService.responder`, `PoliticaDeRespuestaWhatsapp.fueraDeHorario*`, `seccionHorario`.
+**Probado con un programa temporal** (textos y bloques); falta con la IA real.
+
+**Debe comprobar:**
+- [ ] «hola» con campaña vigente → saluda, contesta y en UNA línea menciona la campaña y pregunta si quiere que se la expliquen; con «sí, explícamela» la explica; con otra cosa, sigue normal sin insistir.
+- [ ] El mismo cliente escribe de nuevo menos de 6 h después → NO vuelve a ofrecerla; escribe otra vez después de 6 h o más → la vuelve a mencionar.
+- [ ] Sin campaña vigente → ni la menciona. Con el bot de pedidos APAGADO → la menciona igual y, para comprar, lo pasa con una persona.
+- [ ] «pásame con una persona» fuera de horario → «ya le avisé al equipo… te responde por aquí»; llega UN correo; si insiste, «Ya avisé al equipo…» sin repetir «no hay nadie» y sin otro correo.
+- [ ] Dentro de horario → «en un momento te atiende una persona» y correo + sobre.
+
+---
+
 ### 2026-11-29 — WhatsApp: etiqueta «WhatsApp» en los pedidos, «Ver conversación» y caducidad de ventas en curso
 
 **Qué se hizo:** la tarjeta de Mis pedidos trae `origenWhatsapp` (observaciones «Pedido hecho por WhatsApp +…»); `GET /v1/whatsapp/conversaciones/por-telefono/{telefono}`; un barrido diario (4:15 a.m. México) borra ventas en curso con `whatsapp.bot.venta-en-curso-dias` (7) días sin moverse.
