@@ -25,7 +25,8 @@ Formato de cada entrada:
 **Debe comprobar:**
 - [ ] «hola» con campaña vigente → saluda, contesta y en UNA línea menciona la campaña y pregunta si quiere que se la expliquen; con «sí, explícamela» la explica; con otra cosa, sigue normal sin insistir.
 - [ ] El mismo cliente escribe de nuevo menos de 6 h después → NO vuelve a ofrecerla; escribe otra vez después de 6 h o más → la vuelve a mencionar.
-- [ ] Sin campaña vigente → ni la menciona. Con el bot de pedidos APAGADO → la menciona igual y, para comprar, lo pasa con una persona.
+- [ ] Con campaña vigente, «¿tienen campañas?» → la describe (NO «no hay campañas disponibles»). Apagar la campaña (o salirse de fechas) → «ahorita no hay ninguna campaña» sin inventar. Si el dominio de campañas no se puede consultar → no afirma nada y pasa a una persona.
+- [ ] Sin campaña vigente → no la ofrece por su cuenta. Con el bot de pedidos APAGADO → la menciona igual y, para comprar, lo pasa con una persona.
 - [ ] «pásame con una persona» fuera de horario → «ya le avisé al equipo… te responde por aquí»; llega UN correo; si insiste, «Ya avisé al equipo…» sin repetir «no hay nadie» y sin otro correo.
 - [ ] Dentro de horario → «en un momento te atiende una persona» y correo + sobre.
 
