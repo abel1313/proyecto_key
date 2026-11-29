@@ -16,6 +16,20 @@ Formato de cada entrada:
 
 ---
 
+### 2026-11-29 — WhatsApp: etiqueta «WhatsApp» en los pedidos, «Ver conversación» y caducidad de ventas en curso
+
+**Qué se hizo:** la tarjeta de Mis pedidos trae `origenWhatsapp` (observaciones «Pedido hecho por WhatsApp +…»); `GET /v1/whatsapp/conversaciones/por-telefono/{telefono}`; un barrido diario (4:15 a.m. México) borra ventas en curso con `whatsapp.bot.venta-en-curso-dias` (7) días sin moverse.
+**Dónde vive:** `TarjetasDePedidoLector` (SQL, **no probado en MySQL real**), `PedidoQuery.origenWhatsapp`, `AdministrarConversacionesService.conversacionPorTelefono`, `VentasEnCursoJdbcAdapter.borrarSinMovimientoDesde`, `VentasEnCursoCaducidadJob`.
+
+**Debe comprobar:**
+- [ ] Mis pedidos: el pedido hecho por el bot sale con «💬 WhatsApp» y «Ver conversación»; uno hecho en Venta directa o por el cliente en la tienda NO.
+- [ ] «Ver conversación» abre Sistema → WhatsApp con ESA conversación seleccionada; un número que nunca escribió → aviso «todavía no tiene una conversación», sin pantalla en blanco.
+- [ ] Un usuario sin la pantalla `admin/whatsapp` no ve el botón y el endpoint le da 403.
+- [ ] La lista de pedidos (con filtros, páginas y caché de 120 s) sigue igual de rápida y sin errores con el campo nuevo.
+- [ ] Caducidad: con `venta-en-curso-dias=7`, lo guardado hace 8 días se borra a las 4:15 y lo de hace 2 días no; con 0 no se borra nada; el cliente que vuelve después de que se borró empieza de cero sin error.
+
+---
+
 ### 2026-11-29 — WhatsApp: aviso para el icono de sobre (R26) y correo urgente de cancelación
 
 **Qué se hizo:** `GET /v1/whatsapp/pendientes` (cuántas conversaciones esperan a una persona + si es horario de atención) y el correo de cancelación ahora dice URGENTE.

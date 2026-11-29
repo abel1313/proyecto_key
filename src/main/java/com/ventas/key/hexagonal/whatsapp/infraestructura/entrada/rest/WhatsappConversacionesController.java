@@ -55,6 +55,16 @@ public class WhatsappConversacionesController {
         return ResponseEntity.ok(new ResponseGeneric<>(PendientesResponse.de(conversaciones.pendientes())));
     }
 
+    /** «Ver conversación» desde un pedido hecho por WhatsApp: el número viene en el link del pedido (wa.me/número). */
+    @GetMapping("/conversaciones/por-telefono/{telefono}")
+    public ResponseEntity<ResponseGeneric<ConversacionResponse>> porTelefono(@PathVariable String telefono) {
+        try {
+            return ok(ConversacionResponse.de(conversaciones.conversacionPorTelefono(telefono)));
+        } catch (ConversacionNoEncontradaException e) {
+            return error(HttpStatus.NOT_FOUND, "Ese número todavía no tiene una conversación de WhatsApp en el sistema.");
+        }
+    }
+
     @GetMapping("/conversaciones/{id}")
     public ResponseEntity<ResponseGeneric<ConversacionResponse>> conversacion(@PathVariable long id) {
         try {

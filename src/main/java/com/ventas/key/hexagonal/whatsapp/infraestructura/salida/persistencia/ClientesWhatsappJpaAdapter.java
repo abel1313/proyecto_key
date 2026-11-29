@@ -60,6 +60,12 @@ public class ClientesWhatsappJpaAdapter implements ClientesWhatsappPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<ClienteWhatsapp> porTelefono(String telefono) {
+        return repositorio.findByTelefono(telefono).map(ClientesWhatsappJpaAdapter::aDominio);
+    }
+
+    @Override
     @Transactional
     public void registrarEntrante(long id, Instant enviadoEn, Instant ahora, String resumen) {
         repositorio.findById(id).ifPresent(e -> {

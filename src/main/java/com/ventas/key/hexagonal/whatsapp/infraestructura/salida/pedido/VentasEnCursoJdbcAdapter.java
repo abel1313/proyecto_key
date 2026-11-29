@@ -44,6 +44,12 @@ public class VentasEnCursoJdbcAdapter implements VentasEnCursoPort {
     }
 
     @Override
+    public int borrarSinMovimientoDesde(Instant limite) {
+        return jdbc.update("DELETE FROM whatsapp_venta_en_curso WHERE actualizado_at < ?",
+                Timestamp.valueOf(LocalDateTime.ofInstant(limite, ZoneOffset.UTC)));
+    }
+
+    @Override
     public void vaciar(long clienteId) {
         jdbc.update("DELETE FROM whatsapp_venta_en_curso WHERE cliente_id = ?", clienteId);
     }
