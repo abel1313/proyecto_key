@@ -31,8 +31,11 @@ public final class ContextoDeCampana {
         boolean cumplio = avance.map(AvanceDeCampana::cumplio).orElse(false);
         StringBuilder sb = new StringBuilder("CAMPAÑA VIGENTE «").append(limpio(c.nombre())).append("» (del ")
                 .append(c.inicio()).append(" al ").append(c.fin()).append("):\n");
+        sb.append("- REGLA DE ORO: usa SOLO los datos de este bloque (nombre, fechas, meta, juguetes y precios). NO inventes beneficios, "
+                + "descuentos, regalos, condiciones ni fechas que no estén escritos aquí. Si el cliente pregunta algo que no está aquí, dile que "
+                + "una persona se lo confirma y escribe ##HUMANO##.\n");
         if (tieneMeta) {
-            sb.append("- Cómo funciona: quien junta ").append(TextosDePedido.dinero(c.meta().doubleValue()))
+            sb.append("- Regla de la campaña (así la calcula el sistema): quien junta ").append(TextosDePedido.dinero(c.meta().doubleValue()))
                     .append(" en compras durante la campaña (los juguetes de la campaña no cuentan para la meta) pasa a ser cliente "
                             + "recurrente y los juguetes de la campaña se le dan al precio de campaña. Cada cliente tiene un QR personal "
                             + "para ir sumando.\n");
@@ -52,10 +55,10 @@ public final class ContextoDeCampana {
             }
         }
         if (anunciar) {
-            sb.append("- ANUNCIO (esta es una visita nueva: su primer mensaje, o volvió después de varias horas): DESPUÉS de saludar y de "
-                    + "contestar lo que preguntó, menciona en UNA sola línea que tenemos una campaña (di de qué es en pocas palabras, por "
-                    + "ejemplo con qué juguetes) y pregúntale si quiere que se la expliques. NO la expliques completa si no lo pide. Si no le "
-                    + "interesa o cambia de tema, sigue normal y no insistas.\n");
+            sb.append("- ANUNCIO OBLIGATORIO EN ESTA RESPUESTA (al cliente todavía no se le ha hablado de la campaña y no sabe que existe): "
+                    + "DESPUÉS de saludar y de contestar lo que preguntó, termina tu mensaje con UNA línea que diga el nombre de la campaña y "
+                    + "lo que dice este bloque de ella (por ejemplo, que hay juguetes con precio de campaña) y pregunta si quiere que se la "
+                    + "expliques. NO la expliques completa si no lo pide. Si no le interesa o cambia de tema, sigue normal y no insistas.\n");
         } else {
             sb.append("- No la ofrezcas en cada mensaje: habla de la campaña solo si el cliente la menciona o pregunta por ella.\n");
         }

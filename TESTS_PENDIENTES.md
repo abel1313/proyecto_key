@@ -16,6 +16,24 @@ Formato de cada entrada:
 
 ---
 
+### 2026-11-29 — WhatsApp: fotos y código de barras de los artículos (R27), y la campaña se anuncia si no se le ha mencionado
+
+**Qué se hizo:** `##FOTO{"ref":N}##` → el sistema manda la foto con nombre, precio y código de barras; el catálogo de WhatsApp trae siempre `[ref]` y `[cód. barras]`; la campaña se anuncia cuando en las últimas 6 h el bot no se la ha mencionado (antes se medía desde su mensaje anterior); el texto de campaña dice «usa SOLO estos datos, no inventes».
+**Dónde vive:** `FotosDeArticuloJpaAdapter`, `FotoDeArticulo`, `InterpreteDeMarcas.leerFotos`, `RecibirMensajeWhatsappService.enviarFotos/noSeLeHaMencionadoLaCampana`, `ChatbotWhatsappService` (catálogo, `seccionMostrarProductos`, `SIN_DATOS_INTERNOS_WHATSAPP`), `ContextoDeCampana`.
+**Probado con un programa temporal** (marcas, pie de la foto, textos). **No probado:** el envío real de la imagen a Meta (¿Meta alcanza la liga `…/mis-productos/v1/imagenes/file/{id}` de QA? ¿pesa menos de 5 MB?) ni lo que dice la IA.
+
+**Debe comprobar:**
+- [ ] «me gustaría una foto de la cartera Coach de $400» → llega la foto con «nombre / Precio: $400 / Código de barras: …». Con artículos parecidos, el bot pregunta cuál (no adivina).
+- [ ] Pide fotos de 5 artículos → llegan máximo 3.
+- [ ] Un artículo sin imagen, sin stock o deshabilitado → no sale foto y el bot lo dice sin inventar.
+- [ ] La foto no pesa más de 5 MB / el formato lo acepta Meta; si falla, queda `FALLIDO` en el historial con el motivo y el texto del bot sí salió.
+- [ ] Al mostrar un artículo el bot da su código de barras (el del catálogo); en artículos sin código no inventa ninguno.
+- [ ] «hola» (con campaña vigente y sin que se le haya mencionado en 6 h) → menciona la campaña en una línea y ofrece explicarla; ya mencionada → no la repite.
+- [ ] «explícame la campaña» → dice SOLO nombre, fechas, meta, juguetes con su precio y la regla; ante algo que no está (otro descuento, regalo…) → «una persona te lo confirma».
+- [ ] Nunca se ve `##FOTO…##`, `[ref N]` ni `[cód. barras: …]` repetido de forma rara.
+
+---
+
 ### 2026-11-29 — WhatsApp: la campaña se menciona al saludar / al volver, y texto de «fuera de horario» (R25, R12)
 
 **Qué se hizo:** `ContextoDeCampana` se manda siempre que haya campaña vigente (con o sin pedidos); visita nueva = primer mensaje o 6 h+ sin escribir. El texto de «fuera de horario» promete que ya se avisó al equipo y que le responderán.

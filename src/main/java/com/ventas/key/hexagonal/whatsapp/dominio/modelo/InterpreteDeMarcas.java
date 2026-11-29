@@ -19,6 +19,8 @@ public final class InterpreteDeMarcas {
     static final String INICIO_PEDIDO = "##PEDIDO";
     /** R24: {@code ##ARTICULO{"ref":123,"cantidad":2}##} — el cliente confirmó ese artículo; se guarda en su venta en curso. */
     static final String INICIO_ARTICULO = "##ARTICULO";
+    /** R27: {@code ##FOTO{"ref":123}##} — el cliente quiere ver ese artículo; el sistema manda su foto con nombre, precio y código de barras. */
+    static final String INICIO_FOTO = "##FOTO";
     private static final Pattern VACIAR = Pattern.compile("##VACIAR##");
     private static final Pattern CANCELAR = Pattern.compile("##CANCELAR\\[\\s*#?\\s*(\\d{1,9})\\s*\\]##");
     private static final Pattern CANCELAR_CUALQUIERA = Pattern.compile("##CANCELAR(\\[[^\\]]*\\])?##");
@@ -35,6 +37,30 @@ public final class InterpreteDeMarcas {
 
     public static boolean contieneMarcaDeArticulo(String cruda) {
         return cruda != null && cruda.contains(INICIO_ARTICULO);
+    }
+
+    /** Los artículos de los que pidió foto el modelo (sin repetir, en orden); las marcas rotas o sin «ref» entero se ignoran. */
+    public static List<Integer> leerFotos(String cruda) {
+        List<Integer> refs = new ArrayList<>();
+        int ini = cruda == null ? -1 : cruda.indexOf(INICIO_FOTO);
+        while (ini >= 0) {
+            int llave = llaveDespuesDeLaMarca(cruda, ini, INICIO_FOTO);
+            if (llave >= 0) {
+                try {
+                    JsonPlano.Leido leido = JsonPlano.leerDesde(cruda, llave);
+                    if (leido.valor() instanceof Map<?, ?> m) {
+                        Integer ref = entero(m.get("ref"));
+                        if (ref != null && !refs.contains(ref)) {
+                            refs.add(ref);
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    // marca rota: se ignora; el texto se limpia aparte
+                }
+            }
+            ini = cruda.indexOf(INICIO_FOTO, ini + INICIO_FOTO.length());
+        }
+        return refs;
     }
 
     public static boolean contieneMarcaDeVaciar(String cruda) {
@@ -112,7 +138,7 @@ public final class InterpreteDeMarcas {
             return "";
         }
         String t = texto;
-        for (String inicio : new String[]{INICIO_PEDIDO, INICIO_ARTICULO}) {
+        for (String inicio : new String[]{INICIO_PEDIDO, INICIO_ARTICULO, INICIO_FOTO}) {
             int ini = t.indexOf(inicio);
             while (ini >= 0) {
                 int fin = finDeLaMarca(t, ini, inicio);
