@@ -80,8 +80,8 @@ public class WhatsappBeans {
             VentasEnCursoPort ventasEnCurso, CampanaParaElBotPort campana, PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
             HorarioDeAtencionPort horario,
             @Value("${whatsapp.bot.pedido-vigencia-minutos:30}") long vigenciaMinutos,
-            @Value("${whatsapp.bot.max-apartados-abiertos:0}") int maxApartadosAbiertos) {
-        // max-apartados-abiertos: 0 = sin tope (el dueño aún no decide el valor; se recomienda 3).
+            @Value("${whatsapp.bot.max-apartados-abiertos:3}") int maxApartadosAbiertos) {
+        // max-apartados-abiertos: 3 por decisión del dueño (2026-11-28); 0 = sin tope.
         return new PedidoPorWhatsappService(catalogo, lugares, borradores, ventasEnCurso, campana, pedidos, conocidos, notificaciones, RELOJ,
                 Duration.ofMinutes(vigenciaMinutos), horario, Math.max(0, maxApartadosAbiertos));
     }

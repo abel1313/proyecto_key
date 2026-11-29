@@ -20,6 +20,10 @@ public final class PoliticaDeRespuestaWhatsapp {
      * las reglas de WhatsApp). Provisional: el dueño elige el texto final y se cambia aquí, nada más.
      * Tiene que seguir diciendo que es virtual (no una persona).
      */
+    /** R11: se manda UNA vez al día cuando el cliente ya gastó sus mensajes de hoy y no está en medio de una venta. */
+    public static final String LIMITE_DEL_DIA =
+            "Por hoy ya no puedo seguir atendiéndote por aquí 😊 Un administrador te seguirá atendiendo en cuanto pueda 💖";
+
     public static final String PRESENTACION = "Te atiende Jade, la asistente virtual de Novedades Jade 💖";
 
     // Cualquier marca ##ALGO## o ##ALGO[...]## que el modelo haya dejado.

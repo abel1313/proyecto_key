@@ -75,6 +75,12 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 
 **Validar quién es.** Se usa el **número de WhatsApp desde el que escribe** (Meta lo garantiza) para reconocer al cliente y su avance de campaña; además teléfono o correo dados en el chat, o su QR. Nunca por nombre.
 
+### Decisiones del dueño 2026-11-29 (tercera ronda)
+- **El botón Abrir/Cerrar negocio NO cuenta para el bot.** Manda solo el **horario configurado**: si el negocio está «cerrado» por el botón pero la hora cae dentro del horario, se trata como DENTRO de horario (correo **y** icono de sobre en la app). (Cierra la duda del hallazgo 5.)
+- **Dentro del horario: correo + icono de sobre.** Fuera del horario: solo correo. Aplica a «piden a una persona» y a «llegó al tope de mensajes».
+- **Tope de Apartados abiertos por número: 3** (ya es el valor por defecto en código). Al pedir el 4.º, el bot no crea otro y avisa que una persona se pondrá en contacto.
+- **Tope de 20 mensajes por día, sin venta en curso:** el bot manda UNA vez al día «un administrador te seguirá atendiendo», manda el correo y deja la conversación marcada (icono dentro de horario). Antes se quedaba en silencio.
+
 ## 3. Fases
 ### Fase 0 — Conexión ✅
 - [x] Back y front en `dev` y `qa`; migración corrida en QA; variables cargadas; webhook verificado con Meta.
