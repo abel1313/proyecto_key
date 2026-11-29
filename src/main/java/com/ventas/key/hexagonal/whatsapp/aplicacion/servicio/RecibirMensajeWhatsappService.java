@@ -6,6 +6,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.EstadoDeEntrega;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.EstadoMensaje;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InfoDeCampana;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.AvanceDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ContextoDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextosDePedido;
@@ -306,13 +307,19 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         try {
             Optional<InfoDeCampana> info = campana.vigente();
             if (info.isEmpty()) {
-                return null;
+                return ContextoDeCampana.SIN_CAMPANA;
             }
             boolean anunciar = esPrimeraVez || haceMuchoQueNoEscribia(cliente.id(), mensaje);
-            return ContextoDeCampana.bloque(info.get(), campana.avanceDe(cliente.telefono()), tomaPedidos, anunciar);
+            Optional<AvanceDeCampana> avance;
+            try {
+                avance = campana.avanceDe(cliente.telefono());
+            } catch (RuntimeException e) {
+                avance = Optional.empty();   // sin avance se trata como «todavía sin compras»: nunca se da precio de campaña por error
+            }
+            return ContextoDeCampana.bloque(info.get(), avance, tomaPedidos, anunciar);
         } catch (RuntimeException e) {
-            log.warn("WhatsApp cliente {}: no se pudo armar el aviso de campaña ({})", cliente.id(), e.toString());
-            return null;
+            log.warn("WhatsApp cliente {}: no se pudo consultar la campaña ({})", cliente.id(), e.toString());
+            return ContextoDeCampana.NO_SE_PUDO_CONSULTAR;
         }
     }
 

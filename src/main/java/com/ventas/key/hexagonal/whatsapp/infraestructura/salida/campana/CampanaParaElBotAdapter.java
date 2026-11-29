@@ -39,16 +39,12 @@ public class CampanaParaElBotAdapter implements CampanaParaElBotPort {
 
     @Override
     public Optional<InfoDeCampana> vigente() {
-        try {
-            ConsultarCampanaActivaCasoUso c = activa.getIfAvailable();
-            if (c == null) {
-                return Optional.empty();
-            }
-            return c.vigente().map(CampanaParaElBotAdapter::aInfo);
-        } catch (RuntimeException e) {
-            log.warn("WhatsApp: no se pudo leer la campaña vigente ({})", e.toString());
-            return Optional.empty();
+        ConsultarCampanaActivaCasoUso c = activa.getIfAvailable();
+        if (c == null) {
+            // No es «no hay campaña»: el dominio de campañas no está disponible (sin migración o desarmado). Quien llama lo distingue.
+            throw new IllegalStateException("El dominio de campañas no está disponible");
         }
+        return c.vigente().map(CampanaParaElBotAdapter::aInfo);
     }
 
     @Override
