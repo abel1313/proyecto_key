@@ -8,6 +8,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InfoDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.AvanceDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ContextoDeCampana;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.FotoDeArticulo;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextosDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InterpreteDeMarcas;
@@ -26,6 +27,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.PedidoPorWhatsap
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.RecibirMensajeWhatsappCasoUso;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.AvisoAlAdministradorPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CampanaParaElBotPort;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.FotosDeArticuloPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CerebroWhatsappPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.ClientesWhatsappPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.ControlDeAbusoWhatsappPort;
@@ -75,13 +77,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     /** La campaña vigente para mencionarla (R25); puede ser null. */
     private final CampanaParaElBotPort campana;
     private final boolean tomaPedidos;
+    /** Las fotos de los artículos (R27); puede ser null. */
+    private final FotosDeArticuloPort fotos;
 
     public RecibirMensajeWhatsappService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
                                          CerebroWhatsappPort cerebro, ControlDeAbusoWhatsappPort abuso,
                                          EnvioConVentanaService envio, Clock reloj, Duration pausaDelBot,
                                          HorarioDeAtencionPort horario, AvisoAlAdministradorPort aviso,
                                          PedidoPorWhatsappCasoUso pedidos, CampanaParaElBotPort campana,
-                                         boolean tomaPedidos) {
+                                         boolean tomaPedidos, FotosDeArticuloPort fotos) {
         this.clientes = clientes;
         this.mensajes = mensajes;
         this.cerebro = cerebro;
@@ -94,6 +98,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         this.pedidos = pedidos;
         this.campana = campana;
         this.tomaPedidos = tomaPedidos;
+        this.fotos = fotos;
     }
 
     @Override
@@ -290,10 +295,43 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         } else if (respuesta instanceof RespuestaDelBot.Contestar contestar) {
             // R2 y R5: aquí se vuelve a validar la ventana con la hora de AHORA, por si el bot tardó.
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, contestar.texto());
+            enviarFotos(cliente, InterpreteDeMarcas.leerFotos(cruda));
         }
     }
 
-    /** Pasadas estas horas desde su mensaje anterior, el cliente cuenta como una visita nueva y se le vuelve a mencionar la campaña. */
+    /** R27: máximo de fotos por respuesta (el cliente no recibe una avalancha y Meta cobra cada mensaje). */
+    static final int MAX_FOTOS_POR_RESPUESTA = 3;
+
+    /**
+     * Manda la foto de cada artículo que el modelo pidió (con nombre, precio y código de barras de la base). Se valida cada uno contra la base:
+     * un artículo que no existe, que no se ofrece o sin imagen simplemente no se manda. Nada de esto debe tirar la respuesta de texto.
+     */
+    private void enviarFotos(ClienteWhatsapp cliente, List<Integer> refs) {
+        if (fotos == null || refs.isEmpty()) {
+            return;
+        }
+        int enviadas = 0;
+        for (Integer ref : refs) {
+            if (enviadas >= MAX_FOTOS_POR_RESPUESTA) {
+                break;
+            }
+            try {
+                Optional<FotoDeArticulo> foto = fotos.foto(ref);
+                if (foto.isEmpty()) {
+                    log.info("WhatsApp cliente {}: no hay foto que mandar del artículo {}", cliente.id(), ref);
+                    continue;
+                }
+                MensajeWhatsapp m = envio.enviarImagen(cliente.id(), OrigenMensaje.BOT, foto.get().urlImagen(), foto.get().pie());
+                if (m != null && m.estado() != null && m.estado().salioAlCliente()) {
+                    enviadas++;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: no se pudo mandar la foto del artículo {} ({})", cliente.id(), ref, e.toString());
+            }
+        }
+    }
+
+    /** Si en estas horas no se le ha mencionado la campaña, se le vuelve a anunciar (visita nueva). */
     static final Duration HORAS_PARA_VISITA_NUEVA = Duration.ofHours(6);
 
     /**
@@ -309,7 +347,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (info.isEmpty()) {
                 return ContextoDeCampana.SIN_CAMPANA;
             }
-            boolean anunciar = esPrimeraVez || haceMuchoQueNoEscribia(cliente.id(), mensaje);
+            boolean anunciar = esPrimeraVez || noSeLeHaMencionadoLaCampana(cliente.id(), info.get().nombre(), reloj.instant());
             Optional<AvanceDeCampana> avance;
             try {
                 avance = campana.avanceDe(cliente.telefono());
@@ -323,15 +361,25 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
     }
 
-    /** ¿Su mensaje anterior (no este) fue hace {@link #HORAS_PARA_VISITA_NUEVA} o más? Sin mensaje anterior también es una visita nueva. */
-    private boolean haceMuchoQueNoEscribia(long clienteId, MensajeEntrante actual) {
-        List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 8);
+    /**
+     * ¿Ya se le habló de la campaña en las últimas {@link #HORAS_PARA_VISITA_NUEVA} horas? Se busca en lo que el bot le MANDÓ (con el nombre de la
+     * campaña o la palabra «campaña»). Si no, toca anunciarla: así se ofrece al saludar aunque haya escrito hace unos minutos sobre otra cosa
+     * (antes se medía el tiempo desde su mensaje anterior y un cliente que ya había escrito esa tarde nunca se enteraba).
+     */
+    private boolean noSeLeHaMencionadoLaCampana(long clienteId, String nombreCampana, Instant ahora) {
+        String nombre = nombreCampana == null ? "" : nombreCampana.trim().toLowerCase();
+        List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 30);
         for (int i = recientes.size() - 1; i >= 0; i--) {
             MensajeWhatsapp m = recientes.get(i);
-            if (m.direccion() == DireccionMensaje.ENTRANTE && !java.util.Objects.equals(m.waMessageId(), actual.waMessageId())) {
-                Instant previo = m.enviadoEn();
-                Instant este = actual.enviadoEn() != null ? actual.enviadoEn() : reloj.instant();
-                return previo == null || Duration.between(previo, este).compareTo(HORAS_PARA_VISITA_NUEVA) >= 0;
+            if (m.direccion() != DireccionMensaje.SALIENTE || m.contenido() == null || m.enviadoEn() == null) {
+                continue;
+            }
+            if (Duration.between(m.enviadoEn(), ahora).compareTo(HORAS_PARA_VISITA_NUEVA) > 0) {
+                break;   // más viejo que la ventana: lo anterior ya no cuenta
+            }
+            String texto = m.contenido().toLowerCase();
+            if ((!nombre.isEmpty() && texto.contains(nombre)) || texto.contains("campaña")) {
+                return false;
             }
         }
         return true;

@@ -109,6 +109,15 @@ el modelo incluye: cómo funciona, la meta, los juguetes con precio de venta →
 Fuera de horario NO hay icono: llega solo el correo. Dentro de horario hay correo **y** icono. Se protege como el resto de `GET /v1/whatsapp/**`: pantalla
 `admin/whatsapp` (ROLE_ADMIN la tiene; otros roles desde Gestión de roles). El front lo consulta cada 15 s y el sonido es una preferencia de cada navegador.
 
+**R27 — Fotos y código de barras (2026-11-29).** El bot SÍ manda fotos. El modelo solo escribe `##FOTO{"ref":N}##` (la «ref» del catálogo; hasta 3 por respuesta, sin repetir) y el
+**sistema** (`FotosDeArticuloPort`/`FotosDeArticuloJpaAdapter`) valida que el artículo exista y se ofrezca (stock, habilitado, imagen), toma su primera imagen, arma la liga
+pública `<app.public-base-url>/v1/imagenes/file/<id>` (ese GET es público; Meta la descarga) y la manda con el pie `FotoDeArticulo.pie()`: nombre, precio de la base y **código de barras**
+(si lo tiene). Va con `EnvioConVentanaService.enviarImagen` (ventana de 24 h como todo mensaje libre) y queda en el historial. Un artículo que no se puede mandar simplemente se
+omite; una foto que falla nunca tira la respuesta de texto. Para que el modelo sepa cuál es cada artículo, el catálogo de WhatsApp lleva **siempre** la `[ref N]` y el `[cód. barras: …]`
+(antes solo con pedidos encendidos) y la regla común «nunca digas el código de barras» se reemplaza, solo en este canal, por «sí, el del artículo que le muestras y solo si está en el
+catálogo». Las fotos que el bot MANDA son del catálogo y ya están registradas (no necesitan nada del limpiador de las 4 a.m.); las que el cliente MANDE (fase 4b) sí tendrán que darse de alta ahí.
+Sin `app.public-base-url` HTTPS no se manda foto. **Pendiente:** fotos que manda el cliente.
+
 **R12 — Horario de atención (2026-11-27).** Hay una persona disponible solo dentro del horario del negocio
 (Sistema → Negocio y contactos: hora de apertura y de cierre, la de apertura cuenta y la de cierre no; mismo horario
 todos los días; hora de México). Cuando el cliente pide una persona, manda un archivo que el bot no lee o el bot no

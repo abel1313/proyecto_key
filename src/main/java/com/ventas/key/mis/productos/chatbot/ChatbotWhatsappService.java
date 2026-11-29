@@ -192,9 +192,23 @@ public class ChatbotWhatsappService extends ChatbotBase {
         return texto.replace("{{TIENDA}}", baseTienda);
     }
 
+    /**
+     * Igual que la regla común de cantidades, pero en WhatsApp el cliente SÍ puede conocer el código de barras del artículo que se le muestra
+     * (decisión del dueño, 2026-11-29): lo usa para pedirlo. Las cantidades siguen sin decirse.
+     */
+    static final String SIN_DATOS_INTERNOS_WHATSAPP = """
+            CANTIDADES Y CÓDIGOS:
+            - Nunca digas cuántas piezas hay de un producto: solo si hay disponible o si está agotado.
+              Si preguntan cuántas hay o si alcanza para varias, di que sí hay disponible y que una
+              persona del negocio le confirma la cantidad.
+            - El código de barras SÍ se lo puedes decir al cliente cuando le muestras un artículo, pero solo el que aparece en el catálogo
+              ([cód. barras: …]) para ESE artículo; nunca lo inventes ni lo deduzcas.
+
+            """;
+
     @Override
     protected String promptBase() {
-        String base = super.promptBase();
+        String base = super.promptBase().replace(SIN_DATOS_INTERNOS, SIN_DATOS_INTERNOS_WHATSAPP);
         if (!base.contains(ANCLA_CATALOGO)) {
             // Si alguien cambia el texto de la base, las reglas de WhatsApp no se pueden perder en silencio.
             log.warn("ChatbotWhatsappService: no se encontró el ancla del catálogo en promptBase(); "
@@ -205,26 +219,25 @@ public class ChatbotWhatsappService extends ChatbotBase {
     }
 
     /**
-     * Primera fase: WhatsApp contesta solo con texto. Las fotos y los botones se suman después; hasta
-     * entonces el bot no promete mandar imágenes (el cliente se quedaría esperando una que no llega,
-     * el mismo problema que tuvo el chat en vivo el 2026-09-17) y manda al cliente a la tienda en línea.
+     * R27 (2026-11-29): el bot SÍ manda fotos. Lo hace el sistema, no el modelo: el modelo solo escribe {@code ##FOTO{"ref":N}##} con el
+     * artículo y el sistema valida que exista y se ofrezca, y manda la imagen con su nombre, precio y código de barras de la base. Por eso la
+     * «ref» y el código de barras viajan siempre en el catálogo de este canal. (El chat en vivo sigue sin fotos: ver CLAUDE.md del back.)
      */
     @Override
     protected String seccionMostrarProductos() {
         return conTienda("""
-                CÓMO HABLAR DE PRODUCTOS EN WHATSAPP — SOLO TEXTO POR AHORA:
-                - Cuando encuentres el producto, dilo por texto: nombre, presentación y precio. Si hay
-                  varios que le sirven, menciónale varios, no solo uno.
-                - NUNCA ofrezcas mandar fotos ni imágenes por este chat ni le preguntes si quiere verlas.
-                - Si pide fotos, no se las prometas: invítalo a verlas en la tienda en línea
-                  {{TIENDA}}/ o ofrécele que una persona del negocio se las mande
-                  (en ese caso termina con ##HUMANO##).
+                CÓMO HABLAR DE PRODUCTOS EN WHATSAPP:
+                - Cuando encuentres el artículo, dilo: nombre, presentación, precio y su código de barras (el catálogo lo trae como
+                  [cód. barras: …]; solo si aparece ahí, nunca lo inventes). Si hay varios que le sirven, menciónale varios, no solo uno.
+                - FOTOS: si el cliente quiere ver un artículo ("mándame una foto", "quiero verlo", "¿cómo es?") escribe una línea corta
+                  ("¡Claro! Te la mando 📸") y AL FINAL, en una sola línea, la marca ##FOTO{"ref":123}## con el [ref N] de ESE artículo
+                  (una marca por artículo, máximo 3). El sistema manda la foto con su nombre, precio y código de barras: NO los repitas ni
+                  describas la foto. Si no sabes cuál artículo es, pregúntale cuál (NO adivines). Nunca prometas una foto sin escribir la marca.
+                - Si el artículo no trae [ref N] en el catálogo no se puede mandar su foto: dile que una persona se la manda y termina con ##HUMANO##.
                 - Ejemplos:
                   * "tienes shorts?" → "¡Sí! Tenemos el Jeans Short Especial (short chico) a $250 MXN y el
-                    Surprise SU8183 (short mezclilla) a $280 MXN 😊 ¿Te digo qué tallas hay?"
-                  * "me mandas foto?" → "Por aquí no te puedo mandar fotos, pero las puedes ver en la tienda
-                    en línea: {{TIENDA}}/ 😊 ¿O prefieres que una persona del negocio
-                    te las mande?"
+                    Surprise SU8183 (short mezclilla) a $280 MXN 😊 ¿Te mando la foto de alguno?"
+                  * "me mandas foto del jeans short?" → "¡Claro! Te la mando 📸 ##FOTO{"ref":123}##"
 
                 """);
     }
@@ -275,13 +288,13 @@ public class ChatbotWhatsappService extends ChatbotBase {
         boolean tomaPedidos = contextoDePedido != null && pedidosHabilitados;
 
         List<Map<String, String>> mensajes = new ArrayList<>();
-        String catalogo = obtenerContextoVariantes(categoria);
-        if (tomaPedidos) {
-            // El catálogo general es solo una página: lo que el cliente nombró se suma para que el artículo SÍ tenga «ref».
-            List<String> dicho = new ArrayList<>(textosDelCliente(hilo));
-            dicho.add(mensaje);
-            catalogo += coincidenciasConLoPedido(dicho, false);
-        }
+        // R27: el catálogo lleva el código de barras y la «ref» de cada artículo SIEMPRE (no solo con pedidos): el cliente lo pide por su
+        // código o su nombre y para mandarle la foto el sistema necesita saber cuál artículo es.
+        String catalogo = obtenerContextoVariantes(categoria, true);
+        // El catálogo general es solo una página: lo que el cliente nombró se suma para que el artículo SÍ aparezca con su «ref».
+        List<String> dicho = new ArrayList<>(textosDelCliente(hilo));
+        dicho.add(mensaje);
+        catalogo += coincidenciasConLoPedido(dicho, true);
         mensajes.add(Map.of("role", "system", "content", promptBase() + catalogo));
         mensajes.add(Map.of("role", "system", "content", seccionHorario(horarioDeAtencion, hayPersonaAhora)));
         mensajes.add(Map.of("role", "system", "content",
@@ -415,7 +428,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
     /** Solo con la fase 2 encendida: la «ref» deja que el modelo diga cuál artículo sin inventar un id (regla R16). */
     @Override
     protected String referenciaDeArticulo(Variantes v) {
-        return pedidosHabilitados ? " [ref " + v.getId() + "]" : "";
+        return " [ref " + v.getId() + "]";
     }
 
     private static List<Turno> recientes(List<Turno> historial) {
