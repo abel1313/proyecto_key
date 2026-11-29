@@ -18,6 +18,9 @@ public interface VentasEnCursoPort {
     /** Pone ese artículo con ESA cantidad total (si ya estaba, la reemplaza). */
     void guardarLinea(long clienteId, int articuloId, int cantidad, Instant ahora);
 
+    /** Borra lo que no se ha movido desde antes de {@code limite} (ventas abandonadas); devuelve cuántas filas quitó. */
+    int borrarSinMovimientoDesde(Instant limite);
+
     /** Borra toda la venta en curso de esa conversación (se creó el Apartado, o el cliente quiso empezar de nuevo). */
     void vaciar(long clienteId);
 }

@@ -54,6 +54,7 @@ public class TarjetasDePedidoLector {
                   'lugarEntregaId', le.id,
                   'lugarEntregaNombre', le.nombre,
                   'urlFacebook', p.url_facebook,
+                  'origenWhatsapp', IF(p.observaciones LIKE 'Pedido hecho por WhatsApp +%', CAST('true' AS JSON), CAST('false' AS JSON)),
                   'fechaEntrega', DATE_FORMAT(p.fecha_recogida, '%Y-%m-%d'),
                   'horaEntrega', p.hora_recogida,
                   'recogeEnLocal', IF(le.id IS NULL OR le.es_recoger_en_tienda = 1, CAST('true' AS JSON), CAST('false' AS JSON)),

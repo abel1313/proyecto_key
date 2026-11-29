@@ -72,6 +72,15 @@ public class AdministrarConversacionesService implements AdministrarConversacion
     }
 
     @Override
+    public ResumenDeConversacion conversacionPorTelefono(String telefono) {
+        String digitos = telefono == null ? "" : telefono.replaceAll("\\D", "");
+        if (digitos.length() < 8 || digitos.length() > 20) {
+            throw new ConversacionNoEncontradaException(0);
+        }
+        return resumen(clientes.porTelefono(digitos).orElseThrow(() -> new ConversacionNoEncontradaException(0)), reloj.instant());
+    }
+
+    @Override
     public ResumenDeConversacion conversacion(long clienteId) {
         return resumen(cliente(clienteId), reloj.instant());
     }
