@@ -20,6 +20,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.LugaresDeEntregaP
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.MensajesWhatsappPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.NotificacionesDePedidoPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CampanaParaElBotPort;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.FotosDeArticuloPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.PedidosApartadoPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.VentasEnCursoPort;
 import org.springframework.beans.factory.annotation.Value;
@@ -66,12 +67,12 @@ public class WhatsappBeans {
             ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes, CerebroWhatsappPort cerebro,
             ControlDeAbusoWhatsappPort abuso, EnvioConVentanaService envio,
             HorarioDeAtencionPort horario, AvisoAlAdministradorPort aviso, PedidoPorWhatsappCasoUso pedidos,
-            CampanaParaElBotPort campana,
+            CampanaParaElBotPort campana, FotosDeArticuloPort fotos,
             @Value("${whatsapp.bot.pausa-minutos:5}") long pausaMinutos,
             @Value("${whatsapp.bot.pedidos-habilitado:false}") boolean pedidosHabilitado) {
         // R16: con el interruptor apagado (lo normal hasta probarlo en QA) el bot no toma pedidos y ni lo menciona.
         return new RecibirMensajeWhatsappService(clientes, mensajes, cerebro, abuso, envio, RELOJ,
-                Duration.ofMinutes(pausaMinutos), horario, aviso, pedidosHabilitado ? pedidos : null, campana, pedidosHabilitado);
+                Duration.ofMinutes(pausaMinutos), horario, aviso, pedidosHabilitado ? pedidos : null, campana, pedidosHabilitado, fotos);
     }
 
     /** El resumen espera el «sí» del cliente {@code whatsapp.bot.pedido-vigencia-minutos} minutos (30 por defecto). */
