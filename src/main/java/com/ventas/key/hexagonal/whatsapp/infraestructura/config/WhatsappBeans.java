@@ -89,8 +89,8 @@ public class WhatsappBeans {
     @Bean
     public AdministrarConversacionesWhatsappCasoUso administrarConversacionesWhatsappCasoUso(
             ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes, EnvioConVentanaService envio,
-            BorradoresDePedidoPort borradores,
+            BorradoresDePedidoPort borradores, HorarioDeAtencionPort horario,
             @Value("${whatsapp.bot.pausa-minutos:5}") long pausaMinutos) {
-        return new AdministrarConversacionesService(clientes, mensajes, envio, RELOJ, Duration.ofMinutes(pausaMinutos), borradores);
+        return new AdministrarConversacionesService(clientes, mensajes, envio, RELOJ, Duration.ofMinutes(pausaMinutos), borradores, horario);
     }
 }
