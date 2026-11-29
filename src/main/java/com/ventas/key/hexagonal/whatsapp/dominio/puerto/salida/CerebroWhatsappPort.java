@@ -17,6 +17,8 @@ public interface CerebroWhatsappPort {
      *
      * @param contextoDePedido datos de esta conversación para tomar un pedido (número del cliente, lo que ya dio), o
      *                         {@code null} si el bot no toma pedidos (regla R16): entonces el modelo ni sabe que existen
+     * @param contextoDeCampana la campaña vigente (y si toca anunciarla), o {@code null} si no hay campaña; no depende de que el bot tome pedidos (R25)
      */
-    String responder(String mensaje, List<TurnoDeConversacion> historial, boolean esPrimeraVez, String contextoDePedido);
+    String responder(String mensaje, List<TurnoDeConversacion> historial, boolean esPrimeraVez, String contextoDePedido,
+                     String contextoDeCampana);
 }

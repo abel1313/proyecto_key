@@ -48,7 +48,7 @@ public class CerebroWhatsappAdapter implements CerebroWhatsappPort {
 
     @Override
     public String responder(String mensaje, List<TurnoDeConversacion> historial, boolean esPrimeraVez,
-                            String contextoDePedido) {
+                            String contextoDePedido, String contextoDeCampana) {
         List<ChatbotWhatsappService.Turno> turnos = historial.stream()
                 .map(t -> new ChatbotWhatsappService.Turno(
                         ChatbotWhatsappService.Turno.Rol.valueOf(t.rol().name()), t.texto()))
@@ -68,7 +68,7 @@ public class CerebroWhatsappAdapter implements CerebroWhatsappPort {
         } catch (RuntimeException e) {
             // sin los datos del negocio el bot manda a la tienda en línea a ver la ubicación (regla R22)
         }
-        String respuesta = chatbot.responder(mensaje, turnos, esPrimeraVez, horarioTexto, hayPersonaAhora, contextoDePedido, info)
+        String respuesta = chatbot.responder(mensaje, turnos, esPrimeraVez, horarioTexto, hayPersonaAhora, contextoDePedido, contextoDeCampana, info)
                 .block(ESPERA_MAXIMA);
         if (respuesta == null || respuesta.isBlank()) {
             throw new IllegalStateException("El chatbot no devolvió respuesta");

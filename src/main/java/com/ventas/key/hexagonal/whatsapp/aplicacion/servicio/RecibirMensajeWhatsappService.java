@@ -5,6 +5,8 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DireccionMensaje;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.EstadoDeEntrega;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.EstadoMensaje;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InfoDeCampana;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ContextoDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextosDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InterpreteDeMarcas;
@@ -22,6 +24,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TurnoDeConversacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.PedidoPorWhatsappCasoUso;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.RecibirMensajeWhatsappCasoUso;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.AvisoAlAdministradorPort;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CampanaParaElBotPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CerebroWhatsappPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.ClientesWhatsappPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.ControlDeAbusoWhatsappPort;
@@ -68,12 +71,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private final AvisoAlAdministradorPort aviso;
     /** null = el bot NO toma pedidos (interruptor {@code whatsapp.bot.pedidos-habilitado}, regla R16). */
     private final PedidoPorWhatsappCasoUso pedidos;
+    /** La campaña vigente para mencionarla (R25); puede ser null. */
+    private final CampanaParaElBotPort campana;
+    private final boolean tomaPedidos;
 
     public RecibirMensajeWhatsappService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
                                          CerebroWhatsappPort cerebro, ControlDeAbusoWhatsappPort abuso,
                                          EnvioConVentanaService envio, Clock reloj, Duration pausaDelBot,
                                          HorarioDeAtencionPort horario, AvisoAlAdministradorPort aviso,
-                                         PedidoPorWhatsappCasoUso pedidos) {
+                                         PedidoPorWhatsappCasoUso pedidos, CampanaParaElBotPort campana,
+                                         boolean tomaPedidos) {
         this.clientes = clientes;
         this.mensajes = mensajes;
         this.cerebro = cerebro;
@@ -84,6 +91,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         this.horario = horario;
         this.aviso = aviso;
         this.pedidos = pedidos;
+        this.campana = campana;
+        this.tomaPedidos = tomaPedidos;
     }
 
     @Override
@@ -256,7 +265,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         String cruda;
         try {
             String contextoDePedido = pedidos == null ? null : contextoDePedido(cliente);
-            cruda = cerebro.responder(mensaje.texto(), historialPara(cliente.id(), mensaje), esPrimeraVez, contextoDePedido);
+            cruda = cerebro.responder(mensaje.texto(), historialPara(cliente.id(), mensaje), esPrimeraVez, contextoDePedido,
+                    contextoDeCampana(cliente, mensaje, esPrimeraVez));
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: el chatbot falló ({}), se pasa a una persona", cliente.id(), e.getMessage());
             escalar(cliente, MotivoDeEscalada.FALLO_EL_ASISTENTE, esPrimeraVez, textoParaLista(mensaje),
@@ -280,6 +290,44 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             // R2 y R5: aquí se vuelve a validar la ventana con la hora de AHORA, por si el bot tardó.
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, contestar.texto());
         }
+    }
+
+    /** Pasadas estas horas desde su mensaje anterior, el cliente cuenta como una visita nueva y se le vuelve a mencionar la campaña. */
+    static final Duration HORAS_PARA_VISITA_NUEVA = Duration.ofHours(6);
+
+    /**
+     * R25: el contexto de la campaña vigente, o null si no hay campaña. Se manda siempre (con o sin pedidos); lo que cambia es si toca
+     * ANUNCIARLA: en el primer mensaje, o cuando el cliente vuelve después de varias horas sin escribir.
+     */
+    private String contextoDeCampana(ClienteWhatsapp cliente, MensajeEntrante mensaje, boolean esPrimeraVez) {
+        if (campana == null) {
+            return null;
+        }
+        try {
+            Optional<InfoDeCampana> info = campana.vigente();
+            if (info.isEmpty()) {
+                return null;
+            }
+            boolean anunciar = esPrimeraVez || haceMuchoQueNoEscribia(cliente.id(), mensaje);
+            return ContextoDeCampana.bloque(info.get(), campana.avanceDe(cliente.telefono()), tomaPedidos, anunciar);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo armar el aviso de campaña ({})", cliente.id(), e.toString());
+            return null;
+        }
+    }
+
+    /** ¿Su mensaje anterior (no este) fue hace {@link #HORAS_PARA_VISITA_NUEVA} o más? Sin mensaje anterior también es una visita nueva. */
+    private boolean haceMuchoQueNoEscribia(long clienteId, MensajeEntrante actual) {
+        List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 8);
+        for (int i = recientes.size() - 1; i >= 0; i--) {
+            MensajeWhatsapp m = recientes.get(i);
+            if (m.direccion() == DireccionMensaje.ENTRANTE && !java.util.Objects.equals(m.waMessageId(), actual.waMessageId())) {
+                Instant previo = m.enviadoEn();
+                Instant este = actual.enviadoEn() != null ? actual.enviadoEn() : reloj.instant();
+                return previo == null || Duration.between(previo, este).compareTo(HORAS_PARA_VISITA_NUEVA) >= 0;
+            }
+        }
+        return true;
     }
 
     private Optional<RespuestaDePedido> pedidoAlResponder(ClienteWhatsapp cliente, MensajeEntrante mensaje) {

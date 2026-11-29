@@ -66,23 +66,24 @@ public class WhatsappBeans {
             ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes, CerebroWhatsappPort cerebro,
             ControlDeAbusoWhatsappPort abuso, EnvioConVentanaService envio,
             HorarioDeAtencionPort horario, AvisoAlAdministradorPort aviso, PedidoPorWhatsappCasoUso pedidos,
+            CampanaParaElBotPort campana,
             @Value("${whatsapp.bot.pausa-minutos:5}") long pausaMinutos,
             @Value("${whatsapp.bot.pedidos-habilitado:false}") boolean pedidosHabilitado) {
         // R16: con el interruptor apagado (lo normal hasta probarlo en QA) el bot no toma pedidos y ni lo menciona.
         return new RecibirMensajeWhatsappService(clientes, mensajes, cerebro, abuso, envio, RELOJ,
-                Duration.ofMinutes(pausaMinutos), horario, aviso, pedidosHabilitado ? pedidos : null);
+                Duration.ofMinutes(pausaMinutos), horario, aviso, pedidosHabilitado ? pedidos : null, campana, pedidosHabilitado);
     }
 
     /** El resumen espera el «sí» del cliente {@code whatsapp.bot.pedido-vigencia-minutos} minutos (30 por defecto). */
     @Bean
     public PedidoPorWhatsappCasoUso pedidoPorWhatsappCasoUso(
             CatalogoParaPedidoPort catalogo, LugaresDeEntregaPort lugares, BorradoresDePedidoPort borradores,
-            VentasEnCursoPort ventasEnCurso, CampanaParaElBotPort campana, PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
+            VentasEnCursoPort ventasEnCurso, PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
             HorarioDeAtencionPort horario,
             @Value("${whatsapp.bot.pedido-vigencia-minutos:30}") long vigenciaMinutos,
             @Value("${whatsapp.bot.max-apartados-abiertos:3}") int maxApartadosAbiertos) {
         // max-apartados-abiertos: 3 por decisión del dueño (2026-11-28); 0 = sin tope.
-        return new PedidoPorWhatsappService(catalogo, lugares, borradores, ventasEnCurso, campana, pedidos, conocidos, notificaciones, RELOJ,
+        return new PedidoPorWhatsappService(catalogo, lugares, borradores, ventasEnCurso, pedidos, conocidos, notificaciones, RELOJ,
                 Duration.ofMinutes(vigenciaMinutos), horario, Math.max(0, maxApartadosAbiertos));
     }
 

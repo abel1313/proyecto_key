@@ -79,30 +79,30 @@ public final class PoliticaDeRespuestaWhatsapp {
      * No se aparta al bot ni se promete que "en un momento" lo atienden (regla R12).
      */
     public static String fueraDeHorario(boolean esPrimeraVez, HorarioDeAtencion horario) {
-        return saludo(esPrimeraVez) + INICIO_AVISO_FUERA_DE_HORARIO + ": nuestro horario de atención es de "
-                + horario.aTexto() + ". Si quieres, yo te sigo ayudando por aquí, o puedes esperar a ese horario "
-                + "para que te atienda una persona 💖 ¿Qué prefieres?";
+        return saludo(esPrimeraVez) + INICIO_AVISO_FUERA_DE_HORARIO + " (nuestro horario de atención es de "
+                + horario.aTexto() + "), pero ya le avisé al equipo: en cuanto una persona vea tu mensaje te responde por "
+                + "aquí 💖 Mientras tanto, si quieres, yo te sigo ayudando. ¿Te ayudo con algo?";
     }
 
     /** Marca del aviso corto (cuando insiste): también cuenta como «ya se le dijo el horario» (hallazgo M6). */
-    public static final String INICIO_AVISO_REPETIDO = "Una persona te atiende desde las";
+    public static final String INICIO_AVISO_REPETIDO = "Ya avisé al equipo";
 
     /** Si el cliente insiste y ya se le dijo el horario: no se repite el aviso, se confirma y se queda disponible. */
     public static String fueraDeHorarioRepetido(HorarioDeAtencion horario) {
-        return "¡Claro! 💖 " + INICIO_AVISO_REPETIDO + " " + horario.apertura12()
-                + " (nuestro horario es de " + horario.aTexto() + "). Mientras tanto, si necesitas algo más, aquí estoy 😊";
+        return "¡Claro! 💖 " + INICIO_AVISO_REPETIDO + ": en cuanto una persona vea tu mensaje te responde por aquí "
+                + "(se atiende de " + horario.aTexto() + "). Mientras tanto, si necesitas algo más, aquí estoy 😊";
     }
 
     /** El asistente no pudo contestar (el cliente no pidió una persona) y ahorita no hay nadie. */
     public static String fallaFueraDeHorario(boolean esPrimeraVez, HorarioDeAtencion horario) {
-        return saludo(esPrimeraVez) + "Gracias por escribirnos 💖 Con eso no te puedo ayudar yo por aquí; una persona lo "
-                + "revisa en nuestro horario de atención, de " + horario.aTexto() + ".";
+        return saludo(esPrimeraVez) + "Gracias por escribirnos 💖 Con eso no te puedo ayudar yo por aquí, pero ya le "
+                + "avisé al equipo: una persona lo revisa y te responde (se atiende de " + horario.aTexto() + ") 💖";
     }
 
     /** Foto, audio u otro archivo cuando no hay nadie: se pide que lo escriba y se le dice cuándo lo ve una persona. */
     public static String adjuntoFueraDeHorario(boolean esPrimeraVez, HorarioDeAtencion horario) {
         return saludo(esPrimeraVez) + "Recibimos tu mensaje, pero por aquí no puedo ver fotos ni audios. Si me escribes "
-                + "lo que necesitas te ayudo con gusto; si prefieres, una persona lo revisa en nuestro horario de "
-                + "atención, de " + horario.aTexto() + " 💖";
+                + "lo que necesitas te ayudo con gusto; ya le avisé al equipo y una persona lo "
+                + "revisa y te responde (se atiende de " + horario.aTexto() + ") 💖";
     }
 }
