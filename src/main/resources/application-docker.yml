@@ -163,7 +163,7 @@ whatsapp:
     usuario-id: ${WHATSAPP_BOT_USUARIO_ID:0}
     # Tope de Apartados abiertos (no cancelados, no entregados) por número de WhatsApp. 0 = SIN tope.
     # ❓ Pendiente de decidir por el dueño; se recomienda 3 (ver PLAN_WHATSAPP_BOT.md).
-    max-apartados-abiertos: ${WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS:0}
+    max-apartados-abiertos: ${WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS:3}
 
 facebook:
   page-id: ${FACEBOOK_PAGE_ID:}
