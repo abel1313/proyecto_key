@@ -16,6 +16,22 @@ Formato de cada entrada:
 
 ---
 
+### 2026-11-29 — WhatsApp: aviso para el icono de sobre (R26) y correo urgente de cancelación
+
+**Qué se hizo:** `GET /v1/whatsapp/pendientes` (cuántas conversaciones esperan a una persona + si es horario de atención) y el correo de cancelación ahora dice URGENTE.
+**Dónde vive:** `AdministrarConversacionesService.pendientes`, `ClientesWhatsappPort.contarQueRequierenAtencion`, `WhatsappConversacionesController.pendientes`, `NotificacionesDePedidoCorreoAdapter.cancelacionAlAdministrador`.
+
+**Debe comprobar:**
+- [ ] Sin conversaciones marcadas → `cantidad 0`, `mostrarIcono false`.
+- [ ] Una marcada y hora DENTRO del horario → `mostrarIcono true`; la misma FUERA del horario → `mostrarIcono false` (y el correo ya salió).
+- [ ] Sin horario configurado → se trata como dentro de horario.
+- [ ] Marcada «botón Cerrar negocio» pero la hora dentro del horario → `mostrarIcono true` (el botón no cuenta).
+- [ ] «Marcar atendida» o contestar → `cantidad` baja y el icono se apaga.
+- [ ] Sin la pantalla `admin/whatsapp` → 403.
+- [ ] Cancelación: el correo llega con asunto «URGENTE — WhatsApp: … pide cancelar el pedido #N».
+
+---
+
 ### 2026-11-28 — WhatsApp: campaña en el bot (R25)
 
 **Qué se hizo:** con campaña vigente el bot la explica, valida por el número de WhatsApp si ya cumplió la meta, muestra precios con línea solo a quien cumplió, pregunta el aviso de privacidad y manda `campana.aceptaPrivacidad` a la venta para crear el QR.

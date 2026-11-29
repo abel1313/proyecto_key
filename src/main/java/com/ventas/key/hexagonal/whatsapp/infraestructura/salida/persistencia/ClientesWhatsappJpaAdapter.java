@@ -120,6 +120,12 @@ public class ClientesWhatsappJpaAdapter implements ClientesWhatsappPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public long contarQueRequierenAtencion() {
+        return repositorio.countByRequiereAtencionTrue();
+    }
+
+    @Override
     @Transactional
     public void marcarAtencion(long id, boolean requiere) {
         repositorio.findById(id).ifPresent(e -> e.setRequiereAtencion(requiere));

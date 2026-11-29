@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Pagina;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PendientesDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PlantillaWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ResumenDeConversacion;
 
@@ -14,6 +15,9 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ResumenDeConversacion;
 public interface AdministrarConversacionesWhatsappCasoUso {
 
     Pagina<ResumenDeConversacion> listar(int pagina, int size);
+
+    /** Cuántas conversaciones esperan a una persona y si ahora es horario de atención (icono de sobre, R26). */
+    PendientesDeAtencion pendientes();
 
     ResumenDeConversacion conversacion(long clienteId);
 

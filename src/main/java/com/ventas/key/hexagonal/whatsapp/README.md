@@ -98,6 +98,12 @@ el modelo incluye: cómo funciona, la meta, los juguetes con precio de venta →
 - **Aviso de privacidad:** antes del resumen se le pregunta si lo acepta («sí, acepto»); solo entonces la marca `##PEDIDO##` lleva `"aceptaPrivacidad":true`, el Apartado manda `campana.aceptaPrivacidad` y el servicio de ventas crea su QR y se lo manda por correo. Sin aceptar, el pedido se hace igual pero sin QR. El bot nunca manda código ni «recurrente manual».
 - Sin campaña vigente (o sin las tablas) el bloque no aparece y el bot funciona como antes.
 
+**R26 — Aviso en la aplicación: icono de sobre ✉️ (2026-11-29).** `GET /v1/whatsapp/pendientes` → `{cantidad, dentroDeHorario, mostrarIcono}`:
+`cantidad` = conversaciones marcadas «requiere atención» (piden a una persona, llegaron al tope diario…), `dentroDeHorario` = el horario configurado del negocio
+(el mismo que usa el bot; sin horario se trata como abierto; **el botón Abrir/Cerrar no cuenta**), `mostrarIcono` = `cantidad > 0 && dentroDeHorario`.
+Fuera de horario NO hay icono: llega solo el correo. Dentro de horario hay correo **y** icono. Se protege como el resto de `GET /v1/whatsapp/**`: pantalla
+`admin/whatsapp` (ROLE_ADMIN la tiene; otros roles desde Gestión de roles). El front lo consulta cada 15 s y el sonido es una preferencia de cada navegador.
+
 **R12 — Horario de atención (2026-11-27).** Hay una persona disponible solo dentro del horario del negocio
 (Sistema → Negocio y contactos: hora de apertura y de cierre, la de apertura cuenta y la de cierre no; mismo horario
 todos los días; hora de México). Cuando el cliente pide una persona, manda un archivo que el bot no lee o el bot no
