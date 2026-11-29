@@ -200,6 +200,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         if (!abuso.primerAvisoDeLimiteDelDia(clave)) {
             return;
         }
+        // Una sola vez al día: se le avisa al cliente que un administrador seguirá (así no se queda en silencio) y se avisa por correo.
+        try {
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, PoliticaDeRespuestaWhatsapp.LIMITE_DEL_DIA);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo avisar al cliente del límite del día ({})", cliente.id(), e.toString());
+        }
         try {
             aviso.clienteLlegoAlLimiteDelDia(cliente.telefono(), cliente.nombre(), textoParaLista(mensaje), abuso.limiteDiario());
         } catch (RuntimeException e) {

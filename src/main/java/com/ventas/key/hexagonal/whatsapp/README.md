@@ -70,7 +70,7 @@ esa no vence nunca. Fuera del horario de atención el bot ya no se aparta al esc
 (`ChatbotBlockService`), con la clave `whatsapp:<número>`, y un tope de mensajes **propio de WhatsApp: 20 por día y por número**
 (`whatsapp.bot.max-mensajes-por-dia`, variable `WHATSAPP_BOT_MAX_MENSAJES_POR_DIA`). El día es el de **México** y el contador se
 reinicia a las 00:00; no bloquea a nadie, solo el bot deja de contestar hasta el día siguiente. Cuando un cliente escribe **después**
-de gastar sus 20: la conversación queda marcada en la pantalla y llega **un correo al administrador por número y por día**
+de gastar sus 20 (y no está en medio de una venta) el bot le manda **un solo mensaje al día**: «un administrador te seguirá atendiendo»; luego: la conversación queda marcada en la pantalla y llega **un correo al administrador por número y por día**
 (`AvisoAlAdministradorPort.clienteLlegoAlLimiteDelDia`). **Excepción:** si está en medio de una venta (hay un resumen esperando su «sí»,
 `PedidoPorWhatsappCasoUso.hayVentaEnProgreso`: hay un resumen esperando su «sí» **o** ya confirmó al menos un artículo en su venta en curso, R24) el bot sigue. El límite por hora (200) del sitio y de Facebook/Instagram no cambia.
 Los contadores viven en memoria (un reinicio del servidor los reinicia). Sin respuesta del bot, el mensaje igual se guarda.
@@ -196,8 +196,7 @@ crear: no se crea nada, el bot le dice que una persona lo contactará, la conver
 un correo con lo ocurrido y los datos que ya se tenían (sin tokens ni claves). Un fallo de la IA o una marca mal escrita no crea
 nada: se le pide al cliente que repita sus datos.
 
-**R20b — Tope de Apartados por número.** `whatsapp.bot.max-apartados-abiertos` (`WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS`, **0 = sin
-tope**, que es el valor por defecto porque el dueño aún no decide; se recomienda 3). Con un valor mayor a 0 se cuentan los Apartados
+**R20b — Tope de Apartados por número.** `whatsapp.bot.max-apartados-abiertos` (`WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS`, **3 por defecto** (decisión del dueño, 2026-11-28; 0 = sin tope). Con un valor mayor a 0 se cuentan los Apartados
 abiertos (no cancelados, no entregados) hechos por el bot desde ese número y, si ya llegó al tope, no se crea otro, se pasa a una
 persona y se avisa por correo; se revisa al proponer y otra vez al confirmar.
 

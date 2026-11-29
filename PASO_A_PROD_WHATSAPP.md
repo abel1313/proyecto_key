@@ -38,7 +38,9 @@ El deployment lee **cada variable por separado** (`secretKeyRef`): no basta con 
 | `WHATSAPP_API_VERSION` | Versión de Graph API | Default `v26.0` |
 | `WHATSAPP_METODO_PAGO_ACTIVO` | `true` solo cuando Meta ya tiene método de pago | Sin él no se mandan plantillas |
 | `WHATSAPP_BOT_PEDIDOS_HABILITADO` | Interruptor de que el bot genere Apartados | **Dejar `false`** al subir; encender solo cuando el dueño lo decida |
-| `WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS` | Tope de Apartados por número | Default 0 = ninguno (recomendado 3 cuando se encienda) |
+| `WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS` | Tope de Apartados por número | **Default 3** (decisión del dueño); 0 = sin tope |
+| `WHATSAPP_BOT_MAX_MENSAJES_POR_DIA` | Mensajes por número y por día (México, reinicia a las 00:00) antes de que el bot se detenga | Default 20. Con venta en curso el bot sigue; sin ella manda un aviso al cliente, correo al admin y marca la conversación |
+| `WHATSAPP_AVISO_EMAIL` | Destino de los correos de WhatsApp («necesita una persona», tope diario) | Opcional; si no existe usa `CHAT_ADMIN_EMAIL`. Medir con `echo ${#WHATSAPP_AVISO_EMAIL}` |
 | `WHATSAPP_BOT_USUARIO_ID` | Usuario con el que el bot registra las ventas | Definir cuál (ver §6) |
 | `WHATSAPP_BOT_PAUSA_MINUTOS` | Ventana en que el bot se aparta cuando una persona contesta o él escala; vencida, el bot retoma y contesta lo pendiente (R10/R23) | **Default 5** (antes 30, 2026-11-28). Si el deployment la tiene fijada en 30, quitarla o ponerla en 5. Opcionales: `WHATSAPP_BOT_RETOMAR_HABILITADO`/`whatsapp.bot.retomar-habilitado` (default true) y `whatsapp.bot.retomar-cada-ms` (60000) |
 | `APP_TIENDA_BASE_URL` | Base de la tienda (`https://shop.novedades-jade.com.mx`) | Sin ella el bot no sabe a dónde mandar al login/privacidad |
@@ -74,8 +76,8 @@ Después de cambiar variables: `kubectl rollout restart deployment proyecto-key-
 7. Revisar el log del pod: sin errores de firma, 190 o 131047.
 
 ## 6. Decisiones del dueño que siguen abiertas
-- [ ] ¿El bot respeta el botón Abrir/Cerrar negocio?
-- [ ] Tope de Apartados por número (recomendado 3) y cuándo encender `WHATSAPP_BOT_PEDIDOS_HABILITADO`.
+- [x] ¿El bot respeta el botón Abrir/Cerrar negocio? **No: manda el horario configurado** (2026-11-29).
+- [x] Tope de Apartados por número: **3** (por defecto en código). Falta decidir **cuándo** encender `WHATSAPP_BOT_PEDIDOS_HABILITADO` en prod (solo después de probarlo en QA).
 - [ ] Horario de **sábado y domingo** (o si cierran).
 - [ ] 6 dudas del agente de desarrollo (precio de catálogo vs campaña, «quién recibe» al recoger, verificación de correo con código, duración del resumen 30 min, usuario «vendedor» del bot, correo solo a `CHAT_ADMIN_EMAIL`).
 - [ ] Fases 3 (campañas/cancelación), 4 (fotos) y 5 (BAJA/plantillas/pago): no están construidas; no bloquean subir Fases 0–2.
@@ -87,3 +89,27 @@ Después de cambiar variables: `kubectl rollout restart deployment proyecto-key-
 
 ## 8. Limitaciones conocidas (por si preguntan)
 No probado con IA real, correo real ni Meta real de punta a punta en prod; el catálogo se corta a 1000 artículos antes del filtro de imagen; `HorarioDeAtencionNegocioAdapter` lee con `obtenerConfig()` (puede escribir al leer); riesgo de privacidad N3 por número reasignado (documentado en el README).
+
+
+## 9. Anotado durante QA para cuando terminemos (actualizado 2026-11-29)
+
+**Migraciones en `inventario_key` (orden):** 1) `migration_whatsapp_cloud.sql` · 2) `migration_horario_fin_semana.sql` · 3) `migration_whatsapp_venta_en_curso.sql` (tabla `whatsapp_venta_en_curso`; QA ✅ MySQL real 2026-11-28). Las tres solo agregan. Respaldo antes y comprobar `SELECT DATABASE()` = `inventario_key`. Volver a entrar después de la #1.
+
+**Variables nuevas desde la última versión de este documento:** `WHATSAPP_BOT_MAX_MENSAJES_POR_DIA`, `WHATSAPP_AVISO_EMAIL`, `WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS` (ahora default 3), `WHATSAPP_BOT_PAUSA_MINUTOS` (default 5; quitar el 30 si el deployment lo fija). **Nunca encender `WHATSAPP_BOT_PEDIDOS_HABILITADO=true` en prod hasta cerrar las pruebas de QA.**
+
+**Dependencias a comprobar en `main` ANTES del cherry-pick** (el bot usa código de otros dominios; `feature/whatsapp-cloud-api` lleva 50 commits propios y `main` está ~1700 detrás):
+- Dominio de **campañas** (`hexagonal/campana`: `ConsultarCampanaActivaCasoUso`, `ParticiparEnCampanaCasoUso`) y `VentaDirectaRequest.campana` / `CampanaVentaRequest` (el bot manda `aceptaPrivacidad`).
+- `NegocioService`/`ConfiguracionNegocio` con las columnas de horario de fin de semana (migración #2) y el horario que lee `HorarioDeAtencionNegocioAdapter`.
+- `EmailService.enviarTicket`, `VentaServiceImpl.saveVentaDetalle` (renglones reales), `ChatbotBlockService`, `ChatbotBase` y las reglas del prompt (`REGLAS_DE_RESPETO`).
+- `SecurityConfig`: `/v1/whatsapp/webhook` público con firma; `/v1/whatsapp/**` por pantalla `admin/whatsapp`.
+- Si falta algo de esto en `main`, se sube primero (como cambio propio), no dentro del cherry-pick de WhatsApp.
+
+**Front (producto_venta_online) que todavía NO existe y hay que hacer antes o junto a prod:** icono de **sobre ✉️** parpadeante en todas las páginas (solo dentro del horario, sonido configurable, solo ROLE_ADMIN como permiso configurable) con su endpoint de conteo en el back · etiqueta «WhatsApp» en los pedidos y botón «Ver conversación» · pantalla «Ventas en curso del bot». La pantalla Sistema → WhatsApp ya está en la rama del front (`feature/whatsapp-cloud-api`, también en `dev`/`qa`).
+
+**Pendiente de construir en el back:** correo urgente de cancelación (asunto URGENTE) · fotos (enviar la imagen con código, nombre y precio; guardar las que manda el cliente y darlas de alta en `ReconciliacionImagenService.limpiarDiscoDia`, que borra a las 4 AM todo lo no registrado) · caducidad de ventas en curso abandonadas · Fase 5 (BAJA, plantillas a aprobación, método de pago).
+
+**Límites conocidos (decidir si se aceptan en prod):** catálogo del bot recortado a 1000 artículos antes de filtrar por imagen · número reasignado (N3) · contadores del tope diario y borrador del resumen viven en memoria (un reinicio los reinicia) · el correo del cliente no se verifica con código · el bot no cancela (solo avisa).
+
+**Pruebas que deben quedar hechas en QA antes de prod:** venta en curso (stock no baja al guardar, baja al crear el Apartado), retomar otro día, campaña (explicación una vez, QR por correo, precio tachado solo a quien cumplió la meta), correo fuera de horario (uno solo), tope de 20 mensajes con y sin venta, tope de 3 Apartados, reinicio del pod a media venta, y el catálogo `PRUEBAS_BOT_WHATSAPP.md` (237 casos, hoy solo una lista).
+
+**Meta (lo hace el dueño):** webhook de prod + `WHATSAPP_VERIFY_TOKEN`, token permanente, app Publicada, método de pago, plantillas a aprobación, número de producción sin desvincular.
