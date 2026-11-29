@@ -81,7 +81,7 @@ public final class PoliticaDeRespuestaWhatsapp {
     public static String fueraDeHorario(boolean esPrimeraVez, HorarioDeAtencion horario) {
         return saludo(esPrimeraVez) + INICIO_AVISO_FUERA_DE_HORARIO + " (nuestro horario de atención es de "
                 + horario.aTexto() + "), pero ya le avisé al equipo: en cuanto una persona vea tu mensaje te responde por "
-                + "aquí 💖 Mientras tanto, si quieres, yo te sigo ayudando. ¿Te ayudo con algo?";
+                + "aquí 💖 Mientras tanto, si necesitas algo más, aquí estoy para ayudarte 😊";
     }
 
     /** Marca del aviso corto (cuando insiste): también cuenta como «ya se le dijo el horario» (hallazgo M6). */
@@ -96,7 +96,7 @@ public final class PoliticaDeRespuestaWhatsapp {
     /** El asistente no pudo contestar (el cliente no pidió una persona) y ahorita no hay nadie. */
     public static String fallaFueraDeHorario(boolean esPrimeraVez, HorarioDeAtencion horario) {
         return saludo(esPrimeraVez) + "Gracias por escribirnos 💖 Con eso no te puedo ayudar yo por aquí, pero ya le "
-                + "avisé al equipo: una persona lo revisa y te responde (se atiende de " + horario.aTexto() + ") 💖";
+                + "avisé al equipo: una persona lo revisa y te responde (se atiende de " + horario.aTexto() + ") 💖 Si necesitas algo más, aquí estoy para ayudarte 😊";
     }
 
     /** Foto, audio u otro archivo cuando no hay nadie: se pide que lo escriba y se le dice cuándo lo ve una persona. */
