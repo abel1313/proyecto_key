@@ -18,6 +18,9 @@ public interface ClientesWhatsappPort {
 
     Optional<ClienteWhatsapp> porId(long id);
 
+    /** La conversación de ese número (solo dígitos, con el 52), si existe. Nunca la crea. */
+    Optional<ClienteWhatsapp> porTelefono(String telefono);
+
     /** Actualiza la marca del último mensaje entrante (nunca hacia atrás) y la última actividad. */
     void registrarEntrante(long id, Instant enviadoEn, Instant ahora, String resumen);
 

@@ -21,6 +21,9 @@ public interface AdministrarConversacionesWhatsappCasoUso {
 
     ResumenDeConversacion conversacion(long clienteId);
 
+    /** La conversación de ese número (dígitos), para el botón «Ver conversación» de un pedido hecho por WhatsApp. Lanza {@code ConversacionNoEncontradaException} si nunca escribió. */
+    ResumenDeConversacion conversacionPorTelefono(String telefono);
+
     /** Historial de la conversación, lo más nuevo primero. */
     Pagina<MensajeWhatsapp> mensajes(long clienteId, int pagina, int size);
 
