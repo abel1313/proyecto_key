@@ -16,6 +16,44 @@ Formato de cada entrada:
 
 ---
 
+### 2026-11-28 — WhatsApp: campaña en el bot (R25)
+
+**Qué se hizo:** con campaña vigente el bot la explica, valida por el número de WhatsApp si ya cumplió la meta, muestra precios con línea solo a quien cumplió, pregunta el aviso de privacidad y manda `campana.aceptaPrivacidad` a la venta para crear el QR.
+**Dónde vive:** `CampanaParaElBotPort` / `CampanaParaElBotAdapter`, `PedidoPorWhatsappService.bloqueDeCampana`, `PedidosApartadoVentaAdapter`, `SolicitudDePedido`/`BorradorDePedido` (`aceptaPrivacidad`), `ChatbotWhatsappService` (la liga de la tienda ya se reemplaza también en el contexto).
+**Probado con un programa temporal** (6 comprobaciones del bloque de campaña con un puerto falso); falta probarlo con la IA real y con una campaña real en QA.
+
+**Debe comprobar:**
+- [ ] Sin campaña vigente → el bot no menciona campañas y funciona igual.
+- [ ] Con campaña → la explica UNA vez (no en cada mensaje) y dice para qué es el QR y el correo.
+- [ ] Número sin compras: precio de venta, sin mencionar el de campaña. Número que ya cumplió: juguete con `~precio venta~ *precio campaña*`.
+- [ ] «¿Cuánto llevo?» → el avance de ESE número; «dame el QR de María» → no lo da y pasa con una persona.
+- [ ] «Sí, acepto» → se crea la persona de campaña y llega el QR por correo con el Apartado; sin aceptar → pedido sin QR.
+- [ ] Cliente que ya cumplió: el Apartado sale con precio de campaña en los juguetes; el mensaje final y el ticket muestran lo real.
+- [ ] El cliente nunca ve `{{TIENDA}}`, `##…##` ni `[ref N]`.
+
+---
+
+### 2026-11-28 — WhatsApp: venta en curso del bot (R24)
+
+**Qué se hizo:** los artículos que el cliente confirma se guardan en `whatsapp_venta_en_curso` (persistente, sin descontar stock); al decir «es todo» el pedido usa lo guardado.
+**Dónde vive:** `PedidoPorWhatsappService.agregarArticulo/vaciarVenta/hayVentaEnProgreso/proponer/contextoParaElModelo`, `VentasEnCursoJdbcAdapter`,
+`InterpreteDeMarcas` (`##ARTICULO{}##`, `##VACIAR##`), `RecibirMensajeWhatsappService.atenderMarcasDePedido`, prompt `ChatbotWhatsappService.REGLAS_PEDIDO`.
+**Probado con un programa temporal** (20 comprobaciones: marcas, tabla en H2 modo MySQL, límites, contexto, `proponer`); la tabla ya se creó en QA con MySQL real (2026-11-28); **falta** probarlo con la IA real y con el back desplegado en QA.
+
+**Debe comprobar:**
+- [ ] Confirmar un artículo («sí, 2 piezas») → texto «Listo, agregué 2 × … Llevas: …» y el stock NO baja.
+- [ ] Más piezas que el stock, artículo sin stock, deshabilitado, sin imagen o inexistente → no se guarda y se le dice.
+- [ ] Un 11.º artículo distinto → «hasta 10»; cambiar la cantidad de uno que ya estaba → se reemplaza.
+- [ ] «Es todo» + datos → `##PEDIDO{"articulos":[]…}##` crea el Apartado con lo guardado y la venta en curso queda vacía.
+- [ ] Otro día: vuelve a escribir → el bot le dice qué llevaba y si sigue disponible, y pregunta si sigue o empieza de nuevo; «empezar de nuevo» → `##VACIAR##` vacía.
+- [ ] Un artículo guardado que se agotó antes de crear el Apartado → no se vende y se avisa.
+- [ ] Con el tope de 20 mensajes pasado y una venta en curso → el bot sigue; sin venta → se detiene y llega el correo.
+- [ ] Reiniciar el servidor a media venta → lo guardado sigue ahí.
+- [ ] Tabla sin migrar → falla guardar y pasa a una persona (no truena el resto).
+- [ ] El cliente nunca ve `##ARTICULO…##` ni `##VACIAR##` ni `[ref N]`.
+
+---
+
 ### 2026-11-28 — WhatsApp: el correo de «necesita una persona» sale siempre (R12/R13)
 
 **Qué se hizo:** el correo al administrador ya no depende del horario ni de que el aviso al cliente haya salido; destino propio `whatsapp.aviso-email`.

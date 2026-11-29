@@ -12,13 +12,20 @@ import java.util.List;
  * @param irPagando              el cliente dijo que quiere ir pagando o dar un enganche (el pedido igual nace Apartado)
  * @param usarDatosPrevios       el cliente confirmó usar el nombre y el correo (y la dirección si no escribió otra) que ya dio
  *                               antes desde ESTE número: el modelo solo los ve enmascarados, el sistema pone los reales
+ * @param aceptaPrivacidad       el cliente contestó que acepta el aviso de privacidad (R25): solo con esto se le crea su QR de campaña
  */
 public record SolicitudDePedido(List<LineaSolicitada> articulos, String nombre, boolean usarTelefonoDeWhatsapp,
                                 String telefono, String correo, String recibe, String direccion, String lugar,
                                 boolean recogerEnLocal, String observaciones, boolean irPagando,
-                                boolean usarDatosPrevios) {
+                                boolean usarDatosPrevios, boolean aceptaPrivacidad) {
 
     public SolicitudDePedido {
         articulos = articulos == null ? List.of() : List.copyOf(articulos);
+    }
+
+    /** La misma solicitud con otros artículos (los de la venta en curso cuando el modelo no los repite en la marca). */
+    public SolicitudDePedido conArticulos(List<LineaSolicitada> nuevos) {
+        return new SolicitudDePedido(nuevos, nombre, usarTelefonoDeWhatsapp, telefono, correo, recibe, direccion, lugar,
+                recogerEnLocal, observaciones, irPagando, usarDatosPrevios, aceptaPrivacidad);
     }
 }

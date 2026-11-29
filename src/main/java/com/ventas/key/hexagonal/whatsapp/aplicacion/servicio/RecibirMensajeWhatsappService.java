@@ -8,6 +8,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextosDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InterpreteDeMarcas;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LineaSolicitada;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MarcaDePedidoInvalidaException;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.RespuestaDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.SolicitudDePedido;
@@ -215,7 +216,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         if (abuso.limiteExcedido(clave)) {
             // R11: gastó los mensajes del día. Si está en medio de una venta (resumen esperando su «sí») el bot sigue; si no, se
             // detiene hasta mañana, la conversación queda marcada y el administrador recibe UN correo por número y por día.
-            if (pedidos == null || !pedidos.hayResumenEsperando(cliente.id())) {
+            if (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id())) {
                 limiteDelDia(cliente, mensaje, clave);
                 return;
             }
@@ -323,7 +324,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     private String contextoDePedido(ClienteWhatsapp cliente) {
         try {
-            return pedidos.contextoParaElModelo(cliente.telefono());
+            return pedidos.contextoParaElModelo(cliente.id(), cliente.telefono());
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: no se pudo armar el contexto del pedido ({})", cliente.id(), e.toString());
             return null;
@@ -341,12 +342,33 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
         boolean pidePedido = InterpreteDeMarcas.contieneMarcaDePedido(cruda);
         boolean pideCancelar = InterpreteDeMarcas.contieneMarcaDeCancelacion(cruda);
-        if (!pidePedido && !pideCancelar) {
+        boolean confirmaArticulo = InterpreteDeMarcas.contieneMarcaDeArticulo(cruda);
+        boolean pideVaciar = InterpreteDeMarcas.contieneMarcaDeVaciar(cruda);
+        if (!pidePedido && !pideCancelar && !confirmaArticulo && !pideVaciar) {
             return false;
         }
         RespuestaDePedido respuesta;
         try {
-            if (pidePedido) {
+            if (pideVaciar) {
+                // R24: empezar de nuevo.
+                respuesta = pedidos.vaciarVenta(cliente.id());
+            } else if (confirmaArticulo && !pidePedido) {
+                // R24: el cliente confirmó artículos: se guardan en su venta en curso (sin descontar stock). Si el modelo escribió
+                // varias marcas, el sistema contesta una sola vez con lo que lleva.
+                respuesta = null;
+                for (LineaSolicitada linea : InterpreteDeMarcas.leerArticulos(cruda)) {
+                    respuesta = pedidos.agregarArticulo(cliente.id(), linea);
+                }
+                if (respuesta == null) {
+                    respuesta = pedidos.marcaIlegible();
+                }
+            } else if (pidePedido) {
+                if (confirmaArticulo) {
+                    // Marca de artículo y de pedido juntas: primero se guarda lo confirmado y luego se arma el pedido.
+                    for (LineaSolicitada linea : InterpreteDeMarcas.leerArticulos(cruda)) {
+                        pedidos.agregarArticulo(cliente.id(), linea);
+                    }
+                }
                 SolicitudDePedido solicitud;
                 try {
                     solicitud = InterpreteDeMarcas.leerPedido(cruda);

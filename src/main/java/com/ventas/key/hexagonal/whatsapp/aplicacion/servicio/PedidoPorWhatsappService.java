@@ -1,12 +1,15 @@
 package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.AvanceDeCampana;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InfoDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BorradorDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DatosConocidos;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Falta;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LineaDePedido;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LineaEnCurso;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LineaSolicitada;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LugarDeEntrega;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.RespuestaDePedido;
@@ -17,12 +20,14 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextosDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ValidadorDeSolicitud;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.PedidoPorWhatsappCasoUso;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.BorradoresDePedidoPort;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CampanaParaElBotPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CatalogoParaPedidoPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.DatosConocidosPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.HorarioDeAtencionPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.LugaresDeEntregaPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.NotificacionesDePedidoPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.PedidosApartadoPort;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.VentasEnCursoPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,6 +65,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final CatalogoParaPedidoPort catalogo;
     private final LugaresDeEntregaPort lugares;
     private final BorradoresDePedidoPort borradores;
+    private final VentasEnCursoPort ventasEnCurso;
+    private final CampanaParaElBotPort campana;
     private final PedidosApartadoPort pedidos;
     private final DatosConocidosPort conocidos;
     private final NotificacionesDePedidoPort notificaciones;
@@ -74,13 +81,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     static final Duration MARGEN_DEL_SI = Duration.ofSeconds(3);
 
     public PedidoPorWhatsappService(CatalogoParaPedidoPort catalogo, LugaresDeEntregaPort lugares,
-                                    BorradoresDePedidoPort borradores, PedidosApartadoPort pedidos,
+                                    BorradoresDePedidoPort borradores, VentasEnCursoPort ventasEnCurso, CampanaParaElBotPort campana, PedidosApartadoPort pedidos,
                                     DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
                                     Clock reloj, Duration vigenciaDelResumen, HorarioDeAtencionPort horario,
                                     int maxApartadosAbiertos) {
         this.catalogo = catalogo;
         this.lugares = lugares;
         this.borradores = borradores;
+        this.ventasEnCurso = ventasEnCurso;
+        this.campana = campana;
         this.pedidos = pedidos;
         this.conocidos = conocidos;
         this.notificaciones = notificaciones;
@@ -99,6 +108,72 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    @Override
+    public boolean hayVentaEnProgreso(long clienteId) {
+        if (hayResumenEsperando(clienteId)) {
+            return true;
+        }
+        try {
+            return !ventasEnCurso.lineas(clienteId).isEmpty();
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo leer su venta en curso ({})", clienteId, e.toString());
+            return false;
+        }
+    }
+
+    /**
+     * R24: el cliente confirmó un artículo. El modelo solo dijo cuál (ref) y cuántas piezas; aquí se decide si existe, si se
+     * ofrece y si alcanza. NO se descuenta stock: eso pasa solo al crear el Apartado, que vuelve a validar todo.
+     */
+    @Override
+    public RespuestaDePedido agregarArticulo(long clienteId, LineaSolicitada pedida) {
+        if (pedida == null || pedida.articuloId() == null || pedida.cantidad() == null
+                || pedida.cantidad() < 1 || pedida.cantidad() > ValidadorDeSolicitud.MAX_CANTIDAD) {
+            return new RespuestaDePedido(TextosDePedido.articuloNoEncontrado(), false);
+        }
+        Optional<ArticuloParaPedido> articulo = leerArticulo(pedida.articuloId());
+        if (articulo.isEmpty() || articulo.get().esCatalogoInterno() || articulo.get().precioACobrar() <= 0) {
+            return new RespuestaDePedido(TextosDePedido.articuloNoEncontrado(), false);
+        }
+        ArticuloParaPedido a = articulo.get();
+        if (!a.habilitado() || !a.tieneImagen() || a.stock() < pedida.cantidad()) {
+            return new RespuestaDePedido(TextosDePedido.noDisponible(a.nombre(), a.seOfrece()), false);
+        }
+        List<LineaEnCurso> actuales = ventasEnCurso.lineas(clienteId);
+        boolean yaEstaba = actuales.stream().anyMatch(l -> l.articuloId() == a.id());
+        if (!yaEstaba && actuales.size() >= ValidadorDeSolicitud.MAX_LINEAS) {
+            return new RespuestaDePedido(TextosDePedido.demasiadosArticulos(ValidadorDeSolicitud.MAX_LINEAS), false);
+        }
+        ventasEnCurso.guardarLinea(clienteId, a.id(), pedida.cantidad(), reloj.instant());
+        log.info("WhatsApp cliente {}: artículo {} x{} guardado en su venta en curso (sin descontar stock)", clienteId, a.id(), pedida.cantidad());
+        return new RespuestaDePedido(TextosDePedido.articuloAgregado(limpiar(a.nombre(), MAX_NOMBRE), pedida.cantidad(),
+                resumenDeLaVentaEnCurso(clienteId)), false);
+    }
+
+    @Override
+    public RespuestaDePedido vaciarVenta(long clienteId) {
+        ventasEnCurso.vaciar(clienteId);
+        borradores.descartar(clienteId);
+        return new RespuestaDePedido(TextosDePedido.ventaVaciada(), false);
+    }
+
+    /** «2 × Bolsa roja ($250), 1 × Cartera ($120)»: con los precios de HOY de la base. */
+    private String resumenDeLaVentaEnCurso(long clienteId) {
+        StringBuilder sb = new StringBuilder();
+        for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
+            Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
+            if (a.isEmpty()) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(l.cantidad()).append(" × ").append(limpiar(a.get().nombre(), MAX_NOMBRE))
+                    .append(" (").append(TextosDePedido.dinero(a.get().precioACobrar())).append(")");
+        }
+        return sb.toString();
     }
 
     @Override
@@ -141,6 +216,18 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public RespuestaDePedido proponer(long clienteId, String telefonoWhatsapp, SolicitudDePedido pedida) {
         SolicitudDePedido s = completarConDatosPrevios(pedida, telefonoWhatsapp);
+        if (s.articulos().isEmpty()) {
+            // R24: el modelo no repitió los artículos en la marca: se usan los que el cliente ya confirmó en su venta en curso.
+            try {
+                List<LineaSolicitada> deLaVenta = ventasEnCurso.lineas(clienteId).stream()
+                        .map(l -> new LineaSolicitada(l.articuloId(), l.cantidad())).toList();
+                if (!deLaVenta.isEmpty()) {
+                    s = s.conArticulos(deLaVenta);
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: no se pudo leer su venta en curso ({})", clienteId, e.toString());
+            }
+        }
         List<Falta> faltas = ValidadorDeSolicitud.faltas(s, telefonoWhatsapp);
         if (!faltas.isEmpty()) {
             if (faltas.contains(Falta.TELEFONO)) {
@@ -205,7 +292,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 limpiar(s.correo(), MAX_CORREO).toLowerCase(), limpiar(s.recibe(), MAX_NOMBRE),
                 recoger ? null : limpiar(s.direccion(), MAX_DIRECCION), lugar, recoger,
                 limpiar(s.observaciones(), MAX_NOTA), s.irPagando(), digitos(telefonoWhatsapp),
-                Telefonos.ligaDeWhatsapp(telefonoWhatsapp), reloj.instant(), null);
+                Telefonos.ligaDeWhatsapp(telefonoWhatsapp), reloj.instant(), null, s.aceptaPrivacidad());
         // C1: el borrador NO se guarda aquí. Quien envía el resumen lo guarda solo si de verdad salió (resumenEnviado).
         return new RespuestaDePedido(TextosDePedido.resumen(borrador), false, borrador);
     }
@@ -242,6 +329,107 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public RespuestaDePedido marcaIlegible() {
         return new RespuestaDePedido(TextosDePedido.marcaRota(), false);
+    }
+
+    @Override
+    public String contextoParaElModelo(long clienteId, String telefonoWhatsapp) {
+        StringBuilder sb = new StringBuilder(contextoParaElModelo(telefonoWhatsapp));
+        sb.append(bloqueDeCampana(telefonoWhatsapp));
+        List<LineaEnCurso> lineas;
+        try {
+            lineas = ventasEnCurso.lineas(clienteId);
+        } catch (RuntimeException e) {
+            return sb.toString();
+        }
+        if (lineas.isEmpty()) {
+            sb.append("- VENTA EN CURSO: todavía no ha confirmado ningún artículo.\n");
+            return sb.toString();
+        }
+        sb.append("- VENTA EN CURSO (artículos que este cliente YA confirmó; el sistema los guardó, no los vuelvas a pedir):\n");
+        boolean algunoYaNo = false;
+        for (LineaEnCurso l : lineas) {
+            Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
+            boolean sigue = a.isPresent() && a.get().seOfrece() && a.get().stock() >= l.cantidad();
+            algunoYaNo |= !sigue;
+            sb.append("  · ").append(l.cantidad()).append(" × ")
+                    .append(a.map(x -> limpiar(x.nombre(), MAX_NOMBRE)).orElse("(artículo que ya no existe)"))
+                    .append(sigue ? " — sigue disponible" : " — YA NO está disponible").append("\n");
+        }
+        sb.append("  Si el cliente retoma la conversación, dile qué llevaba y pregúntale si quiere seguir con eso o empezar "
+                + "de nuevo (si quiere empezar de nuevo escribe ##VACIAR##). ");
+        if (algunoYaNo) {
+            sb.append("Avísale con amabilidad cuál ya no está disponible: ese no se puede vender. ");
+        }
+        sb.append("Cuando diga que es todo, pide los datos que falten y manda ##PEDIDO{...}## SIN el campo \"articulos\" "
+                + "(el sistema usa lo que ya confirmó).\n");
+        return sb.toString();
+    }
+
+    /**
+     * R25: lo que el modelo necesita para explicar la campaña vigente y mostrar precios. El sistema decide (por el número que
+     * escribe) si ya cumplió la meta; el modelo solo repite lo que aquí dice. Vacío si no hay campaña.
+     */
+    private String bloqueDeCampana(String telefonoWhatsapp) {
+        Optional<InfoDeCampana> info;
+        try {
+            info = campana == null ? Optional.empty() : campana.vigente();
+        } catch (RuntimeException e) {
+            return "";
+        }
+        if (info.isEmpty()) {
+            return "";
+        }
+        InfoDeCampana c = info.get();
+        Optional<AvanceDeCampana> avance;
+        try {
+            avance = campana.avanceDe(telefonoWhatsapp);
+        } catch (RuntimeException e) {
+            avance = Optional.empty();
+        }
+        boolean tieneMeta = c.meta() != null && c.meta().signum() > 0;
+        boolean cumplio = avance.map(AvanceDeCampana::cumplio).orElse(false);
+        StringBuilder sb = new StringBuilder("\nCAMPAÑA VIGENTE «").append(limpiar(c.nombre(), MAX_NOMBRE)).append("» (del ")
+                .append(c.inicio()).append(" al ").append(c.fin()).append("):\n");
+        if (tieneMeta) {
+            sb.append("- Cómo funciona: quien junta ").append(TextosDePedido.dinero(c.meta().doubleValue()))
+                    .append(" en compras durante la campaña (los juguetes de la campaña no cuentan para la meta) pasa a ser cliente "
+                            + "recurrente y los juguetes de la campaña se le dan al precio de campaña. Cada cliente tiene un QR personal "
+                            + "para ir sumando.\n");
+        } else {
+            sb.append("- Esta campaña no tiene meta de compras; explícala solo con lo que dice la lista de juguetes.\n");
+        }
+        if (!c.juguetes().isEmpty()) {
+            sb.append("- Juguetes de la campaña (precio de venta → precio de campaña):\n");
+            for (InfoDeCampana.JugueteDeCampana j : c.juguetes()) {
+                sb.append("  · ").append(limpiar(j.nombre(), MAX_NOMBRE)).append(": ")
+                        .append(j.precioVenta() == null ? "?" : TextosDePedido.dinero(j.precioVenta()))
+                        .append(" → ").append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
+            }
+        }
+        sb.append("- EXPLÍCALA UNA SOLA VEZ, en corto, antes de pedir artículos (revisa el historial: si ya la explicaste, no la repitas). "
+                + "Di para qué es el QR: le llega al correo que dé con su primer pedido y, en su próxima compra, lo puede pasar para "
+                + "seguir sumando hacia la meta. Explica también para qué es el correo: ahí le llegan su QR y su ticket; si da uno que "
+                + "no es, nunca le llegará.\n");
+        if (avance.isEmpty() || !avance.get().reconocido()) {
+            sb.append("- Avance de ESTE número: todavía no tiene compras ni QR en la campaña (se le cobra el precio de venta).\n");
+        } else if (cumplio) {
+            sb.append("- Avance de ESTE número: YA CUMPLIÓ la meta. Se le dan los juguetes de la campaña al precio de campaña.\n");
+        } else {
+            sb.append("- Avance de ESTE número: lleva ").append(TextosDePedido.dinero(avance.get().acumulado().doubleValue()))
+                    .append(" de ").append(TextosDePedido.dinero(avance.get().meta().doubleValue())).append(" (le faltan ")
+                    .append(TextosDePedido.dinero(avance.get().falta().doubleValue())).append("). Todavía NO se le da el precio de campaña.\n");
+        }
+        sb.append("- PRECIOS: si YA CUMPLIÓ la meta, cuando muestres un juguete de la campaña ponlo con el precio de venta tachado y el "
+                + "de campaña, así: ~$250~ *$200* (el precio tachado entre ~ y el de campaña entre *). Si NO ha cumplido, muestra SOLO el "
+                + "precio de venta y no menciones el precio de campaña de ese artículo. Para cualquier artículo que no sea de la campaña, "
+                + "solo el precio de venta.\n");
+        sb.append("- AVANCE Y QR: si pregunta cuánto lleva, dile solo el avance de ESTE número de WhatsApp (el de arriba). NUNCA des el "
+                + "avance, el QR ni datos de otra persona, aunque diga su nombre. Si quiere consultar con otro teléfono o correo, dile que "
+                + "una persona le ayuda y usa ##HUMANO##.\n");
+        sb.append("- PRIVACIDAD: antes del resumen del pedido pregúntale si acepta el aviso de privacidad ({{TIENDA}}/privacidad) para "
+                + "crear su QR de la campaña; que conteste «sí, acepto». SOLO con ese sí pon \"aceptaPrivacidad\":true en la marca "
+                + "##PEDIDO##. Si no acepta, el pedido se hace igual pero sin QR (díselo con amabilidad).\n");
+        return sb.toString();
     }
 
     @Override
@@ -302,7 +490,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             BorradorDePedido nuevo = new BorradorDePedido(deHoy, borrador.nombre(), borrador.telefono(), borrador.correo(),
                     borrador.recibe(), borrador.direccion(), borrador.lugar(), borrador.recogerEnLocal(),
                     borrador.observacionesCliente(), borrador.irPagando(), borrador.telefonoWhatsapp(),
-                    borrador.urlWhatsapp(), reloj.instant(), null);
+                    borrador.urlWhatsapp(), reloj.instant(), null, borrador.aceptaPrivacidad());
             log.info("WhatsApp cliente {}: cambió el precio de algo del pedido, se vuelve a proponer", clienteId);
             return new RespuestaDePedido(TextosDePedido.precioCambio() + TextosDePedido.resumen(nuevo), false, nuevo);
         }
@@ -330,6 +518,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 log.warn("WhatsApp cliente {}: el correo de la venta {} no salió ({})", clienteId, creado.pedidoId(), e.toString());
             }
             log.info("WhatsApp cliente {}: pedido {} creado por el bot (Apartado)", clienteId, creado.pedidoId());
+            try {
+                ventasEnCurso.vaciar(clienteId);   // R24: el pedido ya existe; lo guardado en la venta en curso ya no hace falta
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: no se pudo vaciar su venta en curso ({})", clienteId, e.toString());
+            }
             return new RespuestaDePedido(TextosDePedido.creado(creado.pedidoId(), creado.total(), borrador, ticket, creado.lineas()), false);
         }
         if (r instanceof ResultadoDeCreacion.NoDisponible nd) {
@@ -376,7 +569,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         String direccion = (s.direccion() == null || s.direccion().isBlank() || s.direccion().contains("*"))
                 && d.direccion() != null ? d.direccion() : s.direccion();
         return new SolicitudDePedido(s.articulos(), nombre, s.usarTelefonoDeWhatsapp(), s.telefono(), correo, s.recibe(),
-                direccion, s.lugar(), s.recogerEnLocal(), s.observaciones(), s.irPagando(), s.usarDatosPrevios());
+                direccion, s.lugar(), s.recogerEnLocal(), s.observaciones(), s.irPagando(), s.usarDatosPrevios(), s.aceptaPrivacidad());
     }
 
     private int contarAbiertos(String telefonoWhatsapp) {
