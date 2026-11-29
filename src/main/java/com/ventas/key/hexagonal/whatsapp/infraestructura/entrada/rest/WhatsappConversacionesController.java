@@ -9,6 +9,7 @@ import com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.Conver
 import com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.MensajeResponse;
 import com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.PaginaResponse;
 import com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.PlantillaRequest;
+import com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.PendientesResponse;
 import com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.PlantillasResponse;
 import com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.ResponderRequest;
 import com.ventas.key.mis.productos.models.ResponseGeneric;
@@ -46,6 +47,12 @@ public class WhatsappConversacionesController {
             @RequestParam(defaultValue = "0") int pagina, @RequestParam(defaultValue = "30") int size) {
         var p = conversaciones.listar(pagina, size);
         return ResponseEntity.ok(new ResponseGeneric<>(PaginaResponse.de(p, ConversacionResponse::de)));
+    }
+
+    /** El icono de sobre de la aplicación (R26): cuántas conversaciones esperan a una persona y si ahora es horario de atención. */
+    @GetMapping("/pendientes")
+    public ResponseEntity<ResponseGeneric<PendientesResponse>> pendientes() {
+        return ResponseEntity.ok(new ResponseGeneric<>(PendientesResponse.de(conversaciones.pendientes())));
     }
 
     @GetMapping("/conversaciones/{id}")

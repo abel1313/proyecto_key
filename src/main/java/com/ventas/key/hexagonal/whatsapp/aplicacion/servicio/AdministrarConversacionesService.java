@@ -6,13 +6,16 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ClienteWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.EstadoMensaje;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.OrigenMensaje;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Pagina;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PendientesDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PlantillaWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ResumenDeConversacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentanaDe24Horas;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.AdministrarConversacionesWhatsappCasoUso;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.BorradoresDePedidoPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.ClientesWhatsappPort;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.HorarioDeAtencionPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.MensajesWhatsappPort;
 
 import java.time.Clock;
@@ -35,22 +38,37 @@ public class AdministrarConversacionesService implements AdministrarConversacion
     private final Duration pausaDelBot;
     /** Para descartar el resumen de un pedido cuando una persona toma o contesta la conversación (hallazgo I5); puede ser null. */
     private final BorradoresDePedidoPort borradores;
+    /** El mismo horario que usa el bot: dentro de él el icono avisa; fuera solo llega el correo (R26). */
+    private final HorarioDeAtencionPort horario;
 
     public AdministrarConversacionesService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
                                             EnvioConVentanaService envio, Clock reloj, Duration pausaDelBot,
-                                            BorradoresDePedidoPort borradores) {
+                                            BorradoresDePedidoPort borradores, HorarioDeAtencionPort horario) {
         this.clientes = clientes;
         this.mensajes = mensajes;
         this.envio = envio;
         this.reloj = reloj;
         this.pausaDelBot = pausaDelBot;
         this.borradores = borradores;
+        this.horario = horario;
     }
 
     @Override
     public Pagina<ResumenDeConversacion> listar(int pagina, int size) {
         Instant ahora = reloj.instant();
         return clientes.listar(Math.max(pagina, 0), limitar(size)).mapear(c -> resumen(c, ahora));
+    }
+
+    @Override
+    public PendientesDeAtencion pendientes() {
+        boolean dentro = true;   // sin horario configurado se trata como abierto (igual que el bot)
+        try {
+            var h = horario == null ? java.util.Optional.<HorarioDeAtencion>empty() : horario.actual();
+            dentro = h.isEmpty() || h.get().abiertoEn(reloj.instant());
+        } catch (RuntimeException e) {
+            // si no se puede leer el horario, se avisa (es preferible un aviso de más que perder una conversación)
+        }
+        return new PendientesDeAtencion(clientes.contarQueRequierenAtencion(), dentro);
     }
 
     @Override

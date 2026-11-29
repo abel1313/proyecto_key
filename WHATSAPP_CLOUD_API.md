@@ -74,17 +74,17 @@ la URL y el verify token del webhook, la suscripción de la app a la cuenta y el
 
 - **Agregarlo:** Meta Business → *Facturación* (Billing Hub) → la cuenta de WhatsApp Business → *Agregar método de pago*.
   Mientras falte, Meta acepta los mensajes que se cobran pero no los entrega. Después se pone `WHATSAPP_METODO_PAGO_ACTIVO=true`.
-- **Precios (⚠️ no verificados):** desde este entorno no se pudo abrir la documentación de precios de Meta
-  (`developers.facebook.com` está fuera de los dominios permitidos), así que **no hay montos en pesos en este documento**.
-  Lo que sí indicó la búsqueda en la documentación oficial (hay que confirmarlo en la página de precios antes de decidir):
-  - Meta cobra por **mensaje entregado**, según país y categoría (marketing, utilidad, autenticación).
-  - Para México hay tarifa en **MXN** desde el 2026-01-01; las tarifas oficiales se publican en un CSV/PDF en
-    «Pricing on the WhatsApp Business Platform».
-  - **Cambios anunciados para el 2026-10-01:** subida de la tarifa de **marketing** en México, y que Meta empiece a
-    cobrar los **mensajes de servicio** (las respuestas libres dentro de la ventana de 24 h, sin cobro desde nov-2024) y
-    los de **utilidad** enviados dentro de la ventana. La búsqueda mencionó un cupo mensual gratis de mensajes de servicio
-    por número, pero no el detalle. **Esto afecta a las respuestas del bot, no solo a las plantillas:** conviene
-    revisar la página de precios y la factura del primer mes.
+- **Precios (investigado 2026-11-29 con búsqueda web; las cifras en pesos NO están verificadas):**
+  - Meta cobra por **mensaje entregado**, según país y categoría (marketing, utilidad, autenticación). Para México hay tarifa en **MXN**
+    desde el 2026-01-01. Las tarifas oficiales en pesos están en la página de precios de Meta / en la tarifa («rate card») del Business Manager.
+  - Cifras de terceros para México (no coinciden entre sí, solo orden de magnitud): marketing ≈ 0.035–0.044 USD por mensaje, utilidad ≈ 0.008–0.010 USD.
+    Gupshup reporta un alza de ≈ 30 % en marketing para México desde el 2026-10-01.
+  - **Desde el 2026-10-01 las respuestas libres dentro de la ventana de 24 h («mensajes de servicio») SÍ se cobran**, a la misma tarifa que una plantilla de
+    utilidad del país, y también las plantillas de utilidad enviadas dentro de la ventana (antes gratis). Las fuentes discrepan en desde cuándo eran gratis y si
+    queda algún cupo gratis. **Consecuencia:** cada respuesta del bot cuesta; el tope de 20 mensajes por día (R11) también protege el gasto.
+  - Una plantilla fuera de la ventana siempre se cobra al entregarse, aunque el cliente no conteste.
+  - **Pendiente:** leer la tarifa en pesos en el Business Manager, mandar unos mensajes de prueba al agregar el método de pago y revisar la factura del primer mes.
+  - Fuentes: Meta (pricing y «non-template messages»), Vonage, Zoho, Twilio, Gupshup, Go4whatsup (ver enlaces en `WHATSAPP_PLANTILLAS.md`).
 - Página oficial: <https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing>
 
 ## 6. Si algo no llega

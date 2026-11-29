@@ -47,5 +47,8 @@ public interface ClientesWhatsappPort {
 
     void marcarAtencion(long id, boolean requiere);
 
+    /** Cuántas conversaciones están marcadas «requiere atención» (para el icono de la aplicación). */
+    long contarQueRequierenAtencion();
+
     Pagina<ClienteWhatsapp> listar(int pagina, int size);
 }

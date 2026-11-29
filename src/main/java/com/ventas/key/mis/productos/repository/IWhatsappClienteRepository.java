@@ -16,6 +16,9 @@ public interface IWhatsappClienteRepository extends JpaRepository<WhatsappClient
 
     Optional<WhatsappClienteEntidad> findByTelefono(String telefono);
 
+    /** Conversaciones marcadas «requiere atención» (icono de la aplicación, R26). */
+    long countByRequiereAtencionTrue();
+
     /** R23: pausa del bot vencida (la nula nunca entra) y no tomada a mano. */
     List<WhatsappClienteEntidad> findTop20ByBotFijoHumanoFalseAndPausaBotDesdeLessThanEqualOrderByPausaBotDesdeAsc(LocalDateTime limite);
 

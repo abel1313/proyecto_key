@@ -80,12 +80,12 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
     @Override
     public void cancelacionAlAdministrador(String telefonoWhatsapp, String nombre, int numeroDePedido) {
         String quien = nombre == null || nombre.isBlank() ? "Un cliente" : nombre;
-        String html = "<p><strong>" + esc(quien) + "</strong> (+" + esc(telefonoWhatsapp) + ") pide cancelar el "
+        String html = "<p><strong>⚠️ URGENTE</strong></p><p><strong>" + esc(quien) + "</strong> (+" + esc(telefonoWhatsapp) + ") pide cancelar el "
                 + "<strong>pedido #" + numeroDePedido + "</strong> por WhatsApp.</p>"
                 + "<p>El bot no cancela pedidos ni da información de ellos: solo anotó el número. Revisa que el pedido sea "
                 + "de esa persona y cancélalo desde <strong>Pedidos</strong>.</p>";
         enviarAlAdministrador("solicitud de cancelar el pedido " + numeroDePedido,
-                "WhatsApp: " + paraAsunto(quien) + " pide cancelar el pedido #" + numeroDePedido, html);
+                "URGENTE — WhatsApp: " + paraAsunto(quien) + " pide cancelar el pedido #" + numeroDePedido, html);
     }
 
     @Override
