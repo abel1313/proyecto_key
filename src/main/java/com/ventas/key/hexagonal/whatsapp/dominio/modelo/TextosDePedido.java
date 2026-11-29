@@ -31,6 +31,20 @@ public final class TextosDePedido {
         return "Para cerrar tu pedido me falta: " + lista + " 😊";
     }
 
+    /** R24: lo que va en la venta en curso después de confirmar un artículo. {@code resumen} = «2 × Bolsa roja ($250), 1 × …». */
+    public static String articuloAgregado(String nombre, int cantidad, String resumen) {
+        return "Listo, agregué " + cantidad + " × " + nombre + " 💖\nLlevas: " + resumen
+                + ".\n¿Quieres algo más? Si ya es todo, dime «es todo» y te pido tus datos 😊";
+    }
+
+    public static String ventaVaciada() {
+        return "Listo, quité todo lo que llevabas 😊 ¿Qué te gustaría ver?";
+    }
+
+    public static String demasiadosArticulos(int max) {
+        return "Por pedido puedo apartar hasta " + max + " artículos distintos. Si quieres más, terminemos este pedido y hacemos otro 😊";
+    }
+
     public static String articuloNoEncontrado() {
         return "No encontré ese artículo para apartarlo 😕 ¿Me dices cuál es? Puedes mandarme el nombre tal como lo viste.";
     }
@@ -164,7 +178,7 @@ public final class TextosDePedido {
                 + "la cantidad o escoger otro?";
     }
 
-    static String dinero(double d) {
+    public static String dinero(double d) {
         return "$" + String.format(Locale.US, "%,.2f", d).replace(".00", "");
     }
 

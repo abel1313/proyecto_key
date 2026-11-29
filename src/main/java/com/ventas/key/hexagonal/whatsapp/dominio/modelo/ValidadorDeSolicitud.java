@@ -10,7 +10,7 @@ import java.util.List;
 public final class ValidadorDeSolicitud {
 
     /** Tope por línea: cualquier cantidad es válida mientras haya stock; esto solo evita cifras absurdas del modelo. */
-    static final int MAX_CANTIDAD = 999;
+    public static final int MAX_CANTIDAD = 999;
     /** Artículos distintos por pedido: el resumen tiene que caber en un mensaje de WhatsApp (4096 caracteres) con su pregunta. */
     public static final int MAX_LINEAS = 10;
     private static final int MIN_LETRAS = 3;

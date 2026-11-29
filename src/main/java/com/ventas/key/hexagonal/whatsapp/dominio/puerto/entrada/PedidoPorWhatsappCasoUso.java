@@ -1,6 +1,7 @@
 package com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BorradorDePedido;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LineaSolicitada;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.RespuestaDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.SolicitudDePedido;
 
@@ -32,6 +33,23 @@ public interface PedidoPorWhatsappCasoUso {
 
     /** ¿Hay un resumen vigente esperando el «sí» de este cliente? Es lo que el bot entiende por «está en medio de una venta» (R11). */
     boolean hayResumenEsperando(long clienteId);
+
+    /**
+     * ¿Está en medio de una venta? Sí cuando hay un resumen esperando su «sí» O ya confirmó al menos un artículo en su venta
+     * en curso (R24). Es lo que deja seguir al bot aunque el cliente haya llegado al tope de mensajes del día (R11).
+     */
+    boolean hayVentaEnProgreso(long clienteId);
+
+    /** El cliente confirmó un artículo: se valida contra la base y se guarda en su venta en curso (R24). NO descuenta stock. */
+    RespuestaDePedido agregarArticulo(long clienteId, LineaSolicitada articulo);
+
+    /** El cliente quiere empezar de nuevo: se borra su venta en curso (R24). */
+    RespuestaDePedido vaciarVenta(long clienteId);
+
+    /** Igual que {@link #contextoParaElModelo(String)} pero con lo que ya lleva en su venta en curso. */
+    default String contextoParaElModelo(long clienteId, String telefonoWhatsapp) {
+        return contextoParaElModelo(telefonoWhatsapp);
+    }
 
     /** Se descarta el resumen pendiente (el bot se pausó, una persona tomó la conversación…). */
     void descartar(long clienteId);

@@ -8,6 +8,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.PedidosApartadoPo
 import com.ventas.key.mis.productos.entity.ClienteSinRegistro;
 import com.ventas.key.mis.productos.entity.Usuario;
 import com.ventas.key.mis.productos.models.DetalleVentaDto;
+import com.ventas.key.mis.productos.models.CampanaVentaRequest;
 import com.ventas.key.mis.productos.models.VentaDirectaRequest;
 import com.ventas.key.mis.productos.models.VentaDirectaResponse;
 import com.ventas.key.mis.productos.repository.IClienteSinRegistroRepository;
@@ -82,6 +83,12 @@ public class PedidosApartadoVentaAdapter implements PedidosApartadoPort {
                 req.setLugarEntregaId(b.lugar() == null ? null : b.lugar().id());
                 req.setUrlFacebook(b.urlWhatsapp());   // el campo «link» del pedido: su WhatsApp directo
                 req.setDetalles(detalles(b.lineas()));
+                // R25: con campaña vigente, la aceptación del aviso de privacidad es lo que permite crear el QR del cliente y mandárselo
+                // por correo. Sin campaña vigente el servicio de ventas lo ignora. El bot nunca manda código ni «recurrente manual»:
+                // el cliente se reconoce por su teléfono o correo y el servicio decide el precio.
+                CampanaVentaRequest campana = new CampanaVentaRequest();
+                campana.setAceptaPrivacidad(b.aceptaPrivacidad());
+                req.setCampana(campana);
                 return ventas.saveVentaDetalle(req);
             });
             if (resp == null || resp.getPedidoId() == null) {

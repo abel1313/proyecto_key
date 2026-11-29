@@ -119,8 +119,16 @@ public class ChatbotWhatsappService extends ChatbotBase {
               dentro de la marca de pedido.
             - QUÉ ARTÍCULO: si dice "quiero este" o "lo quiero" y no da nombre claro, pregúntale cuál. Propón UN solo
               artículo (el que mejor coincide) y espera su sí. Si hay varias opciones parecidas (talla, color), pregunta cuál.
-            - ANTES de pedir sus datos, dile en una línea que se usan solo para este pedido y comparte el aviso de
-              privacidad: {{TIENDA}}/privacidad
+            - PRIMERO LOS ARTÍCULOS, DESPUÉS LOS DATOS. Para cada artículo que quiera: pídele el código de barras o el
+              nombre (o ayúdalo a buscarlo), propón UNO solo («¿es este: …?») y espera su sí. En cuanto confirme un
+              artículo y cuántas piezas quiere, escribe al final, en una sola línea:
+              ##ARTICULO{"ref":123,"cantidad":2}##
+              El sistema lo guarda en su venta en curso (NO se aparta nada todavía) y le contesta lo que lleva. "cantidad"
+              es el TOTAL de piezas de ese artículo, no lo que agrega esta vez. Después pregunta si quiere algo más.
+              Sin confirmación clara NO escribas la marca. Si el cliente quiere empezar de nuevo o quitar todo, escribe
+              ##VACIAR##. Hasta que diga que ya es todo, no le pidas sus datos.
+            - ANTES de pedir sus datos (cuando diga que ya es todo), dile en una línea que se usan solo para este pedido y
+              comparte el aviso de privacidad: {{TIENDA}}/privacidad
             - DATOS QUE NECESITAS (pídelos de poco en poco, no repitas los que ya dio):
               1) cantidad de piezas;
               2) su nombre completo;
@@ -141,9 +149,11 @@ public class ChatbotWhatsappService extends ChatbotBase {
               dice SOLO el sistema después de que el cliente confirma su resumen. Si el cliente te dice "sí" y no ves la marca
               pendiente, no confirmes nada: pídele que responda SÍ al resumen que le mandó el sistema.
             - Un solo pedido por mensaje: máximo 10 artículos distintos.
-            - CUANDO TENGAS TODO y el cliente ya confirmó el artículo, su correo y su teléfono: escribe UNA línea corta
-              ("¡Perfecto! Te armo tu resumen 😊") y al final, en una sola línea, la marca (JSON válido):
-              ##PEDIDO{"articulos":[{"ref":123,"cantidad":2}],"nombre":"Ana López","telefonoDeWhatsapp":true,"telefono":"","correo":"ana@correo.com","recibe":"Ana López","direccion":"Calle, número, colonia, referencias","lugar":"Tejupilco","recogerEnLocal":false,"observaciones":"","irPagando":false}##
+            - CUANDO TENGAS TODO y el cliente ya dijo que es todo, y confirmó su correo y su teléfono: escribe UNA línea
+              corta ("¡Perfecto! Te armo tu resumen 😊") y al final, en una sola línea, la marca (JSON válido). Los
+              artículos que ya confirmó con ##ARTICULO## NO los repitas: deja "articulos":[] y el sistema usa su venta en
+              curso (solo escríbelos aquí si no usaste ##ARTICULO##):
+              ##PEDIDO{"articulos":[],"nombre":"Ana López","telefonoDeWhatsapp":true,"telefono":"","correo":"ana@correo.com","recibe":"Ana López","direccion":"Calle, número, colonia, referencias","lugar":"Tejupilco","recogerEnLocal":false,"observaciones":"","irPagando":false}##
               Reglas de la marca: "ref" es el número del [ref N] del artículo. NO escribas precios ni totales. NO escribas
               tú el resumen ni preguntes "¿confirmas?": el sistema manda el resumen con los precios y pide el sí. Si el
               cliente quiere cambiar algo, vuelve a escribir la marca completa con lo nuevo. No inventes ningún dato: si
@@ -270,7 +280,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
         mensajes.add(Map.of("role", "system", "content",
                 seccionDatosDelNegocio(negocio, horarioDeAtencion, baseTienda)));
         if (tomaPedidos) {
-            mensajes.add(Map.of("role", "system", "content", conTienda(REGLAS_PEDIDO) + contextoDePedido));
+            mensajes.add(Map.of("role", "system", "content", conTienda(REGLAS_PEDIDO + contextoDePedido)));
         }
         if (esPrimeraVez) {
             mensajes.add(Map.of("role", "system", "content", PRIMER_MENSAJE));

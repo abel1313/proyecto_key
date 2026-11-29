@@ -72,9 +72,31 @@ esa no vence nunca. Fuera del horario de atención el bot ya no se aparta al esc
 reinicia a las 00:00; no bloquea a nadie, solo el bot deja de contestar hasta el día siguiente. Cuando un cliente escribe **después**
 de gastar sus 20: la conversación queda marcada en la pantalla y llega **un correo al administrador por número y por día**
 (`AvisoAlAdministradorPort.clienteLlegoAlLimiteDelDia`). **Excepción:** si está en medio de una venta (hay un resumen esperando su «sí»,
-`PedidoPorWhatsappCasoUso.hayResumenEsperando`) el bot sigue. Los pasos anteriores al resumen (elegir artículo, dar datos) no son un
-estado guardado, por eso no cuentan como «en medio de una venta». El límite por hora (200) del sitio y de Facebook/Instagram no cambia.
+`PedidoPorWhatsappCasoUso.hayVentaEnProgreso`: hay un resumen esperando su «sí» **o** ya confirmó al menos un artículo en su venta en curso, R24) el bot sigue. El límite por hora (200) del sitio y de Facebook/Instagram no cambia.
 Los contadores viven en memoria (un reinicio del servidor los reinicia). Sin respuesta del bot, el mensaje igual se guarda.
+
+**R24 — Venta en curso del bot (2026-11-28).** Mientras el cliente pide, cada artículo que **confirma** («¿es este?» → «sí») se guarda en
+`whatsapp_venta_en_curso` (una fila por conversación y artículo; `VentasEnCursoPort`, adaptador JDBC; migración
+`migration_whatsapp_venta_en_curso.sql`). El modelo lo pide con la marca `##ARTICULO{"ref":N,"cantidad":K}##` (K = el total de piezas de
+ese artículo) y `##VACIAR##` para empezar de nuevo; el sistema contesta con texto fijo (lo que lleva, con precios de la base).
+- **No descuenta stock.** El stock se descuenta solo cuando se crea el Apartado, con las validaciones de siempre (R16–R19), que se repiten ahí:
+  si pasó el tiempo y algo ya no hay, no se vende y se le dice.
+- **Persistente:** sobrevive a un reinicio y se puede retomar otro día. Al volver, el modelo recibe lo que llevaba y si cada artículo sigue
+  disponible (contexto del pedido) y le pregunta si sigue o empieza de nuevo.
+- **Al decir «es todo»** se piden los datos y el modelo manda `##PEDIDO{..}##` **sin** `articulos`: el sistema usa la venta en curso. Si trae
+  `articulos`, esos mandan. Al crearse el Apartado, la venta en curso se borra. Descartar un resumen (pausa, escalar) NO la borra.
+- Máximo 10 artículos distintos; cantidad 1–999; el artículo debe existir, estar habilitado, tener imagen, no ser interno y alcanzar el stock.
+- «Venta en progreso» (excepción del tope diario, R11) = resumen vigente **o** al menos una línea en la venta en curso.
+- Sin la tabla (migración sin correr) guardar un artículo falla y el bot pasa a una persona; solo importa con `whatsapp.bot.pedidos-habilitado=true`.
+- Pendiente: pantalla del administrador «Ventas en curso del bot» y caducidad de ventas abandonadas (hoy no caducan).
+
+**R25 — Campaña en el bot (2026-11-28).** Con una campaña vigente (`CampanaParaElBotPort` → casos de uso de `hexagonal/campana`, solo lectura) el contexto que recibe
+el modelo incluye: cómo funciona, la meta, los juguetes con precio de venta → precio de campaña y **el avance de ESTE número de WhatsApp**.
+- **Explicarla una vez**, antes de pedir artículos; decir para qué es el QR (llega al correo con el primer pedido; en la próxima compra se pasa para seguir sumando) y para qué es el correo.
+- **El precio de campaña solo a quien ya cumplió la meta** (lo decide el sistema por el número, con `acumuladoDelCliente`; el modelo solo lo repite): entonces el juguete se muestra con el precio de venta tachado y el de campaña (`~$250~ *$200*`). Si no cumplió, solo el precio de venta. El cobro real lo decide `saveVentaDetalle` (R19): un cliente reconocido que cumplió recibe el precio de campaña aunque el resumen muestre el de catálogo.
+- **Quién es el cliente:** se reconoce por el número desde el que escribe (Meta lo garantiza), nunca por un nombre. El bot nunca da el avance, el QR ni datos de otra persona; si piden consultar con otro teléfono o correo, pasa con una persona (`##HUMANO##`).
+- **Aviso de privacidad:** antes del resumen se le pregunta si lo acepta («sí, acepto»); solo entonces la marca `##PEDIDO##` lleva `"aceptaPrivacidad":true`, el Apartado manda `campana.aceptaPrivacidad` y el servicio de ventas crea su QR y se lo manda por correo. Sin aceptar, el pedido se hace igual pero sin QR. El bot nunca manda código ni «recurrente manual».
+- Sin campaña vigente (o sin las tablas) el bloque no aparece y el bot funciona como antes.
 
 **R12 — Horario de atención (2026-11-27).** Hay una persona disponible solo dentro del horario del negocio
 (Sistema → Negocio y contactos: hora de apertura y de cierre, la de apertura cuenta y la de cierre no; mismo horario

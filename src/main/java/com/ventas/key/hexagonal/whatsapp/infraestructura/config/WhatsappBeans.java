@@ -19,7 +19,9 @@ import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.HorarioDeAtencion
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.LugaresDeEntregaPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.MensajesWhatsappPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.NotificacionesDePedidoPort;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CampanaParaElBotPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.PedidosApartadoPort;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.VentasEnCursoPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -75,12 +77,12 @@ public class WhatsappBeans {
     @Bean
     public PedidoPorWhatsappCasoUso pedidoPorWhatsappCasoUso(
             CatalogoParaPedidoPort catalogo, LugaresDeEntregaPort lugares, BorradoresDePedidoPort borradores,
-            PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
+            VentasEnCursoPort ventasEnCurso, CampanaParaElBotPort campana, PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
             HorarioDeAtencionPort horario,
             @Value("${whatsapp.bot.pedido-vigencia-minutos:30}") long vigenciaMinutos,
             @Value("${whatsapp.bot.max-apartados-abiertos:0}") int maxApartadosAbiertos) {
         // max-apartados-abiertos: 0 = sin tope (el dueño aún no decide el valor; se recomienda 3).
-        return new PedidoPorWhatsappService(catalogo, lugares, borradores, pedidos, conocidos, notificaciones, RELOJ,
+        return new PedidoPorWhatsappService(catalogo, lugares, borradores, ventasEnCurso, campana, pedidos, conocidos, notificaciones, RELOJ,
                 Duration.ofMinutes(vigenciaMinutos), horario, Math.max(0, maxApartadosAbiertos));
     }
 

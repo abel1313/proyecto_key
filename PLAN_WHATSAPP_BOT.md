@@ -33,8 +33,47 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 | Después de crear | Le llega el ticket al cliente por correo y **al administrador el correo de la venta**. |
 | Si algo falla | No se hace la venta y llega un correo al administrador con lo ocurrido y los datos que ya se tenían. |
 | Cancelar / buscar pedidos | El bot **no busca ni cancela pedidos**. Si el cliente quiere cancelar, pide el número del pedido que le llegó por correo, lo anota y avisa al administrador, que cancela. |
-| Campañas | El bot explica la campaña vigente (nombre, fechas, meta, juguetes con precio de campaña). Si el cliente ya cumple la meta, se le da el precio de campaña. ❓ cómo se aplica automático (ver fase 3). |
+| Campañas | **Decidido 2026-11-28:** ver la sección «Decisiones del dueño 2026-11-28» (flujo de campaña, QR y validación). |
 | Otros bots | **No se modifican** (sitio web, chat en vivo, Facebook, Instagram). |
+
+### Decisiones del dueño 2026-11-28 (campaña, QR, pedidos abiertos, fotos, icono) — respondidas por el dueño en el chat
+
+**Horario.** El bot toma SIEMPRE el horario configurado en Sistema → Negocio y contactos (entre semana y fin de semana). Si está mal, se corrige ahí; el bot no tiene horas propias.
+
+**Tope de 20 mensajes por día (R11).** Reinicia cada día. Si hay una **venta en progreso** el bot sigue; si no, se detiene. Al detenerse: **correo al admin** y, si es **dentro de horario**, además el **icono de sobre parpadeando** en la app. Venta en progreso = hay al menos un artículo ya confirmado por el cliente para el pedido; hoy el código solo reconoce «resumen esperando el sí» (pendiente ajustar cuando exista el artículo confirmado).
+
+**Aviso en la aplicación (pendiente de construir).** Icono de **sobre ✉️** (distinto del icono de WhatsApp de redes), parpadeante, en todas las páginas, solo ROLE_ADMIN por ahora (como permiso configurable), solo **dentro del horario** cuando alguien pide una persona o llega al tope; **sonido configurable** (con o sin). Fuera de horario: solo correo (el correo sale siempre). Lleva a Sistema → WhatsApp.
+
+**Flujo de la primera venta por WhatsApp con campaña vigente**
+1. Con campaña vigente, el bot **primero explica la campaña** (de qué trata, meta, fechas, juguetes con precio de campaña, que el QR llegará a su correo y para qué sirve: acumular hacia la meta y pasarlo en su próxima compra para seguir sumando).
+2. Luego el cliente empieza a pedir. **Cada artículo se valida antes**: si dice «quiero este» sin código ni nombre, el bot pregunta cuál; el cliente da el **código de barras o el nombre**, el bot propone UNO («¿es este?») y solo con su «sí» queda confirmado y se agrega a la venta. Así hasta terminar.
+3. Se piden los datos del pedido (nombre, teléfono, **correo**, quien recibe, dirección, lugar de entrega). Se le explica **para qué es el correo**: ahí le llega el QR y su ticket; si da uno que no es, nunca le llegará.
+4. Se le pregunta si **acepta el aviso de privacidad** («sí, acepto»). Sin aceptar: el pedido se hace, pero **no se crea QR ni persona de campaña**.
+5. Resumen → «sí» → se crea el Apartado y, con la aceptación, se manda `campana` a la venta: el QR sale **por correo** (con el primer Apartado).
+6. **El precio de campaña solo se da cuando el cliente ya cumplió la meta** (lo ya pagado, igual que en la tienda). En la primera venta se cobra normal.
+7. **Precios con línea (como el ticket):** precio normal tachado y precio de campaña, solo a quien ya cumplió la meta.
+
+**Cuánto lleva / ver QR (validación).** El bot **nunca** da el QR ni los puntos de «una persona» por su nombre. Primero se pregunta si el cliente de verdad quiere ver su avance o su QR; si sí, se valida con **teléfono o correo** (el nombre es solo cortesía y NO valida) o con que **pase su QR**. Con correo inválido pero teléfono correcto, **vale el teléfono**; si ninguno coincide con una persona o pedidos existentes, no se da nada. Antes de la venta los datos se pueden corregir; **ya hecha la venta quedan** y se consulta con los que se dieron. El correo **no se verifica con código** (decisión previa): por eso se explica para qué es.
+
+**Pedidos abiertos por número.** Tope **3** Apartados abiertos por número; al pedir un 4.º se explica que debe terminar o cancelar uno pendiente. Hoy el bot **no tiene carrito**: el borrador (resumen esperando el «sí») vive en memoria y caduca; el stock **solo se descuenta al crear el Apartado**. Un resumen que nadie confirma no aparta nada; un Apartado ya creado sí aparta stock hasta que se cancele. Regla pedida: si un cliente vuelve otro día y tiene un Apartado abierto, el bot pregunta «¿seguimos con él o lo cancelamos?» y hace lo que diga, y luego agrega lo nuevo. ❓ Por confirmar: el bot cancelaría **solo los Apartados creados por el bot para ese mismo número** y **sin abonos**; con abonos o de otra persona, pasa con el admin (hoy el bot no cancela: anota el número y avisa — R21).
+
+**Fotos (Fase 4).** ❓ Sin decidir si se manda la **imagen** o la **liga**. Las fotos que el cliente MANDA (descargadas desde Meta) se guardan y se **dan de alta en el limpiador nocturno** (`ReconciliacionImagenService.limpiarDiscoDia`); las del catálogo que el bot MANDA ya están registradas.
+
+### Decisiones del dueño 2026-11-28 (segunda ronda) — «Ventas en curso del bot»
+
+**Aviso de «piden a una persona».** Dentro del horario del negocio aparece en la app (sobre ✉️ parpadeante); fuera de horario va por correo. (El correo sigue saliendo siempre; ❓ confirmar si dentro de horario el dueño lo quiere SOLO en pantalla, sin correo.)
+
+**Un lugar propio para lo que el cliente va pidiendo (nuevo).** Mientras el cliente pide por WhatsApp, cada artículo que **confirma** («¿es este?» → «sí») se guarda en una **venta en curso del bot**: una tabla aparte, **persistente** (sobrevive reinicios y se puede retomar otro día), que **NO descuenta stock**. Solo cuando el cliente dice «es todo» se piden los datos y se genera el Apartado con las **validaciones que ya existen** (stock, habilitado, imagen, precio de la base); **ahí** se descuenta el stock y la venta en curso se borra.
+- Como pasa tiempo entre «lo agregué» y «es todo», **antes de crear el Apartado se vuelve a validar cada artículo guardado** (¿existe? ¿hay stock?). Si ya no hay, se le dice y no se vende.
+- Si el cliente vuelve otro día y tiene una venta en curso, el bot **primero valida que sus artículos sigan existiendo** y luego pregunta «¿quieres seguir con lo que ya tenías?»; si dice que no, se vacía y se empieza de nuevo.
+- **«Venta en progreso» (la excepción del tope de 20 mensajes) = existe una venta en curso con al menos un artículo confirmado.**
+- Debe poder verse en la aplicación (pantalla dentro de Sistema → WhatsApp: «Ventas en curso del bot») por el administrador. ❓ Detalle de la pantalla por definir.
+
+**El bot NO cancela.** Si el cliente quiere cancelar un pedido, el bot anota el número y manda un **correo URGENTE** al administrador («quiere cancelar el pedido N»); no se cancela solo (se mantiene R21; antes solo se avisaba, ahora el asunto dice URGENTE).
+
+**Información de un artículo.** Cuando el cliente **no ha cumplido la meta** de la campaña, el bot da **código de barras, nombre y precio de venta** (sin precio de campaña). Al cumplirla: precio normal tachado + precio de campaña. ❓ Se asume que va con la imagen del artículo y esos datos de pie (no se confirmó la imagen).
+
+**Validar quién es.** Se usa el **número de WhatsApp desde el que escribe** (Meta lo garantiza) para reconocer al cliente y su avance de campaña; además teléfono o correo dados en el chat, o su QR. Nunca por nombre.
 
 ## 3. Fases
 ### Fase 0 — Conexión ✅
@@ -103,7 +142,12 @@ Pedido del dueño (no está construido). Como no está todo el día en la pantal
 - **Solo para ROLE_ADMIN por ahora.** Ojo: queda como permiso configurable (Gestión de roles) para abrirlo a otros roles después, no como `if (esAdmin)` fijo.
 - Hace falta: un endpoint ligero que diga cuántas conversaciones esperan a una persona (el front lo consulta cada pocos segundos, como la lista), el icono en el navbar/layout, y la preferencia de sonido (por persona, guardada; ver `preferencia_filtro` como ejemplo de preferencias por usuario).
 
-### Fase 3 — Campañas y cancelación ⏳
+### Pendiente anotado 2026-11-28 — Saber qué pedido vino de WhatsApp y llegar a su conversación ⏳
+Pedido del dueño: poder **diferenciar un pedido hecho por WhatsApp de uno hecho de otra forma** para darle seguimiento (¿lo va a querer o no?) y, **desde el pedido, un link que abra la conversación** de WhatsApp de ese cliente.
+- Hoy el pedido del bot ya lleva `observaciones` = «Pedido hecho por WhatsApp +número» y el campo «link» con la liga directa al WhatsApp del cliente; el administrador recibe el **correo de la venta** (`NotificacionesDePedidoPort.ventaAlAdministrador`) cada vez que el bot crea un Apartado.
+- Falta: una marca de origen clara (etiqueta «WhatsApp» en la tarjeta y el detalle del pedido, filtro por origen) y el botón «Ver conversación» que lleve a Sistema → WhatsApp con ese número abierto (hace falta un endpoint que dé el id de la conversación por teléfono, y que la pantalla abra una conversación por parámetro).
+
+### Fase 3 — Campañas y cancelación 🟡 (campaña construida el 2026-11-28, sin probar con la IA real; R25)
 - [ ] El bot explica la campaña vigente. ❓ Aplicar el precio de campaña solo si la persona ya cumple la meta (se busca por teléfono). Revisar `hexagonal/campana` antes.
 - [ ] Cancelar: pedir el número de pedido, anotarlo y avisar al administrador (el bot no cancela).
 
