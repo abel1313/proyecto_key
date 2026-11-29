@@ -1,0 +1,89 @@
+package com.ventas.key.hexagonal.whatsapp.dominio.modelo;
+
+import java.util.Optional;
+
+/**
+ * Lo que el modelo necesita saber de la campaña vigente (regla R25). Java puro: arma el texto a partir de la campaña y del avance
+ * del número que escribe; el sistema decide si ya cumplió la meta, el modelo solo repite lo que aquí dice.
+ *
+ * <p>Se manda SIEMPRE que haya campaña vigente, aunque el bot no tome pedidos: el aviso de la campaña no depende de ese interruptor.</p>
+ */
+public final class ContextoDeCampana {
+
+    private ContextoDeCampana() {
+    }
+
+    /**
+     * @param tomaPedidos el bot arma pedidos (interruptor de la fase 2): solo entonces se habla del QR por correo y del aviso de privacidad
+     * @param anunciar    visita nueva (primer mensaje, o volvió después de varias horas): se menciona la campaña en una línea y se ofrece explicarla
+     */
+    public static String bloque(InfoDeCampana c, Optional<AvanceDeCampana> avance, boolean tomaPedidos, boolean anunciar) {
+        boolean tieneMeta = c.meta() != null && c.meta().signum() > 0;
+        boolean cumplio = avance.map(AvanceDeCampana::cumplio).orElse(false);
+        StringBuilder sb = new StringBuilder("CAMPAÑA VIGENTE «").append(limpio(c.nombre())).append("» (del ")
+                .append(c.inicio()).append(" al ").append(c.fin()).append("):\n");
+        if (tieneMeta) {
+            sb.append("- Cómo funciona: quien junta ").append(TextosDePedido.dinero(c.meta().doubleValue()))
+                    .append(" en compras durante la campaña (los juguetes de la campaña no cuentan para la meta) pasa a ser cliente "
+                            + "recurrente y los juguetes de la campaña se le dan al precio de campaña. Cada cliente tiene un QR personal "
+                            + "para ir sumando.\n");
+        } else {
+            sb.append("- Esta campaña no tiene meta de compras; explícala solo con lo que dice la lista de juguetes.\n");
+        }
+        if (!c.juguetes().isEmpty()) {
+            sb.append("- Juguetes de la campaña (precio de venta → precio de campaña):\n");
+            for (InfoDeCampana.JugueteDeCampana j : c.juguetes()) {
+                sb.append("  · ").append(limpio(j.nombre())).append(": ")
+                        .append(j.precioVenta() == null ? "?" : TextosDePedido.dinero(j.precioVenta()))
+                        .append(" → ").append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
+            }
+        }
+        if (anunciar) {
+            sb.append("- ANUNCIO (esta es una visita nueva: su primer mensaje, o volvió después de varias horas): DESPUÉS de saludar y de "
+                    + "contestar lo que preguntó, menciona en UNA sola línea que tenemos una campaña (di de qué es en pocas palabras, por "
+                    + "ejemplo con qué juguetes) y pregúntale si quiere que se la expliques. NO la expliques completa si no lo pide. Si no le "
+                    + "interesa o cambia de tema, sigue normal y no insistas.\n");
+        } else {
+            sb.append("- No la ofrezcas en cada mensaje: habla de la campaña solo si el cliente la menciona o pregunta por ella.\n");
+        }
+        sb.append("- SI PIDE QUE SE LA EXPLIQUES: dile cómo funciona, la meta, las fechas y los juguetes con su precio de campaña, en corto.");
+        if (tomaPedidos) {
+            sb.append(" Explica también para qué es el QR (le llega al correo que dé con su primer pedido y, en su próxima compra, "
+                    + "lo puede pasar para seguir sumando hacia la meta) y para qué es el correo: ahí le llegan su QR y su ticket; si da uno "
+                    + "que no es, nunca le llegará. Ya explicada, no la repitas (revisa el historial).");
+        } else {
+            sb.append(" Si quiere comprar o conocer su QR, pásalo con una persona (##HUMANO##): por aquí todavía no tomas pedidos.");
+        }
+        sb.append('\n');
+        if (avance.isEmpty() || !avance.get().reconocido()) {
+            sb.append("- Avance de ESTE número: todavía no tiene compras ni QR en la campaña (se le cobra el precio de venta).\n");
+        } else if (cumplio) {
+            sb.append("- Avance de ESTE número: YA CUMPLIÓ la meta. Se le dan los juguetes de la campaña al precio de campaña.\n");
+        } else {
+            sb.append("- Avance de ESTE número: lleva ").append(TextosDePedido.dinero(avance.get().acumulado().doubleValue()))
+                    .append(" de ").append(TextosDePedido.dinero(avance.get().meta().doubleValue())).append(" (le faltan ")
+                    .append(TextosDePedido.dinero(avance.get().falta().doubleValue())).append("). Todavía NO se le da el precio de campaña.\n");
+        }
+        sb.append("- PRECIOS: si YA CUMPLIÓ la meta, cuando muestres un juguete de la campaña ponlo con el precio de venta tachado y el "
+                + "de campaña, así: ~$250~ *$200* (el precio tachado entre ~ y el de campaña entre *). Si NO ha cumplido, muestra SOLO el "
+                + "precio de venta y no menciones el precio de campaña de ese artículo. Para cualquier artículo que no sea de la campaña, "
+                + "solo el precio de venta.\n");
+        sb.append("- AVANCE Y QR: si pregunta cuánto lleva, dile solo el avance de ESTE número de WhatsApp (el de arriba). NUNCA des el "
+                + "avance, el QR ni datos de otra persona, aunque diga su nombre. Si quiere consultar con otro teléfono o correo, dile que "
+                + "una persona le ayuda y usa ##HUMANO##.\n");
+        if (tomaPedidos) {
+            sb.append("- PRIVACIDAD: antes del resumen del pedido pregúntale si acepta el aviso de privacidad ({{TIENDA}}/privacidad) para "
+                    + "crear su QR de la campaña; que conteste «sí, acepto». SOLO con ese sí pon \"aceptaPrivacidad\":true en la marca "
+                    + "##PEDIDO##. Si no acepta, el pedido se hace igual pero sin QR (díselo con amabilidad).\n");
+        }
+        return sb.toString();
+    }
+
+    private static String limpio(String t) {
+        if (t == null) {
+            return "";
+        }
+        String s = t.replaceAll("[\\p{Cntrl}\\r\\n]+", " ").trim();
+        return s.length() > 100 ? s.substring(0, 100) : s;
+    }
+}

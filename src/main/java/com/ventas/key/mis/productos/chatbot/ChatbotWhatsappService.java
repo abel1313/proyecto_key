@@ -256,13 +256,20 @@ public class ChatbotWhatsappService extends ChatbotBase {
                 InformacionDelNegocio.vacia());
     }
 
+    /** Sin aviso de campaña (los llamadores que no la conocen). */
+    public Mono<String> responder(String mensaje, List<Turno> historial, boolean esPrimeraVez,
+                                  String horarioDeAtencion, boolean hayPersonaAhora, String contextoDePedido,
+                                  InformacionDelNegocio negocio) {
+        return responder(mensaje, historial, esPrimeraVez, horarioDeAtencion, hayPersonaAhora, contextoDePedido, null, negocio);
+    }
+
     /**
      * {@code negocio}: dirección, mapa y redes que el negocio tiene capturados (regla R22). Sin ellos el bot manda a la
      * tienda en línea a ver la ubicación; con ellos los da tal cual y NUNCA dice que no hay ubicación.
      */
     public Mono<String> responder(String mensaje, List<Turno> historial, boolean esPrimeraVez,
                                   String horarioDeAtencion, boolean hayPersonaAhora, String contextoDePedido,
-                                  InformacionDelNegocio negocio) {
+                                  String contextoDeCampana, InformacionDelNegocio negocio) {
         List<Turno> hilo = historial == null ? List.of() : recientes(historial);
         String categoria = detectarCategoriaEnConversacion(mensaje, textosDelCliente(hilo));
         boolean tomaPedidos = contextoDePedido != null && pedidosHabilitados;
@@ -281,6 +288,10 @@ public class ChatbotWhatsappService extends ChatbotBase {
                 seccionDatosDelNegocio(negocio, horarioDeAtencion, baseTienda)));
         if (tomaPedidos) {
             mensajes.add(Map.of("role", "system", "content", conTienda(REGLAS_PEDIDO + contextoDePedido)));
+        }
+        if (contextoDeCampana != null && !contextoDeCampana.isBlank()) {
+            // R25: la campaña se menciona aunque el bot no tome pedidos; la liga de la tienda se reemplaza igual.
+            mensajes.add(Map.of("role", "system", "content", conTienda(contextoDeCampana)));
         }
         if (esPrimeraVez) {
             mensajes.add(Map.of("role", "system", "content", PRIMER_MENSAJE));
@@ -380,10 +391,11 @@ public class ChatbotWhatsappService extends ChatbotBase {
             return base;
         }
         return base + " AHORA MISMO NO HAY NINGUNA PERSONA DISPONIBLE (estamos fuera de ese horario). Por eso: NUNCA "
-                + "digas que \"en un momento lo atienden\". Si el cliente pide una persona, o preguntas algo que no sabes "
-                + "(no lo inventes), escribe ##HUMANO## al final: el sistema le avisa el horario y deja la conversación "
-                + "marcada para que la atiendan dentro del horario. Pregúntale si quiere que mientras tanto lo sigas "
-                + "ayudando tú. Si ya se lo dijiste, no lo repitas: sigue ayudándole.";
+                + "digas que \"en un momento lo atienden\". Cada vez que el cliente pida una persona, o preguntes algo que no sabes "
+                + "(no lo inventes), escribe ##HUMANO## al final, AUNQUE YA SE LO HAYAS DICHO ANTES: el sistema le contesta por ti, le "
+                + "avisa al equipo por correo y deja la conversación marcada para que una persona la vea y le responda. NUNCA "
+                + "contestes tú que «no hay nadie», que no lo puedes pasar o que tiene que esperar: eso lo dice el sistema con las "
+                + "palabras correctas (que ya se avisó al equipo y le responderán). No repitas el horario si ya se lo dijiste.\n";
     }
 
     /**

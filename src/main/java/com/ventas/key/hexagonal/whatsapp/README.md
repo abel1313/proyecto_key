@@ -97,6 +97,10 @@ el modelo incluye: cómo funciona, la meta, los juguetes con precio de venta →
 - **El precio de campaña solo a quien ya cumplió la meta** (lo decide el sistema por el número, con `acumuladoDelCliente`; el modelo solo lo repite): entonces el juguete se muestra con el precio de venta tachado y el de campaña (`~$250~ *$200*`). Si no cumplió, solo el precio de venta. El cobro real lo decide `saveVentaDetalle` (R19): un cliente reconocido que cumplió recibe el precio de campaña aunque el resumen muestre el de catálogo.
 - **Quién es el cliente:** se reconoce por el número desde el que escribe (Meta lo garantiza), nunca por un nombre. El bot nunca da el avance, el QR ni datos de otra persona; si piden consultar con otro teléfono o correo, pasa con una persona (`##HUMANO##`).
 - **Aviso de privacidad:** antes del resumen se le pregunta si lo acepta («sí, acepto»); solo entonces la marca `##PEDIDO##` lleva `"aceptaPrivacidad":true`, el Apartado manda `campana.aceptaPrivacidad` y el servicio de ventas crea su QR y se lo manda por correo. Sin aceptar, el pedido se hace igual pero sin QR. El bot nunca manda código ni «recurrente manual».
+- **Aviso de la campaña (2026-11-29):** el bloque se manda SIEMPRE que haya campaña vigente, **aunque el bot no tome pedidos** (`ContextoDeCampana`, nuevo parámetro
+  `contextoDeCampana` del cerebro). En una **visita nueva** —el primer mensaje, o cuando el cliente vuelve tras **6 horas o más** sin escribir— el bot, después de saludar y
+  contestar lo que preguntó, la menciona en UNA línea y pregunta si quiere que se la explique; solo si dice que sí la explica completa; si no, sigue normal. En el resto de
+  los mensajes no la ofrece (solo si el cliente la menciona). Sin pedidos no habla de QR por correo ni de privacidad y manda a una persona para comprar.
 - Sin campaña vigente (o sin las tablas) el bloque no aparece y el bot funciona como antes.
 
 **R26 — Aviso en la aplicación: icono de sobre ✉️ (2026-11-29).** `GET /v1/whatsapp/pendientes` → `{cantidad, dentroDeHorario, mostrarIcono}`:

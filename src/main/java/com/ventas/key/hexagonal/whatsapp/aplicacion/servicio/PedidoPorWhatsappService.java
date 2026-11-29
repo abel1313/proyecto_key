@@ -1,8 +1,6 @@
 package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
-import com.ventas.key.hexagonal.whatsapp.dominio.modelo.AvanceDeCampana;
-import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InfoDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BorradorDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DatosConocidos;
@@ -20,7 +18,6 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextosDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ValidadorDeSolicitud;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.PedidoPorWhatsappCasoUso;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.BorradoresDePedidoPort;
-import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CampanaParaElBotPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CatalogoParaPedidoPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.DatosConocidosPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.HorarioDeAtencionPort;
@@ -66,7 +63,6 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final LugaresDeEntregaPort lugares;
     private final BorradoresDePedidoPort borradores;
     private final VentasEnCursoPort ventasEnCurso;
-    private final CampanaParaElBotPort campana;
     private final PedidosApartadoPort pedidos;
     private final DatosConocidosPort conocidos;
     private final NotificacionesDePedidoPort notificaciones;
@@ -81,7 +77,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     static final Duration MARGEN_DEL_SI = Duration.ofSeconds(3);
 
     public PedidoPorWhatsappService(CatalogoParaPedidoPort catalogo, LugaresDeEntregaPort lugares,
-                                    BorradoresDePedidoPort borradores, VentasEnCursoPort ventasEnCurso, CampanaParaElBotPort campana, PedidosApartadoPort pedidos,
+                                    BorradoresDePedidoPort borradores, VentasEnCursoPort ventasEnCurso, PedidosApartadoPort pedidos,
                                     DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
                                     Clock reloj, Duration vigenciaDelResumen, HorarioDeAtencionPort horario,
                                     int maxApartadosAbiertos) {
@@ -89,7 +85,6 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.lugares = lugares;
         this.borradores = borradores;
         this.ventasEnCurso = ventasEnCurso;
-        this.campana = campana;
         this.pedidos = pedidos;
         this.conocidos = conocidos;
         this.notificaciones = notificaciones;
@@ -334,7 +329,6 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public String contextoParaElModelo(long clienteId, String telefonoWhatsapp) {
         StringBuilder sb = new StringBuilder(contextoParaElModelo(telefonoWhatsapp));
-        sb.append(bloqueDeCampana(telefonoWhatsapp));
         List<LineaEnCurso> lineas;
         try {
             lineas = ventasEnCurso.lineas(clienteId);
@@ -362,73 +356,6 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         sb.append("Cuando diga que es todo, pide los datos que falten y manda ##PEDIDO{...}## SIN el campo \"articulos\" "
                 + "(el sistema usa lo que ya confirmó).\n");
-        return sb.toString();
-    }
-
-    /**
-     * R25: lo que el modelo necesita para explicar la campaña vigente y mostrar precios. El sistema decide (por el número que
-     * escribe) si ya cumplió la meta; el modelo solo repite lo que aquí dice. Vacío si no hay campaña.
-     */
-    private String bloqueDeCampana(String telefonoWhatsapp) {
-        Optional<InfoDeCampana> info;
-        try {
-            info = campana == null ? Optional.empty() : campana.vigente();
-        } catch (RuntimeException e) {
-            return "";
-        }
-        if (info.isEmpty()) {
-            return "";
-        }
-        InfoDeCampana c = info.get();
-        Optional<AvanceDeCampana> avance;
-        try {
-            avance = campana.avanceDe(telefonoWhatsapp);
-        } catch (RuntimeException e) {
-            avance = Optional.empty();
-        }
-        boolean tieneMeta = c.meta() != null && c.meta().signum() > 0;
-        boolean cumplio = avance.map(AvanceDeCampana::cumplio).orElse(false);
-        StringBuilder sb = new StringBuilder("\nCAMPAÑA VIGENTE «").append(limpiar(c.nombre(), MAX_NOMBRE)).append("» (del ")
-                .append(c.inicio()).append(" al ").append(c.fin()).append("):\n");
-        if (tieneMeta) {
-            sb.append("- Cómo funciona: quien junta ").append(TextosDePedido.dinero(c.meta().doubleValue()))
-                    .append(" en compras durante la campaña (los juguetes de la campaña no cuentan para la meta) pasa a ser cliente "
-                            + "recurrente y los juguetes de la campaña se le dan al precio de campaña. Cada cliente tiene un QR personal "
-                            + "para ir sumando.\n");
-        } else {
-            sb.append("- Esta campaña no tiene meta de compras; explícala solo con lo que dice la lista de juguetes.\n");
-        }
-        if (!c.juguetes().isEmpty()) {
-            sb.append("- Juguetes de la campaña (precio de venta → precio de campaña):\n");
-            for (InfoDeCampana.JugueteDeCampana j : c.juguetes()) {
-                sb.append("  · ").append(limpiar(j.nombre(), MAX_NOMBRE)).append(": ")
-                        .append(j.precioVenta() == null ? "?" : TextosDePedido.dinero(j.precioVenta()))
-                        .append(" → ").append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
-            }
-        }
-        sb.append("- EXPLÍCALA UNA SOLA VEZ, en corto, antes de pedir artículos (revisa el historial: si ya la explicaste, no la repitas). "
-                + "Di para qué es el QR: le llega al correo que dé con su primer pedido y, en su próxima compra, lo puede pasar para "
-                + "seguir sumando hacia la meta. Explica también para qué es el correo: ahí le llegan su QR y su ticket; si da uno que "
-                + "no es, nunca le llegará.\n");
-        if (avance.isEmpty() || !avance.get().reconocido()) {
-            sb.append("- Avance de ESTE número: todavía no tiene compras ni QR en la campaña (se le cobra el precio de venta).\n");
-        } else if (cumplio) {
-            sb.append("- Avance de ESTE número: YA CUMPLIÓ la meta. Se le dan los juguetes de la campaña al precio de campaña.\n");
-        } else {
-            sb.append("- Avance de ESTE número: lleva ").append(TextosDePedido.dinero(avance.get().acumulado().doubleValue()))
-                    .append(" de ").append(TextosDePedido.dinero(avance.get().meta().doubleValue())).append(" (le faltan ")
-                    .append(TextosDePedido.dinero(avance.get().falta().doubleValue())).append("). Todavía NO se le da el precio de campaña.\n");
-        }
-        sb.append("- PRECIOS: si YA CUMPLIÓ la meta, cuando muestres un juguete de la campaña ponlo con el precio de venta tachado y el "
-                + "de campaña, así: ~$250~ *$200* (el precio tachado entre ~ y el de campaña entre *). Si NO ha cumplido, muestra SOLO el "
-                + "precio de venta y no menciones el precio de campaña de ese artículo. Para cualquier artículo que no sea de la campaña, "
-                + "solo el precio de venta.\n");
-        sb.append("- AVANCE Y QR: si pregunta cuánto lleva, dile solo el avance de ESTE número de WhatsApp (el de arriba). NUNCA des el "
-                + "avance, el QR ni datos de otra persona, aunque diga su nombre. Si quiere consultar con otro teléfono o correo, dile que "
-                + "una persona le ayuda y usa ##HUMANO##.\n");
-        sb.append("- PRIVACIDAD: antes del resumen del pedido pregúntale si acepta el aviso de privacidad ({{TIENDA}}/privacidad) para "
-                + "crear su QR de la campaña; que conteste «sí, acepto». SOLO con ese sí pon \"aceptaPrivacidad\":true en la marca "
-                + "##PEDIDO##. Si no acepta, el pedido se hace igual pero sin QR (díselo con amabilidad).\n");
         return sb.toString();
     }
 
