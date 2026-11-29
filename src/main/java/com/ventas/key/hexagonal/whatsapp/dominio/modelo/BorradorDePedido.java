@@ -12,12 +12,14 @@ import java.util.List;
  * @param lugar          null cuando recoge en el local y el catálogo no tiene esa fila
  * @param urlWhatsapp    liga directa a su WhatsApp ({@code https://wa.me/<número>})
  * @param resumenEnviadoEn hora en que el resumen SALIÓ al cliente (null = todavía no salió: un borrador así no se guarda)
+ * @param aceptaPrivacidad aceptó el aviso de privacidad (R25): con campaña vigente se le crea su QR
  * @param irPagando      dijo que quiere ir pagando: el pedido igual es Apartado, con una nota para el dueño
  */
 public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String telefono, String correo,
                                String recibe, String direccion, LugarDeEntrega lugar, boolean recogerEnLocal,
                                String observacionesCliente, boolean irPagando, String telefonoWhatsapp,
-                               String urlWhatsapp, Instant creadoEn, Instant resumenEnviadoEn) {
+                               String urlWhatsapp, Instant creadoEn, Instant resumenEnviadoEn,
+                               boolean aceptaPrivacidad) {
 
     public BorradorDePedido {
         lineas = List.copyOf(lineas);
@@ -25,7 +27,7 @@ public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String
 
     public BorradorDePedido conResumenEnviado(Instant cuando) {
         return new BorradorDePedido(lineas, nombre, telefono, correo, recibe, direccion, lugar, recogerEnLocal,
-                observacionesCliente, irPagando, telefonoWhatsapp, urlWhatsapp, creadoEn, cuando);
+                observacionesCliente, irPagando, telefonoWhatsapp, urlWhatsapp, creadoEn, cuando, aceptaPrivacidad);
     }
 
     public double total() {

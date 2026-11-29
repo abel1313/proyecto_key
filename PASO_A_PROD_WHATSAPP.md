@@ -18,6 +18,8 @@ El archivo `.sql` NO está en el VPS: llevarlo con `scp` desde la PC del dueño 
 | 1 | `migration_whatsapp_cloud.sql` | Tablas `whatsapp_cliente` y `whatsapp_mensaje` (utf8mb4) y la pantalla `admin/whatsapp` (Ver y Editar para ROLE_ADMIN). Corrida en QA con MySQL real (2026-11-27) | El `SELECT` del final del script |
 | 2 | `migration_horario_fin_semana.sql` | Columnas `hora_apertura_fin_semana` y `hora_cierre_fin_semana` en `configuracion_negocio` (vacías = igual que entre semana). **Probada en MySQL en QA (2026-11-27): 2 filas** | 2 filas en `information_schema` |
 
+| 3 | `migration_whatsapp_venta_en_curso.sql` | Tabla `whatsapp_venta_en_curso` (artículos que el cliente confirmó por WhatsApp antes de «es todo»; no descuenta stock). Requiere la #1. Probada dos veces en base desechable (H2 modo MySQL); **corrida en QA con MySQL real el 2026-11-28 (1 tabla, 6 columnas)** | El `SELECT` del final: 1 tabla y 6 columnas |
+
 - Son idempotentes y solo agregan. Si dice «ya existe», es normal.
 - La #2 es obligatoria antes del back: la entidad ya mapea las columnas y sin ellas **fallan las consultas de Negocio** (login/estado del negocio).
 - Después de la #1: **volver a entrar** (las pantallas viajan en el JWT) y comprobar que ROLE_ADMIN ve «WhatsApp».
