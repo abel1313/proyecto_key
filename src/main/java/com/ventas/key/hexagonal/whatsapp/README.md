@@ -101,7 +101,7 @@ el modelo incluye: cómo funciona, la meta, los juguetes con precio de venta →
   `contextoDeCampana` del cerebro). En una **visita nueva** —el primer mensaje, o cuando el cliente vuelve tras **6 horas o más** sin escribir— el bot, después de saludar y
   contestar lo que preguntó, la menciona en UNA línea y pregunta si quiere que se la explique; solo si dice que sí la explica completa; si no, sigue normal. En el resto de
   los mensajes no la ofrece (solo si el cliente la menciona). Sin pedidos no habla de QR por correo ni de privacidad y manda a una persona para comprar.
-- Sin campaña vigente (o sin las tablas) el bloque no aparece y el bot funciona como antes.
+- **«No hay campaña» ≠ «no sé» (2026-11-29):** si se consultó y de verdad no hay vigente, el modelo recibe `ContextoDeCampana.SIN_CAMPANA` (lo dice con amabilidad y no inventa); si la consulta FALLÓ (base caída, dominio de campañas no disponible) recibe `NO_SE_PUDO_CONSULTAR` y NO afirma nada (una persona se lo confirma, `##HUMANO##`). Antes, sin información, el modelo decía «no hay campañas» aunque la hubiera. «Vigente» = encendida (`activa`) y la fecha de hoy entre su inicio y su fin, ambos incluidos.
 
 **R26 — Aviso en la aplicación: icono de sobre ✉️ (2026-11-29).** `GET /v1/whatsapp/pendientes` → `{cantidad, dentroDeHorario, mostrarIcono}`:
 `cantidad` = conversaciones marcadas «requiere atención» (piden a una persona, llegaron al tope diario…), `dentroDeHorario` = el horario configurado del negocio

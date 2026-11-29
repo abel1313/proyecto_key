@@ -13,6 +13,15 @@ public final class ContextoDeCampana {
     private ContextoDeCampana() {
     }
 
+    /** Se consultó y de verdad no hay campaña vigente: el bot lo dice con amabilidad en vez de inventar una. */
+    public static final String SIN_CAMPANA = "CAMPAÑAS: en este momento NO hay ninguna campaña vigente. Si el cliente pregunta por campañas, "
+            + "promociones o descuentos de campaña, díselo con amabilidad y no inventes ninguna ni prometas descuentos; puede volver a "
+            + "preguntar más adelante.";
+
+    /** No se pudo consultar: el bot NO afirma que no hay campaña (podría haberla). */
+    public static final String NO_SE_PUDO_CONSULTAR = "CAMPAÑAS: ahora mismo no puedes consultar si hay una campaña vigente (NO digas que no "
+            + "hay ni que sí hay, no inventes nada). Si el cliente pregunta por campañas, dile que una persona se lo confirma y escribe ##HUMANO##.";
+
     /**
      * @param tomaPedidos el bot arma pedidos (interruptor de la fase 2): solo entonces se habla del QR por correo y del aviso de privacidad
      * @param anunciar    visita nueva (primer mensaje, o volvió después de varias horas): se menciona la campaña en una línea y se ofrece explicarla
@@ -33,9 +42,13 @@ public final class ContextoDeCampana {
         if (!c.juguetes().isEmpty()) {
             sb.append("- Juguetes de la campaña (precio de venta → precio de campaña):\n");
             for (InfoDeCampana.JugueteDeCampana j : c.juguetes()) {
-                sb.append("  · ").append(limpio(j.nombre())).append(": ")
-                        .append(j.precioVenta() == null ? "?" : TextosDePedido.dinero(j.precioVenta()))
-                        .append(" → ").append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
+                sb.append("  · ").append(limpio(j.nombre())).append(": ");
+                if (j.precioVenta() == null) {
+                    sb.append("precio de campaña ").append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
+                } else {
+                    sb.append(TextosDePedido.dinero(j.precioVenta())).append(" → ")
+                            .append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
+                }
             }
         }
         if (anunciar) {
