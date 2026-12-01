@@ -334,8 +334,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
         RespuestaDelBot respuesta = PoliticaDeRespuestaWhatsapp.interpretar(cruda, esPrimeraVez);
         if (respuesta instanceof RespuestaDelBot.Escalar escalar) {
+            if (escalar.motivo() == MotivoDeEscalada.FALLO_EL_ASISTENTE && !yaFalloSeguido(cliente.id(), cruda)) {
+                // Decisión del dueño (2026-12-01): un tropiezo suelto del bot (su respuesta salió vacía o el filtro la frenó) NO pasa la
+                // conversación a una persona: se le pide al cliente que lo repita. Solo si falla seguido se pasa a una persona.
+                envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TEXTO_PEDIR_QUE_LO_REPITA);
+                return;
+            }
+            fallosSeguidos.remove(cliente.id());
             escalar(cliente, escalar.motivo(), esPrimeraVez, textoParaLista(mensaje), escalar.texto());
         } else if (respuesta instanceof RespuestaDelBot.Contestar contestar) {
+            fallosSeguidos.remove(cliente.id());
             // R2 y R5: aquí se vuelve a validar la ventana con la hora de AHORA, por si el bot tardó.
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, contestar.texto() + anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto()));
             enviarFotos(cliente, InterpreteDeMarcas.leerFotos(cruda));
@@ -370,6 +378,19 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             log.warn("WhatsApp cliente {}: no se pudo armar el anuncio de la campaña ({})", cliente.id(), e.toString());
             return "";
         }
+    }
+
+    /** Cuántas veces SEGUIDAS puede tropezar el bot con un cliente antes de pasarlo a una persona. */
+    static final int MAX_FALLOS_SEGUIDOS = 2;
+    static final String TEXTO_PEDIR_QUE_LO_REPITA = "Perdón, no te entendí bien 🙈 ¿Me lo puedes decir de otra forma? 💖";
+    private final java.util.concurrent.ConcurrentHashMap<Long, Integer> fallosSeguidos = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Cuenta un tropiezo más; true si ya fue el segundo seguido (ahí sí se pasa a una persona). */
+    private boolean yaFalloSeguido(long clienteId, String cruda) {
+        int n = fallosSeguidos.merge(clienteId, 1, Integer::sum);
+        log.warn("WhatsApp cliente {}: la respuesta del bot no se pudo usar (tropiezo {} de {}); respuesta cruda del modelo: {}",
+                clienteId, n, MAX_FALLOS_SEGUIDOS, recortarParaLog(cruda));
+        return n >= MAX_FALLOS_SEGUIDOS;
     }
 
     /** R27: máximo de fotos por respuesta (el cliente no recibe una avalancha y Meta cobra cada mensaje). */
