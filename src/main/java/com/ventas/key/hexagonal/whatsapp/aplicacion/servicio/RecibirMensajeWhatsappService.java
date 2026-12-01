@@ -81,13 +81,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private final FotosDeArticuloPort fotos;
     /** Cuánto dura «ya se le mencionó la campaña»: 6 horas en producción, 2 minutos en QA para poder probarlo (whatsapp.bot.campana-ventana-minutos). */
     private final Duration ventanaDeCampana;
+    /** Modo de prueba (R31): números (10 dígitos) que el bot atiende. Vacío = todos (producción). */
+    private final java.util.Set<String> numerosDePrueba;
 
     public RecibirMensajeWhatsappService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
                                          CerebroWhatsappPort cerebro, ControlDeAbusoWhatsappPort abuso,
                                          EnvioConVentanaService envio, Clock reloj, Duration pausaDelBot,
                                          HorarioDeAtencionPort horario, AvisoAlAdministradorPort aviso,
                                          PedidoPorWhatsappCasoUso pedidos, CampanaParaElBotPort campana,
-                                         boolean tomaPedidos, FotosDeArticuloPort fotos, Duration ventanaDeCampana) {
+                                         boolean tomaPedidos, FotosDeArticuloPort fotos, Duration ventanaDeCampana,
+                                         java.util.Set<String> numerosDePrueba) {
         this.clientes = clientes;
         this.mensajes = mensajes;
         this.cerebro = cerebro;
@@ -102,6 +105,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         this.tomaPedidos = tomaPedidos;
         this.fotos = fotos;
         this.ventanaDeCampana = ventanaDeCampana == null ? HORAS_PARA_VISITA_NUEVA : ventanaDeCampana;
+        this.numerosDePrueba = numerosDePrueba == null ? java.util.Set.of() : java.util.Set.copyOf(numerosDePrueba);
     }
 
     @Override
@@ -136,7 +140,43 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             log.info("WhatsApp cliente {}: una persona atiende esta conversación, el bot no contesta", actual.id());
             return;
         }
+        if (!atiendeElBot(actual.telefono())) {
+            soloSaludarYAvisar(actual, mensaje);
+            return;
+        }
         atenderConElBot(actual, mensaje);
+    }
+
+    /** Texto único que recibe un número que no es de prueba (R31). */
+    static final String SALUDO_MODO_PRUEBA =
+            "¡Hola! 💖 Gracias por escribirnos a Novedades Jade. En un momento una persona te atiende.";
+
+    /** R31: con lista de números de prueba, el bot solo atiende a esos; lista vacía = a todos (producción). */
+    boolean atiendeElBot(String telefono) {
+        if (numerosDePrueba.isEmpty()) {
+            return true;
+        }
+        String diez = com.ventas.key.hexagonal.whatsapp.dominio.modelo.Telefonos.diezDigitos(telefono);
+        return diez != null && numerosDePrueba.contains(diez);
+    }
+
+    /** R31: un número ajeno al modo de prueba. Un saludo (solo la primera vez), la conversación queda marcada y llega un correo para contestarle a mano. */
+    private void soloSaludarYAvisar(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+        log.info("WhatsApp cliente {}: modo de prueba, el bot no atiende este número; se avisa al administrador", cliente.id());
+        boolean primeraVez = !mensajes.yaLeHabiamosEscrito(cliente.id());
+        clientes.marcarAtencion(cliente.id(), true);
+        if (primeraVez) {
+            try {
+                envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, SALUDO_MODO_PRUEBA);
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: no se pudo mandar el saludo del modo de prueba ({})", cliente.id(), e.toString());
+            }
+        }
+        try {
+            aviso.mensajeDeNumeroNoDePrueba(cliente.telefono(), cliente.nombre(), textoParaLista(mensaje));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo avisar al administrador del modo de prueba ({})", cliente.id(), e.toString());
+        }
     }
 
     @Override
