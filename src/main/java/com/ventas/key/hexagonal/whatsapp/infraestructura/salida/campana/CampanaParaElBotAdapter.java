@@ -30,11 +30,14 @@ public class CampanaParaElBotAdapter implements CampanaParaElBotPort {
 
     private final ObjectProvider<ConsultarCampanaActivaCasoUso> activa;
     private final ObjectProvider<ParticiparEnCampanaCasoUso> participar;
+    private final com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CatalogoParaPedidoPort catalogo;
 
     public CampanaParaElBotAdapter(ObjectProvider<ConsultarCampanaActivaCasoUso> activa,
-                                   ObjectProvider<ParticiparEnCampanaCasoUso> participar) {
+                                   ObjectProvider<ParticiparEnCampanaCasoUso> participar,
+                                   com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CatalogoParaPedidoPort catalogo) {
         this.activa = activa;
         this.participar = participar;
+        this.catalogo = catalogo;
     }
 
     @Override
@@ -44,7 +47,7 @@ public class CampanaParaElBotAdapter implements CampanaParaElBotPort {
             // No es «no hay campaña»: el dominio de campañas no está disponible (sin migración o desarmado). Quien llama lo distingue.
             throw new IllegalStateException("El dominio de campañas no está disponible");
         }
-        return c.vigente().map(CampanaParaElBotAdapter::aInfo);
+        return c.vigente().map(this::aInfo);
     }
 
     @Override
@@ -75,9 +78,19 @@ public class CampanaParaElBotAdapter implements CampanaParaElBotPort {
         }
     }
 
-    private static InfoDeCampana aInfo(Campana c) {
+    /** El mismo filtro de la tienda: un producto sin stock, sin foto o deshabilitado no se muestra ni se ofrece. Si no se puede comprobar, se deja. */
+    private boolean seOfrece(int productoId) {
+        try {
+            return catalogo.productoSeOfrece(productoId);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp: no se pudo comprobar si el producto {} se ofrece ({}); se deja en la lista", productoId, e.toString());
+            return true;
+        }
+    }
+
+    private InfoDeCampana aInfo(Campana c) {
         return new InfoDeCampana(c.nombre(), c.fechaInicio(), c.fechaFin(), c.metaMonto(),
-                c.precios().stream().map(p -> new InfoDeCampana.JugueteDeCampana(p.nombre(), p.precioVenta(), p.precio(), p.codigoBarras())).toList(),
+                c.precios().stream().filter(p -> seOfrece(p.productoId())).map(p -> new InfoDeCampana.JugueteDeCampana(p.nombre(), p.precioVenta(), p.precio(), p.codigoBarras())).toList(),
                 c.descripcion());
     }
 }

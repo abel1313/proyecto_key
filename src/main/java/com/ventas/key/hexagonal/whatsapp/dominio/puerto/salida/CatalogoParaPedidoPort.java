@@ -14,4 +14,7 @@ public interface CatalogoParaPedidoPort {
      * varias tallas o colores a la venta: ahí decide la conversación, no el código).
      */
     Optional<ArticuloParaPedido> porCodigoDeBarras(String codigo);
+
+    /** ¿Algún artículo de ese producto se ofrece hoy (habilitado, con stock, con imagen y no interno)? El mismo filtro de la tienda. */
+    boolean productoSeOfrece(int productoId);
 }
