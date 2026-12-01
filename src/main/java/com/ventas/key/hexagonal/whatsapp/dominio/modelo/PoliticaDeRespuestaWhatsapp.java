@@ -44,10 +44,10 @@ public final class PoliticaDeRespuestaWhatsapp {
 
         if (pideUnaPersona) {
             boolean sirve = !limpia.isBlank() && limpia.length() <= MAX_LARGO_AL_ESCALAR
-                    && !PoliticaDeRespuesta.mencionaAlgoInterno(limpia);
+                    && !PoliticaDeRespuesta.mencionaAlgoInternoEnWhatsapp(limpia);
             return new RespuestaDelBot.Escalar(sirve ? limpia : saludoEscalado(esPrimeraVez), MotivoDeEscalada.PIDIO_UNA_PERSONA);
         }
-        if (limpia.isBlank() || PoliticaDeRespuesta.mencionaAlgoInterno(limpia)) {
+        if (limpia.isBlank() || PoliticaDeRespuesta.mencionaAlgoInternoEnWhatsapp(limpia)) {
             return new RespuestaDelBot.Escalar(saludoEscalado(esPrimeraVez), MotivoDeEscalada.FALLO_EL_ASISTENTE);
         }
         if (PoliticaDeRespuesta.soloSaluda(limpia)) {

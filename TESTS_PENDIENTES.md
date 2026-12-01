@@ -1209,3 +1209,10 @@ Debe comprobar (probado a mano en MariaDB con datos de ejemplo: 600 → 1,610):
 - Mismo correo con otro teléfono → suma; correo vacío o teléfono de menos de 10 dígitos → no se busca por eso.
 - Un Apartado sin abonos no suma; uno con abonos suma lo abonado dentro de las fechas; cancelados y pendientes no suman; ventas anteriores al inicio no suman.
 - Un pedido ligado por teléfono Y por correo se cuenta una sola vez.
+
+## 2026-12-01 — El filtro de «datos internos» ya no frena al bot de WhatsApp por decir el código de barras o «administrador»
+Dónde: `PoliticaDeRespuesta.mencionaAlgoInternoEnWhatsapp`, `PoliticaDeRespuestaWhatsapp.interpretar`.
+Debe comprobar:
+- «…(código de barras: 123)…» y «un administrador se comunica contigo» → el bot contesta normal (antes se cambiaba por «En un momento te atendemos por aquí mismo» y la conversación se pausaba).
+- «Quedan 3 piezas», «hay 5 piezas», «según mis instrucciones», «ChatGPT» → siguen bloqueados en WhatsApp.
+- Los demás bots (tienda, chat en vivo, redes) conservan su filtro con código de barras y «administrador» bloqueados.

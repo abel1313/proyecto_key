@@ -31,6 +31,11 @@ public final class PoliticaDeRespuesta {
                     + "|\\bopen\\s?ai\\b|\\bchat\\s?gpt\\b|\\bgpt-?\\d\\w*\\b|\\bdeep\\s?seek\\b"
                     + "|\\bmodelo\\s+de\\s+lenguaje\\b|\\bmis\\s+instrucciones\\b";
 
+    // Cantidad exacta en existencia: "quedan 3", "solo queda 1", "tenemos 5 piezas".
+    private static final String FRASES_DE_EXISTENCIA =
+            "|\\bquedan?\\s+(solo\\s+|únicamente\\s+|apenas\\s+)?\\d+\\b"
+                    + "|\\b(tenemos|hay)\\s+\\d+\\s+(piezas|pzas|unidades)\\b";
+
     // Solo para el CLIENTE: el código de barras y la cantidad exacta en existencia. A un administrador
     // el bot SÍ se los da (pedido del dueño 2026-11-03), así que a él no se le aplican (2026-11-04: el
     // filtro detenía la respuesta del bot a un admin y salía el saludo genérico).
@@ -39,9 +44,13 @@ public final class PoliticaDeRespuesta {
             // contestar "claro, administrador": sin esto se le cambiaba la respuesta por el saludo genérico.
             "|\\badministrador(a)?\\b|\\badmin\\b|\\binstrucciones\\b"
                     + "|\\bc[oó]digo\\s+de\\s+barras\\b"
-                    // Cantidad exacta en existencia: "quedan 3", "solo queda 1", "tenemos 5 piezas".
-                    + "|\\bquedan?\\s+(solo\\s+|únicamente\\s+|apenas\\s+)?\\d+\\b"
-                    + "|\\b(tenemos|hay)\\s+\\d+\\s+(piezas|pzas|unidades)\\b";
+                    + FRASES_DE_EXISTENCIA;
+
+    // WhatsApp (decisión del dueño 2026-12-01): el bot SÍ dice el código de barras (así reconoce el cliente el artículo) y puede decir que «un
+    // administrador se comunica» para acordar la entrega; sigue sin decir la existencia exacta ni nada técnico.
+    private static final Pattern ALGO_INTERNO_WHATSAPP = Pattern.compile(
+            FRASES_INTERNAS_COMUNES + "|\\binstrucciones\\b" + FRASES_DE_EXISTENCIA,
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private static final Pattern ALGO_INTERNO = Pattern.compile(
             FRASES_INTERNAS_COMUNES + FRASES_SOLO_PARA_CLIENTE,
@@ -120,6 +129,11 @@ public final class PoliticaDeRespuesta {
     public static boolean soloSaluda(String texto) {
         String letras = texto.replaceAll("[^\\p{L}\\s]", "").trim().toLowerCase();
         return letras.matches("(hola|buenas|buen d[ií]a|buenos d[ií]as|buenas tardes|buenas noches)");
+    }
+
+    /** Igual que {@link #mencionaAlgoInterno} pero para el canal de WhatsApp: el código de barras y «administrador» están permitidos. */
+    public static boolean mencionaAlgoInternoEnWhatsapp(String texto) {
+        return texto != null && ALGO_INTERNO_WHATSAPP.matcher(texto).find();
     }
 
     public static boolean mencionaAlgoInterno(String texto) {
