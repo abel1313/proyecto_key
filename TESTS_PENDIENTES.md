@@ -1369,3 +1369,7 @@ Debe comprobar:
 - Si ninguna foto sale → «De momento no pude mandarte la foto…».
 - Con el pedido vacío → sigue la IA normal (que pregunta cuál artículo).
 - «¿tienes fotos de carros?» (no habla de lo suyo) → no entra por este camino.
+
+## 2026-12-01 — Saludo con error de dedo anuncia la campaña
+Dónde: `ContextoDeCampana.esSaludo`.
+Debe comprobar: «hols», «hoal», «holis», «hol», «hla», «holaaa» → cuentan como saludo y anuncian la campaña (si no se le ha mencionado en la ventana); «hola, cuánto cuesta…» sigue contando; «hoy», «holgado», «hola mundo cruel y largo de mas de ocho palabras» no.

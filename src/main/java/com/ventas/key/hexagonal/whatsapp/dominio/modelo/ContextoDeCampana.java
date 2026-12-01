@@ -131,7 +131,7 @@ public final class ContextoDeCampana {
             return false;
         }
         String primera = p[0];
-        if (primera.matches("h?ola+|hola\\w{0,3}|buenas|buenos|buen|hey|saludos|ey")) {
+        if (primera.matches("h?ola+|hola\\w{0,3}|hols?|hoal|holi+s?|hol|hla+|ola+s|buenas|buenos|buen|hey|saludos|ey")) {
             return true;
         }
         return (primera.equals("que") || primera.equals("q")) && p.length > 1 && p[1].equals("tal");
