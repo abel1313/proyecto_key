@@ -20,7 +20,13 @@ import java.util.Set;
  * @param metaMonto lo que tiene que juntar una persona comprando en el evento (sin contar los juguetes de la campaña) para ser recurrente; 0 = sin meta
  */
 public record Campana(Integer id, String nombre, LocalDate fechaInicio, LocalDate fechaFin, boolean activa, BigDecimal metaMonto,
-                      List<PrecioDeCampana> precios) {
+                      List<PrecioDeCampana> precios, String descripcion) {
+
+    /** Sin descripción (como eran las campañas antes de que existiera ese campo). */
+    public Campana(Integer id, String nombre, LocalDate fechaInicio, LocalDate fechaFin, boolean activa, BigDecimal metaMonto,
+                   List<PrecioDeCampana> precios) {
+        this(id, nombre, fechaInicio, fechaFin, activa, metaMonto, precios, null);
+    }
 
     public Campana {
         if (nombre == null || nombre.isBlank()) {
@@ -56,10 +62,17 @@ public record Campana(Integer id, String nombre, LocalDate fechaInicio, LocalDat
             }
         }
         precios = List.copyOf(precios);
+        // La descripción la escribe el dueño con sus palabras y es lo ÚNICO que el bot de WhatsApp dice sobre de qué trata la campaña.
+        descripcion = descripcion == null || descripcion.isBlank() ? null : descripcion.trim();
+        if (descripcion != null && descripcion.length() > LARGO_MAXIMO_DESCRIPCION) {
+            throw new CampanaInvalidaException("La descripción de la campaña no puede pasar de " + LARGO_MAXIMO_DESCRIPCION + " letras.");
+        }
     }
 
     /** Largo de la columna {@code campana.nombre}. */
     public static final int LARGO_MAXIMO_NOMBRE = 100;
+    /** Largo de la descripción (columna TEXT; tope para que el aviso del bot no se vuelva enorme). */
+    public static final int LARGO_MAXIMO_DESCRIPCION = 3000;
 
     /** Lo más que cabe en una columna DECIMAL(10,2). */
     public static final BigDecimal MONTO_MAXIMO = new BigDecimal("99999999.99");

@@ -34,6 +34,13 @@ public final class ContextoDeCampana {
         sb.append("- REGLA DE ORO: usa SOLO los datos de este bloque (nombre, fechas, meta, juguetes y precios). NO inventes beneficios, "
                 + "descuentos, regalos, condiciones ni fechas que no estén escritos aquí. Si el cliente pregunta algo que no está aquí, dile que "
                 + "una persona se lo confirma y escribe ##HUMANO##.\n");
+        if (c.descripcion() != null && !c.descripcion().isBlank()) {
+            sb.append("- DESCRIPCIÓN ESCRITA POR EL DUEÑO (es lo ÚNICO que sabes de en qué consiste la campaña aparte de los datos de abajo; úsala tal "
+                    + "cual y no le agregues beneficios ni condiciones):\n\"\"\"\n").append(c.descripcion().trim()).append("\n\"\"\"\n");
+        } else {
+            sb.append("- La campaña NO tiene una descripción escrita: di solo su nombre, fechas, meta y juguetes con su precio; no expliques en qué "
+                    + "consiste más allá de eso.\n");
+        }
         if (tieneMeta) {
             sb.append("- Regla de la campaña (así la calcula el sistema): quien junta ").append(TextosDePedido.dinero(c.meta().doubleValue()))
                     .append(" en compras durante la campaña (los juguetes de la campaña no cuentan para la meta) pasa a ser cliente "
@@ -93,6 +100,30 @@ public final class ContextoDeCampana {
                     + "##PEDIDO##. Si no acepta, el pedido se hace igual pero sin QR (díselo con amabilidad).\n");
         }
         return sb.toString();
+    }
+
+    /**
+     * ¿El mensaje es un saludo («hola», «buenas tardes», «buen día», «qué tal», «hola, ¿tienes bolsas?»)? Corto (hasta 8 palabras) y empieza con un saludo.
+     * Sirve para anunciar la campaña solo cuando el cliente saluda, no con cada pregunta.
+     */
+    public static boolean esSaludo(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String n = java.text.Normalizer.normalize(texto.toLowerCase(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");
+        if (n.isEmpty()) {
+            return false;
+        }
+        String[] p = n.split(" ");
+        if (p.length > 8) {
+            return false;
+        }
+        String primera = p[0];
+        if (primera.matches("h?ola+|hola\\w{0,3}|buenas|buenos|buen|hey|saludos|ey")) {
+            return true;
+        }
+        return (primera.equals("que") || primera.equals("q")) && p.length > 1 && p[1].equals("tal");
     }
 
     private static String limpio(String t) {

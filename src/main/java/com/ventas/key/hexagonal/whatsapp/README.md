@@ -118,6 +118,11 @@ omite; una foto que falla nunca tira la respuesta de texto. Para que el modelo s
 catálogo». Las fotos que el bot MANDA son del catálogo y ya están registradas (no necesitan nada del limpiador de las 4 a.m.); las que el cliente MANDE (fase 4b) sí tendrán que darse de alta ahí.
 Sin `app.public-base-url` HTTPS no se manda foto. **Pendiente:** fotos que manda el cliente.
 
+**R28 — Descripción de la campaña, saludo y ventana (2026-11-30).** (1) La campaña tiene un campo **`descripcion`** (tabla `campana`, `migration_campana_descripcion.sql`; el dueño lo escribe en
+Catálogo → Campañas, hasta 3000 letras). El bot lo dice **tal cual** y es lo ÚNICO que sabe de en qué consiste; sin descripción solo dice nombre, fechas, meta y juguetes con su precio. Nunca inventa
+beneficios (REGLA DE ORO en `ContextoDeCampana`). (2) La campaña se anuncia en el **primer mensaje** o cuando el cliente **SALUDA** (`ContextoDeCampana.esSaludo`) y el bot no se la ha mencionado dentro de la
+ventana; con una pregunta cualquiera NO se anuncia. (3) La ventana es `whatsapp.bot.campana-ventana-minutos` (`WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS`): **360 (6 h) en producción, 2 min en QA/dev** para poder probarlo.
+
 **R12 — Horario de atención (2026-11-27).** Hay una persona disponible solo dentro del horario del negocio
 (Sistema → Negocio y contactos: hora de apertura y de cierre, la de apertura cuenta y la de cierre no; mismo horario
 todos los días; hora de México). Cuando el cliente pide una persona, manda un archivo que el bot no lee o el bot no

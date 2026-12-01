@@ -24050,3 +24050,15 @@ Los mensajes que ya estaban escritos para personas no cambian. El front sigue le
 ## Horario de sábado y domingo (2026-11-27)
 `GET /v1/negocio/config` y `GET /v1/negocio/estado` ganan `horaAperturaFinSemana` y `horaCierreFinSemana` (`"HH:mm"` o `null` = los fines de semana valen lo mismo que entre semana). `hora_apertura`/`hora_cierre` pasan a ser el horario de lunes a viernes.
 `PUT /v1/negocio/horario` acepta además esos dos campos: `null` = no se tocan; `""` en los dos = quitar el horario de fin de semana. Requiere `migration_horario_fin_semana.sql` ANTES del back. Pantalla: Sistema → Negocio y contactos (casilla «Sábado y domingo tienen otro horario»).
+
+---
+
+## Campañas: campo `descripcion` (2026-11-30)
+
+**Qué cambia:** la campaña tiene un texto libre que escribe el dueño para explicar de qué trata. El bot de WhatsApp lo dice **tal cual** y no agrega nada de su cuenta.
+
+- **Request** (`POST /v1/campanas` y `PUT /v1/campanas/{id}`, mismo cuerpo de siempre) + `"descripcion": "texto"` — opcional. Vacío o solo espacios = sin descripción (se guarda `NULL`). Máximo **3000** letras; con más responde **400** con «La descripción de la campaña no puede pasar de 3000 letras.».
+- **Response** (`GET /v1/campanas`, `GET /v1/campanas/{id}`, `GET /v1/campanas/activa`, crear/editar): cada campaña trae `"descripcion": "..." | null`, junto a `metaMonto`.
+- **Duplicar** (`POST /v1/campanas/{id}/duplicar`) conserva la descripción.
+- **Antes / después:** antes la campaña solo tenía nombre, fechas, meta y juguetes; ahora además la descripción. Un front viejo que no la manda no la borra por error solo si vuelve a mandar el cuerpo completo: **un PUT sin `descripcion` la deja en `NULL`** (el PUT reemplaza la campaña completa).
+- **Requiere la migración** `migration_campana_descripcion.sql` antes del back.

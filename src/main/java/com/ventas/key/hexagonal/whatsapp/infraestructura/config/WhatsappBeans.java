@@ -69,10 +69,12 @@ public class WhatsappBeans {
             HorarioDeAtencionPort horario, AvisoAlAdministradorPort aviso, PedidoPorWhatsappCasoUso pedidos,
             CampanaParaElBotPort campana, FotosDeArticuloPort fotos,
             @Value("${whatsapp.bot.pausa-minutos:5}") long pausaMinutos,
+            @Value("${whatsapp.bot.campana-ventana-minutos:360}") long campanaVentanaMinutos,
             @Value("${whatsapp.bot.pedidos-habilitado:false}") boolean pedidosHabilitado) {
         // R16: con el interruptor apagado (lo normal hasta probarlo en QA) el bot no toma pedidos y ni lo menciona.
         return new RecibirMensajeWhatsappService(clientes, mensajes, cerebro, abuso, envio, RELOJ,
-                Duration.ofMinutes(pausaMinutos), horario, aviso, pedidosHabilitado ? pedidos : null, campana, pedidosHabilitado, fotos);
+                Duration.ofMinutes(pausaMinutos), horario, aviso, pedidosHabilitado ? pedidos : null, campana, pedidosHabilitado, fotos,
+                Duration.ofMinutes(Math.max(1, campanaVentanaMinutos)));
     }
 
     /** El resumen espera el «sí» del cliente {@code whatsapp.bot.pedido-vigencia-minutos} minutos (30 por defecto). */
