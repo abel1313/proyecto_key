@@ -100,6 +100,40 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 - **Modo de prueba (R31):** mientras el WhatsApp sea de prueba, el bot solo atiende (IA y pedidos) al número de prueba; cualquier otro número recibe solo un saludo y llega un correo al correo
   registrado en la app (`whatsapp.aviso-email`) para contestarle a mano. En producción la lista va vacía = sin restricción.
 
+### Plan de trabajo 2026-12-01 — flujo del pedido por WhatsApp (NADA construido todavía; no se implementa hasta que el dueño diga «hazlo»)
+
+**Flujo acordado, paso a paso**
+1. **Saludo.** Con campaña vigente, el sistema agrega la línea «🎁 Por cierto, tenemos la campaña…» (nombre y fechas) y ofrece explicarla. Si pide «explícame», se dice la descripción del dueño con sus marcadores.
+2. **QR de la campaña.** El sistema revisa **por el número de WhatsApp** (nunca por nombre) si ya existe su código. Si existe, el bot sabe su avance y los precios que le tocan. Si no lo encuentra y el cliente dice «ya tengo mi QR», se le pide el código; propuesta: solo vale si es del mismo número, si no se avisa a un administrador por correo para validarlo a mano *(por confirmar con el dueño)*.
+3. **Artículos.** Foto, nombre, precio y código de barras. Al confirmar cada uno se valida **en ese momento** que exista, se ofrezca y alcance el stock, con cantidad de 1 a 999 (si no alcanza, el sistema dice cuántas hay y no avanza). «¿Algo más?» hasta «es todo». Máximo 10 artículos distintos.
+4. **Datos obligatorios, uno por uno y validados al recibirlos:** nombre, correo con formato válido, un solo teléfono de 10 dígitos. Si no vale, el sistema contesta con el motivo exacto; la IA no puede decir «anotado» ni pedir «¿es correcto?» sobre un dato inválido.
+5. **Quién recibe:** se pregunta siempre si es el mismo nombre u otra persona.
+6. **Entrega:** solo las zonas del catálogo (select «Lugar de entrega»), sin dirección abierta; se dice que en esos lugares se entrega y que un administrador se comunica para acordar la hora en la zona elegida. Nunca «hoy» ni «ahorita». (Recoger en el local solo si está en el catálogo.)
+7. **Forma de pago:** solo **Apartado** (se paga completo de una vez) e **Ir pagando** (a abonos; puede ser sin anticipo). El bot explica las dos y el cliente elige. Con Ir pagando no entra el precio de campaña. Pago **solo por transferencia**: el bot da los datos bancarios (variables del VPS, nunca en el repositorio), el cliente transfiere y manda su **clave de rastreo**, que se guarda en el pedido. El pedido se finaliza y se le dice que una persona lo contactará cuando se valide la transferencia. Al dueño le llega un correo «valida este pedido pagado con transferencia» (monto y clave); revisa su banco y marca el pedido pagado, y al cliente se le explica qué pasó por WhatsApp o correo. La aplicación NO sabe cuándo cae un depósito (no hay conexión con el banco): la validación es manual.
+8. **Datos opcionales, al final:** «¿quieres darnos también tu segundo nombre y tus apellidos?»; si dice que no, no se insiste.
+9. **Resumen y «sí»** (lo manda el sistema con precios reales).
+10. **Aviso de privacidad, una sola vez, al final y obligatorio.** Sin aceptarlo no se crea el pedido.
+11. **Se crea el Apartado** (el stock se descuenta aquí, con validación final), salen los correos al cliente y al administrador y el link del pedido es el de WhatsApp del número que escribe.
+
+**Modo de prueba (R31).** Variable `WHATSAPP_BOT_NUMEROS_DE_PRUEBA` (lista de números de 10 dígitos separados por coma; vacía = todos, como en producción). Números ajenos: solo el saludo «¡Hola! 💖 Gracias por escribirnos a Novedades Jade. En un momento una persona te atiende.» (una vez) y un correo al `aviso-email` para contestar a mano. Se le entrega al dueño el comando `kubectl set env` con su número para pegarlo en el VPS.
+
+**Lo que el bot hace hoy y cambia (revisado contra `REGLAS_PEDIDO` y `ValidadorDeSolicitud`)**
+| Hoy | Plan |
+|---|---|
+| El aviso de privacidad se comparte **antes** de pedir los datos | Al **final**, una sola vez, obligatorio |
+| Pide «dirección completa con referencias» | Solo la zona del catálogo; un administrador acuerda la hora |
+| «NUNCA pidas dinero ni comprobantes»; pago «efectivo o transferencia» | Solo transferencia; se pide la clave de rastreo |
+| «Ir pagando» solo si el cliente lo dice; no se menciona | Se explican Apartado e Ir pagando para que elija |
+| Quién recibe: «si es él mismo, usa su nombre» | Se pregunta siempre |
+| Valida al final, con la marca `##PEDIDO##`; la IA conversa sin validar | Cada dato se valida al recibirlo; el «me falta…» dice el motivo |
+| No hay paso del QR | Paso 2: revisar por número |
+| No hay datos opcionales | Segundo nombre y apellidos, al final |
+| No hay modo de prueba | R31 |
+
+**Orden de construcción propuesto:** (A) modo de prueba + (B) validación dato por dato y entrega por zonas; (C) campaña, QR, opcionales y privacidad al final; (D) transferencia (necesita los datos bancarios y definir cómo se marca pagado).
+
+**Por confirmar con el dueño:** (1) si el código QR solo vale con el mismo número; (2) en el pago por transferencia, si el pedido se marca pagado completo o parcial al validarlo y si en Ir pagando se registra como un abono; (3) los datos bancarios que se guardarán en variables del VPS.
+
 ## 3. Fases
 ### Fase 0 — Conexión ✅
 - [x] Back y front en `dev` y `qa`; migración corrida en QA; variables cargadas; webhook verificado con Meta.
