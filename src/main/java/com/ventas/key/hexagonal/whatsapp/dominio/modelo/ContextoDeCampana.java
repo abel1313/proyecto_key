@@ -158,4 +158,69 @@ public final class ContextoDeCampana {
         String s = t.replaceAll("[\\p{Cntrl}\\r\\n]+", " ").trim();
         return s.length() > 100 ? s.substring(0, 100) : s;
     }
+
+    /**
+     * La lista de juguetes de la campaña que arma el SISTEMA (no la IA, que mostraba solo unos cuantos): {@code pagina} desde 0, de
+     * {@code tamano} en {@code tamano}. Con la meta cumplida se ve el precio de venta tachado y el de campaña; si no, el de venta y lo que
+     * costaría al cumplirla.
+     */
+    public static String listaParaCliente(InfoDeCampana c, boolean cumplio, int pagina, int tamano) {
+        java.util.List<InfoDeCampana.JugueteDeCampana> todos = c.juguetes();
+        if (todos.isEmpty()) {
+            return "De momento no tenemos juguetes con precio de campaña disponibles 😕";
+        }
+        int desde = Math.min(Math.max(0, pagina) * tamano, Math.max(0, todos.size() - 1));
+        int hasta = Math.min(todos.size(), desde + tamano);
+        StringBuilder sb = new StringBuilder(cumplio
+                ? "¡Ya cumpliste tu meta! 🎉 Estos son los juguetes de la campaña con tu precio de campaña:\n"
+                : "Estos son los juguetes de la campaña. Al cumplir tu meta se te dan al precio de campaña:\n");
+        for (int i = desde; i < hasta; i++) {
+            InfoDeCampana.JugueteDeCampana j = todos.get(i);
+            sb.append("• *").append(limpio(j.nombre())).append("*");
+            if (j.codigoBarras() != null && !j.codigoBarras().isBlank()) {
+                sb.append(" (código de barras: ").append(limpio(j.codigoBarras())).append(")");
+            }
+            sb.append(": ");
+            double camp = j.precioCampana().doubleValue();
+            if (j.precioVenta() == null || j.precioVenta() <= camp) {
+                sb.append(TextosDePedido.dinero(j.precioVenta() == null ? camp : j.precioVenta()));
+            } else if (cumplio) {
+                sb.append("~").append(TextosDePedido.dinero(j.precioVenta())).append("~ *").append(TextosDePedido.dinero(camp)).append("*");
+            } else {
+                sb.append(TextosDePedido.dinero(j.precioVenta())).append(" (con tu meta cumplida: ").append(TextosDePedido.dinero(camp)).append(")");
+            }
+            sb.append('\n');
+        }
+        sb.append("\nMostrando ").append(desde + 1).append(" a ").append(hasta).append(" de ").append(todos.size()).append(". ");
+        sb.append(hasta < todos.size() ? "Dime «ver más» para seguir o el nombre o código del que quieras 😊"
+                : "Esos son todos 😊 Dime el nombre o el código del que quieras.");
+        return sb.toString();
+    }
+
+    private static final java.util.regex.Pattern PIDE_DESCUENTOS = java.util.regex.Pattern.compile(
+            "(descuento|precio de campana|precios de campana|ofertas?|promocion|promociones|rebaja)");
+    private static final java.util.regex.Pattern PIDE_VER = java.util.regex.Pattern.compile(
+            "(muestra|mostrar|ensena|ver|cuales|lista|dame|pasame|manda|que|tienes|hay)");
+
+    private static String sinAcentosMin(String s) {
+        return java.text.Normalizer.normalize(s.toLowerCase(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");
+    }
+
+    /** «Muéstrame juguetes para ver los descuentos», «¿cuáles están en descuento?»: pide ver los juguetes con su precio de campaña. */
+    public static boolean pideVerLosDescuentos(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String n = sinAcentosMin(texto);
+        return PIDE_DESCUENTOS.matcher(n).find() && (n.contains("juguete") || PIDE_VER.matcher(n).find());
+    }
+
+    /** «Ver más», «más», «los siguientes», «otros»: pide la siguiente página de una lista. */
+    public static boolean pideVerMas(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String n = sinAcentosMin(texto);
+        return n.matches("(si )?(ver )?(muestrame |dame |quiero ver |quiero )?(mas|otros|otras|siguientes|los siguientes|los demas|el resto|mas por favor|ver mas|mas juguetes|otros juguetes)( por favor| gracias)?");
+    }
 }

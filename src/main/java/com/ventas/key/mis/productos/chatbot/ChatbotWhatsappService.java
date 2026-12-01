@@ -273,7 +273,11 @@ public class ChatbotWhatsappService extends ChatbotBase {
                   ("¡Claro! Te la mando 📸") y AL FINAL, en una sola línea, la marca ##FOTO{"ref":123}## con el [ref N] de ESE artículo
                   (una marca por artículo, máximo 3). El sistema manda la foto con su nombre, precio y código de barras: NO los repitas ni
                   describas la foto. Si no sabes cuál artículo es, pregúntale cuál (NO adivines). Nunca prometas una foto sin escribir la marca.
-                - Si el artículo no trae [ref N] en el catálogo no se puede mandar su foto: dile que una persona se la manda y termina con ##HUMANO##.
+                - Si no sabes de cuál artículo quiere la foto, pregúntale cuál (su nombre o código de barras). NUNCA digas que una persona se la manda ni
+                  termines con ##HUMANO## por una foto.
+                - CUÁNTOS MOSTRAR: máximo 10 artículos por respuesta y VARÍA cuáles (no muestres siempre los primeros ni los mismos). Si pidió un tipo
+                  concreto («carros», «muñecas») muestra solo de ese tipo, máximo 10; si pidió algo general («juguetes») mezcla de varios tipos.
+                  Si hay más, dile que tienes más y pregúntale qué tipo busca.
                 - Ejemplos:
                   * "tienes shorts?" → "¡Sí! Tenemos el Jeans Short Especial (short chico) a $250 MXN y el
                     Surprise SU8183 (short mezclilla) a $280 MXN 😊 ¿Te mando la foto de alguno?"

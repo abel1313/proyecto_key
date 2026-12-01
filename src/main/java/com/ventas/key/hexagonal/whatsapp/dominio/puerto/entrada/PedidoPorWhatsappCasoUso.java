@@ -46,6 +46,12 @@ public interface PedidoPorWhatsappCasoUso {
     /** Los artículos (ids) de su venta en curso, para mandarle sus fotos. */
     java.util.List<Integer> articulosEnLaVenta(long clienteId);
 
+    /**
+     * El artículo del que el cliente pide la foto: el que nombró (código o nombre de lo que el bot le mostró), el que se le está confirmando,
+     * o el único que se le mostró. Vacío si no se sabe cuál (entonces se le pregunta).
+     */
+    java.util.List<Integer> articulosParaFoto(long clienteId, String texto, java.util.List<String> textosDelBot);
+
     /** Lo que lleva y «¿Quieres algo más?»; vacío si no lleva nada. */
     java.util.Optional<RespuestaDePedido> preguntarSiQuiereAlgoMas(long clienteId);
 
