@@ -70,11 +70,20 @@ public class WhatsappBeans {
             CampanaParaElBotPort campana, FotosDeArticuloPort fotos,
             @Value("${whatsapp.bot.pausa-minutos:5}") long pausaMinutos,
             @Value("${whatsapp.bot.campana-ventana-minutos:360}") long campanaVentanaMinutos,
-            @Value("${whatsapp.bot.pedidos-habilitado:false}") boolean pedidosHabilitado) {
+            @Value("${whatsapp.bot.pedidos-habilitado:false}") boolean pedidosHabilitado,
+            @Value("${whatsapp.bot.numeros-de-prueba:}") String numerosDePrueba) {
+        // R31: lista de números (separados por coma) que el bot atiende mientras el WhatsApp es de prueba; vacía = todos.
+        java.util.Set<String> prueba = new java.util.HashSet<>();
+        for (String n : numerosDePrueba.split(",")) {
+            String diez = com.ventas.key.hexagonal.whatsapp.dominio.modelo.Telefonos.diezDigitos(n.trim());
+            if (diez != null) {
+                prueba.add(diez);
+            }
+        }
         // R16: con el interruptor apagado (lo normal hasta probarlo en QA) el bot no toma pedidos y ni lo menciona.
         return new RecibirMensajeWhatsappService(clientes, mensajes, cerebro, abuso, envio, RELOJ,
                 Duration.ofMinutes(pausaMinutos), horario, aviso, pedidosHabilitado ? pedidos : null, campana, pedidosHabilitado, fotos,
-                Duration.ofMinutes(Math.max(1, campanaVentanaMinutos)));
+                Duration.ofMinutes(Math.max(1, campanaVentanaMinutos)), prueba);
     }
 
     /** El resumen espera el «sí» del cliente {@code whatsapp.bot.pedido-vigencia-minutos} minutos (30 por defecto). */
