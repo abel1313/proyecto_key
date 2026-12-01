@@ -271,3 +271,18 @@ Pendiente: buscar por nombre en TODO el catálogo (hoy solo se reconoce por nomb
 que la IA nombró en su respuesta).
 
 **R34-b (2026-12-01, pedido del dueño): SIEMPRE se confirma el artículo antes de agregarlo.** El sistema muestra «¿Es este el que quieres?» con nombre, precio y código de barras (nunca el ID) (y, si ya dijo cuántas piezas, el cálculo cantidad × precio = total, sin volver a preguntar la cantidad). «Sí» lo agrega y pregunta «¿Quieres algo más?»; «no» pregunta cuál quiere entonces. Si un mismo código de barras tiene varios artículos a la venta (distinto color/talla, o hasta repetidos por error), se muestran 3 numeradas 1, 2, 3… (el ID real del artículo NUNCA se le dice al cliente: es fácil de adivinar; el sistema lo guarda internamente) y el cliente elige por número o color/talla; después se confirma ese. Si el artículo no se puede vender (sin foto, sin stock…) solo se dice «De momento no contamos con este producto», sin explicar el motivo. Código: `PedidoPorWhatsappService.conArticuloElegido` / `confirmacionPendiente`, `TextosDePedido.confirmaArticulo` / `cualOpcion`, `LecturaDeCompra.eleccionPorId` / `esNegacion`.
+
+## Idea 2026-12-01 — ¿Entrenar una red neuronal para que el bot aprenda? (consulta del dueño)
+
+**Pregunta:** el bot reconoce «hola», «ola», «hoolaaa» como saludo pero «gola» no; ¿se puede entrenar una red neuronal para que vaya aprendiendo sola y no haya que modificar el bot cada vez?
+
+**Respuesta / decisión: NO se entrena una red propia. Se hace esto, en este orden:**
+
+1. **(Siguiente a hacer) Que la IA decida cuándo es un saludo, no una lista de palabras.** El problema no era que el modelo no entendiera «gola»: la IA ya lo entiende. Lo que falló fue `ContextoDeCampana.esSaludo`, una lista fija de palabras que decide si se anuncia la campaña. Cambio propuesto: la respuesta de la IA lleva una marca interna `##SALUDO##` cuando el cliente saludó (igual que `##PEDIDO##`, `##FOTO##`…), `InterpreteDeMarcas.limpiar` la quita, y el sistema anuncia la campaña (R25) al ver la marca. La lista de palabras se queda solo como respaldo si la IA falla. Con esto «gola», «wenas», «qué onda» funcionan sin tocar código.
+2. **Cuaderno de lo que no entendió.** Guardar los mensajes que hicieron escalar a una persona o pedir «¿me lo repites?» y revisarlos cada semana; lo que se repite se agrega como ejemplo en las instrucciones de la IA (`ChatbotWhatsappService`). El bot «aprende» pero el dueño decide qué.
+3. **Ejemplos de cómo vender** en las instrucciones (estilo, respuestas a objeciones, cuándo ofrecer la campaña), como se le enseña a un vendedor nuevo.
+4. **Fine-tuning de un modelo: solo más adelante** y solo si se juntan miles de conversaciones buenas ya revisadas. Hoy no hay datos suficientes.
+
+**Por qué no una red entrenada ahora:** necesita miles de conversaciones etiquetadas, cuesta dinero y hay que reentrenarla cada vez que cambia algo; y un modelo **no aprende solo** de hablar con clientes (si lo hiciera, podría aprender cosas malas, p. ej. que un cliente le enseñe algo falso).
+
+**Estado:** el punto 1 está propuesto y pendiente de que el dueño diga «hazlo». Los puntos 2 a 4 quedan como ideas. Mientras tanto, los errores de dedo más comunes del saludo («hols», «hoal», «holis», «hol», «hla», «olas») ya se agregaron a la lista (2026-12-01).
