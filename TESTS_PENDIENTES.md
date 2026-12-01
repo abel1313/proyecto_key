@@ -1305,3 +1305,12 @@ Debe comprobar:
 - «tienes juguetes de niño?» sin ninguno a la venta → «De momento no contamos con juguetes de niño…» (nunca «Sí, tenemos…» sin lista).
 - Respuesta con encabezado afirmativo cuyos renglones quedaron todos fuera de venta → el candado la cambia por «De momento no contamos con eso disponible 😕 ¿Te muestro algo similar…?».
 - Con algunos artículos a la venta → se muestran solo esos, con nombre, precio y código.
+
+## 2026-12-01 — Pedir un artículo por nombre (WhatsApp)
+Dónde: `LecturaDeCompra.codigoDeLoMostrado` / `quiereComprar`, `RecibirMensajeWhatsappService.alNombrarUnArticuloMostrado`.
+Debe comprobar:
+- Bot mostró «*BOLSA TOTE BAG* (código de barras: FF120#)»; cliente: «quiero 1 bolsa tote bag» → «Listo, agregué 1 × … Llevas: … ¿Quieres algo más?» y el artículo queda en la venta en curso (antes la IA se saltaba la marca y pedía datos).
+- «quiero la bolsa tote bag» (sin cantidad) → «Encontré… ¿Cuántas piezas quieres?».
+- «cuánto cuesta la bolsa tote bag» → NO agrega nada (no dijo que quiere llevarla).
+- Nombre que coincide con dos artículos distintos del mismo largo → no agrega, sigue la IA.
+- Artículo que ya no se ofrece (sin foto/stock) → no se agrega.

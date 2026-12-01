@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ClienteWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DireccionMensaje;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.EstadoDeEntrega;
@@ -311,6 +312,10 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
+            if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
+                // Pidió por NOMBRE un artículo que el bot acaba de mostrar («quiero 1 bolsa tote bag»): se resuelve con su código de barras.
+                porCodigo = alNombrarUnArticuloMostrado(cliente, mensaje);
+            }
             if (porCodigo.isPresent()) {
                 enviarRespuestaDePedido(cliente, porCodigo.get());
                 return;
@@ -495,6 +500,22 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
         }
         return true;
+    }
+
+    private Optional<RespuestaDePedido> alNombrarUnArticuloMostrado(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+        try {
+            List<String> delBot = new ArrayList<>();
+            for (MensajeWhatsapp m : mensajes.ultimos(cliente.id(), MAX_HISTORIAL + 1)) {
+                if (m.direccion() != DireccionMensaje.ENTRANTE && m.contenido() != null && m.estado().salioAlCliente()) {
+                    delBot.add(m.contenido());
+                }
+            }
+            String codigo = LecturaDeCompra.codigoDeLoMostrado(mensaje.texto(), delBot);
+            return codigo == null ? Optional.empty() : pedidos.alRecibirCodigoDeBarras(cliente.id(), mensaje.texto() + " " + codigo);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la lectura del artículo por nombre ({}); sigue la IA", cliente.id(), e.toString());
+            return Optional.empty();
+        }
     }
 
     private Optional<RespuestaDePedido> alRecibirCodigoDeBarras(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
