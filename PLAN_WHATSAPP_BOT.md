@@ -144,6 +144,14 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 
 **Decisiones del dueño 2026-12-01 (respuestas):** el QR se valida por correo, otro teléfono o el código del QR (para acumular compras hechas con otro número); el código se valida estricto (formato fijo, nunca se repite ni se ejecuta lo que escriba el cliente); los datos bancarios van en variables del VPS; la fecha de entrega NO se pone por el bot ni por el admin al vender: la pasa el admin cuando entrega.
 
+**Validación de la persona con compras/puntos en la campaña (decidido 2026-12-01, por construir).**
+- Nunca se cree en «ya tengo compras»: siempre se valida. Cuándo se pregunta: si el cliente lo menciona antes («ya compré», «tengo promoción») se valida en ese momento; si no dice nada, el bot pregunta UNA vez antes de pedir los datos de contacto: «¿ya tienes compras o puntos en esta campaña?». Si dice que no, se piden los datos normales.
+- Método principal: el cliente da un correo o un teléfono; el sistema lo busca y, si existe, manda un **código de 6 dígitos al correo registrado** de esa persona (al cliente solo se le muestra tapado, `a***@correo.com`). El cliente escribe el código en WhatsApp. No se muestra ningún monto ni dato (esto es una excepción deliberada a «no verificar el correo con código»: sirve para identificar a quien ya existe, no para dar de alta).
+- Alternativas: el **código del QR** (largo e imposible de adivinar; solo se acepta con formato fijo, nunca se repite ni se ejecuta lo que escriba el cliente) y el **número de pedido del ticket** de una compra anterior. Si nada funciona, se pasa a una persona.
+- Ya validado, se ofrecen los datos previos con el correo tapado («¿usamos tus datos de siempre?»); si dice que no, se piden de nuevo.
+- El bot no puede leer una foto de QR; puede recibir el código escrito (el texto bajo el QR).
+- Transferencia: se pide la clave de rastreo o la foto del comprobante (lo que el cliente pueda); la foto pasa a una persona y queda en la conversación. No se lee la imagen con IA: aun con la clave correcta solo el dueño confirma el depósito en su banco.
+
 **Por confirmar con el dueño:** (1) cómo se prueba la identidad al buscar por correo/otro teléfono sin dar datos de otra persona (propuesta: solo decir «encontré tu registro», sin montos); (2) en el pago por transferencia, si el pedido se marca pagado completo o parcial al validarlo y si en Ir pagando se registra como un abono; (3) los datos bancarios que se guardarán en variables del VPS.
 
 ## 3. Fases
