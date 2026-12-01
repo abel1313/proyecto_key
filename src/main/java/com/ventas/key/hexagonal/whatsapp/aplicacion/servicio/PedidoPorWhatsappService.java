@@ -1,6 +1,7 @@
 package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BorradorDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DatosConocidos;
@@ -163,8 +164,66 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     public RespuestaDePedido vaciarVenta(long clienteId) {
         ventasEnCurso.vaciar(clienteId);
         carritoMostrado.remove(clienteId);
+        articuloEsperandoCantidad.remove(clienteId);
         borradores.descartar(clienteId);
         return new RespuestaDePedido(TextosDePedido.ventaVaciada(), false);
+    }
+
+    /** Clientes que dieron un código de barras sin decir cuántas piezas: artículo que está esperando su cantidad. */
+    private final ConcurrentHashMap<Long, Integer> articuloEsperandoCantidad = new ConcurrentHashMap<>();
+
+    @Override
+    public Optional<RespuestaDePedido> alRecibirCodigoDeBarras(long clienteId, String texto) {
+        if (texto == null || texto.isBlank()) {
+            return Optional.empty();
+        }
+        // «Es todo»: si ya lleva algo y todavía no ha visto su carrito, el sistema se lo muestra (nunca se da por hecho sin preguntar).
+        if (LecturaDeCompra.esFinDeCompra(texto) && !articuloEsperandoCantidad.containsKey(clienteId)
+                && !carritoMostrado.contains(clienteId) && !ventasEnCurso.lineas(clienteId).isEmpty()) {
+            return Optional.of(resumenDelCarrito(clienteId));
+        }
+        ArticuloParaPedido encontrado = null;
+        String codigoUsado = null;
+        for (String candidato : LecturaDeCompra.candidatosDeCodigo(texto)) {
+            Optional<ArticuloParaPedido> a = leerPorCodigo(candidato);
+            if (a.isPresent()) {
+                encontrado = a.get();
+                codigoUsado = candidato;
+                break;
+            }
+        }
+        if (encontrado != null) {
+            Integer cantidad = LecturaDeCompra.cantidad(texto, codigoUsado);
+            if (cantidad != null) {
+                articuloEsperandoCantidad.remove(clienteId);
+                return Optional.of(agregarArticulo(clienteId, new LineaSolicitada(encontrado.id(), cantidad)));
+            }
+            articuloEsperandoCantidad.put(clienteId, encontrado.id());
+            return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasPiezas(limpiar(encontrado.nombre(), MAX_NOMBRE),
+                    encontrado.precioACobrar(), encontrado.codigoBarras()), false));
+        }
+        Integer esperando = articuloEsperandoCantidad.get(clienteId);
+        if (esperando != null) {
+            Integer cantidad = LecturaDeCompra.cantidad(texto, null);
+            if (cantidad == null && LecturaDeCompra.esAfirmacion(texto)) {
+                cantidad = 1;   // «sí» sin número: 1 pieza por defecto (decisión del dueño)
+            }
+            articuloEsperandoCantidad.remove(clienteId);
+            if (cantidad != null) {
+                return Optional.of(agregarArticulo(clienteId, new LineaSolicitada(esperando, cantidad)));
+            }
+            // dijo otra cosa: se suelta la espera y la atiende la conversación normal
+        }
+        return Optional.empty();
+    }
+
+    private Optional<ArticuloParaPedido> leerPorCodigo(String codigo) {
+        try {
+            return catalogo.porCodigoDeBarras(codigo);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp: no se pudo buscar el código de barras ({})", e.toString());
+            return Optional.empty();
+        }
     }
 
     @Override

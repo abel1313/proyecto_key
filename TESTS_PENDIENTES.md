@@ -1247,3 +1247,13 @@ Debe comprobar (QA, con la IA real):
 - Código o nombre sin cantidad → pregunta «¿Cuántas piezas?» una sola vez; con «sí» sin número toma 1.
 - «quiero una bolsa» → propone UNA con nombre, precio y código; «sí, quiero 2» agrega 2 sin volver a preguntar.
 - Pide 1000 → el sistema valida y contesta el stock; no pasa a una persona.
+
+## 2026-12-01 — El carrito lo dirige el sistema (R32)
+Dónde: `LecturaDeCompra`, `PedidoPorWhatsappService.alRecibirCodigoDeBarras`, `CatalogoParaPedidoPort.porCodigoDeBarras`.
+Debe comprobar:
+- «ame 1 de este 8151010066332» → agrega 1 (sin pasar por la IA), contesta «Listo, agregué… total…» y «¿quieres algo más?».
+- «quiero dos del LCC-236#» y «LCC-236» (sin #) → agrega 2; código de un producto con varias variantes a la venta → no lo resuelve el sistema (lo atiende la IA).
+- Solo el código → «Encontré: … ¿Cuántas piezas quieres?»; luego «3» → agrega 3; «sí» → agrega 1; otra cosa → se suelta la espera.
+- «mil piezas» con código → el sistema valida y contesta el stock (tope 999 / existencia).
+- «es todo», «nada más», «no gracias» con artículos guardados → carrito con total y «¿estás seguro?»; sin artículos guardados, o con el carrito ya mostrado, o esperando cantidad → no hace nada.
+- Un teléfono de 10 dígitos o cualquier número que no sea un código de barras NO agrega nada.
