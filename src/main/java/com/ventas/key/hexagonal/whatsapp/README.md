@@ -323,6 +323,12 @@ Estado: **decidido y documentado; pendiente de construir.**
 - No cuenta para el tope de 20 mensajes del bot, porque el bot no contesta. Dentro de horario también puede salir el sobre ✉️ (R26).
 Estado: **construido (2026-12-01)**: `RecibirMensajeWhatsappService.atiendeElBot` / `soloSaludarYAvisar`, propiedad `whatsapp.bot.numeros-de-prueba` (`WHATSAPP_BOT_NUMEROS_DE_PRUEBA`).
 
+**R32 — El carrito lo dirige el SISTEMA, no la IA (decisión del dueño, 2026-12-01).** La IA ignoraba las instrucciones del carrito (decía «apartamos», pedía los datos sin guardar el artículo ni preguntar «¿algo más?»), así que estos pasos se resuelven con reglas fijas ANTES de llamar a la IA (`PedidoPorWhatsappService.alRecibirCodigoDeBarras`, `LecturaDeCompra`):
+- El cliente escribe un **código de barras** (con o sin el «#» final) y, si trae cantidad («quiero 1 de este 8151…», «dos del LCC-236», «mil piezas»), el sistema lo agrega de una vez (validando existencia, stock y tope) y contesta lo que lleva, el total y «¿quieres algo más?». Sin cantidad pregunta «¿Cuántas piezas quieres?» una vez; con un número lo agrega y con «sí»/«ok» sin número toma 1.
+- Un código ambiguo (el producto tiene varias tallas o colores a la venta) o que no existe lo deja a la IA.
+- **«Es todo», «nada más», «no, gracias»** (solos) con artículos guardados: el sistema muestra el carrito (nombre, cantidad, precio, código y total) y pregunta si está seguro. Nunca se da por hecho que no quiere más.
+- Lo que no es un código ni un fin de compra sigue en la IA (con las fases del contexto `FASE: ELEGIR ARTÍCULOS / DATOS`).
+
 ## Capas
 
 ```

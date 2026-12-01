@@ -84,6 +84,13 @@ public final class TextosDePedido {
         return "Ese artículo no está en tu pedido 😊" + (resumen == null || resumen.isBlank() ? "" : " Llevas: " + resumen + ".");
     }
 
+    /** Encontró el artículo por su código y falta saber cuántas piezas. */
+    public static String cuantasPiezas(String nombre, double precio, String codigoBarras) {
+        return "Encontré: *" + corto(nombre, 80) + "* — " + dinero(precio)
+                + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras)
+                + " 💖\n¿Cuántas piezas quieres?";
+    }
+
     public static String articuloConfundido() {
         return "Creo que me confundí de artículo 🙈 No agregué nada. ¿Me dices cuál quieres, con su nombre o su código de barras? 💖";
     }
