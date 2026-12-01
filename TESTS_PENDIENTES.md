@@ -1150,4 +1150,4 @@ Debe comprobar:
 - El bot nunca ofrece Contado ni efectivo; explica Apartado e Ir pagando y espera que el cliente elija una.
 - Con Ir pagando, el bot avisa que no lleva precio de campaña; con Apartado sí (si ya cumplió la meta).
 - Primero pide nombre, correo, teléfono y aceptar privacidad; solo al final pregunta por segundo nombre y apellidos; con «no» no insiste.
-- Sin aceptar el aviso de privacidad no se crea el pedido con QR.
+- Aceptar el aviso de privacidad es obligatorio: sin aceptarlo no se crea el pedido.
