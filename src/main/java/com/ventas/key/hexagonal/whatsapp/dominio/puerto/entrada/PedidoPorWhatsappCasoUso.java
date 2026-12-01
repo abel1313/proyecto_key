@@ -40,6 +40,12 @@ public interface PedidoPorWhatsappCasoUso {
      */
     boolean hayVentaEnProgreso(long clienteId);
 
+    /** ¿Ya puede pedírsele sus datos? Solo si vio su carrito y lo aceptó, o si ya hay un resumen esperando su «sí» (R34). */
+    boolean puedePedirDatos(long clienteId);
+
+    /** Lo que lleva y «¿Quieres algo más?»; vacío si no lleva nada. */
+    java.util.Optional<RespuestaDePedido> preguntarSiQuiereAlgoMas(long clienteId);
+
     /** El cliente confirmó un artículo: se valida contra la base y se guarda en su venta en curso (R24). NO descuenta stock. */
     RespuestaDePedido agregarArticulo(long clienteId, LineaSolicitada articulo);
 

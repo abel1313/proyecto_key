@@ -372,7 +372,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 }
             }
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoBot + anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto()));
-            enviarFotos(cliente, InterpreteDeMarcas.leerFotos(cruda));
+            enviarFotos(cliente, InterpreteDeMarcas.leerFotos(cruda), textoBot);
         }
     }
 
@@ -426,9 +426,23 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      * Manda la foto de cada artículo que el modelo pidió (con nombre, precio y código de barras de la base). Se valida cada uno contra la base:
      * un artículo que no existe, que no se ofrece o sin imagen simplemente no se manda. Nada de esto debe tirar la respuesta de texto.
      */
-    private void enviarFotos(ClienteWhatsapp cliente, List<Integer> refs) {
+    private void enviarFotos(ClienteWhatsapp cliente, List<Integer> refs, String textoQueSalio) {
+        int mandadas = enviarFotos(cliente, refs);
+        // Si el bot prometió una foto («te la mando 📸») y no salió ninguna (no hay foto, el enlace falló…), se le avisa en vez de dejarlo esperando.
+        if (mandadas == 0 && textoQueSalio != null && FOTO_PROMETIDA.matcher(textoQueSalio).find()) {
+            log.warn("WhatsApp cliente {}: el bot prometió foto pero no salió ninguna (refs={})", cliente.id(), refs);
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TEXTO_NO_SE_PUDO_LA_FOTO);
+        }
+    }
+
+    private static final java.util.regex.Pattern FOTO_PROMETIDA = java.util.regex.Pattern.compile(
+            "(te (la|las|lo|los)? ?mando|te (la|las|lo|los) env[ií]o|📸)", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final String TEXTO_NO_SE_PUDO_LA_FOTO =
+            "De momento no pude mandarte la foto 😕 Dime el nombre o el código de barras y te doy sus datos, o dime si prefieres que te atienda una persona 💖";
+
+    private int enviarFotos(ClienteWhatsapp cliente, List<Integer> refs) {
         if (fotos == null || refs.isEmpty()) {
-            return;
+            return 0;
         }
         int enviadas = 0;
         for (Integer ref : refs) {
@@ -449,6 +463,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 log.warn("WhatsApp cliente {}: no se pudo mandar la foto del artículo {} ({})", cliente.id(), ref, e.toString());
             }
         }
+        return enviadas;
     }
 
     /** Si en estas horas no se le ha mencionado la campaña, se le vuelve a anunciar (visita nueva). */
@@ -553,7 +568,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      */
     private Optional<RespuestaDePedido> candadoDeDatosSinArticulos(ClienteWhatsapp cliente, MensajeEntrante mensaje, String respuestaIa) {
         try {
-            if (!LecturaDeCompra.pideDatosDelPedido(respuestaIa) || pedidos.hayVentaEnProgreso(cliente.id())) {
+            if (!LecturaDeCompra.pideDatosDelPedido(respuestaIa) || pedidos.puedePedirDatos(cliente.id())) {
                 return Optional.empty();
             }
             log.warn("WhatsApp cliente {}: la IA pidió datos del pedido con la venta en curso vacía; se descarta su respuesta: {}", cliente.id(),
@@ -571,7 +586,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     return r;
                 }
             }
-            return Optional.of(new RespuestaDePedido(TextosDePedido.primeroElArticulo(), false));
+            // Ya lleva artículos pero aún no dijo «es todo»: se le pregunta si quiere algo más (nunca se da por hecho que no quiere más).
+            Optional<RespuestaDePedido> algoMas = pedidos.preguntarSiQuiereAlgoMas(cliente.id());
+            return Optional.of(algoMas.orElseGet(() -> new RespuestaDePedido(TextosDePedido.primeroElArticulo(), false)));
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: no se pudo revisar si la IA pedía datos antes de tiempo ({})", cliente.id(), e.toString());
             return Optional.of(new RespuestaDePedido(TextosDePedido.primeroElArticulo(), false));

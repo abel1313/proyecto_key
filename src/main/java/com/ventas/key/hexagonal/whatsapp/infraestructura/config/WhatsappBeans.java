@@ -91,7 +91,7 @@ public class WhatsappBeans {
     public PedidoPorWhatsappCasoUso pedidoPorWhatsappCasoUso(
             CatalogoParaPedidoPort catalogo, LugaresDeEntregaPort lugares, BorradoresDePedidoPort borradores,
             VentasEnCursoPort ventasEnCurso, PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
-            HorarioDeAtencionPort horario,
+            HorarioDeAtencionPort horario, CampanaParaElBotPort campanaParaPrecios, ClientesWhatsappPort clientesParaPrecios,
             @Value("${whatsapp.bot.pedido-vigencia-minutos:30}") long vigenciaMinutos,
             @Value("${whatsapp.bot.max-apartados-abiertos:3}") int maxApartadosAbiertos,
             @Value("${whatsapp.bot.transferencia.banco:}") String banco,
@@ -99,9 +99,12 @@ public class WhatsappBeans {
             @Value("${whatsapp.bot.transferencia.clabe:}") String clabe,
             @Value("${whatsapp.bot.transferencia.cuenta:}") String cuenta) {
         // max-apartados-abiertos: 3 por decisión del dueño (2026-11-28); 0 = sin tope.
-        return new PedidoPorWhatsappService(catalogo, lugares, borradores, ventasEnCurso, pedidos, conocidos, notificaciones, RELOJ,
-                Duration.ofMinutes(vigenciaMinutos), horario, Math.max(0, maxApartadosAbiertos),
+        PedidoPorWhatsappService servicio = new PedidoPorWhatsappService(catalogo, lugares, borradores, ventasEnCurso, pedidos, conocidos,
+                notificaciones, RELOJ, Duration.ofMinutes(vigenciaMinutos), horario, Math.max(0, maxApartadosAbiertos),
                 datosDeTransferencia(banco, titular, clabe, cuenta));
+        servicio.conPreciosDeCampana(new com.ventas.key.hexagonal.whatsapp.infraestructura.salida.campana.PreciosDeCampanaParaPedidoAdapter(
+                campanaParaPrecios, clientesParaPrecios));
+        return servicio;
     }
 
     /** Los datos bancarios salen de variables de entorno del VPS (nunca del repositorio); sin CLABE ni cuenta no se muestra nada. */

@@ -58,6 +58,12 @@ public final class TextosDePedido {
                 + ".\n¿Quieres algo más? Si ya es todo, dime «es todo» y te pido tus datos 😊";
     }
 
+    /** Renglón con precio de campaña (ya cumplió la meta): precio de venta tachado y el de campaña. */
+    public static String renglonDeArticulo(int cantidad, String nombre, double precioVenta, double precioCampana, String codigoBarras) {
+        return "• " + cantidad + " × " + corto(nombre, 80) + " — ~" + dinero(precioVenta) + "~ *" + dinero(precioCampana) + "* c/u"
+                + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
+    }
+
     /** Un renglón del carrito: cantidad, nombre, precio y código de barras (siempre que exista). */
     public static String renglonDeArticulo(int cantidad, String nombre, double precio, String codigoBarras) {
         return "• " + cantidad + " × " + corto(nombre, 80) + " — " + dinero(precio) + " c/u"
@@ -66,11 +72,17 @@ public final class TextosDePedido {
 
     /** «Es todo»: lo que lleva, para que confirme que está bien antes de pedirle sus datos. */
     public static String carrito(java.util.List<String> renglones, double total) {
+        return carrito(renglones, total, null);
+    }
+
+    /** {@code avisoDeCampana}: si aún no cumple la meta, cuánto le saldría el total con precio de campaña (null = nada que avisar). */
+    public static String carrito(java.util.List<String> renglones, double total, String avisoDeCampana) {
         if (renglones.isEmpty()) {
             return "Todavía no llevas ningún artículo 😊 Dime cuál te gusta y lo agrego.";
         }
         return "Estos son los productos que elegiste 💖\n" + String.join("\n", renglones) + "\n*Total: " + dinero(total)
-                + "*\n\n¿Estás seguro de que es todo? Responde *sí* para seguir con tus datos, o dime cuál quieres quitar.";
+                + "*" + (avisoDeCampana == null || avisoDeCampana.isBlank() ? "" : "\n" + avisoDeCampana)
+                + "\n\n¿Estás seguro de que es todo? Responde *sí* para seguir con tus datos, o dime cuál quieres quitar.";
     }
 
     public static String articuloQuitado(String nombre, String codigoBarras, String resumen) {
@@ -109,14 +121,25 @@ public final class TextosDePedido {
     }
 
     /** R34: antes de agregar, el sistema confirma cuál es (nombre, precio, código de barras e ID) y, si ya dijo cuántas, el cálculo. */
-    public static String confirmaArticulo(String nombre, double precio, String codigoBarras, Integer cantidad) {
-        StringBuilder sb = new StringBuilder("¿Es este el que quieres? 💖\n• *").append(corto(nombre, 80)).append("* — ").append(dinero(precio))
-                .append(codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras)
-;
+    public static String confirmaArticulo(String nombre, double precio, String codigoBarras, Integer cantidad,
+                                          Double precioCampana, boolean cumplioMeta, java.math.BigDecimal meta) {
+        boolean cobraCampana = precioCampana != null && cumplioMeta;
+        double cobra = cobraCampana ? precioCampana : precio;
+        StringBuilder sb = new StringBuilder("¿Es este el que quieres? 💖\n• *").append(corto(nombre, 80)).append("* — ")
+                .append(cobraCampana ? "~" + dinero(precio) + "~ *" + dinero(precioCampana) + "*" : dinero(precio))
+                .append(codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
         if (cantidad != null) {
-            sb.append("\n").append(cantidad).append(" × ").append(dinero(precio)).append(" = ").append(dinero(precio * cantidad));
+            sb.append("\n").append(cantidad).append(" × ").append(dinero(cobra)).append(" = *").append(dinero(cobra * cantidad)).append("*");
+        }
+        if (precioCampana != null && !cumplioMeta) {
+            sb.append("\n🎁 Al cumplir tu meta").append(meta != null && meta.signum() > 0 ? " de " + dinero(meta.doubleValue()) : "")
+                    .append(" de la campaña, este artículo te sale en ").append(dinero(precioCampana));
         }
         return sb.append("\nResponde *sí* para agregarlo o *no* si es otro 😊").toString();
+    }
+
+    public static String llevasYAlgoMas(String resumen) {
+        return "Llevas: " + resumen + ".\n¿Quieres algo más? Si ya es todo, dime «es todo» 😊";
     }
 
     public static String entoncesCual() {
