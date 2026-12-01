@@ -1110,3 +1110,11 @@ Dónde: `HorarioDeAtencion` (`abiertoEn(Instant)`, `aTexto()`), `NegocioService.
 - `PUT /v1/negocio/horario` con `horaAperturaFinSemana:""` y `horaCierreFinSemana:""` → quita el horario de fin de semana; con los dos nulos no los toca.
 - Bot: «¿dónde están?» → solo la dirección, sin liga de mapa; «mándame la ubicación» → `{tienda}/login`.
 - Migración `migration_horario_fin_semana.sql`: correrla DOS veces en una base desechable de MySQL 8 (NO se pudo probar aquí: no hay MySQL en el contenedor); la verificación debe dar 2 filas.
+
+## 2026-12-01 — Marcadores en la descripción de la campaña (WhatsApp)
+Dónde: `ContextoDeCampana.conMarcadores`.
+Debe comprobar:
+- Descripción con `#META_MONTO` y meta 500 → el bloque dice «$500.00»; con `#monto_` o `#MONTO` igual.
+- `#FECHA_INICIO`, `#FECHA_FIN` y `#NOMBRE` se llenan con los de la campaña.
+- Campaña sin meta (0) → `#META_MONTO` queda «la meta de la campaña», nunca «$0».
+- Un texto sin marcadores sale igual que se escribió.

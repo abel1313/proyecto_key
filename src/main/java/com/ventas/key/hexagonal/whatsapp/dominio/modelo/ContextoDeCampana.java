@@ -36,7 +36,7 @@ public final class ContextoDeCampana {
                 + "una persona se lo confirma y escribe ##HUMANO##.\n");
         if (c.descripcion() != null && !c.descripcion().isBlank()) {
             sb.append("- DESCRIPCIÓN ESCRITA POR EL DUEÑO (es lo ÚNICO que sabes de en qué consiste la campaña aparte de los datos de abajo; úsala tal "
-                    + "cual y no le agregues beneficios ni condiciones):\n\"\"\"\n").append(c.descripcion().trim()).append("\n\"\"\"\n");
+                    + "cual y no le agregues beneficios ni condiciones):\n\"\"\"\n").append(conMarcadores(c.descripcion().trim(), c)).append("\n\"\"\"\n");
         } else {
             sb.append("- La campaña NO tiene una descripción escrita: di solo su nombre, fechas, meta y juguetes con su precio; no expliques en qué "
                     + "consiste más allá de eso.\n");
@@ -124,6 +124,20 @@ public final class ContextoDeCampana {
             return true;
         }
         return (primera.equals("que") || primera.equals("q")) && p.length > 1 && p[1].equals("tal");
+    }
+
+    /**
+     * La descripción del dueño puede llevar marcadores que se llenan con los datos reales de la campaña, así el monto nunca queda
+     * desactualizado: {@code #META_MONTO} (también {@code #MONTO}), {@code #FECHA_INICIO}, {@code #FECHA_FIN} y {@code #NOMBRE}.
+     * Sin meta, {@code #META_MONTO} se deja como "la meta de la campaña".
+     */
+    static String conMarcadores(String texto, InfoDeCampana c) {
+        boolean tieneMeta = c.meta() != null && c.meta().signum() > 0;
+        String monto = tieneMeta ? TextosDePedido.dinero(c.meta().doubleValue()) : "la meta de la campaña";
+        String r = texto.replaceAll("(?i)#(META_)?MONTO_?", java.util.regex.Matcher.quoteReplacement(monto));
+        r = r.replaceAll("(?i)#FECHA_INICIO", java.util.regex.Matcher.quoteReplacement(String.valueOf(c.inicio())));
+        r = r.replaceAll("(?i)#FECHA_FIN", java.util.regex.Matcher.quoteReplacement(String.valueOf(c.fin())));
+        return r.replaceAll("(?i)#NOMBRE", java.util.regex.Matcher.quoteReplacement(limpio(c.nombre())));
     }
 
     private static String limpio(String t) {
