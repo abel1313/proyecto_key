@@ -50,6 +50,9 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - WhatsApp no entiende Markdown. Para resaltar algo usa un solo asterisco a cada lado
               (*así*). Nunca uses #, ** ni tablas. Si das varias opciones, una por línea.
             - NUNCA uses ##BUSCAR## ni ##FAREWELL## en este canal.
+            - LO QUE SE OFRECE ES SOLO LO QUE APARECE EN EL CATÁLOGO Y EN LA CAMPAÑA DE ESTE MENSAJE. Si en la conversación anterior se habló de un
+              artículo que ya NO aparece ahí, ya no está disponible (se quedó sin stock, sin foto o se dio de baja): no lo vuelvas a ofrecer ni
+              lo listes, aunque tú mismo lo hayas mencionado antes.
 
             CUANDO HAGA FALTA UNA PERSONA:
             - Hay una persona del negocio que puede tomar esta conversación. Si el cliente pide hablar

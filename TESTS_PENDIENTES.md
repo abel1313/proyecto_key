@@ -1272,3 +1272,7 @@ Debe comprobar:
 - Uno con foto, habilitado y con stock → aparece como siempre.
 - Si la comprobación falla (excepción) → el producto se deja en la lista y queda un aviso en el registro.
 - Si todos los juguetes de la campaña dejan de ofrecerse → el bloque de la campaña no trae lista, sin romper nada.
+
+## 2026-12-01 — El bot no vuelve a ofrecer lo que ya no aparece en el catálogo (aunque lo haya dicho antes)
+Dónde: `REGLAS_WHATSAPP` («LO QUE SE OFRECE…») y el encabezado de la lista de `ContextoDeCampana`.
+Debe comprobar (QA, con la IA real): un artículo sin foto que el bot mencionó antes en la misma conversación no vuelve a salir al preguntar «¿tienes carros de niño?».

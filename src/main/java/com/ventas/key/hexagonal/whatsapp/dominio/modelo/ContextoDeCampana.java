@@ -54,7 +54,7 @@ public final class ContextoDeCampana {
             sb.append("- Esta campaña no tiene meta de compras; explícala solo con lo que dice la lista de juguetes.\n");
         }
         if (!c.juguetes().isEmpty()) {
-            sb.append("- Juguetes de la campaña (precio de venta → precio de campaña). Cuando los listes, di SIEMPRE nombre, precio y código de barras de cada uno (si el cliente aún no cumple la meta, solo el precio de venta):\n");
+            sb.append("- Juguetes de la campaña (precio de venta → precio de campaña). Cuando los listes, di SIEMPRE nombre, precio y código de barras de cada uno (si el cliente aún no cumple la meta, solo el precio de venta). Esta lista es la ÚNICA vigente: si en mensajes anteriores se habló de un juguete que NO aparece aquí, ya no se ofrece y NO lo vuelvas a mencionar:\n");
             for (InfoDeCampana.JugueteDeCampana j : c.juguetes()) {
                 sb.append("  · ").append(limpio(j.nombre()));
                 if (j.codigoBarras() != null && !j.codigoBarras().isBlank()) {
