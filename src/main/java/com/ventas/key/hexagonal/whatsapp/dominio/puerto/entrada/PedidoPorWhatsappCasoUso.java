@@ -67,6 +67,20 @@ public interface PedidoPorWhatsappCasoUso {
      */
     java.util.Optional<RespuestaDePedido> alRecibirCodigoDeBarras(long clienteId, String texto);
 
+    /**
+     * R35: la identidad (quién hace el pedido y quién lo recibe) la pregunta el SISTEMA con pasos fijos, antes que la IA. Arranca solo
+     * con artículos en la venta en curso y después del «sí» al carrito; mientras espera una respuesta, la atiende aquí. Vacío = este
+     * mensaje no es de la identidad (o el cliente se fue a otra cosa) y sigue el flujo normal.
+     */
+    default java.util.Optional<RespuestaDePedido> alDarSuIdentidad(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /** R35, candado: si la identidad ya la lleva el sistema, quita de lo que redactó la IA las preguntas de nombre, apellidos o quién recibe. */
+    default String sinPreguntasDeIdentidad(long clienteId, String texto) {
+        return texto;
+    }
+
     /** Último candado: quita de lo que redactó la IA las líneas con el código de barras de un artículo que hoy no se ofrece. */
     String quitarLoQueNoSeOfrece(String texto);
 

@@ -16,6 +16,36 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-01 — WhatsApp: la identidad (quién pide y quién recibe) la pregunta el SISTEMA con pasos fijos (R35)
+
+**Qué se hizo:** después del «sí» al carrito, el sistema (no la IA) pregunta: «¿Tú haces el pedido y tú mismo lo recibes?» → (si no) nombre de quien recibe → nombre → (una palabra) ¿segundo nombre? / (varias palabras) ¿ya vienen tus apellidos? → ¿quieres darnos tus apellidos? → paterno → materno. Al terminar confirma lo anotado y pregunta el lugar de entrega; la IA sigue con lo demás. En la marca `##PEDIDO##` el sistema sobrescribe nombre, segundo nombre, apellidos y quién recibe. La IA ya no ve el nombre de pedidos anteriores y sus preguntas de nombre/apellidos/quién recibe se quitan.
+**Dónde vive:** `IdentidadDelPedido`, `PasoDeIdentidad`, `PreguntasDeIdentidad` (dominio, Java puro); `PedidoPorWhatsappService.alDarSuIdentidad / aplicarIdentidad / sinPreguntasDeIdentidad / proponer / contextoDeIdentidad / vaciarVenta / descartar / crear`; `RecibirMensajeWhatsappService.atenderConElBot`; textos en `TextosDePedido` (sección R35); `SolicitudDePedido.conIdentidad`; `BorradorDePedido.nombreCompleto`; `ValidadorDeSolicitud.MIN_LETRAS` 3 → 2; `ChatbotWhatsappService.REGLAS_PEDIDO`.
+**Tipo:** unitario (dominio `PreguntasDeIdentidad` sin puertos; servicio con puertos simulados) + QA con la IA real.
+**Tests existentes que quedaron viejos:** ninguno (no hay tests de estas clases; `mvn -o test-compile` pasa).
+
+**Debe comprobar:**
+- [ ] Carrito con 1 artículo, carrito mostrado, cliente «sí» → «¡Perfecto! 💖 Ahora unos datos para tu pedido.» + «¿Tú haces el pedido y tú mismo lo recibes? Responde *sí* o *no* 😊». Sin artículos en la venta, o sin haber visto el carrito → NO arranca (R34).
+- [ ] Mismo que recibe: «sí» → «¿Cuál es tu nombre? Solo tu primer nombre…»; «Abel» → «Gracias, Abel 💖 ¿Tienes segundo nombre?»; «sí, Tiburcio» → «¿Quieres darnos tus apellidos?…»; «sí» → «¿Cuál es tu apellido paterno?»; «Felipe» → «¿Y tu apellido materno?…»; «no tengo» → completa: nombre=Abel, segundoNombre=Tiburcio, apellidoPaterno=Felipe, apellidoMaterno vacío, recibe=«Abel Tiburcio Felipe», y el mensaje «¡Gracias! 💖 Anoté: • Pedido a nombre de: Abel Tiburcio Felipe • Lo recibe: Abel Tiburcio Felipe» + lugares de entrega del catálogo.
+- [ ] Otra persona recibe: «no, lo recibe María López» → toma «María López» como quien recibe y pregunta el nombre de quien pide («Gracias 💖 Ahora tus datos…»). «no, lo recibe mi mamá» → pregunta «¿Cómo se llama la persona que lo recibe?» (no guarda «mi mamá»).
+- [ ] Sin segundo nombre: «no» → pasa a apellidos. Escribe el segundo nombre directo («Tiburcio») en vez de «sí» → se guarda.
+- [ ] Sin apellidos: «no» → completa sin preguntar más; apellidos quedan vacíos (en el cliente sin registro NULL) y NO se vuelven a preguntar.
+- [ ] Varias palabras en el nombre («abel tiburcio felipe»): NO se parte; se guarda «Abel Tiburcio Felipe» en `nombre` y se pregunta «¿Ahí ya vienen tus apellidos?»; «sí» → completa (sin segundo nombre ni apellidos); «no» (ej. «Juan Pablo») → no pregunta segundo nombre, sí pregunta apellidos.
+- [ ] Apellido con partículas «De la Cruz» → se acepta tal cual. «José-María», «O’Neil» → se aceptan.
+- [ ] Nombre inválido: «Abel1», «@@», «x» (1 letra), más de 60 caracteres, «quiero ver la foto» → «Perdón, no pude anotarlo así 🙈 Escríbelo solo con letras…» + la misma pregunta (no avanza).
+- [ ] Respuesta fuera de lugar: «¿para qué lo necesitas?» → «Con gusto te ayudo con eso en cuanto terminemos de anotar tu nombre 😊» + la misma pregunta. «espera» / «un momento» → «Claro, aquí te espero 😊…» + la misma pregunta. Sí/no que no se entiende → «Perdón, no te entendí 🙈» + la misma pregunta.
+- [ ] Se va a otra cosa a la mitad: «quita la bolsa», «vaciar», «cancelar», un código de barras (4+ dígitos), «quiero otro…», «una persona» → la máquina queda en pausa (conserva lo dado), el mensaje lo atiende el flujo normal. Al volver a ver el carrito y decir «sí» → «Sigamos con tus datos 😊» + la PRIMERA pregunta que falta (no repite lo ya dado).
+- [ ] `##VACIAR##` a la mitad → se olvida la identidad; el siguiente «sí» al carrito empieza desde «¿Tú haces el pedido…?».
+- [ ] Al crear el Apartado → se olvida la identidad (el siguiente pedido vuelve a preguntar). Una persona toma la conversación / el bot se pausa → queda en pausa sin perder lo dado. Pasadas 12 h sin moverse → se olvida.
+- [ ] «Me equivoqué en el nombre» (a la mitad o ya completa, con el carrito aceptado) → empieza de nuevo desde la primera pregunta.
+- [ ] No volver a pedir lo ya dado: con la identidad completa, la IA recibe «DATOS YA CONFIRMADOS POR EL SISTEMA…»; si aun así escribe «¿Cuál es tu nombre completo?» o «¿Quién lo recibe?», esa oración se quita de su respuesta; si no queda nada sale «Tu nombre y quién lo recibe ya quedaron anotados 💖 ¿Seguimos con lo que falta de tu pedido?».
+- [ ] `##PEDIDO{"nombre":"Otro","recibe":"Otro",...}##` con la identidad completa → el resumen y el Apartado usan los del sistema (nombre, segundo nombre, apellidos, quien recibe), no los de la IA. «Contacto:» del resumen muestra el nombre completo.
+- [ ] `##PEDIDO##` con la identidad incompleta: venta vacía → «Antes de pedirte cualquier dato, primero elegimos tus artículos…»; con artículos sin carrito mostrado → se muestra el carrito; con carrito mostrado → arranca (o retoma) la identidad. Nunca sale un resumen sin identidad.
+- [ ] Nombre de 2 letras («Bo») pasa `ValidadorDeSolicitud` (antes pedía 3).
+- [ ] El contexto de la IA ya NO trae el nombre de un pedido anterior (solo el correo enmascarado).
+- [ ] (QA, IA real) el caso de la queja: dar «Abel Tiburcio Felipe» → no se le vuelve a pedir segundo nombre ni apellidos en ningún momento hasta el resumen.
+
+---
+
 ### 2026-11-30 — Campaña: campo «descripción» (back, front y bot) y anuncio solo al saludar con ventana configurable
 
 **Qué se hizo:** `campana.descripcion` (TEXT NULL, 3000 letras) en dominio, entidad, request/response y formulario de Campañas; el bot la usa tal cual. El anuncio de la campaña solo al saludar (o primer mensaje) y fuera de la ventana (`whatsapp.bot.campana-ventana-minutos`: 6 h prod, 2 min QA).

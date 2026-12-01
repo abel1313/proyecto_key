@@ -13,7 +13,8 @@ public final class ValidadorDeSolicitud {
     public static final int MAX_CANTIDAD = 999;
     /** Artículos distintos por pedido: el resumen tiene que caber en un mensaje de WhatsApp (4096 caracteres) con su pregunta. */
     public static final int MAX_LINEAS = 10;
-    private static final int MIN_LETRAS = 3;
+    /** 2 desde R35 (2026-12-01): el nombre lo pide el sistema y nombres de 2 letras («Bo», «Al») existen; antes 3. */
+    private static final int MIN_LETRAS = PreguntasDeIdentidad.MIN_LETRAS_NOMBRE;
     private static final String CORREO = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
 
     private ValidadorDeSolicitud() {

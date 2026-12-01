@@ -313,6 +313,8 @@ Estado: **construido en parte (2026-12-01)**: sin dirección abierta (solo el lu
 - El correo NO se verifica con código por WhatsApp (decisión del 2026-11-27); el QR sale al correo que dé.
 - Orden de la conversación: artículos → datos obligatorios → entrega (zona del catálogo) → forma de pago → opcionales → resumen y «sí» → aviso de privacidad una sola vez.
 Estado: **decidido y documentado; pendiente de construir.**
+**Cambio 2026-12-01 (R35):** el nombre, el segundo nombre, los apellidos y quién recibe ya NO se piden al final ni los pide la IA: los pregunta el sistema
+con pasos fijos justo después del «sí» al carrito (ver R35). Después siguen lugar, forma de apartado, teléfono, correo, nota y privacidad.
 
 
 **R31 — Modo de prueba: el bot solo atiende al número de prueba (decisión del dueño, 2026-12-01).** Este WhatsApp todavía es de prueba. Mientras dure:
@@ -358,6 +360,53 @@ Construido (2026-12-01, segundo arreglo; el primero, `9a7122f7`, no bastó en QA
   PREGUNTAS: una respuesta que solo dice en qué lugares entregamos sí sale. Como el texto de la IA no se manda, el «¿algo más?» no se duplica.
 
 **R34-b (2026-12-01, pedido del dueño): SIEMPRE se confirma el artículo antes de agregarlo.** El sistema muestra «¿Es este el que quieres?» con nombre, precio y código de barras (nunca el ID) (y, si ya dijo cuántas piezas, el cálculo cantidad × precio = total, sin volver a preguntar la cantidad). «Sí» lo agrega y pregunta «¿Quieres algo más?»; «no» pregunta cuál quiere entonces. Si un mismo código de barras tiene varios artículos a la venta (distinto color/talla, o hasta repetidos por error), se muestran 3 numeradas 1, 2, 3… (el ID real del artículo NUNCA se le dice al cliente: es fácil de adivinar; el sistema lo guarda internamente) y el cliente elige por número o color/talla; después se confirma ese. Si el artículo no se puede vender (sin foto, sin stock…) solo se dice «De momento no contamos con este producto», sin explicar el motivo. Código: `PedidoPorWhatsappService.conArticuloElegido` / `confirmacionPendiente`, `TextosDePedido.confirmaArticulo` / `cualOpcion`, `LecturaDeCompra.eleccionPorId` / `esNegacion`.
+
+**R35 — La identidad (quién hace el pedido y quién lo recibe) la pregunta el SISTEMA con pasos fijos, no la IA (decisión del dueño, 2026-12-01).**
+Motivo: por prompt la IA se saltaba pasos o repetía preguntas (el cliente dio «Abel Tiburcio Felipe» como quien recibe y al final se le volvió a pedir
+segundo nombre y apellidos). Ahora es una máquina de estados por cliente (`PreguntasDeIdentidad`, Java puro; estado en `IdentidadDelPedido`, pasos en
+`PasoDeIdentidad`; textos en `TextosDePedido`, sección R35) que corre ANTES de la IA (`PedidoPorWhatsappService.alDarSuIdentidad`, llamado desde
+`RecibirMensajeWhatsappService.atenderConElBot` después de las fotos y antes del código de barras).
+- **Cuándo arranca:** solo con artículos en la venta en curso, con el carrito ya mostrado (`##CARRITO##` / «es todo») y con el «sí» del cliente a ese
+  carrito, sin otra pregunta del sistema pendiente («¿es este?», «¿cuál opción?», «¿cuántas piezas?», resumen). Respeta R34: sin artículos o sin carrito
+  aceptado nunca se pide identidad.
+- **Pasos (estados) y transiciones:**
+  1. `MISMO_QUE_RECIBE` «¿Tú haces el pedido y tú mismo lo recibes?» — sí («sí», «soy yo», «yo lo recibo») → paso 3, y quien recibe = el nombre completo
+     de quien pide al terminar; no («no», «otra persona», «lo recibe…») → paso 2 (si ya dijo el nombre, «no, lo recibe María López», se toma).
+  2. `NOMBRE_DE_QUIEN_RECIBE` «¿Cómo se llama la persona que lo recibe?» — UN texto libre (`recibe` → «Nombre de quien recibe», `nombreReceptor`); no se parte.
+  3. `NOMBRE` «¿Cuál es tu nombre? Solo tu primer nombre…» (`nombre` → `nombrePersona`).
+     - Una palabra → paso 4. **Varias palabras → NO se adivina cómo partirlas:** se guarda TODO lo que escribió en `nombre` y se pregunta
+       `NOMBRE_TRAE_APELLIDOS` «Anoté «X» ¿Ahí ya vienen tus apellidos?»: sí → TERMINA (no se pregunta nada más); no → lo que escribió son sus nombres
+       (no se pregunta segundo nombre) → paso 6.
+  4. `TIENE_SEGUNDO_NOMBRE` «¿Tienes segundo nombre?» — no → paso 6; sí → paso 5 (si ya lo trae, «sí, Tiburcio», o lo escribe directo, se toma).
+  5. `SEGUNDO_NOMBRE` «¿Cuál es tu segundo nombre?» (`segundoNombre`).
+  6. `QUIERE_APELLIDOS` «¿Quieres darnos tus apellidos? Es opcional» — no → TERMINA (apellidos vacíos, no se vuelven a pedir); sí → paso 7 (una sola palabra
+     escrita directo = paterno; dos o más se pregunta el paterno por separado, sin adivinar).
+  7. `APELLIDO_PATERNO` (`apellidoPaterno` → `apeidoPaterno`) y 8. `APELLIDO_MATERNO` (`apellidoMaterno` → `apeidoMaterno`); «no tengo» = vacío.
+- **Al terminar** el sistema confirma «¡Gracias! 💖 Anoté: • Pedido a nombre de: … • Lo recibe: …» y pregunta el lugar de entrega con las zonas reales del
+  catálogo (así la conversación no se queda parada). Desde ahí sigue la IA: lugar, forma de apartado, teléfono, correo, nota y privacidad al final. La IA recibe
+  «DATOS YA CONFIRMADOS POR EL SISTEMA» y la orden de no pedirlos.
+- **Validación de cada nombre:** solo letras (con acentos), espacios, guion y apóstrofo; 1 a 60 caracteres; máximo 6 palabras; nombre y quien recibe con al menos
+  2 letras (`ValidadorDeSolicitud` bajó de 3 a 2 letras por eso: «Bo», «Al»); se rechazan palabras que no son de un nombre («quiero», «foto», «mi», «mamá»…);
+  «De la Cruz», «José-María», «O’Neil» valen; «abel» se guarda «Abel». Se quitan «me llamo», «soy», «se llama», emojis y el punto final. Si no vale: «Perdón,
+  no pude anotarlo así 🙈 Escríbelo solo con letras…» + la misma pregunta.
+- **Respuestas inesperadas:** una pregunta («¿para qué?») → «Con gusto te ayudo con eso en cuanto terminemos de anotar tu nombre» + la misma pregunta; «espera»
+  → «Claro, aquí te espero» + la misma pregunta; un sí/no que no se entiende → «Perdón, no te entendí» + la misma pregunta. **Se suelta la máquina** (queda
+  en pausa, conserva lo dado, el mensaje lo atiende el flujo normal) con: quitar/eliminar/borrar, vaciar, cancelar, agregar/cambiar/«quiero otro…», un código
+  de barras (4+ dígitos) o pedir una persona. Retoma con el siguiente «sí» al carrito, en la primera pregunta que falte (nunca repite lo ya dado). «Me equivoqué
+  en el nombre» empieza la identidad desde cero.
+- **El sistema manda en la marca:** en `proponer`, con la identidad completa, `nombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno` y `recibe` se
+  sobrescriben con los del sistema (`SolicitudDePedido.conIdentidad`): la IA no los puede cambiar ni borrar. Si la IA manda `##PEDIDO##` sin la identidad
+  completa: venta vacía → «primero elegimos tus artículos»; sin carrito mostrado → se muestra el carrito; con carrito → arranca/retoma la identidad. Nunca sale
+  un resumen sin identidad. El resumen muestra «Contacto:» con el nombre completo.
+- **Candado sobre la IA:** si la IA pregunta un nombre, apellidos o quién recibe (oraciones con «?»), esa oración se quita (`PreguntasDeIdentidad.sinPreguntasDeIdentidad`);
+  si no queda nada, sale «Tu nombre y quién lo recibe ya quedaron anotados 💖 ¿Seguimos con lo que falta de tu pedido?». La IA ya no ve el nombre de un pedido
+  anterior (solo el correo enmascarado).
+- **Dónde vive el estado:** en memoria, por cliente (como `carritoMostrado`). Se borra con `##VACIAR##`, al crear el Apartado y a las **12 h** sin moverse
+  (`IdentidadDelPedido.VIGENCIA`); si una persona toma la conversación o el bot se pausa queda en pausa. Un reinicio del servidor lo pierde: el cliente vuelve a
+  ver su carrito y se le pregunta de nuevo (costo aceptado, igual que el borrador; sin tabla ni migración).
+- **Pendiente:** ofrecer la identidad de un pedido anterior («¿Sigues siendo Abel Tiburcio Felipe?»). No se hizo porque `DatosConocidosPort` solo trae nombre,
+  correo y dirección (no segundo nombre ni apellidos) y el número de WhatsApp puede estar reasignado (riesgo de privacidad, R17-límite 2). Tampoco se actualizan
+  los apellidos de un cliente sin registro que se reutiliza (`PedidosApartadoVentaAdapter.clienteDelPedido` lo reconoce por teléfono, correo y nombre).
 
 ## Capas
 
