@@ -1201,3 +1201,11 @@ Dónde: `PedidoPorWhatsappService.resumenConTotal` (agregar/quitar), `REGLAS_PED
 Debe comprobar:
 - Al agregar o quitar un artículo, el mensaje trae «Llevas: … — total $X» con la suma real de la venta en curso.
 - Confirmado un artículo, el bot pregunta cuántas piezas UNA vez; si la respuesta no trae número, se agrega con cantidad 1 y no se vuelve a preguntar (QA, con la IA real).
+
+## 2026-12-01 — La meta de la campaña se cuenta por teléfono o correo
+Dónde: `PersonasCampanaJpaAdapter.PEDIDOS_DE_LA_PERSONA` / `pagadoEntreFechas`.
+Debe comprobar (probado a mano en MariaDB con datos de ejemplo: 600 → 1,610):
+- Persona con teléfono 7223475214 y tres clientes sin registro con ese teléfono y nombres distintos → suman los pagados de contado dentro de las fechas; el de otro teléfono no.
+- Mismo correo con otro teléfono → suma; correo vacío o teléfono de menos de 10 dígitos → no se busca por eso.
+- Un Apartado sin abonos no suma; uno con abonos suma lo abonado dentro de las fechas; cancelados y pendientes no suman; ventas anteriores al inicio no suman.
+- Un pedido ligado por teléfono Y por correo se cuenta una sola vez.
