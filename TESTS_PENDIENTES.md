@@ -1230,3 +1230,11 @@ Debe comprobar:
 - Nombre «Carro Spray» con la ref de «princesa» → no se agrega nada y el bot dice «Creo que me confundí de artículo… ¿cuál quieres?».
 - Nombre que comparte una palabra de 3 letras o más con el artículo (sin importar mayúsculas ni acentos) → se agrega.
 - Marca sin nombre (sin comparar) → se agrega como antes.
+
+## 2026-12-01 — Fases del pedido que el sistema le dice al bot
+Dónde: `PedidoPorWhatsappService.contextoParaElModelo` (`FASE: ELEGIR ARTÍCULOS` / `FASE: DATOS`), `carritoMostrado`.
+Debe comprobar:
+- Venta en curso vacía → el contexto dice que nada está guardado hasta `##ARTICULO##` y que no pida datos.
+- Con artículos y sin carrito mostrado → «NO le pidas datos; pregunta si quiere algo más; con «es todo» escribe ##CARRITO##».
+- Después de `##CARRITO##` → fase DATOS; agregar, quitar, vaciar o crear el pedido la reinician.
+- (QA, con la IA real) pedir UN artículo y decir «sí, quiero 1»: el bot guarda el artículo, contesta el sistema con «Llevas… total» y el bot pregunta «¿algo más?»; no pide datos hasta «es todo» y el sí al carrito.
