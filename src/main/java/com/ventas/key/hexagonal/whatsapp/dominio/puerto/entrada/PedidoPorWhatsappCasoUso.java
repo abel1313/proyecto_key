@@ -43,6 +43,9 @@ public interface PedidoPorWhatsappCasoUso {
     /** ¿Ya puede pedírsele sus datos? Solo si vio su carrito y lo aceptó, o si ya hay un resumen esperando su «sí» (R34). */
     boolean puedePedirDatos(long clienteId);
 
+    /** Los artículos (ids) de su venta en curso, para mandarle sus fotos. */
+    java.util.List<Integer> articulosEnLaVenta(long clienteId);
+
     /** Lo que lleva y «¿Quieres algo más?»; vacío si no lleva nada. */
     java.util.Optional<RespuestaDePedido> preguntarSiQuiereAlgoMas(long clienteId);
 
