@@ -794,7 +794,10 @@ public abstract class ChatbotBase {
             for (String mensaje : mensajesDelCliente) {
                 if (mensaje == null) continue;
                 for (String palabra : normalizar(mensaje).split("[^a-z0-9]+")) {
-                    if (palabra.length() >= 3 && !PALABRAS_SIN_VALOR.contains(palabra)) terminos.add(palabra);
+                    if (palabra.length() >= 3 && !PALABRAS_SIN_VALOR.contains(palabra)) {
+                        // «carros» no encontraba «carro spray»: se busca en singular (la búsqueda es por «contiene», así que también cubre el plural).
+                        terminos.add(palabra.length() > 4 && palabra.endsWith("s") ? palabra.substring(0, palabra.length() - 1) : palabra);
+                    }
                 }
             }
             List<String> elegidos = terminos.stream()
