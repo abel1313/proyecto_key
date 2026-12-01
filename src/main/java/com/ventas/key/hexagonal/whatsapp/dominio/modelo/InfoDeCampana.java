@@ -21,7 +21,11 @@ public record InfoDeCampana(String nombre, LocalDate inicio, LocalDate fin, BigD
         juguetes = juguetes == null ? List.of() : List.copyOf(juguetes);
     }
 
-    /** @param precioVenta el precio normal (null si no se pudo leer) */
-    public record JugueteDeCampana(String nombre, Double precioVenta, BigDecimal precioCampana) {
+    /** @param precioVenta el precio normal (null si no se pudo leer); {@code codigoBarras} puede ser null */
+    public record JugueteDeCampana(String nombre, Double precioVenta, BigDecimal precioCampana, String codigoBarras) {
+
+        public JugueteDeCampana(String nombre, Double precioVenta, BigDecimal precioCampana) {
+            this(nombre, precioVenta, precioCampana, null);
+        }
     }
 }

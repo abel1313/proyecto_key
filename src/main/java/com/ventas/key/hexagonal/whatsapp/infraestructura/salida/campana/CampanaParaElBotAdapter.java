@@ -77,7 +77,7 @@ public class CampanaParaElBotAdapter implements CampanaParaElBotPort {
 
     private static InfoDeCampana aInfo(Campana c) {
         return new InfoDeCampana(c.nombre(), c.fechaInicio(), c.fechaFin(), c.metaMonto(),
-                c.precios().stream().map(p -> new InfoDeCampana.JugueteDeCampana(p.nombre(), p.precioVenta(), p.precio())).toList(),
+                c.precios().stream().map(p -> new InfoDeCampana.JugueteDeCampana(p.nombre(), p.precioVenta(), p.precio(), p.codigoBarras())).toList(),
                 c.descripcion());
     }
 }

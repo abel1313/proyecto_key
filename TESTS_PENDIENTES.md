@@ -1126,3 +1126,11 @@ Debe comprobar:
 - Si la respuesta de la IA ya dice «campaña» o el nombre → no se repite la línea.
 - «¿tienes bolsas?» → no se agrega. «hola» otra vez dentro de la ventana (2 min QA / 6 h prod) → no se agrega; pasada la ventana → sí.
 - Sin campaña vigente, o si falla la consulta → no se agrega nada y la respuesta sale igual.
+
+## 2026-12-01 — Qué cuenta para la meta y código de barras en la lista de juguetes (WhatsApp)
+Dónde: `ContextoDeCampana.bloque`, `InfoDeCampana.JugueteDeCampana.codigoBarras`, `CampanaParaElBotAdapter.aInfo`.
+Debe comprobar:
+- El bloque dice que cuenta CUALQUIER producto para la meta (excepto los juguetes de la campaña) y prohíbe decir «solo los juguetes entran».
+- Cada juguete con código de barras sale «nombre (código de barras: X): $precio»; sin código no sale el paréntesis.
+- Pregunta «¿cualquier producto entra en la promoción?» → el bot dice que sí cuentan para la meta (no responde «no»).
+- «Pasa los productos de la campaña» → cada renglón trae nombre, precio y código de barras.
