@@ -138,7 +138,7 @@ public final class InterpreteDeMarcas {
             if (m.get("articulos") instanceof List<?> l) {
                 agregarLineas(lineas, l);
             } else {
-                lineas.add(new LineaSolicitada(entero(m.get("ref")), entero(m.get("cantidad"))));
+                lineas.add(new LineaSolicitada(entero(m.get("ref")), entero(m.get("cantidad")), texto(m.get("nombre"))));
             }
         } else if (valor instanceof List<?> l) {
             for (Object o : l) {

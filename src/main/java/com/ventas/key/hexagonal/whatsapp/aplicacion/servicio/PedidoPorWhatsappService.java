@@ -136,6 +136,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return new RespuestaDePedido(TextosDePedido.articuloNoEncontrado(), false);
         }
         ArticuloParaPedido a = articulo.get();
+        if (!pedida.coincideCon(a.nombre())) {
+            // La «ref» que escribió el modelo no es el artículo del que hablaban: no se agrega nada que el cliente no pidió.
+            log.warn("WhatsApp cliente {}: la ref {} ({}) no coincide con el nombre que dijo el modelo ({}); no se agrega", clienteId, a.id(),
+                    limpiar(a.nombre(), MAX_NOMBRE), limpiar(pedida.nombre(), MAX_NOMBRE));
+            return new RespuestaDePedido(TextosDePedido.articuloConfundido(), false);
+        }
         if (!a.habilitado() || !a.tieneImagen() || a.stock() < pedida.cantidad()) {
             return new RespuestaDePedido(TextosDePedido.noDisponible(a.nombre(), a.seOfrece()), false);
         }
