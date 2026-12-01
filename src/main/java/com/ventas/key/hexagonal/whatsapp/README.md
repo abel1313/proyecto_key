@@ -329,6 +329,8 @@ Estado: **construido (2026-12-01)**: `RecibirMensajeWhatsappService.atiendeElBot
 - **«Es todo», «nada más», «no, gracias»** (solos) con artículos guardados: el sistema muestra el carrito (nombre, cantidad, precio, código y total) y pregunta si está seguro. Nunca se da por hecho que no quiere más.
 - Lo que no es un código ni un fin de compra sigue en la IA (con las fases del contexto `FASE: ELEGIR ARTÍCULOS / DATOS`).
 
+**R33 — Último candado: lo que no se ofrece no se le muestra al cliente (2026-12-01).** Después de que la IA redacta, el sistema revisa cada línea de su respuesta; si trae el código de barras de un artículo que hoy NO se ofrece (sin foto, sin stock o deshabilitado) la línea se quita (`LecturaDeCompra.sinLineasDeLoQueNoSeOfrece`, `PedidoPorWhatsappService.quitarLoQueNoSeOfrece`). Motivo: la IA repetía de memoria (historial de la conversación) un artículo que ya no está en el catálogo (caso «carro spray», sin imagen). Si la respuesta se queda vacía se pide al cliente que lo repita. El catálogo, la lista de la campaña y la búsqueda por código ya usaban el mismo filtro de la tienda.
+
 ## Capas
 
 ```

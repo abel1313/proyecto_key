@@ -217,6 +217,18 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return Optional.empty();
     }
 
+    @Override
+    public String quitarLoQueNoSeOfrece(String texto) {
+        return LecturaDeCompra.sinLineasDeLoQueNoSeOfrece(texto, codigo -> {
+            Optional<ArticuloParaPedido> a = leerPorCodigo(codigo);
+            if (a.isPresent() && !a.get().seOfrece()) {
+                log.info("WhatsApp: se quitó de la respuesta del bot el artículo {} (código {}): hoy no se ofrece", a.get().id(), codigo);
+                return true;
+            }
+            return false;
+        });
+    }
+
     private Optional<ArticuloParaPedido> leerPorCodigo(String codigo) {
         try {
             return catalogo.porCodigoDeBarras(codigo);
