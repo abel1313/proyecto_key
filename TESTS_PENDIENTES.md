@@ -1134,3 +1134,13 @@ Debe comprobar:
 - Cada juguete con código de barras sale «nombre (código de barras: X): $precio»; sin código no sale el paréntesis.
 - Pregunta «¿cualquier producto entra en la promoción?» → el bot dice que sí cuentan para la meta (no responde «no»).
 - «Pasa los productos de la campaña» → cada renglón trae nombre, precio y código de barras.
+
+## 2026-12-01 — Datos del pedido por WhatsApp = los de Venta directa (R29, por construir)
+Debe comprobar:
+- 1000 piezas (más de 999 o más que el stock) → «solo hay N piezas»/tope, no avanza ni dice «anotado».
+- Teléfono de 11 dígitos o de 9 → se pide de nuevo; con +52 y 10 dígitos → se acepta como 10 dígitos (solo un teléfono).
+- Correo «qa.pruebas» (sin @) → se pide de nuevo con el motivo; sin correo no hay pedido.
+- Siempre se pregunta quién recibe (el mismo u otro); lugar de entrega SOLO del catálogo; una dirección escrita a mano se ignora/no se pide.
+- El bot nunca promete «hoy» ni «ahorita»; dice que un administrador acuerda la hora en la zona.
+- Aviso de privacidad pedido una sola vez, al final.
+- El link del pedido es el de WhatsApp del número que escribe.
