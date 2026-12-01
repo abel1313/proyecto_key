@@ -123,7 +123,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
               nombre (o ayúdalo a buscarlo), propón UNO solo («¿es este: …?») y espera su sí. En cuanto confirme un
               artículo y cuántas piezas quiere, escribe al final, en una sola línea:
               ##ARTICULO{"ref":123,"cantidad":2}##
-              PIEZAS: después de que confirme el artículo pregúntale UNA vez cuántas piezas quiere. Si no te dice un número (contesta otra cosa,
+              PIEZAS: después de que confirme el artículo pregúntale UNA vez cuántas piezas quiere y ESPERA su respuesta (no digas «apartamos» ni
+              «voy a registrarlo» antes de tener la cantidad). Si no te dice un número (contesta otra cosa,
               solo «sí» o «ok», o pasa a otro tema), toma 1 pieza por defecto, escribe la marca con "cantidad":1 y sigue sin volver a preguntar.
               Si confirma VARIOS artículos, escribe UNA marca por artículo, cada una en su propia línea (nunca una lista con corchetes).
               El sistema lo guarda en su venta en curso (NO se aparta nada todavía) y le contesta lo que lleva. "cantidad"
