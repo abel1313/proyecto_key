@@ -1176,3 +1176,11 @@ Debe comprobar:
 - Apartado: «se paga completo»; Ir pagando: «puedes transferir lo que quieras… o nada por ahora».
 - El cliente manda su clave de rastreo → el bot no confirma el pago y escribe ##HUMANO## (correo de «necesita una persona»).
 - Orden de preguntas: quién recibe → zona → forma de apartado → nombre (sin repetir si es quien recibe) → teléfono → correo → opcionales (una vez) → privacidad al final.
+
+## 2026-12-01 — La marca ##ARTICULO## acepta varios artículos juntos
+Dónde: `InterpreteDeMarcas.leerArticulos`, `llaveDespuesDeLaMarca`.
+Debe comprobar:
+- `##ARTICULO[{"ref":12,"cantidad":1},{"ref":13,"cantidad":1}]##` → dos líneas (antes no se leía y el bot decía «no alcancé a registrar tu pedido»).
+- `##ARTICULO{…},{…}##` (objetos seguidos), dos marcas en líneas separadas y `{"articulos":[…]}` → todas las líneas.
+- Una marca rota → se ignora sin romper; sin ninguna línea válida el bot dice «no alcancé a registrar».
+- `limpiar` quita la marca completa también cuando es una lista.

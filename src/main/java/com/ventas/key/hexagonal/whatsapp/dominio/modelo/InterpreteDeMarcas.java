@@ -75,9 +75,18 @@ public final class InterpreteDeMarcas {
             int llave = llaveDespuesDeLaMarca(cruda, ini, INICIO_ARTICULO);
             if (llave >= 0) {
                 try {
-                    JsonPlano.Leido leido = JsonPlano.leerDesde(cruda, llave);
-                    if (leido.valor() instanceof Map<?, ?> m) {
-                        lineas.add(new LineaSolicitada(entero(m.get("ref")), entero(m.get("cantidad"))));
+                    // El modelo a veces junta varios artículos en UNA marca: como lista [{…},{…}] o como objetos seguidos {…},{…}.
+                    int pos = llave;
+                    while (pos < cruda.length()) {
+                        JsonPlano.Leido leido = JsonPlano.leerDesde(cruda, pos);
+                        agregarLineas(lineas, leido.valor());
+                        pos = leido.fin();
+                        while (pos < cruda.length() && (Character.isWhitespace(cruda.charAt(pos)) || cruda.charAt(pos) == ',')) {
+                            pos++;
+                        }
+                        if (pos >= cruda.length() || cruda.charAt(pos) != '{') {
+                            break;
+                        }
                     }
                 } catch (RuntimeException e) {
                     // marca rota: se ignora; el texto se limpia aparte
@@ -86,6 +95,22 @@ public final class InterpreteDeMarcas {
             ini = cruda.indexOf(INICIO_ARTICULO, ini + INICIO_ARTICULO.length());
         }
         return lineas;
+    }
+
+    private static void agregarLineas(List<LineaSolicitada> lineas, Object valor) {
+        if (valor instanceof Map<?, ?> m) {
+            if (m.get("articulos") instanceof List<?> l) {
+                agregarLineas(lineas, l);
+            } else {
+                lineas.add(new LineaSolicitada(entero(m.get("ref")), entero(m.get("cantidad"))));
+            }
+        } else if (valor instanceof List<?> l) {
+            for (Object o : l) {
+                if (o instanceof Map<?, ?>) {
+                    agregarLineas(lineas, o);
+                }
+            }
+        }
     }
 
     /** @throws MarcaDePedidoInvalidaException si la marca está rota */
@@ -158,7 +183,7 @@ public final class InterpreteDeMarcas {
         while (i < t.length() && Character.isWhitespace(t.charAt(i))) {
             i++;
         }
-        return i < t.length() && t.charAt(i) == '{' ? i : -1;
+        return i < t.length() && (t.charAt(i) == '{' || t.charAt(i) == '[') ? i : -1;
     }
 
     private static int finDeLaMarca(String t, int ini, String inicio) {
