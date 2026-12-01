@@ -32,7 +32,33 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
     @Override
     @Transactional(readOnly = true)
     public Optional<ArticuloParaPedido> articulo(int id) {
-        return variantes.findById(id).map(v -> {
+        return variantes.findById(id).map(this::aArticulo);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ArticuloParaPedido> porCodigoDeBarras(String codigo) {
+        if (codigo == null || codigo.isBlank() || codigo.length() > 40) {
+            return Optional.empty();
+        }
+        String limpio = codigo.trim();
+        java.util.List<String> intentos = limpio.endsWith("#") ? java.util.List.of(limpio, limpio.substring(0, limpio.length() - 1))
+                : java.util.List.of(limpio, limpio + "#");
+        for (String intento : intentos) {
+            java.util.List<ArticuloParaPedido> aVenta = variantes.findByProductoCodigoBarrasCodigoBarras(intento).stream()
+                    .map(this::aArticulo).filter(ArticuloParaPedido::seOfrece).toList();
+            if (aVenta.size() == 1) {
+                return Optional.of(aVenta.get(0));
+            }
+            if (aVenta.size() > 1) {
+                return Optional.empty();   // ambiguo
+            }
+        }
+        return Optional.empty();
+    }
+
+    private ArticuloParaPedido aArticulo(Variantes v) {
+        {
             Producto p = v.getProducto();
             boolean habilitado = p != null && p.getHabilitado() == '1' && v.getHabilitado() == '1';
             int stockProducto = p != null && p.getStock() != null ? p.getStock() : 0;
@@ -42,6 +68,6 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
                     precio == null ? 0.0 : precio, Math.max(0, Math.min(v.getStock(), stockProducto)), habilitado,
                     p == null || Boolean.TRUE.equals(p.getEsCatalogoInterno()), imagenes.existsByVarianteId(v.getId()),
                     p == null || p.getCodigoBarras() == null ? null : p.getCodigoBarras().getCodigoBarras());
-        });
+        }
     }
 }

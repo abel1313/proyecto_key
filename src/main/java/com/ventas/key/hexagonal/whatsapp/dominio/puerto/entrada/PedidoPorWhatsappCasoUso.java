@@ -46,6 +46,12 @@ public interface PedidoPorWhatsappCasoUso {
     /** El cliente quiere empezar de nuevo: se borra su venta en curso (R24). */
     RespuestaDePedido vaciarVenta(long clienteId);
 
+    /**
+     * El cliente escribió un código de barras (o contesta cuántas piezas de uno que ya dio): lo resuelve el SISTEMA con reglas fijas, sin la IA.
+     * Con código y cantidad lo agrega; con código y sin cantidad pregunta las piezas; vacío si el mensaje no trae nada de esto.
+     */
+    java.util.Optional<RespuestaDePedido> alRecibirCodigoDeBarras(long clienteId, String texto);
+
     /** El cliente confirmó quitar ese artículo de su venta en curso. */
     RespuestaDePedido quitarArticulo(long clienteId, int articuloId);
 

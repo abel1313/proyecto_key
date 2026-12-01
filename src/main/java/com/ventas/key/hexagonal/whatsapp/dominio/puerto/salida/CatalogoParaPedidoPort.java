@@ -8,4 +8,10 @@ import java.util.Optional;
 public interface CatalogoParaPedidoPort {
 
     Optional<ArticuloParaPedido> articulo(int id);
+
+    /**
+     * El artículo que se vende con ese código de barras (con o sin el «#» final), o vacío si no existe o es AMBIGUO (el producto tiene
+     * varias tallas o colores a la venta: ahí decide la conversación, no el código).
+     */
+    Optional<ArticuloParaPedido> porCodigoDeBarras(String codigo);
 }

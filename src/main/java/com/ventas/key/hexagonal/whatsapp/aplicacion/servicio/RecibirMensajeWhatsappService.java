@@ -309,6 +309,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 enviarRespuestaDePedido(cliente, alConfirmar.get());
                 return;
             }
+            // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
+            Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
+            if (porCodigo.isPresent()) {
+                enviarRespuestaDePedido(cliente, porCodigo.get());
+                return;
+            }
         }
 
         String cruda;
@@ -480,6 +486,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
         }
         return true;
+    }
+
+    private Optional<RespuestaDePedido> alRecibirCodigoDeBarras(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+        try {
+            return pedidos.alRecibirCodigoDeBarras(cliente.id(), mensaje.texto());
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la lectura del código de barras ({}); sigue la IA", cliente.id(), e.toString());
+            return Optional.empty();
+        }
     }
 
     private Optional<RespuestaDePedido> pedidoAlResponder(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
