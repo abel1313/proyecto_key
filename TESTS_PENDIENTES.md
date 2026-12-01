@@ -1238,3 +1238,12 @@ Debe comprobar:
 - Con artículos y sin carrito mostrado → «NO le pidas datos; pregunta si quiere algo más; con «es todo» escribe ##CARRITO##».
 - Después de `##CARRITO##` → fase DATOS; agregar, quitar, vaciar o crear el pedido la reinician.
 - (QA, con la IA real) pedir UN artículo y decir «sí, quiero 1»: el bot guarda el artículo, contesta el sistema con «Llevas… total» y el bot pregunta «¿algo más?»; no pide datos hasta «es todo» y el sí al carrito.
+
+## 2026-12-01 — Agregar de una vez cuando el cliente ya dijo artículo y cantidad
+Dónde: `REGLAS_PEDIDO` (casos A, B y C).
+Debe comprobar (QA, con la IA real):
+- «quiero 1 de este código 8151010066332» → se agrega de una vez, sin «¿te gustaría apartarlo?» ni «¿cuántas piezas?»; responde el sistema con lo que lleva y el total.
+- «quiero dos de la Bolsa Tote» → agrega 2.
+- Código o nombre sin cantidad → pregunta «¿Cuántas piezas?» una sola vez; con «sí» sin número toma 1.
+- «quiero una bolsa» → propone UNA con nombre, precio y código; «sí, quiero 2» agrega 2 sin volver a preguntar.
+- Pide 1000 → el sistema valida y contesta el stock; no pasa a una persona.
