@@ -43,16 +43,23 @@ public final class ContextoDeCampana {
         }
         if (tieneMeta) {
             sb.append("- Regla de la campaña (así la calcula el sistema): quien junta ").append(TextosDePedido.dinero(c.meta().doubleValue()))
-                    .append(" en compras durante la campaña (los juguetes de la campaña no cuentan para la meta) pasa a ser cliente "
-                            + "recurrente y los juguetes de la campaña se le dan al precio de campaña. Cada cliente tiene un QR personal "
-                            + "para ir sumando.\n");
+                    .append(" en compras durante la campaña pasa a ser cliente recurrente y los juguetes de la campaña se le dan al "
+                            + "precio de campaña. Cada cliente tiene un QR personal para ir sumando.\n");
+            sb.append("- QUÉ CUENTA PARA LA META: cuenta CUALQUIER producto de la tienda (bolsas, carteras, ropa, termos, lo que sea). La ÚNICA "
+                    + "excepción es que los propios juguetes de la lista de abajo no suman a la meta (son lo que se compra con descuento al "
+                    + "cumplirla). NUNCA digas que «solo los juguetes entran en la promoción» ni que los demás productos no cuentan: es al "
+                    + "revés, los demás productos son los que hacen llegar a la meta y los juguetes son lo que se compra con precio de campaña.\n");
         } else {
             sb.append("- Esta campaña no tiene meta de compras; explícala solo con lo que dice la lista de juguetes.\n");
         }
         if (!c.juguetes().isEmpty()) {
-            sb.append("- Juguetes de la campaña (precio de venta → precio de campaña):\n");
+            sb.append("- Juguetes de la campaña (precio de venta → precio de campaña). Cuando los listes, di SIEMPRE nombre, precio y código de barras de cada uno (si el cliente aún no cumple la meta, solo el precio de venta):\n");
             for (InfoDeCampana.JugueteDeCampana j : c.juguetes()) {
-                sb.append("  · ").append(limpio(j.nombre())).append(": ");
+                sb.append("  · ").append(limpio(j.nombre()));
+                if (j.codigoBarras() != null && !j.codigoBarras().isBlank()) {
+                    sb.append(" (código de barras: ").append(limpio(j.codigoBarras())).append(")");
+                }
+                sb.append(": ");
                 if (j.precioVenta() == null) {
                     sb.append("precio de campaña ").append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
                 } else {
