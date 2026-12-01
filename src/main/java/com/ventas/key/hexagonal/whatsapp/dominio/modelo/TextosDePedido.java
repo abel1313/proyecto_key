@@ -166,6 +166,12 @@ public final class TextosDePedido {
      */
     public static String creado(int pedidoId, double total, BorradorDePedido b, boolean ticketSalio,
                                 java.util.List<ResultadoDeCreacion.LineaCobrada> lineas) {
+        return creado(pedidoId, total, b, ticketSalio, lineas, "");
+    }
+
+    /** Con los datos para pagar por transferencia (si están configurados). */
+    public static String creado(int pedidoId, double total, BorradorDePedido b, boolean ticketSalio,
+                                java.util.List<ResultadoDeCreacion.LineaCobrada> lineas, String datosDeTransferencia) {
         StringBuilder sb = new StringBuilder("¡Listo! Tu pedido *#").append(pedidoId).append("* quedó apartado 🎉\n");
         if (!lineas.isEmpty()) {
             for (ResultadoDeCreacion.LineaCobrada l : lineas) {
@@ -184,6 +190,13 @@ public final class TextosDePedido {
         sb.append(b.recogerEnLocal()
                 ? "Una persona se pondrá en contacto contigo para acordar cuándo pasas a recogerlo y el pago."
                 : "Una persona se pondrá en contacto contigo para acordar el día, la hora de entrega y el pago.");
+        if (datosDeTransferencia != null && !datosDeTransferencia.isBlank()) {
+            sb.append("\n\n💳 *Pago por transferencia*\n").append(datosDeTransferencia.trim()).append('\n');
+            sb.append(b.irPagando()
+                    ? "Puedes transferir lo que quieras abonar ahora, o nada por ahora si prefieres. "
+                    : "El apartado se paga completo, de una sola vez. ");
+            sb.append("Cuando transfieras, mándame aquí tu *clave de rastreo*: una persona la valida y se comunica contigo.");
+        }
         sb.append(" ¡Gracias por tu compra! 💖");
         return sb.toString();
     }

@@ -116,3 +116,8 @@ No probado con IA real, correo real ni Meta real de punta a punta en prod; el ca
 **Pruebas que deben quedar hechas en QA antes de prod:** venta en curso (stock no baja al guardar, baja al crear el Apartado), retomar otro día, campaña (explicación una vez, QR por correo, precio tachado solo a quien cumplió la meta), correo fuera de horario (uno solo), tope de 20 mensajes con y sin venta, tope de 3 Apartados, reinicio del pod a media venta, y el catálogo `PRUEBAS_BOT_WHATSAPP.md` (237 casos, hoy solo una lista).
 
 **Meta (lo hace el dueño):** webhook de prod + `WHATSAPP_VERIFY_TOKEN`, token permanente, app Publicada, método de pago, plantillas a aprobación, número de producción sin desvincular.
+
+
+## Variables nuevas del bot (2026-12-01)
+- `WHATSAPP_BOT_NUMEROS_DE_PRUEBA` — números (10 dígitos, coma) que el bot atiende; **vacía en producción** = todos.
+- `WHATSAPP_BOT_TRANSFERENCIA_BANCO`, `_TITULAR`, `_CLABE`, `_CUENTA` — datos para pagar por transferencia. Van en un Secret de Kubernetes (nunca en el repositorio, que es público) y, como el deployment lee cada llave por separado, cada una se da de alta con `kubectl set env ... --from=secret/... --keys=...` y se reinicia el pod. Verificar midiendo caracteres, no con `printenv | grep -c`.
