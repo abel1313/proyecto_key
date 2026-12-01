@@ -150,6 +150,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     @Override
+    public java.util.List<Integer> articulosEnLaVenta(long clienteId) {
+        try {
+            return ventasEnCurso.lineas(clienteId).stream().map(LineaEnCurso::articuloId).toList();
+        } catch (RuntimeException e) {
+            return java.util.List.of();
+        }
+    }
+
+    @Override
     public boolean puedePedirDatos(long clienteId) {
         return hayResumenEsperando(clienteId) || carritoMostrado.contains(clienteId);
     }
@@ -631,6 +640,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             algunoYaNo |= !sigue;
             sb.append("  · ").append(l.cantidad()).append(" × ")
                     .append(a.map(x -> limpiar(x.nombre(), MAX_NOMBRE)).orElse("(artículo que ya no existe)"))
+                    .append(" [ref ").append(l.articuloId()).append("]")
                     .append(sigue ? " — sigue disponible" : " — YA NO está disponible").append("\n");
         }
         sb.append("  Si el cliente retoma la conversación, dile qué llevaba y pregúntale si quiere seguir con eso o empezar "

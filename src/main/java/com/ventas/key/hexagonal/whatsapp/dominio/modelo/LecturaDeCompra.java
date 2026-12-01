@@ -415,6 +415,18 @@ public final class LecturaDeCompra {
                 && !java.util.Arrays.asList(t.split(" ")).contains("no");
     }
 
+    /** «Quiero ver las fotos de mis productos», «mándame foto de lo que llevo»: pide fotos de lo que ya lleva en su pedido. */
+    public static boolean pideFotosDeLoQueLleva(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String t = " " + normalizar(texto) + " ";
+        boolean foto = t.contains(" foto") || t.contains(" imagen") || t.contains(" verlos ") || t.contains(" verlo ");
+        boolean suyo = t.contains(" mis ") || t.contains(" llevo ") || t.contains(" pedido ") || t.contains(" carrito ")
+                || t.contains(" elegi ") || t.contains(" escogi ") || t.contains(" agregue ") || t.contains(" los que ") || t.contains(" lo que ");
+        return foto && suyo;
+    }
+
     /** Un «no», «ese no», «otro»… solo (sin más): no es el artículo que se le confirmó. */
     public static boolean esNegacion(String texto) {
         return texto != null && NEGACION.matcher(normalizar(texto)).matches();
