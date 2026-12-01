@@ -12,7 +12,7 @@ import java.util.List;
 public record CampanaRequest(String nombre,
                              @JsonFormat(pattern = "yyyy-MM-dd") LocalDate fechaInicio,
                              @JsonFormat(pattern = "yyyy-MM-dd") LocalDate fechaFin,
-                             BigDecimal metaMonto, List<Precio> precios) {
+                             BigDecimal metaMonto, List<Precio> precios, String descripcion) {
 
     public record Precio(Integer productoId, BigDecimal precio) {
     }
@@ -21,6 +21,6 @@ public record CampanaRequest(String nombre,
         List<PrecioDeCampana> lista = precios == null ? List.of() : precios.stream()
                 .map(p -> new PrecioDeCampana(p.productoId() == null ? 0 : p.productoId(), null, p.precio()))
                 .toList();
-        return new Campana(null, nombre, fechaInicio, fechaFin, false, metaMonto == null ? BigDecimal.ZERO : metaMonto, lista);
+        return new Campana(null, nombre, fechaInicio, fechaFin, false, metaMonto == null ? BigDecimal.ZERO : metaMonto, lista, descripcion);
     }
 }

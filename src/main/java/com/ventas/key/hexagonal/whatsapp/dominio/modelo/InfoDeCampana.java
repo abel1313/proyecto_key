@@ -9,7 +9,13 @@ import java.util.List;
  *
  * @param meta 0 = la campaña no tiene meta
  */
-public record InfoDeCampana(String nombre, LocalDate inicio, LocalDate fin, BigDecimal meta, List<JugueteDeCampana> juguetes) {
+public record InfoDeCampana(String nombre, LocalDate inicio, LocalDate fin, BigDecimal meta, List<JugueteDeCampana> juguetes,
+                            String descripcion) {
+
+    /** Sin descripción del dueño. */
+    public InfoDeCampana(String nombre, LocalDate inicio, LocalDate fin, BigDecimal meta, List<JugueteDeCampana> juguetes) {
+        this(nombre, inicio, fin, meta, juguetes, null);
+    }
 
     public InfoDeCampana {
         juguetes = juguetes == null ? List.of() : List.copyOf(juguetes);

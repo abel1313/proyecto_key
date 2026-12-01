@@ -153,6 +153,8 @@ whatsapp:
   # A dónde llegan los avisos de WhatsApp («necesita una persona», límite diario). Si no se define, usa CHAT_ADMIN_EMAIL.
   aviso-email: ${WHATSAPP_AVISO_EMAIL:${CHAT_ADMIN_EMAIL:admin@novedades-jade.com.mx}}
   bot:
+    # Cuánto dura «ya se le mencionó la campaña al cliente»: el bot solo vuelve a anunciarla (cuando saluda) pasado este tiempo. 360 = 6 horas (producción); en QA 2 minutos para poder probarlo.
+    campana-ventana-minutos: ${WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS:360}
     # Tope de mensajes por número y por DÍA de México (se reinicia a las 00:00; no bloquea). Pasado el tope el bot no contesta a ese número hasta mañana, salvo que esté en medio de una venta; llega UN correo al administrador por número y por día y el mensaje igual se guarda (R11).
     max-mensajes-por-dia: ${WHATSAPP_BOT_MAX_MENSAJES_POR_DIA:20}
     # Ventana en que el bot se aparta después de que una persona contesta o de que él escala (5 min; cada respuesta suya la renueva). Vencida, el bot retoma y contesta lo que quedó sin respuesta (R23).
