@@ -21,7 +21,11 @@ public final class InterpreteDeMarcas {
     static final String INICIO_ARTICULO = "##ARTICULO";
     /** R27: {@code ##FOTO{"ref":123}##} — el cliente quiere ver ese artículo; el sistema manda su foto con nombre, precio y código de barras. */
     static final String INICIO_FOTO = "##FOTO";
+    /** El cliente confirmó quitar un artículo: {@code ##QUITAR{"ref":123}##}. */
+    static final String INICIO_QUITAR = "##QUITAR";
     private static final Pattern VACIAR = Pattern.compile("##VACIAR##");
+    /** «Es todo»: el sistema muestra sus productos con precio y código de barras y pide confirmación. */
+    private static final Pattern CARRITO = Pattern.compile("##CARRITO##");
     private static final Pattern CANCELAR = Pattern.compile("##CANCELAR\\[\\s*#?\\s*(\\d{1,9})\\s*\\]##");
     private static final Pattern CANCELAR_CUALQUIERA = Pattern.compile("##CANCELAR(\\[[^\\]]*\\])?##");
     // La «ref» es el id interno del artículo en el catálogo que ve el modelo: no es para el cliente.
@@ -59,6 +63,38 @@ public final class InterpreteDeMarcas {
                 }
             }
             ini = cruda.indexOf(INICIO_FOTO, ini + INICIO_FOTO.length());
+        }
+        return refs;
+    }
+
+    public static boolean contieneMarcaDeQuitar(String cruda) {
+        return cruda != null && cruda.contains(INICIO_QUITAR);
+    }
+
+    public static boolean contieneMarcaDeCarrito(String cruda) {
+        return cruda != null && CARRITO.matcher(cruda).find();
+    }
+
+    /** Los artículos que el cliente confirmó quitar (sin repetir, en orden). */
+    public static List<Integer> leerQuitar(String cruda) {
+        List<Integer> refs = new ArrayList<>();
+        int ini = cruda == null ? -1 : cruda.indexOf(INICIO_QUITAR);
+        while (ini >= 0) {
+            int llave = llaveDespuesDeLaMarca(cruda, ini, INICIO_QUITAR);
+            if (llave >= 0) {
+                try {
+                    JsonPlano.Leido leido = JsonPlano.leerDesde(cruda, llave);
+                    if (leido.valor() instanceof Map<?, ?> m) {
+                        Integer ref = entero(m.get("ref"));
+                        if (ref != null && !refs.contains(ref)) {
+                            refs.add(ref);
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    // marca rota: se ignora
+                }
+            }
+            ini = cruda.indexOf(INICIO_QUITAR, ini + INICIO_QUITAR.length());
         }
         return refs;
     }
@@ -163,7 +199,7 @@ public final class InterpreteDeMarcas {
             return "";
         }
         String t = texto;
-        for (String inicio : new String[]{INICIO_PEDIDO, INICIO_ARTICULO, INICIO_FOTO}) {
+        for (String inicio : new String[]{INICIO_PEDIDO, INICIO_ARTICULO, INICIO_FOTO, INICIO_QUITAR}) {
             int ini = t.indexOf(inicio);
             while (ini >= 0) {
                 int fin = finDeLaMarca(t, ini, inicio);
@@ -172,6 +208,7 @@ public final class InterpreteDeMarcas {
             }
         }
         t = VACIAR.matcher(t).replaceAll("");
+        t = CARRITO.matcher(t).replaceAll("");
         t = CANCELAR_CUALQUIERA.matcher(t).replaceAll("");
         t = REF.matcher(t).replaceAll("");
         return t.replaceAll("[ \\t]{2,}", " ").trim();

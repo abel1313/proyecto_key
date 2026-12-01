@@ -40,7 +40,8 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
             return new ArticuloParaPedido(v.getId(),
                     ArticuloAVender.nombreVisible(p == null ? null : p.getNombre(), v.getTalla(), v.getColor()),
                     precio == null ? 0.0 : precio, Math.max(0, Math.min(v.getStock(), stockProducto)), habilitado,
-                    p == null || Boolean.TRUE.equals(p.getEsCatalogoInterno()), imagenes.existsByVarianteId(v.getId()));
+                    p == null || Boolean.TRUE.equals(p.getEsCatalogoInterno()), imagenes.existsByVarianteId(v.getId()),
+                    p == null || p.getCodigoBarras() == null ? null : p.getCodigoBarras().getCodigoBarras());
         });
     }
 }
