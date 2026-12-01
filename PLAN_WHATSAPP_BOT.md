@@ -286,3 +286,21 @@ que la IA nombró en su respuesta).
 **Por qué no una red entrenada ahora:** necesita miles de conversaciones etiquetadas, cuesta dinero y hay que reentrenarla cada vez que cambia algo; y un modelo **no aprende solo** de hablar con clientes (si lo hiciera, podría aprender cosas malas, p. ej. que un cliente le enseñe algo falso).
 
 **Estado:** el punto 1 está propuesto y pendiente de que el dueño diga «hazlo». Los puntos 2 a 4 quedan como ideas. Mientras tanto, los errores de dedo más comunes del saludo («hols», «hoal», «holis», «hol», «hla», «olas») ya se agregaron a la lista (2026-12-01).
+
+## Decisión 2026-12-01 — Cómo se piden el nombre, el segundo nombre y los apellidos (acordado con el dueño, sin código todavía)
+
+No se adivina el nombre a partir de las palabras que escribió el cliente («Abel Tiburcio Felipe» puede ser 1 nombre + 2 apellidos o 2 nombres + 1 apellido). Se **pregunta**, en este orden, después de «es todo» y de confirmar el carrito:
+
+1. **¿Quien hace el pedido es quien lo recibe?**
+   - **Sí, soy yo** → se pide UNA identidad (pasos 2 a 5) y sirve para el pedido y para recibir; no se vuelve a pedir en los datos de contacto.
+   - **No, lo recibe otra persona** → primero el nombre de quien recibe (pasos 2 a 5 para esa persona) y después los datos de contacto de quien hace el pedido (también pasos 2 a 5, si no son los mismos).
+2. **Nombre** (solo el primer nombre).
+3. **«¿Tienes segundo nombre?»** → si dice que sí, se le pide; el nombre queda «nombre + segundo nombre» en sus campos separados (`nombre`, `segundoNombre`).
+4. **«¿Quieres ingresar tus apellidos?»** (opcional) → si dice que sí:
+5. **Apellido paterno** y después **apellido materno** (`apellidoPaterno`, `apellidoMaterno`), cada uno por separado. Si dice que no, no se insiste.
+
+Después siguen, como ya estaban: lugar de entrega, Apartado / Ir pagando, teléfono, correo, nota opcional y aviso de privacidad al final.
+
+- No cambia el modelo de datos: la marca `##PEDIDO{}##` ya trae `nombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno` y `recibe`.
+- Se cuida que NO se vuelva a pedir algo que ya dio (nombre, apellidos, teléfono o correo).
+- Pendiente de decidir: dejarlo solo en las instrucciones de la IA (rápido, pero la IA a veces se salta pasos) o hacerlo como pasos fijos del sistema (más confiable, más trabajo).
