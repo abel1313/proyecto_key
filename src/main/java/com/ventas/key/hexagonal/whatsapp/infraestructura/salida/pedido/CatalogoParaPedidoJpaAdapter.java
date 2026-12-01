@@ -21,6 +21,8 @@ import java.util.Optional;
 @Component
 public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CatalogoParaPedidoJpaAdapter.class);
+
     private final IVarianteRepository variantes;
     private final IVarianteImagenRepository imagenes;
 
@@ -51,9 +53,11 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
                 return Optional.of(aVenta.get(0));
             }
             if (aVenta.size() > 1) {
+                log.info("WhatsApp: el código de barras {} corresponde a {} artículos a la venta (ambiguo); lo decide la conversación", intento, aVenta.size());
                 return Optional.empty();   // ambiguo
             }
         }
+        log.info("WhatsApp: el código de barras {} no corresponde a ningún artículo que se ofrezca (sin stock, deshabilitado, sin imagen o no existe)", limpio);
         return Optional.empty();
     }
 
