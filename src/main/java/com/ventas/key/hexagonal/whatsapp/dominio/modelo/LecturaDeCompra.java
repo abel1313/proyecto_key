@@ -427,6 +427,52 @@ public final class LecturaDeCompra {
         return foto && suyo;
     }
 
+    /** «¿Me muestras una foto de este artículo?»: pide la foto de UN artículo (la de lo que ya lleva va por {@link #pideFotosDeLoQueLleva}). */
+    public static boolean pideFoto(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String t = " " + normalizar(texto) + " ";
+        return t.contains(" foto") || t.contains(" fotografia") || t.contains(" imagen") || t.contains(" como es ") || t.contains(" como se ve ");
+    }
+
+    private static final Pattern RENGLON_DE_ARTICULO = Pattern.compile("^\\s*[\u2022\\-\\*\u2043]?\\s*.*c[o\u00f3]d(igo|\\.)?\\s*(de\\s+)?barras.*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /**
+     * Tope de artículos por respuesta (decisión del dueño: máximo 10 y variados). Si la respuesta trae más de {@code max} renglones de artículo
+     * (los que llevan «código de barras»), se queda con {@code max} AL AZAR (sin cambiar su orden) para que no salgan siempre los mismos, y
+     * avisa que hay más. Lo que no es renglón de artículo (saludo, cierre) se conserva.
+     */
+    public static String limitarArticulos(String texto, int max, java.util.Random azar) {
+        if (texto == null || max < 1) {
+            return texto;
+        }
+        String[] lineas = limpiarInvisibles(texto).split("\\n", -1);
+        List<Integer> posiciones = new ArrayList<>();
+        for (int i = 0; i < lineas.length; i++) {
+            if (RENGLON_DE_ARTICULO.matcher(lineas[i]).matches() && CODIGO_EN_RENGLON.matcher(lineas[i]).find()) {
+                posiciones.add(i);
+            }
+        }
+        if (posiciones.size() <= max) {
+            return texto;
+        }
+        List<Integer> quitar = new ArrayList<>(posiciones);
+        java.util.Collections.shuffle(quitar, azar);
+        java.util.Set<Integer> fuera = new java.util.HashSet<>(quitar.subList(0, posiciones.size() - max));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lineas.length; i++) {
+            if (!fuera.contains(i)) {
+                sb.append(lineas[i]);
+                if (i < lineas.length - 1) {
+                    sb.append('\n');
+                }
+            }
+        }
+        return sb.toString().replaceAll("\\n{3,}", "\n\n").trim()
+                + "\n\nTengo más opciones 😊 Dime qué tipo de producto buscas (por ejemplo carros o muñecas) y te muestro de ese.";
+    }
+
     /** Un «no», «ese no», «otro»… solo (sin más): no es el artículo que se le confirmó. */
     public static boolean esNegacion(String texto) {
         return texto != null && NEGACION.matcher(normalizar(texto)).matches();

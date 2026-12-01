@@ -159,6 +159,40 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     @Override
+    public java.util.List<Integer> articulosParaFoto(long clienteId, String texto, java.util.List<String> textosDelBot) {
+        try {
+            for (String candidato : LecturaDeCompra.candidatosDeCodigo(texto)) {
+                List<ArticuloParaPedido> o = leerOpcionesPorCodigo(candidato);
+                if (!o.isEmpty()) {
+                    return java.util.List.of(o.get(0).id());
+                }
+            }
+            String porNombre = LecturaDeCompra.codigoDeLoMostrado(texto, textosDelBot);
+            if (porNombre != null) {
+                List<ArticuloParaPedido> o = leerOpcionesPorCodigo(porNombre);
+                if (!o.isEmpty()) {
+                    return java.util.List.of(o.get(0).id());
+                }
+            }
+            ConfirmacionPendiente c = confirmacionPendiente.get(clienteId);
+            if (c != null) {
+                return java.util.List.of(c.articulo().id());
+            }
+            List<String> codigos = LecturaDeCompra.articulosMostrados(textosDelBot).stream()
+                    .map(m -> m.codigo().toUpperCase(java.util.Locale.ROOT)).distinct().toList();
+            if (codigos.size() == 1) {
+                List<ArticuloParaPedido> o = leerOpcionesPorCodigo(codigos.get(0));
+                if (!o.isEmpty()) {
+                    return java.util.List.of(o.get(0).id());
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo saber de qué artículo quería la foto ({})", clienteId, e.toString());
+        }
+        return java.util.List.of();
+    }
+
+    @Override
     public boolean puedePedirDatos(long clienteId) {
         return hayResumenEsperando(clienteId) || carritoMostrado.contains(clienteId);
     }
