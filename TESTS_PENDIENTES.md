@@ -1291,3 +1291,10 @@ Dónde: `PedidoPorWhatsappService.quitarLoQueNoSeOfrece`, `TextosDePedido.nadaPa
 Debe comprobar:
 - Respuesta con «Aquí tienes estos carritos:» y dos renglones fuera de venta → «Por ahora no tengo eso disponible 😕 ¿Te muestro otra cosa?» (nunca un encabezado sin artículos).
 - Respuesta con un renglón fuera de venta y otro a la venta → solo queda el que sí se ofrece, con su texto.
+
+## 2026-12-01 — La búsqueda de coincidencias del chatbot entiende el plural
+Dónde: `ChatbotBase.coincidenciasConLoPedido` (lo usan todos los bots).
+Debe comprobar:
+- «tienes carros de niño?» → busca «carro» y trae «carro spray», «carro avio», «camioneta…» solo si coincide; «bolsas» → «bolsa»; «termos» → «termo».
+- Palabras de 4 letras o menos («tenis», «sets») no se recortan; una palabra sin «s» final queda igual.
+- El resultado sigue limitado a 20 artículos y a los que se ofrecen (con foto y stock).
