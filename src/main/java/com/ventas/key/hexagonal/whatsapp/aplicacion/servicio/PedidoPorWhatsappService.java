@@ -147,7 +147,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         ventasEnCurso.guardarLinea(clienteId, a.id(), pedida.cantidad(), reloj.instant());
         log.info("WhatsApp cliente {}: artículo {} x{} guardado en su venta en curso (sin descontar stock)", clienteId, a.id(), pedida.cantidad());
         return new RespuestaDePedido(TextosDePedido.articuloAgregado(limpiar(a.nombre(), MAX_NOMBRE), pedida.cantidad(),
-                resumenDeLaVentaEnCurso(clienteId)), false);
+                resumenConTotal(clienteId)), false);
     }
 
     @Override
@@ -168,7 +168,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         borradores.descartar(clienteId);   // el resumen que hubiera quedado ya no vale
         log.info("WhatsApp cliente {}: artículo {} quitado de su venta en curso", clienteId, articuloId);
         return new RespuestaDePedido(TextosDePedido.articuloQuitado(limpiar(a.get().nombre(), MAX_NOMBRE), a.get().codigoBarras(),
-                resumenDeLaVentaEnCurso(clienteId)), false);
+                resumenConTotal(clienteId)), false);
     }
 
     @Override
@@ -185,6 +185,19 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     a.get().precioACobrar(), a.get().codigoBarras()));
         }
         return new RespuestaDePedido(TextosDePedido.carrito(renglones, total), false);
+    }
+
+    /** Lo que lleva con su total: «2 × Bolsa ($250), 1 × Cartera ($120) — total $620.00». Así el cliente ve la cuenta en cada paso. */
+    private String resumenConTotal(long clienteId) {
+        double total = 0;
+        for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
+            Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
+            if (a.isPresent()) {
+                total += a.get().precioACobrar() * l.cantidad();
+            }
+        }
+        String r = resumenDeLaVentaEnCurso(clienteId);
+        return r.isEmpty() ? r : r + " — *total " + TextosDePedido.dinero(total) + "*";
     }
 
     /** «2 × Bolsa roja ($250), 1 × Cartera ($120)»: con los precios de HOY de la base. */
