@@ -93,7 +93,9 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 - **«Link» (en Venta directa «Link de Facebook») = el link de WhatsApp del número que escribe.** No se pregunta.
 - **Validar cada dato al recibirlo** (cantidad/stock, teléfono, correo) y que el «me falta…» diga el motivo; privacidad una sola vez, al final. Esto es lo que se construye.
 - **Forma de pago:** el bot no la pide; el pedido nace Apartado y el administrador acuerda el pago (efectivo o transferencia).
-- Pendiente de decidir: qué hacer con las demás formas de pago de Venta directa (Contado / Ir pagando) por WhatsApp; el dueño pasará más indicaciones.
+- **Forma de pago y datos del cliente (R30):** por WhatsApp solo **Apartado** e **Ir pagando** (no se puede pagar por la API); el bot explica las dos y el cliente elige. Con Ir pagando no entra
+  el precio de campaña. Datos obligatorios: **nombre, correo, teléfono y aceptar el aviso de privacidad**; opcionales (se preguntan al final): segundo nombre, apellido paterno y materno.
+  Venta directa muestra el aviso «¿Registrar los datos del cliente?» igual en Contado, Apartado e Ir pagando.
 
 ## 3. Fases
 ### Fase 0 — Conexión ✅
