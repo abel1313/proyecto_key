@@ -52,6 +52,9 @@ public interface PedidoPorWhatsappCasoUso {
      */
     java.util.Optional<RespuestaDePedido> alRecibirCodigoDeBarras(long clienteId, String texto);
 
+    /** Último candado: quita de lo que redactó la IA las líneas con el código de barras de un artículo que hoy no se ofrece. */
+    String quitarLoQueNoSeOfrece(String texto);
+
     /** El cliente confirmó quitar ese artículo de su venta en curso. */
     RespuestaDePedido quitarArticulo(long clienteId, int articuloId);
 

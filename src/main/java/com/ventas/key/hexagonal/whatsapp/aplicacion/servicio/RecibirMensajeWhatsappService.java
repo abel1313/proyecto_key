@@ -351,7 +351,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         } else if (respuesta instanceof RespuestaDelBot.Contestar contestar) {
             fallosSeguidos.remove(cliente.id());
             // R2 y R5: aquí se vuelve a validar la ventana con la hora de AHORA, por si el bot tardó.
-            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, contestar.texto() + anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto()));
+            String textoBot = contestar.texto();
+            if (pedidos != null) {
+                try {
+                    String sinLoQueNoSeOfrece = pedidos.quitarLoQueNoSeOfrece(textoBot);
+                    textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA : sinLoQueNoSeOfrece;
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: no se pudo revisar lo que ofrece el bot ({}); se manda tal cual", cliente.id(), e.toString());
+                }
+            }
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoBot + anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto()));
             enviarFotos(cliente, InterpreteDeMarcas.leerFotos(cruda));
         }
     }

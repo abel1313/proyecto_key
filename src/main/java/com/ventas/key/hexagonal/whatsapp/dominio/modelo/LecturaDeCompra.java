@@ -41,6 +41,35 @@ public final class LecturaDeCompra {
         return r;
     }
 
+    /**
+     * Quita del texto las LÍNEAS que traen el código de barras de un artículo que hoy no se ofrece (sin foto, sin stock, deshabilitado…).
+     * Es el último candado: aunque la IA repita de memoria un artículo que ya no está en el catálogo, el cliente nunca lo ve.
+     *
+     * @param fueraDeVenta dice si ese código corresponde a un artículo que NO se ofrece hoy
+     */
+    public static String sinLineasDeLoQueNoSeOfrece(String texto, java.util.function.Predicate<String> fueraDeVenta) {
+        if (texto == null || texto.isBlank()) {
+            return texto;
+        }
+        List<String> quedan = new ArrayList<>();
+        boolean quito = false;
+        for (String linea : texto.split("\\n", -1)) {
+            boolean fuera = false;
+            for (String candidato : candidatosDeCodigo(linea)) {
+                if (fueraDeVenta.test(candidato)) {
+                    fuera = true;
+                    break;
+                }
+            }
+            if (fuera) {
+                quito = true;
+            } else {
+                quedan.add(linea);
+            }
+        }
+        return quito ? String.join("\n", quedan).replaceAll("\\n{3,}", "\n\n").trim() : texto;
+    }
+
     /** Las piezas que pidió (número o palabra), sin contar el código; null si no dijo cuántas. */
     public static Integer cantidad(String texto, String codigoUsado) {
         if (texto == null) {
