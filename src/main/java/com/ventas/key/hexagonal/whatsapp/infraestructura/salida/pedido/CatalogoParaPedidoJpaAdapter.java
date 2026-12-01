@@ -47,17 +47,24 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         java.util.List<String> intentos = limpio.endsWith("#") ? java.util.List.of(limpio, limpio.substring(0, limpio.length() - 1))
                 : java.util.List.of(limpio, limpio + "#");
         for (String intento : intentos) {
-            java.util.List<ArticuloParaPedido> aVenta = variantes.findByProductoCodigoBarrasCodigoBarras(intento).stream()
-                    .map(this::aArticulo).filter(ArticuloParaPedido::seOfrece).toList();
-            if (aVenta.size() == 1) {
-                return Optional.of(aVenta.get(0));
+            java.util.List<ArticuloParaPedido> todos = variantes.findByProductoCodigoBarrasCodigoBarras(intento).stream()
+                    .map(this::aArticulo).filter(a -> a.habilitado() && !a.esCatalogoInterno()).toList();
+            if (todos.size() == 1) {
+                // Un solo artículo con ese código: se resuelve aunque hoy no se ofrezca (sin imagen, sin stock…): al agregarlo el sistema
+                // le dice al cliente el motivo, en lugar de dejar que la conversación improvise.
+                return Optional.of(todos.get(0));
             }
-            if (aVenta.size() > 1) {
-                log.info("WhatsApp: el código de barras {} corresponde a {} artículos a la venta (ambiguo); lo decide la conversación", intento, aVenta.size());
-                return Optional.empty();   // ambiguo
+            if (todos.size() > 1) {
+                java.util.List<ArticuloParaPedido> aVenta = todos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+                if (aVenta.size() == 1) {
+                    return Optional.of(aVenta.get(0));
+                }
+                log.info("WhatsApp: el código de barras {} corresponde a {} artículos ({} a la venta): ambiguo; lo decide la conversación",
+                        intento, todos.size(), aVenta.size());
+                return Optional.empty();
             }
         }
-        log.info("WhatsApp: el código de barras {} no corresponde a ningún artículo que se ofrezca (sin stock, deshabilitado, sin imagen o no existe)", limpio);
+        log.info("WhatsApp: el código de barras {} no corresponde a ningún artículo habilitado", limpio);
         return Optional.empty();
     }
 
