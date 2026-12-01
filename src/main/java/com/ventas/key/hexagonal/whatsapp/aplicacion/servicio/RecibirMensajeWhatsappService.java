@@ -297,8 +297,38 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             escalar(cliente, escalar.motivo(), esPrimeraVez, textoParaLista(mensaje), escalar.texto());
         } else if (respuesta instanceof RespuestaDelBot.Contestar contestar) {
             // R2 y R5: aquí se vuelve a validar la ventana con la hora de AHORA, por si el bot tardó.
-            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, contestar.texto());
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, contestar.texto() + anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto()));
             enviarFotos(cliente, InterpreteDeMarcas.leerFotos(cruda));
+        }
+    }
+
+    /**
+     * R25: cuando toca anunciar la campaña (primer mensaje, o saludo sin haberla mencionado en la ventana) la línea la pone el SISTEMA,
+     * no la IA: el modelo a veces ignoraba la instrucción y el cliente nunca se enteraba. Solo dice nombre y fechas (nada inventado);
+     * si la respuesta del bot ya habla de la campaña, no se repite. Vacío si no toca o si no se pudo consultar.
+     */
+    private String anuncioDeCampana(ClienteWhatsapp cliente, MensajeEntrante mensaje, boolean esPrimeraVez, String respuesta) {
+        if (campana == null) {
+            return "";
+        }
+        try {
+            Optional<InfoDeCampana> info = campana.vigente();
+            if (info.isEmpty()) {
+                return "";
+            }
+            boolean toca = esPrimeraVez || (ContextoDeCampana.esSaludo(mensaje.texto())
+                    && noSeLeHaMencionadoLaCampana(cliente.id(), info.get().nombre(), reloj.instant()));
+            String yaDicho = respuesta == null ? "" : respuesta.toLowerCase();
+            String nombre = info.get().nombre() == null ? "" : info.get().nombre().trim().toLowerCase();
+            if (!toca || yaDicho.contains("campaña") || (!nombre.isEmpty() && yaDicho.contains(nombre))) {
+                return "";
+            }
+            java.time.format.DateTimeFormatter dd = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            return "\n\n🎁 Por cierto, tenemos la campaña «" + info.get().nombre().trim() + "» (del " + info.get().inicio().format(dd)
+                    + " al " + info.get().fin().format(dd) + ") con juguetes a precio especial. ¿Quieres que te la explique?";
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo armar el anuncio de la campaña ({})", cliente.id(), e.toString());
+            return "";
         }
     }
 

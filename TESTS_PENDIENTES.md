@@ -1118,3 +1118,11 @@ Debe comprobar:
 - `#FECHA_INICIO`, `#FECHA_FIN` y `#NOMBRE` se llenan con los de la campaña.
 - Campaña sin meta (0) → `#META_MONTO` queda «la meta de la campaña», nunca «$0».
 - Un texto sin marcadores sale igual que se escribió.
+
+## 2026-12-01 — El anuncio de la campaña lo pone el sistema (WhatsApp)
+Dónde: `RecibirMensajeWhatsappService.anuncioDeCampana`.
+Debe comprobar:
+- Primer mensaje, o «hola» sin haber mencionado la campaña en la ventana, con campaña vigente → la respuesta termina con «🎁 Por cierto, tenemos la campaña «X» (del dd/MM/yyyy al dd/MM/yyyy)… ¿Quieres que te la explique?».
+- Si la respuesta de la IA ya dice «campaña» o el nombre → no se repite la línea.
+- «¿tienes bolsas?» → no se agrega. «hola» otra vez dentro de la ventana (2 min QA / 6 h prod) → no se agrega; pasada la ventana → sí.
+- Sin campaña vigente, o si falla la consulta → no se agrega nada y la respuesta sale igual.
