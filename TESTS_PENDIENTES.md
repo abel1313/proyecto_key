@@ -1216,3 +1216,10 @@ Debe comprobar:
 - «…(código de barras: 123)…» y «un administrador se comunica contigo» → el bot contesta normal (antes se cambiaba por «En un momento te atendemos por aquí mismo» y la conversación se pausaba).
 - «Quedan 3 piezas», «hay 5 piezas», «según mis instrucciones», «ChatGPT» → siguen bloqueados en WhatsApp.
 - Los demás bots (tienda, chat en vivo, redes) conservan su filtro con código de barras y «administrador» bloqueados.
+
+## 2026-12-01 — Un tropiezo suelto del bot no pasa a una persona
+Dónde: `RecibirMensajeWhatsappService.atenderConElBot` / `yaFalloSeguido`, `MAX_FALLOS_SEGUIDOS = 2`.
+Debe comprobar:
+- Primera respuesta del bot inutilizable (vacía o frenada por el filtro) → el cliente recibe «Perdón, no te entendí bien… ¿Me lo puedes decir de otra forma?»; el bot NO se pausa ni llega correo.
+- Segundo tropiezo seguido → sí pasa a una persona (pausa, marca, correo y sobre).
+- Una respuesta buena entre los dos tropiezos reinicia la cuenta; pedir una persona (##HUMANO##) escala de inmediato.
