@@ -507,6 +507,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
     }
 
+    /** Para diagnosticar marcas rotas: lo que escribió el modelo (no lo que escribió el cliente), recortado y en una línea. */
+    private static String recortarParaLog(String cruda) {
+        if (cruda == null) {
+            return "(vacía)";
+        }
+        String una = cruda.replaceAll("\\s+", " ").trim();
+        return una.length() > 500 ? una.substring(0, 500) + "…" : una;
+    }
+
     private String contextoDePedido(ClienteWhatsapp cliente) {
         try {
             return pedidos.contextoParaElModelo(cliente.id(), cliente.telefono());
@@ -545,6 +554,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     respuesta = pedidos.agregarArticulo(cliente.id(), linea);
                 }
                 if (respuesta == null) {
+                    log.warn("WhatsApp cliente {}: la marca ##ARTICULO## no se pudo leer; respuesta cruda del modelo: {}", cliente.id(), recortarParaLog(cruda));
                     respuesta = pedidos.marcaIlegible();
                 }
             } else if (pidePedido) {
@@ -558,7 +568,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 try {
                     solicitud = InterpreteDeMarcas.leerPedido(cruda);
                 } catch (MarcaDePedidoInvalidaException e) {
-                    log.warn("WhatsApp cliente {}: la marca del pedido vino mal escrita ({})", cliente.id(), e.getMessage());
+                    log.warn("WhatsApp cliente {}: la marca del pedido vino mal escrita ({}); respuesta cruda del modelo: {}", cliente.id(),
+                            e.getMessage(), recortarParaLog(cruda));
                     respuesta = pedidos.marcaIlegible();
                     enviarRespuestaDePedido(cliente, respuesta);
                     return true;
