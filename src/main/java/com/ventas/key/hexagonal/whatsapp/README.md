@@ -331,6 +331,13 @@ Estado: **construido (2026-12-01)**: `RecibirMensajeWhatsappService.atiendeElBot
 
 **R33 — Último candado: lo que no se ofrece no se le muestra al cliente (2026-12-01).** Después de que la IA redacta, el sistema revisa cada línea de su respuesta; si trae el código de barras de un artículo que hoy NO se ofrece (sin foto, sin stock o deshabilitado) la línea se quita (`LecturaDeCompra.sinLineasDeLoQueNoSeOfrece`, `PedidoPorWhatsappService.quitarLoQueNoSeOfrece`). Motivo: la IA repetía de memoria (historial de la conversación) un artículo que ya no está en el catálogo (caso «carro spray», sin imagen). Si la respuesta se queda vacía se pide al cliente que lo repita. El catálogo, la lista de la campaña y la búsqueda por código ya usaban el mismo filtro de la tienda.
 
+**R34 — Orden de la búsqueda y de la compra (2026-12-01, pedido del dueño).**
+1. **Qué busca el cliente.** No existe un dato «niño/niña» en los productos. Lo que pide («carros para niño») se busca en el nombre, la descripción y la categoría de lo que SÍ se ofrece (filtro de la tienda). Si un producto está dentro de la categoría Juguetes, es correcto que salga aunque no sea un juguete de verdad. Para que «carro de niño» encuentre algo, el artículo lo debe decir en su nombre o descripción (ej. «hot wheels» sin la palabra «carro» no sale). Si no hay nada: «De momento no contamos con eso…», sin afirmar nada.
+2. **Pidió uno por nombre o código** («quiero el carro X», «quiero 1 con este 8151…», «quiero 1 bolsa tote bag»): el sistema (no la IA) identifica el artículo (`LecturaDeCompra.codigoDeLoMostrado` lee los renglones que el bot acaba de mostrar; solo si dijo «quiero/dame/me llevo…», preguntar un precio no agrega nada) y confirma cuál es.
+3. **Si dijo la cantidad** («1», «2», «uno», «dos»): NO se vuelve a preguntar; se muestra el artículo con precio, cantidad y el cálculo (total).
+4. **Si no dijo la cantidad:** «¿Cuántas piezas quieres?» (un «sí» = 1).
+5. **Después** siempre: «¿Quieres algo más?». Si dice que sí, se le pregunta qué más busca; si dice que no («es todo»), se muestra el carrito y sigue el flujo de datos. Nunca se piden datos mientras el carrito esté vacío ni antes de preguntar si quiere algo más.
+
 ## Capas
 
 ```

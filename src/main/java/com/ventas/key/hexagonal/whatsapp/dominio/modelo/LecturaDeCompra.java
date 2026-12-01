@@ -114,6 +114,52 @@ public final class LecturaDeCompra {
         return FIN_DE_COMPRA.matcher(t).matches();
     }
 
+    private static final Pattern RENGLON_MOSTRADO = Pattern.compile(
+            "\\*([^*\\n]{2,80})\\*\\s*\\(c[o\u00f3]digo de barras:\\s*([A-Za-z0-9#\\-]{3,25})\\)");
+    private static final Pattern QUIERE_COMPRAR = Pattern.compile(
+            "\\b(quiero|quisiera|quiera|dame|me das|me da|agrega|agregame|anota|anotame|llevo|me llevo|necesito|pido|compro|apartame|aparto|apartar|va ese|ese quiero)\\b");
+
+    /** ¿El cliente está pidiendo llevarse algo («quiero…», «dame…», «me llevo…»)? Preguntar el precio de algo NO cuenta. */
+    public static boolean quiereComprar(String texto) {
+        return texto != null && QUIERE_COMPRAR.matcher(normalizar(texto)).find();
+    }
+
+    /**
+     * El cliente nombró un artículo que el bot acaba de mostrar («quiero 1 bolsa tote bag»): devuelve su código de barras leyendo los
+     * renglones «*NOMBRE* (código de barras: X)» de lo que el bot dijo antes. Si el nombre coincide con más de un artículo distinto
+     * (empate de largo) o con ninguno, devuelve null y sigue la conversación normal.
+     */
+    public static String codigoDeLoMostrado(String mensajeCliente, List<String> textosDelBot) {
+        if (mensajeCliente == null || textosDelBot == null) {
+            return null;
+        }
+        String msg = " " + normalizar(mensajeCliente) + " ";
+        String mejorCodigo = null;
+        int mejorLargo = 0;
+        boolean empate = false;
+        for (String texto : textosDelBot) {
+            Matcher m = RENGLON_MOSTRADO.matcher(texto == null ? "" : texto);
+            while (m.find()) {
+                String nombre = normalizar(m.group(1));
+                if (nombre.length() < 3 || !msg.contains(" " + nombre + " ")) {
+                    continue;
+                }
+                if (nombre.length() > mejorLargo) {
+                    mejorLargo = nombre.length();
+                    mejorCodigo = m.group(2);
+                    empate = false;
+                } else if (nombre.length() == mejorLargo && !m.group(2).equals(mejorCodigo)) {
+                    empate = true;
+                }
+            }
+        }
+        return empate ? null : mejorCodigo;
+    }
+
+    private static String normalizar(String s) {
+        return sinAcentos(s).replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");
+    }
+
     private static String sinAcentos(String s) {
         return Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
