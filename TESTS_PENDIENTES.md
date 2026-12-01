@@ -1184,3 +1184,14 @@ Debe comprobar:
 - `##ARTICULO{…},{…}##` (objetos seguidos), dos marcas en líneas separadas y `{"articulos":[…]}` → todas las líneas.
 - Una marca rota → se ignora sin romper; sin ninguna línea válida el bot dice «no alcancé a registrar».
 - `limpiar` quita la marca completa también cuando es una lista.
+
+## 2026-12-01 — Carrito del bot: código de barras, «es todo» con resumen y quitar artículo
+Dónde: `PedidoPorWhatsappService.quitarArticulo/resumenDelCarrito`, `InterpreteDeMarcas` (`##QUITAR`, `##CARRITO##`), `TextosDePedido.carrito/articuloQuitado`, `ArticuloParaPedido.codigoBarras`.
+Debe comprobar:
+- `##CARRITO##` con 2 artículos → lista con cantidad, nombre, precio, código de barras y total, y la pregunta «¿Estás seguro…?»; con el carrito vacío → «Todavía no llevas ningún artículo».
+- `##QUITAR{"ref":N}##` de un artículo que está → lo quita, descarta el resumen pendiente y dice cómo queda; de uno que no está → «Ese artículo no está en tu pedido».
+- Quitar el último artículo → «Tu pedido quedó vacío».
+- Un mensaje con `##ARTICULO##` y `##CARRITO##` juntos → primero se guarda el artículo y luego se muestra el carrito.
+- El artículo sin código de barras no deja un guion ni «null».
+- `limpiar` quita `##QUITAR…##` y `##CARRITO##` del texto.
+- (QA, con la IA real) pedir dos bolsas, decir «es todo», quitar una y confirmar: el orden y los textos salen como en el plan.

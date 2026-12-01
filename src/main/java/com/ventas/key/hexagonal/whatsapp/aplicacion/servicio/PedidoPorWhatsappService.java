@@ -157,6 +157,36 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return new RespuestaDePedido(TextosDePedido.ventaVaciada(), false);
     }
 
+    @Override
+    public RespuestaDePedido quitarArticulo(long clienteId, int articuloId) {
+        boolean estaba = ventasEnCurso.lineas(clienteId).stream().anyMatch(l -> l.articuloId() == articuloId);
+        Optional<ArticuloParaPedido> a = leerArticulo(articuloId);
+        if (!estaba || a.isEmpty()) {
+            return new RespuestaDePedido(TextosDePedido.noEstabaEnElPedido(resumenDeLaVentaEnCurso(clienteId)), false);
+        }
+        ventasEnCurso.quitarLinea(clienteId, articuloId);
+        borradores.descartar(clienteId);   // el resumen que hubiera quedado ya no vale
+        log.info("WhatsApp cliente {}: artículo {} quitado de su venta en curso", clienteId, articuloId);
+        return new RespuestaDePedido(TextosDePedido.articuloQuitado(limpiar(a.get().nombre(), MAX_NOMBRE), a.get().codigoBarras(),
+                resumenDeLaVentaEnCurso(clienteId)), false);
+    }
+
+    @Override
+    public RespuestaDePedido resumenDelCarrito(long clienteId) {
+        java.util.List<String> renglones = new java.util.ArrayList<>();
+        double total = 0;
+        for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
+            Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
+            if (a.isEmpty()) {
+                continue;
+            }
+            total += a.get().precioACobrar() * l.cantidad();
+            renglones.add(TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(a.get().nombre(), MAX_NOMBRE),
+                    a.get().precioACobrar(), a.get().codigoBarras()));
+        }
+        return new RespuestaDePedido(TextosDePedido.carrito(renglones, total), false);
+    }
+
     /** «2 × Bolsa roja ($250), 1 × Cartera ($120)»: con los precios de HOY de la base. */
     private String resumenDeLaVentaEnCurso(long clienteId) {
         StringBuilder sb = new StringBuilder();
@@ -169,7 +199,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 sb.append(", ");
             }
             sb.append(l.cantidad()).append(" × ").append(limpiar(a.get().nombre(), MAX_NOMBRE))
-                    .append(" (").append(TextosDePedido.dinero(a.get().precioACobrar())).append(")");
+                    .append(" (").append(TextosDePedido.dinero(a.get().precioACobrar()))
+                    .append(a.get().codigoBarras() == null || a.get().codigoBarras().isBlank() ? "" : ", cód. barras: " + a.get().codigoBarras())
+                    .append(")");
         }
         return sb.toString();
     }

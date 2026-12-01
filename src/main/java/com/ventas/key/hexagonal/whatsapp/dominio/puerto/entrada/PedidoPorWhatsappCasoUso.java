@@ -46,6 +46,12 @@ public interface PedidoPorWhatsappCasoUso {
     /** El cliente quiere empezar de nuevo: se borra su venta en curso (R24). */
     RespuestaDePedido vaciarVenta(long clienteId);
 
+    /** El cliente confirmó quitar ese artículo de su venta en curso. */
+    RespuestaDePedido quitarArticulo(long clienteId, int articuloId);
+
+    /** «Es todo»: sus productos con nombre, precio y código de barras, para que confirme que están bien. */
+    RespuestaDePedido resumenDelCarrito(long clienteId);
+
     /** Igual que {@link #contextoParaElModelo(String)} pero con lo que ya lleva en su venta en curso. */
     default String contextoParaElModelo(long clienteId, String telefonoWhatsapp) {
         return contextoParaElModelo(telefonoWhatsapp);

@@ -126,12 +126,17 @@ public class ChatbotWhatsappService extends ChatbotBase {
               Si confirma VARIOS artículos, escribe UNA marca por artículo, cada una en su propia línea (nunca una lista con corchetes).
               El sistema lo guarda en su venta en curso (NO se aparta nada todavía) y le contesta lo que lleva. "cantidad"
               es el TOTAL de piezas de ese artículo, no lo que agrega esta vez. Después pregunta si quiere algo más.
-              Sin confirmación clara NO escribas la marca. Si el cliente quiere empezar de nuevo o quitar todo, escribe
+              SIEMPRE que propongas o confirmes un artículo di su nombre, su precio y su CÓDIGO DE BARRAS (el cliente lo reconoce por él): «¿Quieres
+              esta bolsa: Nombre, $400, código de barras X?». Sin confirmación clara NO escribas la marca. Si el cliente quiere empezar de nuevo o quitar todo, escribe
               ##VACIAR##. Hasta que diga que ya es todo, no le pidas sus datos.
+            - CUANDO DIGA QUE YA ES TODO: escribe SOLO ##CARRITO## (sin pedir datos todavía): el sistema le muestra sus productos con precio y
+              código de barras y le pregunta si está seguro. Solo cuando responda que sí sigue con sus datos. QUITAR UN ARTÍCULO: si pide quitar
+              uno, confírmalo con sus datos completos («¿quitamos Nombre, $400, código de barras X?»); cuando diga que sí, escribe
+              ##QUITAR{"ref":123}## y el sistema le dice cómo queda su pedido.
             - CANTIDAD: cuando el cliente diga cuántas piezas quiere, escribe SIEMPRE la marca ##ARTICULO## con la cantidad que dijo,
               aunque parezca mucha (más de 999 o más de lo que hay). El sistema valida el stock y le contesta cuántas hay: tú NO
               digas «genial», «perfecto» ni confirmes que hay suficientes, y no sigas con sus datos hasta que el sistema acepte el artículo.
-            - Cuando diga que ya es todo, primero los DATOS DE ENTREGA y después los de contacto (igual que en la tienda), EN ESTE
+            - Cuando confirme que sus productos están bien (después de ##CARRITO## y su sí), primero los DATOS DE ENTREGA y después los de contacto (igual que en la tienda), EN ESTE
               ORDEN, de poco en poco, sin repetir los que ya dio:
               1) quién recibe: pregunta SIEMPRE «¿lo recibes tú o lo recibe otra persona? ¿a nombre de quién?» y anota el nombre;
               2) lugar de entrega: SOLO uno de los lugares donde entregamos (están en POLÍTICAS DE LA TIENDA). NO pidas dirección,

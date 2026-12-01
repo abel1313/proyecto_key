@@ -50,6 +50,11 @@ public class VentasEnCursoJdbcAdapter implements VentasEnCursoPort {
     }
 
     @Override
+    public void quitarLinea(long clienteId, int articuloId) {
+        jdbc.update("DELETE FROM whatsapp_venta_en_curso WHERE cliente_id = ? AND variante_id = ?", clienteId, articuloId);
+    }
+
+    @Override
     public void vaciar(long clienteId) {
         jdbc.update("DELETE FROM whatsapp_venta_en_curso WHERE cliente_id = ?", clienteId);
     }
