@@ -79,13 +79,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private final boolean tomaPedidos;
     /** Las fotos de los artículos (R27); puede ser null. */
     private final FotosDeArticuloPort fotos;
+    /** Cuánto dura «ya se le mencionó la campaña»: 6 horas en producción, 2 minutos en QA para poder probarlo (whatsapp.bot.campana-ventana-minutos). */
+    private final Duration ventanaDeCampana;
 
     public RecibirMensajeWhatsappService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
                                          CerebroWhatsappPort cerebro, ControlDeAbusoWhatsappPort abuso,
                                          EnvioConVentanaService envio, Clock reloj, Duration pausaDelBot,
                                          HorarioDeAtencionPort horario, AvisoAlAdministradorPort aviso,
                                          PedidoPorWhatsappCasoUso pedidos, CampanaParaElBotPort campana,
-                                         boolean tomaPedidos, FotosDeArticuloPort fotos) {
+                                         boolean tomaPedidos, FotosDeArticuloPort fotos, Duration ventanaDeCampana) {
         this.clientes = clientes;
         this.mensajes = mensajes;
         this.cerebro = cerebro;
@@ -99,6 +101,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         this.campana = campana;
         this.tomaPedidos = tomaPedidos;
         this.fotos = fotos;
+        this.ventanaDeCampana = ventanaDeCampana == null ? HORAS_PARA_VISITA_NUEVA : ventanaDeCampana;
     }
 
     @Override
@@ -347,7 +350,10 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (info.isEmpty()) {
                 return ContextoDeCampana.SIN_CAMPANA;
             }
-            boolean anunciar = esPrimeraVez || noSeLeHaMencionadoLaCampana(cliente.id(), info.get().nombre(), reloj.instant());
+            // Se anuncia en el primer mensaje, o cuando el cliente SALUDA y en la ventana el bot todavía no le ha hablado de la campaña.
+            // Con una pregunta cualquiera no se anuncia (decisión del dueño 2026-11-29): solo si la pide o pregunta por ella.
+            boolean anunciar = esPrimeraVez || (ContextoDeCampana.esSaludo(mensaje.texto())
+                    && noSeLeHaMencionadoLaCampana(cliente.id(), info.get().nombre(), reloj.instant()));
             Optional<AvanceDeCampana> avance;
             try {
                 avance = campana.avanceDe(cliente.telefono());
@@ -362,7 +368,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     }
 
     /**
-     * ¿Ya se le habló de la campaña en las últimas {@link #HORAS_PARA_VISITA_NUEVA} horas? Se busca en lo que el bot le MANDÓ (con el nombre de la
+     * ¿Ya se le habló de la campaña dentro de la ventana ({@code ventanaDeCampana}: 6 h, o 2 min en QA)? Se busca en lo que el bot le MANDÓ (con el nombre de la
      * campaña o la palabra «campaña»). Si no, toca anunciarla: así se ofrece al saludar aunque haya escrito hace unos minutos sobre otra cosa
      * (antes se medía el tiempo desde su mensaje anterior y un cliente que ya había escrito esa tarde nunca se enteraba).
      */
@@ -374,7 +380,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (m.direccion() != DireccionMensaje.SALIENTE || m.contenido() == null || m.enviadoEn() == null) {
                 continue;
             }
-            if (Duration.between(m.enviadoEn(), ahora).compareTo(HORAS_PARA_VISITA_NUEVA) > 0) {
+            if (Duration.between(m.enviadoEn(), ahora).compareTo(ventanaDeCampana) > 0) {
                 break;   // más viejo que la ventana: lo anterior ya no cuenta
             }
             String texto = m.contenido().toLowerCase();

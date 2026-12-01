@@ -69,6 +69,7 @@ public class CampanasJpaAdapter implements CampanasPort {
         e.setFechaFin(c.fechaFin());
         e.setActiva(c.activa());
         e.setMetaMonto(c.metaMonto());
+        e.setDescripcion(c.descripcion());
 
         e.getProductos().clear();
         if (e.getId() != null) {
@@ -132,6 +133,6 @@ public class CampanasJpaAdapter implements CampanasPort {
                         f.getProducto().getCodigoBarras() == null ? null : f.getProducto().getCodigoBarras().getCodigoBarras(), f.getPrecioCampana(),
                         f.getProducto().getPrecioVenta(), f.getProducto().getPrecioRebaja(), f.getProducto().getStock()))
                 .toList();
-        return new Campana(e.getId(), e.getNombre(), e.getFechaInicio(), e.getFechaFin(), e.isActiva(), e.getMetaMonto(), precios);
+        return new Campana(e.getId(), e.getNombre(), e.getFechaInicio(), e.getFechaFin(), e.isActiva(), e.getMetaMonto(), precios, e.getDescripcion());
     }
 }

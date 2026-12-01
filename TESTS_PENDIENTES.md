@@ -16,6 +16,22 @@ Formato de cada entrada:
 
 ---
 
+### 2026-11-30 — Campaña: campo «descripción» (back, front y bot) y anuncio solo al saludar con ventana configurable
+
+**Qué se hizo:** `campana.descripcion` (TEXT NULL, 3000 letras) en dominio, entidad, request/response y formulario de Campañas; el bot la usa tal cual. El anuncio de la campaña solo al saludar (o primer mensaje) y fuera de la ventana (`whatsapp.bot.campana-ventana-minutos`: 6 h prod, 2 min QA).
+**Dónde vive:** `Campana`, `CampanaEntidad`, `CampanaRequest/Response`, `CampanasJpaAdapter`, `AdministrarCampanasService`; front `campanas.component.html/ts`, `campanas.service.ts`; bot `ContextoDeCampana.esSaludo/bloque`, `RecibirMensajeWhatsappService`.
+**Migración:** `migration_campana_descripcion.sql` probada DOS veces en MariaDB 10.11 desechable (columna creada, datos intactos). **Hay que correrla ANTES de subir el back** (la entidad ya mapea la columna).
+**Tests existentes:** `Campana` conserva su constructor de 7 argumentos, así que los tests viejos de campañas siguen compilando (`mvn test-compile` sin errores); no se tocaron.
+
+**Debe comprobar:**
+- [ ] Crear/editar una campaña con descripción larga (acentos, emojis, saltos de línea) → se guarda y se vuelve a ver igual; con 3001 letras → error claro; vacía → se guarda como sin descripción.
+- [ ] Duplicar una campaña conserva la descripción.
+- [ ] «hola» con ventana vencida → el bot menciona la campaña en una línea con lo que dice la descripción; «tienes bolsas?» (pregunta) → NO la menciona; «hola» otra vez antes de 2 min (QA) → NO la repite; pasados 2 min → la vuelve a mencionar.
+- [ ] «explícame la campaña» → dice la descripción del dueño tal cual + nombre, fechas, meta y juguetes; no agrega beneficios. Sin descripción → solo esos datos.
+- [ ] En producción la ventana vale 6 h (variable sin definir = 360).
+
+---
+
 ### 2026-11-29 — WhatsApp: fotos y código de barras de los artículos (R27), y la campaña se anuncia si no se le ha mencionado
 
 **Qué se hizo:** `##FOTO{"ref":N}##` → el sistema manda la foto con nombre, precio y código de barras; el catálogo de WhatsApp trae siempre `[ref]` y `[cód. barras]`; la campaña se anuncia cuando en las últimas 6 h el bot no se la ha mencionado (antes se medía desde su mensaje anterior); el texto de campaña dice «usa SOLO estos datos, no inventes».

@@ -20,6 +20,8 @@ El archivo `.sql` NO está en el VPS: llevarlo con `scp` desde la PC del dueño 
 
 | 3 | `migration_whatsapp_venta_en_curso.sql` | Tabla `whatsapp_venta_en_curso` (artículos que el cliente confirmó por WhatsApp antes de «es todo»; no descuenta stock). Requiere la #1. Probada dos veces en base desechable (H2 modo MySQL); **corrida en QA con MySQL real el 2026-11-28 (1 tabla, 6 columnas)** | El `SELECT` del final: 1 tabla y 6 columnas |
 
+| 4 | `migration_campana_descripcion.sql` | Columna `campana.descripcion` (TEXT NULL): la descripción que el dueño escribe para la campaña y que el bot usa tal cual. **Obligatoria ANTES del back**: la entidad `CampanaEntidad` ya la mapea y sin ella falla cualquier consulta de campañas (Venta directa, Campañas, bot). Probada 2 veces en MariaDB desechable | 1 fila `descripcion / text` |
+
 - Son idempotentes y solo agregan. Si dice «ya existe», es normal.
 - La #2 es obligatoria antes del back: la entidad ya mapea las columnas y sin ellas **fallan las consultas de Negocio** (login/estado del negocio).
 - Después de la #1: **volver a entrar** (las pantallas viajan en el JWT) y comprobar que ROLE_ADMIN ve «WhatsApp».
@@ -40,6 +42,7 @@ El deployment lee **cada variable por separado** (`secretKeyRef`): no basta con 
 | `WHATSAPP_BOT_PEDIDOS_HABILITADO` | Interruptor de que el bot genere Apartados | **Dejar `false`** al subir; encender solo cuando el dueño lo decida |
 | `WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS` | Tope de Apartados por número | **Default 3** (decisión del dueño); 0 = sin tope |
 | `WHATSAPP_BOT_MAX_MENSAJES_POR_DIA` | Mensajes por número y por día (México, reinicia a las 00:00) antes de que el bot se detenga | Default 20. Con venta en curso el bot sigue; sin ella manda un aviso al cliente, correo al admin y marca la conversación |
+| `WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS` | Cuánto dura «ya se le mencionó la campaña al cliente»; solo vuelve a anunciarla si saluda pasado ese tiempo | **360 (6 h) en producción** (default de `application-docker.yml`); en QA es 2 min para probar. No definirla en prod |
 | `WHATSAPP_AVISO_EMAIL` | Destino de los correos de WhatsApp («necesita una persona», tope diario) | Opcional; si no existe usa `CHAT_ADMIN_EMAIL`. Medir con `echo ${#WHATSAPP_AVISO_EMAIL}` |
 | `WHATSAPP_BOT_USUARIO_ID` | Usuario con el que el bot registra las ventas | Definir cuál (ver §6) |
 | `WHATSAPP_BOT_PAUSA_MINUTOS` | Ventana en que el bot se aparta cuando una persona contesta o él escala; vencida, el bot retoma y contesta lo pendiente (R10/R23) | **Default 5** (antes 30, 2026-11-28). Si el deployment la tiene fijada en 30, quitarla o ponerla en 5. Opcionales: `WHATSAPP_BOT_RETOMAR_HABILITADO`/`whatsapp.bot.retomar-habilitado` (default true) y `whatsapp.bot.retomar-cada-ms` (60000) |
