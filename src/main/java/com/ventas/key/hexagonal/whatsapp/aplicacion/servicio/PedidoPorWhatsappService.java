@@ -232,7 +232,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     return new RespuestaDePedido(TextosDePedido.sinTelefonoPasaAPersona(), true);
                 }
             }
-            return new RespuestaDePedido(TextosDePedido.faltan(faltas), false);
+            return new RespuestaDePedido(TextosDePedido.faltan(faltas, s), false);
         }
         intentosDeTelefono.remove(clienteId);
 
