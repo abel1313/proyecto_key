@@ -73,6 +73,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     /** Texto con los datos bancarios para transferir (banco, titular, CLABE, cuenta), de variables de entorno; vacío = no se muestran. */
     private final String datosDeTransferencia;
     /** Cuántas veces seguidas faltó el teléfono: a la segunda se pasa a una persona en vez de preguntar en bucle (hallazgo M7). */
+    /** Clientes a los que ya se les mostró su carrito («es todo») y no han cambiado nada desde entonces: pasan a la fase de datos. */
+    private final java.util.Set<Long> carritoMostrado = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<Long, Integer> intentosDeTelefono = new ConcurrentHashMap<>();
 
     /** Un «sí» escrito menos de estos segundos después de que salió el resumen no pudo ser una respuesta a él (hallazgo C1). */
@@ -151,6 +153,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return new RespuestaDePedido(TextosDePedido.demasiadosArticulos(ValidadorDeSolicitud.MAX_LINEAS), false);
         }
         ventasEnCurso.guardarLinea(clienteId, a.id(), pedida.cantidad(), reloj.instant());
+        carritoMostrado.remove(clienteId);
         log.info("WhatsApp cliente {}: artículo {} x{} guardado en su venta en curso (sin descontar stock)", clienteId, a.id(), pedida.cantidad());
         return new RespuestaDePedido(TextosDePedido.articuloAgregado(limpiar(a.nombre(), MAX_NOMBRE), pedida.cantidad(),
                 resumenConTotal(clienteId)), false);
@@ -159,6 +162,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public RespuestaDePedido vaciarVenta(long clienteId) {
         ventasEnCurso.vaciar(clienteId);
+        carritoMostrado.remove(clienteId);
         borradores.descartar(clienteId);
         return new RespuestaDePedido(TextosDePedido.ventaVaciada(), false);
     }
@@ -171,6 +175,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return new RespuestaDePedido(TextosDePedido.noEstabaEnElPedido(resumenDeLaVentaEnCurso(clienteId)), false);
         }
         ventasEnCurso.quitarLinea(clienteId, articuloId);
+        carritoMostrado.remove(clienteId);
         borradores.descartar(clienteId);   // el resumen que hubiera quedado ya no vale
         log.info("WhatsApp cliente {}: artículo {} quitado de su venta en curso", clienteId, articuloId);
         return new RespuestaDePedido(TextosDePedido.articuloQuitado(limpiar(a.get().nombre(), MAX_NOMBRE), a.get().codigoBarras(),
@@ -189,6 +194,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             total += a.get().precioACobrar() * l.cantidad();
             renglones.add(TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(a.get().nombre(), MAX_NOMBRE),
                     a.get().precioACobrar(), a.get().codigoBarras()));
+        }
+        if (renglones.isEmpty()) {
+            carritoMostrado.remove(clienteId);
+        } else {
+            carritoMostrado.add(clienteId);
         }
         return new RespuestaDePedido(TextosDePedido.carrito(renglones, total), false);
     }
@@ -392,6 +402,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         if (lineas.isEmpty()) {
             sb.append("- VENTA EN CURSO: todavía no ha confirmado ningún artículo.\n");
+            sb.append("- FASE: ELEGIR ARTÍCULOS. NADA está guardado hasta que escribas ##ARTICULO{...}##: aunque el cliente acabe de decir «sí» o «quiero 1», "
+                    + "si ya confirmó un artículo y sus piezas escribe la marca AHORA (y no digas «apartamos»). En esta fase NO pidas datos de entrega "
+                    + "ni de contacto: después de guardar el artículo el sistema le contesta y tú le preguntas si quiere algo más.\n");
             return sb.toString();
         }
         sb.append("- VENTA EN CURSO (artículos que este cliente YA confirmó; el sistema los guardó, no los vuelvas a pedir):\n");
@@ -409,8 +422,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         if (algunoYaNo) {
             sb.append("Avísale con amabilidad cuál ya no está disponible: ese no se puede vender. ");
         }
-        sb.append("Cuando diga que es todo, pide los datos que falten y manda ##PEDIDO{...}## SIN el campo \"articulos\" "
-                + "(el sistema usa lo que ya confirmó).\n");
+        if (carritoMostrado.contains(clienteId)) {
+            sb.append("\n- FASE: DATOS. El cliente ya vio su carrito. Si responde que sí (que está bien), pídele sus datos EN EL ORDEN de las reglas "
+                    + "(quién recibe, lugar, forma de apartado, contacto, opcionales, privacidad al final) y manda ##PEDIDO{...}## SIN el campo "
+                    + "\"articulos\" (el sistema usa lo que ya confirmó). Si en vez de eso quiere agregar o quitar algo, atiéndelo con las marcas "
+                    + "de artículo.\n");
+        } else {
+            sb.append("\n- FASE: ELEGIR ARTÍCULOS. Lleva artículos guardados pero NO ha visto su carrito todavía: NO le pidas datos. Pregúntale si quiere "
+                    + "algo más; cuando diga que es todo escribe SOLO ##CARRITO## (el sistema le muestra sus productos y pregunta si está seguro).\n");
+        }
         return sb.toString();
     }
 
@@ -503,6 +523,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             log.info("WhatsApp cliente {}: pedido {} creado por el bot (Apartado)", clienteId, creado.pedidoId());
             try {
                 ventasEnCurso.vaciar(clienteId);   // R24: el pedido ya existe; lo guardado en la venta en curso ya no hace falta
+                carritoMostrado.remove(clienteId);
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: no se pudo vaciar su venta en curso ({})", clienteId, e.toString());
             }
