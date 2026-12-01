@@ -1195,3 +1195,9 @@ Debe comprobar:
 - El artículo sin código de barras no deja un guion ni «null».
 - `limpiar` quita `##QUITAR…##` y `##CARRITO##` del texto.
 - (QA, con la IA real) pedir dos bolsas, decir «es todo», quitar una y confirmar: el orden y los textos salen como en el plan.
+
+## 2026-12-01 — Cuenta corriente en el carrito y 1 pieza por defecto
+Dónde: `PedidoPorWhatsappService.resumenConTotal` (agregar/quitar), `REGLAS_PEDIDO` (PIEZAS).
+Debe comprobar:
+- Al agregar o quitar un artículo, el mensaje trae «Llevas: … — total $X» con la suma real de la venta en curso.
+- Confirmado un artículo, el bot pregunta cuántas piezas UNA vez; si la respuesta no trae número, se agrega con cantidad 1 y no se vuelve a preguntar (QA, con la IA real).
