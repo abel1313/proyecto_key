@@ -70,6 +70,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final Duration vigenciaDelResumen;
     private final HorarioDeAtencionPort horario;
     private final int maxApartadosAbiertos;
+    /** Texto con los datos bancarios para transferir (banco, titular, CLABE, cuenta), de variables de entorno; vacío = no se muestran. */
+    private final String datosDeTransferencia;
     /** Cuántas veces seguidas faltó el teléfono: a la segunda se pasa a una persona en vez de preguntar en bucle (hallazgo M7). */
     private final ConcurrentHashMap<Long, Integer> intentosDeTelefono = new ConcurrentHashMap<>();
 
@@ -80,7 +82,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                                     BorradoresDePedidoPort borradores, VentasEnCursoPort ventasEnCurso, PedidosApartadoPort pedidos,
                                     DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
                                     Clock reloj, Duration vigenciaDelResumen, HorarioDeAtencionPort horario,
-                                    int maxApartadosAbiertos) {
+                                    int maxApartadosAbiertos, String datosDeTransferencia) {
+        this.datosDeTransferencia = datosDeTransferencia == null ? "" : datosDeTransferencia;
         this.catalogo = catalogo;
         this.lugares = lugares;
         this.borradores = borradores;
@@ -287,7 +290,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 limpiar(s.correo(), MAX_CORREO).toLowerCase(), limpiar(s.recibe(), MAX_NOMBRE),
                 recoger ? null : limpiar(s.direccion(), MAX_DIRECCION), lugar, recoger,
                 limpiar(s.observaciones(), MAX_NOTA), s.irPagando(), digitos(telefonoWhatsapp),
-                Telefonos.ligaDeWhatsapp(telefonoWhatsapp), reloj.instant(), null, s.aceptaPrivacidad());
+                Telefonos.ligaDeWhatsapp(telefonoWhatsapp), reloj.instant(), null, s.aceptaPrivacidad(),
+                limpiar(s.segundoNombre(), MAX_NOMBRE), limpiar(s.apellidoPaterno(), MAX_NOMBRE), limpiar(s.apellidoMaterno(), MAX_NOMBRE));
         // C1: el borrador NO se guarda aquí. Quien envía el resumen lo guarda solo si de verdad salió (resumenEnviado).
         return new RespuestaDePedido(TextosDePedido.resumen(borrador), false, borrador);
     }
@@ -417,7 +421,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             BorradorDePedido nuevo = new BorradorDePedido(deHoy, borrador.nombre(), borrador.telefono(), borrador.correo(),
                     borrador.recibe(), borrador.direccion(), borrador.lugar(), borrador.recogerEnLocal(),
                     borrador.observacionesCliente(), borrador.irPagando(), borrador.telefonoWhatsapp(),
-                    borrador.urlWhatsapp(), reloj.instant(), null, borrador.aceptaPrivacidad());
+                    borrador.urlWhatsapp(), reloj.instant(), null, borrador.aceptaPrivacidad(),
+                    borrador.segundoNombre(), borrador.apellidoPaterno(), borrador.apellidoMaterno());
             log.info("WhatsApp cliente {}: cambió el precio de algo del pedido, se vuelve a proponer", clienteId);
             return new RespuestaDePedido(TextosDePedido.precioCambio() + TextosDePedido.resumen(nuevo), false, nuevo);
         }
@@ -450,7 +455,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: no se pudo vaciar su venta en curso ({})", clienteId, e.toString());
             }
-            return new RespuestaDePedido(TextosDePedido.creado(creado.pedidoId(), creado.total(), borrador, ticket, creado.lineas()), false);
+            return new RespuestaDePedido(TextosDePedido.creado(creado.pedidoId(), creado.total(), borrador, ticket, creado.lineas(), datosDeTransferencia), false);
         }
         if (r instanceof ResultadoDeCreacion.NoDisponible nd) {
             log.info("WhatsApp cliente {}: el pedido ya no se pudo hacer ({})", clienteId, nd.motivo());
@@ -496,7 +501,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         String direccion = (s.direccion() == null || s.direccion().isBlank() || s.direccion().contains("*"))
                 && d.direccion() != null ? d.direccion() : s.direccion();
         return new SolicitudDePedido(s.articulos(), nombre, s.usarTelefonoDeWhatsapp(), s.telefono(), correo, s.recibe(),
-                direccion, s.lugar(), s.recogerEnLocal(), s.observaciones(), s.irPagando(), s.usarDatosPrevios(), s.aceptaPrivacidad());
+                direccion, s.lugar(), s.recogerEnLocal(), s.observaciones(), s.irPagando(), s.usarDatosPrevios(), s.aceptaPrivacidad(),
+                s.segundoNombre(), s.apellidoPaterno(), s.apellidoMaterno());
     }
 
     private int contarAbiertos(String telefonoWhatsapp) {

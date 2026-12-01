@@ -1167,3 +1167,12 @@ Debe comprobar:
 - `aceptaPrivacidad=false` → no se crea el pedido.
 - El resumen no imprime «, » vacío cuando no hay dirección.
 - (A mano en QA) pedir 1000 piezas → el bot no dice «genial»; contesta el sistema con las piezas que hay.
+
+## 2026-12-01 — Datos opcionales, orden del flujo y transferencia (WhatsApp)
+Dónde: `SolicitudDePedido`/`BorradorDePedido` (segundoNombre, apellidoPaterno, apellidoMaterno), `PedidosApartadoVentaAdapter.clienteDelPedido`, `TextosDePedido.creado(..., datosDeTransferencia)`, `WhatsappBeans.datosDeTransferencia`.
+Debe comprobar:
+- Con segundo nombre y apellidos dados → el cliente sin registro los guarda; sin darlos quedan NULL (no cadena vacía).
+- Con CLABE o cuenta configuradas el mensaje final trae «💳 Pago por transferencia» (banco/titular/CLABE/cuenta solo los que existan); sin ninguna → no aparece.
+- Apartado: «se paga completo»; Ir pagando: «puedes transferir lo que quieras… o nada por ahora».
+- El cliente manda su clave de rastreo → el bot no confirma el pago y escribe ##HUMANO## (correo de «necesita una persona»).
+- Orden de preguntas: quién recibe → zona → forma de apartado → nombre (sin repetir si es quien recibe) → teléfono → correo → opcionales (una vez) → privacidad al final.

@@ -118,10 +118,18 @@ public class PedidosApartadoVentaAdapter implements PedidosApartadoPort {
         }
         ClienteSinRegistro c = new ClienteSinRegistro();
         c.setNombrePersona(b.nombre());
+        // Opcionales: solo si el cliente quiso darlos (el formulario «Cliente sin registro» de Venta directa los tiene).
+        c.setSegundoNombre(vacioANull(b.segundoNombre()));
+        c.setApeidoPaterno(vacioANull(b.apellidoPaterno()));
+        c.setApeidoMaterno(vacioANull(b.apellidoMaterno()));
         c.setNumeroTelefonico(b.telefono());
         c.setCorreoElectronico(b.correo());
         c.setCorreoVerificado(false);   // el correo se confirmó en la conversación, pero no con un código
         return clientes.save(c);
+    }
+
+    private static String vacioANull(String t) {
+        return t == null || t.isBlank() ? null : t;
     }
 
     private static boolean mismo(String a, String b) {

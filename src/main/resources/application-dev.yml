@@ -144,6 +144,12 @@ whatsapp:
     campana-ventana-minutos: ${WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS:2}
     # R31 modo de prueba: números (10 dígitos, separados por coma) que el bot atiende; los demás solo reciben un saludo y llega un correo. Vacío = todos (producción).
     numeros-de-prueba: ${WHATSAPP_BOT_NUMEROS_DE_PRUEBA:}
+    # Datos para pagar por transferencia (variables del VPS; nunca en el repositorio). Sin CLABE ni cuenta el bot no los muestra.
+    transferencia:
+      banco: ${WHATSAPP_BOT_TRANSFERENCIA_BANCO:}
+      titular: ${WHATSAPP_BOT_TRANSFERENCIA_TITULAR:}
+      clabe: ${WHATSAPP_BOT_TRANSFERENCIA_CLABE:}
+      cuenta: ${WHATSAPP_BOT_TRANSFERENCIA_CUENTA:}
     # Tope de mensajes por número y por DÍA de México (se reinicia a las 00:00; no bloquea). Pasado el tope el bot no contesta a ese número hasta mañana, salvo que esté en medio de una venta; llega UN correo al administrador por número y por día y el mensaje igual se guarda (R11).
     max-mensajes-por-dia: ${WHATSAPP_BOT_MAX_MENSAJES_POR_DIA:20}
     # Ventana en que el bot se aparta después de que una persona contesta o de que él escala (5 min; cada respuesta suya la renueva). Vencida, el bot retoma y contesta lo que quedó sin respuesta (R23).
