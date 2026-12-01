@@ -1264,3 +1264,11 @@ Debe comprobar:
 - Código de un artículo habilitado SIN imagen (caso «carro spray», 0 imágenes) o sin stock → el sistema contesta «Ya no tengo disponible *…*» (no deja que la IA lo ofrezca como si se pudiera apartar).
 - Un código con 2 artículos habilitados y solo 1 a la venta → usa ese; con 2 o más a la venta → ambiguo (lo decide la conversación) y queda en el registro.
 - Código inexistente o de un artículo deshabilitado → vacío y queda en el registro.
+
+## 2026-12-01 — La lista de la campaña del bot usa el mismo filtro que la tienda
+Dónde: `CampanaParaElBotAdapter.aInfo` + `CatalogoParaPedidoPort.productoSeOfrece`.
+Debe comprobar:
+- Un producto de la campaña SIN imagen, sin stock o deshabilitado (caso «carro spray») → no aparece en la lista de juguetes del bot ni se ofrece.
+- Uno con foto, habilitado y con stock → aparece como siempre.
+- Si la comprobación falla (excepción) → el producto se deja en la lista y queda un aviso en el registro.
+- Si todos los juguetes de la campaña dejan de ofrecerse → el bloque de la campaña no trae lista, sin romper nada.
