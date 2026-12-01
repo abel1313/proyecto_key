@@ -68,6 +68,12 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         return Optional.empty();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean productoSeOfrece(int productoId) {
+        return variantes.findByProductoId(productoId).stream().map(this::aArticulo).anyMatch(ArticuloParaPedido::seOfrece);
+    }
+
     private ArticuloParaPedido aArticulo(Variantes v) {
         {
             Producto p = v.getProducto();
