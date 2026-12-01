@@ -93,7 +93,7 @@ public final class TextosDePedido {
 
     /** Todo lo que la respuesta ofrecía hoy no está a la venta. */
     public static String nadaParaOfrecer() {
-        return "Por ahora no tengo eso disponible 😕 ¿Te muestro otra cosa? Dime qué te gustaría ver 💖";
+        return "De momento no contamos con eso disponible 😕 ¿Te muestro algo similar o de otra cosa? Dime qué te gustaría ver 💖";
     }
 
     public static String articuloConfundido() {
