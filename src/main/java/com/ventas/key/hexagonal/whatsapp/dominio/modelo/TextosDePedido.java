@@ -84,6 +84,10 @@ public final class TextosDePedido {
         return "Ese artículo no está en tu pedido 😊" + (resumen == null || resumen.isBlank() ? "" : " Llevas: " + resumen + ".");
     }
 
+    public static String articuloConfundido() {
+        return "Creo que me confundí de artículo 🙈 No agregué nada. ¿Me dices cuál quieres, con su nombre o su código de barras? 💖";
+    }
+
     public static String ventaVaciada() {
         return "Listo, quité todo lo que llevabas 😊 ¿Qué te gustaría ver?";
     }
