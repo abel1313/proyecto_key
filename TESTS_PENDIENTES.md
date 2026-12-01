@@ -1373,3 +1373,21 @@ Debe comprobar:
 ## 2026-12-01 — Saludo con error de dedo anuncia la campaña
 Dónde: `ContextoDeCampana.esSaludo`.
 Debe comprobar: «hols», «hoal», «holis», «hol», «hla», «holaaa» → cuentan como saludo y anuncian la campaña (si no se le ha mencionado en la ventana); «hola, cuánto cuesta…» sigue contando; «hoy», «holgado», «hola mundo cruel y largo de mas de ocho palabras» no.
+
+## 2026-12-01 — Lista de juguetes de la campaña armada por el sistema
+Dónde: `ContextoDeCampana.listaParaCliente` / `pideVerLosDescuentos` / `pideVerMas`, `RecibirMensajeWhatsappService.listaDeCampana`.
+Debe comprobar:
+- «muéstrame juguetes para ver los descuentos» / «cuáles están en descuento» → lista de 10 en 10 con nombre, código y precio; «Mostrando 1 a 10 de N».
+- Cliente que ya cumplió la meta: ~$250~ *$240*; que no: $250 (con tu meta cumplida: $240).
+- «ver más» / «más» / «los siguientes» → la página siguiente; en la última: «Esos son todos»; sin lista previa, «más» NO entra por aquí.
+- Solo salen artículos que se ofrecen (foto, stock, habilitado). «tienes juguetes de niño?» (sin hablar de descuentos) sigue por la IA y su búsqueda.
+- Sin campaña vigente → sigue la IA.
+
+## 2026-12-01 — Tope de 10 artículos variados y foto de «este artículo»
+Dónde: `LecturaDeCompra.limitarArticulos` / `pideFoto`, `PedidoPorWhatsappService.articulosParaFoto`, `RecibirMensajeWhatsappService`, prompt de `ChatbotWhatsappService`.
+Debe comprobar:
+- Respuesta de la IA con 16 renglones «• *X* (código de barras: …)» → salen 10 al azar (en su orden original), conserva saludo/cierre y agrega «Tengo más opciones…»; con 10 o menos no cambia nada. Dos preguntas iguales seguidas no deben dar siempre los mismos 10.
+- «tienes carritos?» → solo carritos (máx. 10); «juguetes» → mezcla.
+- «me muestras una foto de este artículo?» con un artículo en confirmación pendiente, o con UN solo artículo en el último mensaje del bot → «¡Claro! Te la mando 📸» + la foto. Con varios artículos mostrados y sin decir cuál → «¿De cuál artículo quieres la foto?». NUNCA «una persona te la manda».
+- «foto del 8151010020389» o «foto de la patrulla friccion» → esa foto.
+- Si la foto no sale (sin imagen o enlace caído) → «De momento no pude mandarte la foto…».

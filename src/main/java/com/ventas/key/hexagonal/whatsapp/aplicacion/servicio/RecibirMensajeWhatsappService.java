@@ -319,6 +319,18 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     return;
                 }
             }
+            // «¿Me muestras una foto de este artículo?»: el sistema resuelve cuál es y la manda; si no sabe cuál, pregunta (nunca pasa a una persona).
+            if (LecturaDeCompra.pideFoto(mensaje.texto())) {
+                List<Integer> cual = pedidos.articulosParaFoto(cliente.id(), mensaje.texto(), textosQueVioElCliente(cliente.id()));
+                if (cual.isEmpty()) {
+                    envio.enviarTexto(cliente.id(), OrigenMensaje.BOT,
+                            "¡Claro! 📸 ¿De cuál artículo quieres la foto? Dime su nombre o su código de barras 💖");
+                } else {
+                    envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, "¡Claro! Te la mando 📸");
+                    enviarFotos(cliente, cual, "te mando 📸");
+                }
+                return;
+            }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
@@ -327,6 +339,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
             if (porCodigo.isPresent()) {
                 enviarRespuestaDePedido(cliente, porCodigo.get());
+                return;
+            }
+        }
+
+        // Lista de juguetes de la campaña: la arma el SISTEMA con todos (la IA mostraba solo unos cuantos) y de 10 en 10.
+        if (campana != null && (ContextoDeCampana.pideVerLosDescuentos(mensaje.texto())
+                || (paginaDeCampana.containsKey(cliente.id()) && ContextoDeCampana.pideVerMas(mensaje.texto())))) {
+            Optional<String> lista = listaDeCampana(cliente, mensaje.texto());
+            if (lista.isPresent()) {
+                envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, lista.get());
                 return;
             }
         }
@@ -375,7 +397,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 }
                 try {
                     String sinLoQueNoSeOfrece = pedidos.quitarLoQueNoSeOfrece(textoBot);
-                    textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA : sinLoQueNoSeOfrece;
+                    textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA
+                            : LecturaDeCompra.limitarArticulos(sinLoQueNoSeOfrece, MAX_ARTICULOS_POR_RESPUESTA, java.util.concurrent.ThreadLocalRandom.current());
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: no se pudo revisar lo que ofrece el bot ({}); se manda tal cual", cliente.id(), e.toString());
                 }
@@ -548,6 +571,39 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      * que vio y sigue por el mismo camino que si hubiera escrito el código (cantidad, varias opciones, «¿algo más?»). {@code ademas}: textos
      * extra donde buscar (la respuesta que acaba de redactar la IA, en el candado).
      */
+    private static final int JUGUETES_POR_PAGINA = 10;
+    /** Tope de artículos que el bot muestra por respuesta, elegidos al azar para que no salgan siempre los mismos (pedido del dueño). */
+    static final int MAX_ARTICULOS_POR_RESPUESTA = 10;
+    /** Próxima página de la lista de campaña que se le va a mostrar a cada cliente. */
+    private final java.util.concurrent.ConcurrentHashMap<Long, Integer> paginaDeCampana = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private Optional<String> listaDeCampana(ClienteWhatsapp cliente, String texto) {
+        try {
+            Optional<InfoDeCampana> info = campana.vigente();
+            if (info.isEmpty()) {
+                return Optional.empty();
+            }
+            boolean cumplio = false;
+            try {
+                cumplio = campana.avanceDe(cliente.telefono()).map(AvanceDeCampana::cumplio).orElse(false);
+            } catch (RuntimeException e) {
+                // sin avance: se trata como «todavía no cumple» (nunca se da precio de campaña por error)
+            }
+            int pagina = ContextoDeCampana.pideVerMas(texto) ? paginaDeCampana.getOrDefault(cliente.id(), 0) : 0;
+            String lista = ContextoDeCampana.listaParaCliente(info.get(), cumplio, pagina, JUGUETES_POR_PAGINA);
+            boolean hayMas = (pagina + 1) * JUGUETES_POR_PAGINA < info.get().juguetes().size();
+            if (hayMas) {
+                paginaDeCampana.put(cliente.id(), pagina + 1);
+            } else {
+                paginaDeCampana.remove(cliente.id());
+            }
+            return Optional.of(lista);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo armar la lista de la campaña ({}); sigue la IA", cliente.id(), e.toString());
+            return Optional.empty();
+        }
+    }
+
     private Optional<RespuestaDePedido> alNombrarUnArticuloMostrado(ClienteWhatsapp cliente, MensajeEntrante mensaje, List<String> ademas) {
         try {
             List<String> vistos = new ArrayList<>(textosQueVioElCliente(cliente.id()));
