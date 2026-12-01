@@ -299,6 +299,21 @@ reintenta (mismo criterio que un mensaje nuevo; la conversación queda marcada).
   el administrador acuerda el pago por contacto (solo efectivo o transferencia). Con «Ir pagando» no entra el precio de campaña (regla de Venta directa).
 Estado: **decidido y documentado; pendiente de construir** (plan de validación; ver `PLAN_WHATSAPP_BOT.md`, «Decisiones 2026-12-01»).
 
+**R30 — Forma de pago y datos del cliente en el bot (decisión del dueño, 2026-12-01; captura: `docs/venta-directa-registrar-cliente-campana.webp`).**
+- **Formas de pago por WhatsApp: solo Apartado e Ir pagando.** El bot NO ofrece Contado ni efectivo: por la API el cliente no puede pagar en el momento. El bot **explica
+  las dos opciones** (Apartado: sin dinero por adelantado; Ir pagando: da un enganche o va abonando) y el cliente elige cuál quiere. El pago real lo acuerda el administrador.
+- **Venta directa se comporta igual en las tres formas de pago:** el aviso «¿Registrar los datos del cliente?» sale al cobrar sin cliente con campaña vigente, sea Contado,
+  Apartado o Ir pagando (`VentaDirectaComponent.cobrar`, no depende del tipo de pedido). Lo que cambia es el precio: **con Ir pagando nunca se aplica el precio de campaña**
+  (aviso «con Ir pagando no entra el descuento»). Por eso el bot, si el cliente elige Ir pagando, le avisa que ese pedido no lleva precio de campaña.
+- **Datos del cliente (los de «Cliente sin registro»), en este orden:**
+  - **Obligatorios, se piden primero:** nombre, correo, teléfono (10 dígitos) y **aceptar el aviso de privacidad**.
+  - **Opcionales, se preguntan al FINAL** («¿quieres darnos también tu segundo nombre y tus apellidos?»): segundo nombre, apellido paterno y apellido materno. Si dice que sí, se
+    llenan; si dice que no, no se insiste.
+  - **No se piden ni se mencionan** otros datos personales del formulario de la pantalla: el bot no los pregunta (decisión del dueño).
+- El correo NO se verifica con código por WhatsApp (decisión del 2026-11-27); el QR sale al correo que dé.
+- Orden de la conversación: artículos → datos obligatorios → entrega (zona del catálogo) → forma de pago → opcionales → resumen y «sí» → aviso de privacidad una sola vez.
+Estado: **decidido y documentado; pendiente de construir.**
+
 ## Capas
 
 ```
