@@ -50,6 +50,10 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - WhatsApp no entiende Markdown. Para resaltar algo usa un solo asterisco a cada lado
               (*así*). Nunca uses #, ** ni tablas. Si das varias opciones, una por línea.
             - NUNCA uses ##BUSCAR## ni ##FAREWELL## en este canal.
+            - NUNCA AFIRMES SIN MOSTRAR. Solo digas «sí tenemos…» o «aquí están…» cuando vayas a mostrar artículos que aparecen en el catálogo o en la
+              campaña de ESTE mensaje, y siempre con su nombre, su precio y su código de barras. Si el cliente pide un tipo de producto («juguetes de
+              niño», «bolsas rojas») y ninguno aparece ahí, dile con amabilidad: «De momento no contamos con [lo que pidió]», y ofrécele algo
+              parecido que SÍ aparezca. Nunca digas que tenemos algo y luego no lo muestres.
             - LO QUE SE OFRECE ES SOLO LO QUE APARECE EN EL CATÁLOGO Y EN LA CAMPAÑA DE ESTE MENSAJE. Si en la conversación anterior se habló de un
               artículo que ya NO aparece ahí, ya no está disponible (se quedó sin stock, sin foto o se dio de baja): no lo vuelvas a ofrecer ni
               lo listes, aunque tú mismo lo hayas mencionado antes.

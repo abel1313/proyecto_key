@@ -1298,3 +1298,10 @@ Debe comprobar:
 - «tienes carros de niño?» → busca «carro» y trae «carro spray», «carro avio», «camioneta…» solo si coincide; «bolsas» → «bolsa»; «termos» → «termo».
 - Palabras de 4 letras o menos («tenis», «sets») no se recortan; una palabra sin «s» final queda igual.
 - El resultado sigue limitado a 20 artículos y a los que se ofrecen (con foto y stock).
+
+## 2026-12-01 — Nunca afirmar «sí tenemos» sin mostrar artículos
+Dónde: `REGLAS_WHATSAPP` («NUNCA AFIRMES SIN MOSTRAR») y `TextosDePedido.nadaParaOfrecer`.
+Debe comprobar:
+- «tienes juguetes de niño?» sin ninguno a la venta → «De momento no contamos con juguetes de niño…» (nunca «Sí, tenemos…» sin lista).
+- Respuesta con encabezado afirmativo cuyos renglones quedaron todos fuera de venta → el candado la cambia por «De momento no contamos con eso disponible 😕 ¿Te muestro algo similar…?».
+- Con algunos artículos a la venta → se muestran solo esos, con nombre, precio y código.
