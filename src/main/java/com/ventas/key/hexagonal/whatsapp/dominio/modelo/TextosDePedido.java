@@ -91,6 +91,47 @@ public final class TextosDePedido {
                 + " 💖\n¿Cuántas piezas quieres?";
     }
 
+    /**
+     * R34: el código de barras (o el nombre) corresponde a varias opciones a la venta (tallas o colores): el sistema las enumera y pregunta
+     * cuál. {@code renglones} = «nombre — $precio» de cada opción, en el orden en que el cliente las va a elegir.
+     */
+    public static String cualOpcion(java.util.List<String> renglones, String codigoBarras) {
+        int mostrar = Math.min(3, renglones.size());
+        StringBuilder sb = new StringBuilder("Tengo ").append(renglones.size())
+                .append(" opciones con ese mismo código; cambian en color, talla o algo más 💖\n");
+        for (int i = 0; i < mostrar; i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        if (renglones.size() > mostrar) {
+            sb.append("…y ").append(renglones.size() - mostrar).append(" más (dime el color o la talla y te la busco).\n");
+        }
+        return sb.append("¿Cuál te gusta? Dime el número 😊").toString();
+    }
+
+    /** R34: antes de agregar, el sistema confirma cuál es (nombre, precio, código de barras e ID) y, si ya dijo cuántas, el cálculo. */
+    public static String confirmaArticulo(String nombre, double precio, String codigoBarras, Integer cantidad) {
+        StringBuilder sb = new StringBuilder("¿Es este el que quieres? 💖\n• *").append(corto(nombre, 80)).append("* — ").append(dinero(precio))
+                .append(codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras)
+;
+        if (cantidad != null) {
+            sb.append("\n").append(cantidad).append(" × ").append(dinero(precio)).append(" = ").append(dinero(precio * cantidad));
+        }
+        return sb.append("\nResponde *sí* para agregarlo o *no* si es otro 😊").toString();
+    }
+
+    public static String entoncesCual() {
+        return "Claro 😊 cuéntame, ¿qué otro te gustaría? Puedes decirme su nombre o su código de barras 💖";
+    }
+
+    /**
+     * R34, candado: la IA quiso pedir datos de entrega o de contacto con la venta en curso VACÍA. Ese mensaje no sale; en su lugar se pide el
+     * artículo (nunca se piden datos antes de tener al menos un artículo guardado y de preguntar si quiere algo más).
+     */
+    public static String primeroElArticulo() {
+        return "Antes de pedirte cualquier dato, primero elegimos tus artículos 😊 ¿Cuál quieres? Escríbeme su nombre o su código de barras "
+                + "y cuántas piezas, y lo agrego a tu pedido 💖";
+    }
+
     /** Todo lo que la respuesta ofrecía hoy no está a la venta. */
     public static String nadaParaOfrecer() {
         return "De momento no contamos con eso disponible 😕 ¿Te muestro algo similar o de otra cosa? Dime qué te gustaría ver 💖";
@@ -115,9 +156,9 @@ public final class TextosDePedido {
     /** Nunca se dice cuántas piezas hay (regla de todos los canales: así no se sondea el inventario). */
     public static String noDisponible(String nombre, boolean hayAlgo) {
         if (!hayAlgo) {
-            return "Ya no tengo disponible *" + nombre + "* 😕 ¿Te muestro algo parecido?";
+            return "De momento no contamos con este producto 😕 ¿Te muestro algo parecido?";
         }
-        return "No tengo esa cantidad de *" + nombre + "* 😕 ¿Te aparto menos piezas o prefieres otra cosa?";
+        return "De momento no contamos con esa cantidad de este producto 😕 ¿Te aparto menos piezas o prefieres otra cosa?";
     }
 
     public static String lugarNoValido(String lugar, List<String> zonas, boolean hayLocal) {

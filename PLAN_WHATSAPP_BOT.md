@@ -262,4 +262,12 @@ Pedido del dueño: poder **diferenciar un pedido hecho por WhatsApp de uno hecho
 3. **Si dijo la cantidad** («1», «2», «uno», «dos»): NO se vuelve a preguntar; se muestra el artículo con precio, cantidad y el cálculo (total).
 4. **Si no dijo la cantidad:** «¿Cuántas piezas quieres?» (un «sí» = 1).
 5. **Después** siempre: «¿Quieres algo más?». Si dice que sí, se le pregunta qué más busca; si dice que no («es todo»), se muestra el carrito y sigue el flujo de datos. Nunca se piden datos mientras el carrito esté vacío ni antes de preguntar si quiere algo más.
+6. **Nunca se da por hecho** que no quiere más, que el que recibe es el cliente, ni un nombre que no dio en esta compra.
 
+**Avance 2026-12-01 (segundo arreglo, después de que en QA la IA volvió a pedir datos con el carrito vacío):** ver README de `hexagonal/whatsapp`, R34,
+«Construido». Resumen: el sistema ya pregunta cuál cuando un código lo comparten varias opciones (antes eso caía en la IA), reconoce el artículo mostrado
+en cualquier formato y por nombre parcial, y un candado descarta cualquier respuesta de la IA que pida datos con la venta en curso vacía.
+Pendiente: buscar por nombre en TODO el catálogo (hoy solo se reconoce por nombre lo que ya se le mostró al cliente en sus últimos 13 mensajes o lo
+que la IA nombró en su respuesta).
+
+**R34-b (2026-12-01, pedido del dueño): SIEMPRE se confirma el artículo antes de agregarlo.** El sistema muestra «¿Es este el que quieres?» con nombre, precio y código de barras (nunca el ID) (y, si ya dijo cuántas piezas, el cálculo cantidad × precio = total, sin volver a preguntar la cantidad). «Sí» lo agrega y pregunta «¿Quieres algo más?»; «no» pregunta cuál quiere entonces. Si un mismo código de barras tiene varios artículos a la venta (distinto color/talla, o hasta repetidos por error), se muestran 3 numeradas 1, 2, 3… (el ID real del artículo NUNCA se le dice al cliente: es fácil de adivinar; el sistema lo guarda internamente) y el cliente elige por número o color/talla; después se confirma ese. Si el artículo no se puede vender (sin foto, sin stock…) solo se dice «De momento no contamos con este producto», sin explicar el motivo. Código: `PedidoPorWhatsappService.conArticuloElegido` / `confirmacionPendiente`, `TextosDePedido.confirmaArticulo` / `cualOpcion`, `LecturaDeCompra.eleccionPorId` / `esNegacion`.

@@ -165,6 +165,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         ventasEnCurso.vaciar(clienteId);
         carritoMostrado.remove(clienteId);
         articuloEsperandoCantidad.remove(clienteId);
+        eleccionPendiente.remove(clienteId);
+        confirmacionPendiente.remove(clienteId);
         borradores.descartar(clienteId);
         return new RespuestaDePedido(TextosDePedido.ventaVaciada(), false);
     }
@@ -177,30 +179,57 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         if (texto == null || texto.isBlank()) {
             return Optional.empty();
         }
+        // R34: se le confirmó un artículo («¿Es este?»): «sí» lo agrega (o pregunta cuántas piezas); «no» vuelve a preguntar cuál.
+        ConfirmacionPendiente porConfirmar = confirmacionPendiente.get(clienteId);
+        if (porConfirmar != null) {
+            if (LecturaDeCompra.esAfirmacion(texto)) {
+                confirmacionPendiente.remove(clienteId);
+                ArticuloParaPedido a = porConfirmar.articulo();
+                if (porConfirmar.cantidad() != null) {
+                    return Optional.of(agregarArticulo(clienteId, new LineaSolicitada(a.id(), porConfirmar.cantidad())));
+                }
+                articuloEsperandoCantidad.put(clienteId, a.id());
+                return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasPiezas(limpiar(a.nombre(), MAX_NOMBRE),
+                        a.precioACobrar(), a.codigoBarras()), false));
+            }
+            if (LecturaDeCompra.esNegacion(texto)) {
+                confirmacionPendiente.remove(clienteId);
+                return Optional.of(new RespuestaDePedido(TextosDePedido.entoncesCual(), false));
+            }
+            confirmacionPendiente.remove(clienteId);   // dijo otra cosa: se suelta la confirmación y sigue la lectura normal
+        }
         // «Es todo»: si ya lleva algo y todavía no ha visto su carrito, el sistema se lo muestra (nunca se da por hecho sin preguntar).
         if (LecturaDeCompra.esFinDeCompra(texto) && !articuloEsperandoCantidad.containsKey(clienteId)
                 && !carritoMostrado.contains(clienteId) && !ventasEnCurso.lineas(clienteId).isEmpty()) {
             return Optional.of(resumenDelCarrito(clienteId));
         }
-        ArticuloParaPedido encontrado = null;
-        String codigoUsado = null;
-        for (String candidato : LecturaDeCompra.candidatosDeCodigo(texto)) {
-            Optional<ArticuloParaPedido> a = leerPorCodigo(candidato);
-            if (a.isPresent()) {
-                encontrado = a.get();
-                codigoUsado = candidato;
-                break;
+        // R34: el cliente está contestando cuál de varias opciones (tallas o colores del mismo código) quiere.
+        EleccionPendiente pendiente = eleccionPendiente.remove(clienteId);
+        if (pendiente != null) {
+            // el cliente elige por su número en la lista (1, 2, 3…); el ID real del artículo solo lo conoce el sistema
+            int i = LecturaDeCompra.eleccion(texto, pendiente.opciones().stream().map(ArticuloParaPedido::nombre).toList());
+            if (i >= 0) {
+                return Optional.of(conArticuloElegido(clienteId, pendiente.opciones().get(i), pendiente.cantidad()));
             }
+            // contestó otra cosa: se suelta la espera y sigue la lectura normal
         }
-        if (encontrado != null) {
-            Integer cantidad = LecturaDeCompra.cantidad(texto, codigoUsado);
-            if (cantidad != null) {
-                articuloEsperandoCantidad.remove(clienteId);
-                return Optional.of(agregarArticulo(clienteId, new LineaSolicitada(encontrado.id(), cantidad)));
+        for (String candidato : LecturaDeCompra.candidatosDeCodigo(texto)) {
+            List<ArticuloParaPedido> opciones = leerOpcionesPorCodigo(candidato);
+            if (opciones.isEmpty()) {
+                continue;
             }
-            articuloEsperandoCantidad.put(clienteId, encontrado.id());
-            return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasPiezas(limpiar(encontrado.nombre(), MAX_NOMBRE),
-                    encontrado.precioACobrar(), encontrado.codigoBarras()), false));
+            Integer cantidad = LecturaDeCompra.cantidad(texto, candidato);
+            ArticuloParaPedido elegido = opciones.size() == 1 ? opciones.get(0) : unaSolaOpcion(texto, opciones);
+            if (elegido != null) {
+                return Optional.of(conArticuloElegido(clienteId, elegido, cantidad));
+            }
+            // Varias tallas o colores a la venta con ese código: antes esto se dejaba a la IA (y la IA se saltaba el carrito). Ahora pregunta
+            // el sistema y guarda la cantidad que ya dijo, para no volver a preguntarla.
+            articuloEsperandoCantidad.remove(clienteId);
+            eleccionPendiente.put(clienteId, new EleccionPendiente(opciones, cantidad));
+            List<String> renglones = opciones.stream()
+                    .map(o -> limpiar(o.nombre(), MAX_NOMBRE) + " — " + TextosDePedido.dinero(o.precioACobrar())).toList();
+            return Optional.of(new RespuestaDePedido(TextosDePedido.cualOpcion(renglones, opciones.get(0).codigoBarras()), false));
         }
         Integer esperando = articuloEsperandoCantidad.get(clienteId);
         if (esperando != null) {
@@ -215,6 +244,58 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // dijo otra cosa: se suelta la espera y la atiende la conversación normal
         }
         return Optional.empty();
+    }
+
+    /** R34: el cliente dio el código y varias opciones lo comparten; esperando a que diga cuál (con la cantidad que ya dijo, o null). */
+    private record EleccionPendiente(List<ArticuloParaPedido> opciones, Integer cantidad) {
+    }
+
+    private final ConcurrentHashMap<Long, EleccionPendiente> eleccionPendiente = new ConcurrentHashMap<>();
+
+    /** Artículo que se le confirmó al cliente («¿Es este?») y la cantidad que ya dijo (o null). */
+    private record ConfirmacionPendiente(ArticuloParaPedido articulo, Integer cantidad) {
+    }
+
+    private final ConcurrentHashMap<Long, ConfirmacionPendiente> confirmacionPendiente = new ConcurrentHashMap<>();
+
+    /** R34: siempre se confirma cuál es antes de agregar; con la cantidad ya dicha se muestra el cálculo, y no se vuelve a preguntar. */
+    private RespuestaDePedido conArticuloElegido(long clienteId, ArticuloParaPedido articulo, Integer cantidad) {
+        articuloEsperandoCantidad.remove(clienteId);
+        if (!articulo.seOfrece()) {
+            // no se confirma lo que no se puede vender: agregarArticulo le explica el motivo al cliente
+            return agregarArticulo(clienteId, new LineaSolicitada(articulo.id(), cantidad == null ? 1 : cantidad));
+        }
+        confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(articulo, cantidad));
+        return new RespuestaDePedido(TextosDePedido.confirmaArticulo(limpiar(articulo.nombre(), MAX_NOMBRE),
+                articulo.precioACobrar(), articulo.codigoBarras(), cantidad), false);
+    }
+
+    /**
+     * De varias opciones del mismo código: la que el cliente nombró («la rosa», «talla M»), o, si todas se ven igual (mismo nombre y precio,
+     * p. ej. el mismo artículo capturado dos veces), la que tiene más piezas. null si hay que preguntar.
+     */
+    private static ArticuloParaPedido unaSolaOpcion(String texto, List<ArticuloParaPedido> opciones) {
+        List<String> nombres = opciones.stream().map(ArticuloParaPedido::nombre).toList();
+        int i = LecturaDeCompra.eleccionPorNombre(texto, nombres);
+        if (i >= 0) {
+            return opciones.get(i);
+        }
+        boolean todasIguales = opciones.stream().allMatch(o -> java.util.Objects.equals(normalizarNombre(o.nombre()), normalizarNombre(opciones.get(0).nombre()))
+                && Math.abs(o.precioACobrar() - opciones.get(0).precioACobrar()) < 0.005);
+        return todasIguales ? opciones.stream().max(java.util.Comparator.comparingInt(ArticuloParaPedido::stock)).orElse(null) : null;
+    }
+
+    private static String normalizarNombre(String n) {
+        return n == null ? "" : n.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private List<ArticuloParaPedido> leerOpcionesPorCodigo(String codigo) {
+        try {
+            return catalogo.opcionesPorCodigoDeBarras(codigo);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp: no se pudo buscar el código de barras ({})", e.toString());
+            return List.of();
+        }
     }
 
     @Override
@@ -531,7 +612,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (!d.direccionParcial().isEmpty()) {
                 sb.append(" y una dirección que empieza con «").append(d.direccionParcial()).append("»");
             }
-            sb.append(". Los datos completos los tiene el sistema, tú solo ves esto. Pregúntale si quiere usar los mismos "
+            sb.append(". Esto es SOLO para la fase de datos (después de confirmar su carrito): antes no lo menciones ni digas «ya tengo tu "
+                    + "nombre». Los datos completos los tiene el sistema, tú solo ves esto. Pregúntale si quiere usar los mismos "
                     + "(\"¿Sigues usando el correo ").append(d.correoEnmascarado()).append("?\"); si dice que sí, en la marca "
                     + "pon \"usarDatosPrevios\":true y deja vacío el campo que va a reutilizar (\"correo\" y, si quiere la "
                     + "misma dirección, \"direccion\"). Si dice que no, pídele el dato nuevo completo. Nunca los des por "

@@ -1314,3 +1314,32 @@ Debe comprobar:
 - «cuánto cuesta la bolsa tote bag» → NO agrega nada (no dijo que quiere llevarla).
 - Nombre que coincide con dos artículos distintos del mismo largo → no agrega, sigue la IA.
 - Artículo que ya no se ofrece (sin foto/stock) → no se agrega.
+
+## 2026-12-01 — R34: el carrito no se salta aunque el código sea de varias opciones; candado de datos con la venta vacía (WhatsApp)
+Dónde: `LecturaDeCompra` (`articulosMostrados`, `codigoDeLoMostrado`, `eleccion`, `eleccionPorNombre`, `pideDatosDelPedido`, `quiereComprar`),
+`PedidoPorWhatsappService.alRecibirCodigoDeBarras`, `CatalogoParaPedidoJpaAdapter.opcionesPorCodigoDeBarras`,
+`RecibirMensajeWhatsappService.alNombrarUnArticuloMostrado` / `candadoDeDatosSinArticulos`, `TextosDePedido.cualOpcion` / `primeroElArticulo`.
+Debe comprobar:
+- Bot mostró «• *BOLSA TOTE BAG* (código de barras: FF120#): ~$400~ *$300*»; cliente «quiero 1 bolsa tote bag de favor»; FF120# con UNA opción a la venta → «Listo, agregué 1 × BOLSA TOTE BAG… Llevas: … total $300. ¿Quieres algo más?» y la línea queda en `whatsapp_venta_en_curso`. La IA no se llama.
+- Mismo caso con FF120# en DOS colores a la venta → «De ese artículo tengo estas opciones (código de barras: FF120#) 1) … rosa — $300 2) … negro — $300 ¿Cuál quieres?»; cliente «la negra» (o «2», «la segunda») → agrega 1 × negro sin volver a preguntar la cantidad.
+- Dos colores y sin cantidad («quiero la bolsa tote bag FF120#») → pregunta cuál; «2» → «Encontré… ¿Cuántas piezas quieres?»; «sí» → agrega 1.
+- «quiero 1 bolsa tote bag rosa FF120#» con dos colores → agrega la rosa directo (sin preguntar cuál).
+- Opciones con el mismo nombre y precio → toma la de más piezas, sin preguntar.
+- Pregunta de opción pendiente y el cliente contesta otra cosa («mejor enséñame carros») → se suelta la espera y sigue la conversación normal.
+- Renglón mostrado con «Código de barras» (mayúscula), sin negritas, «cód. barras: X», «*NOMBRE (código de barras: X)*», el pie de una foto (NOMBRE / Precio / Código de barras), el «Encontré: *NOMBRE* — … — código de barras: X» o el carrito «• 1 × NOMBRE — $… — código de barras: X», o con espacios invisibles (U+00A0, U+2060) → se reconoce el código.
+- «quiero 1 tote bag» con solo la BOLSA TOTE BAG mostrada → la reconoce (nombre parcial); «quiero una bolsa» con dos bolsas distintas mostradas → no adivina; «quiero 1 bolsa roja» con solo la tote bag mostrada → no la agrega.
+- «cuánto cuesta la bolsa tote bag» → no agrega nada (no dijo que la quiere).
+- Candado: venta en curso vacía, sin resumen, la IA responde «… Lo recibes tú, ¿correcto? Y ya tengo tu nombre… ¿En qué lugar te lo entregamos?» → esa respuesta NO sale; si el cliente dijo «quiero…» y la IA nombró un solo artículo con su código, el sistema lo agrega («Listo, agregué…¿Quieres algo más?»); si no, sale «Antes de pedirte cualquier dato, primero elegimos tus artículos 😊 …».
+- Candado NO actúa: con al menos un artículo en la venta en curso o un resumen esperando (fase de datos); con respuestas que solo dicen las zonas de entrega sin preguntar («Entregamos en Luvianos… ¿Te gustaría ver algún artículo?»), «¿Quieres algo más?», «¿Quieres saber dónde está nuestro local o si entregamos en tu zona?».
+- `LecturaDeCompra` se puede cargar (sus `Set.of`/`Map.ofEntries` no tienen elementos repetidos: uno repetido tira la clase al arrancar).
+- `##VACIAR##` también suelta una pregunta de «¿cuál opción?» pendiente.
+
+## 2026-12-01 — Confirmar el artículo antes de agregarlo (R34-b)
+Dónde: `PedidoPorWhatsappService.alRecibirCodigoDeBarras` / `conArticuloElegido`, `TextosDePedido.confirmaArticulo`.
+Debe comprobar:
+- «quiero 1 bolsa tote bag» (un solo artículo) → «¿Es este…? … 1 × $300 = $300» (sin ID) y NO se agrega hasta el «sí»; con «sí» → «Listo, agregué… ¿Quieres algo más?».
+- Sin cantidad: «sí» → «¿Cuántas piezas quieres?»; «sí» a eso = 1.
+- «no» → «¿Cuál quieres entonces?» y nada en el carrito.
+- Mismo código con 3 o más artículos (incluso 2 del mismo color) → lista numerada 1, 2, 3 (máx. 3 + «y N más»; sin ID); responder «2» → confirma el 2.º aunque su id en la base sea otro; «sí» → lo agrega.
+- Un número fuera de la lista → se vuelve a preguntar, no se agrega nada.
+- Artículo sin foto/stock → no se confirma; solo «De momento no contamos con este producto», sin decir si falta foto o stock.
