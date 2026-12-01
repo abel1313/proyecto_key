@@ -17,6 +17,27 @@ public final class TextosDePedido {
     private TextosDePedido() {
     }
 
+    /** Igual que {@link #faltan(List)} pero dice POR QUÉ falla cada dato que el cliente sí dio (correo sin @, piezas fuera de rango…). */
+    public static String faltan(List<Falta> faltas, SolicitudDePedido s) {
+        if (s == null || faltas.contains(Falta.TELEFONO) || faltas.contains(Falta.LINEAS)) {
+            return faltan(faltas);
+        }
+        String lista = faltas.stream().map(f -> motivo(f, s)).collect(Collectors.joining(", "));
+        return "Para cerrar tu pedido me falta: " + lista + " 😊";
+    }
+
+    private static String motivo(Falta f, SolicitudDePedido s) {
+        switch (f) {
+            case CORREO:
+                return s.correo() == null || s.correo().isBlank() ? f.texto()
+                        : "un correo completo (el que escribiste no parece válido: debe llevar @ y un dominio, como nombre@correo.com)";
+            case CANTIDAD:
+                return "cuántas piezas quieres (de 1 a " + ValidadorDeSolicitud.MAX_CANTIDAD + ")";
+            default:
+                return f.texto();
+        }
+    }
+
     public static String faltan(List<Falta> faltas) {
         if (faltas.contains(Falta.TELEFONO)) {
             return "Para cerrar tu pedido necesito un teléfono de contacto (10 dígitos): sin él no lo puedo registrar, "
@@ -119,7 +140,8 @@ public final class TextosDePedido {
         if (b.recogerEnLocal()) {
             sb.append("Entrega: lo recoges en el local (recibe: ").append(b.recibe()).append(")\n");
         } else {
-            sb.append("Entrega: ").append(b.lugar().nombre()).append(", ").append(b.direccion())
+            sb.append("Entrega: ").append(b.lugar().nombre())
+                    .append(b.direccion() == null || b.direccion().isBlank() ? "" : ", " + b.direccion())
                     .append(" (recibe: ").append(b.recibe()).append(")\n");
         }
         sb.append("Contacto: ").append(b.nombre()).append(" · ").append(b.telefono()).append(" · ").append(b.correo()).append('\n');
@@ -129,7 +151,7 @@ public final class TextosDePedido {
         sb.append("\nSe queda *apartado*: no se paga nada ahora. Una persona del negocio se pondrá en contacto contigo "
                 + "para acordar ");
         sb.append(b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega");
-        sb.append(" y el pago (solo efectivo o transferencia).");
+        sb.append(" y el pago (por transferencia).");
         if (b.irPagando()) {
             sb.append(" Anoté que quieres ir pagando: una persona te confirma el enganche.");
         }

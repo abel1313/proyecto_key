@@ -297,7 +297,7 @@ reintenta (mismo criterio que un mensaje nuevo; la conversación queda marcada).
   puede decir «anotado» ni pedir «¿es correcto?» sobre un dato inválido. El aviso de privacidad se pide UNA sola vez, al final.
 - **Forma de pago:** el bot no cobra ni pide forma de pago. El pedido nace **Apartado** (también con «ir pagando», con una nota para el dueño) y
   el administrador acuerda el pago por contacto (solo efectivo o transferencia). Con «Ir pagando» no entra el precio de campaña (regla de Venta directa).
-Estado: **decidido y documentado; pendiente de construir** (plan de validación; ver `PLAN_WHATSAPP_BOT.md`, «Decisiones 2026-12-01»).
+Estado: **construido en parte (2026-12-01)**: sin dirección abierta (solo el lugar del catálogo), quién recibe siempre se pregunta, correo/teléfono/cantidad con motivo exacto (`TextosDePedido.faltan(faltas, solicitud)`), la IA escribe `##ARTICULO##` con la cantidad que dijo para que el sistema valide el stock. Falta: ver `PLAN_WHATSAPP_BOT.md`, «Avance».
 
 **R30 — Forma de pago y datos del cliente en el bot (decisión del dueño, 2026-12-01; captura: `docs/venta-directa-registrar-cliente-campana.webp`).**
 - **Formas de pago por WhatsApp: solo Apartado e Ir pagando.** El bot NO ofrece Contado ni efectivo: por la API el cliente no puede pagar en el momento. El bot **explica

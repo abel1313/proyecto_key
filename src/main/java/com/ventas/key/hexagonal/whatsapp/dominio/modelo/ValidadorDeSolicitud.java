@@ -41,13 +41,13 @@ public final class ValidadorDeSolicitud {
         if (letras(s.recibe()) < MIN_LETRAS) {
             faltas.add(Falta.RECIBE);
         }
-        if (!s.recogerEnLocal()) {
-            if (s.direccion() == null || s.direccion().trim().length() < 5) {
-                faltas.add(Falta.DIRECCION);
-            }
-            if (s.lugar() == null || s.lugar().isBlank()) {
-                faltas.add(Falta.LUGAR);
-            }
+        // Decisión del dueño (2026-12-01): sin dirección abierta; solo el lugar de entrega del catálogo (o recoger en el local).
+        if (!s.recogerEnLocal() && (s.lugar() == null || s.lugar().isBlank())) {
+            faltas.add(Falta.LUGAR);
+        }
+        // El aviso de privacidad es obligatorio para crear el pedido y se acepta al final.
+        if (!s.aceptaPrivacidad()) {
+            faltas.add(Falta.PRIVACIDAD);
         }
         return faltas;
     }

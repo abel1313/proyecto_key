@@ -132,6 +132,12 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 
 **Orden de construcción propuesto:** (A) modo de prueba + (B) validación dato por dato y entrega por zonas; (C) campaña, QR, opcionales y privacidad al final; (D) transferencia (necesita los datos bancarios y definir cómo se marca pagado).
 
+**Avance 2026-12-01 (lo que ya está construido y lo que falta)**
+- ✅ A — Modo de prueba (R31).
+- ✅ B — Cantidad/stock: la IA escribe `##ARTICULO##` con la cantidad que dijo y el sistema valida; correo, teléfono (10 dígitos) y piezas con motivo exacto en el «me falta…»; quién recibe siempre se pregunta; entrega solo por zona (sin dirección).
+- ✅ C (parcial) — aviso de privacidad al final y obligatorio; Apartado e Ir pagando explicados (con Ir pagando sin precio de campaña).
+- ⏳ Falta: datos opcionales (segundo nombre y apellidos) al final, paso del QR por número, y D (transferencia: datos bancarios, clave de rastreo, correo «valida este pedido» y marcar pagado).
+
 **Por confirmar con el dueño:** (1) si el código QR solo vale con el mismo número; (2) en el pago por transferencia, si el pedido se marca pagado completo o parcial al validarlo y si en Ir pagando se registra como un abono; (3) los datos bancarios que se guardarán en variables del VPS.
 
 ## 3. Fases
