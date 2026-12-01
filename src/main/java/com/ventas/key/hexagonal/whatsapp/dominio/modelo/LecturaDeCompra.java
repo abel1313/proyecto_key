@@ -396,6 +396,25 @@ public final class LecturaDeCompra {
 
     private static final Pattern NEGACION = Pattern.compile("(no|nel|no es ese|no es esa|ese no|esa no|no ese|no esa|no gracias|otro|otra|ninguno)");
 
+    private static final Pattern EMPIEZA_AFIRMANDO = Pattern.compile(
+            "^(si|sii+|sip|simon|claro|correcto|exacto|exactamente|ese|esa|ese mismo|esa misma|dale|ok|okay|va|vale|asi es|afirmativo|perfecto|aja|uhum|por supuesto|desde luego|de acuerdo|listo|sale)\\b.*");
+
+    /**
+     * «Sí» al confirmar un artículo: acepta también «sí, es correcto», «ese mismo», «claro que sí»… mientras no traiga un «no».
+     * (Más amplio que {@link #esAfirmacion}, que solo acepta la palabra sola.)
+     */
+    public static boolean esConfirmacion(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        if (esAfirmacion(texto)) {
+            return true;
+        }
+        String t = normalizar(texto);
+        return !t.isEmpty() && t.length() <= 60 && EMPIEZA_AFIRMANDO.matcher(t).matches()
+                && !java.util.Arrays.asList(t.split(" ")).contains("no");
+    }
+
     /** Un «no», «ese no», «otro»… solo (sin más): no es el artículo que se le confirmó. */
     public static boolean esNegacion(String texto) {
         return texto != null && NEGACION.matcher(normalizar(texto)).matches();
