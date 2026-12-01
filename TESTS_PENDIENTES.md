@@ -1276,3 +1276,12 @@ Debe comprobar:
 ## 2026-12-01 — El bot no vuelve a ofrecer lo que ya no aparece en el catálogo (aunque lo haya dicho antes)
 Dónde: `REGLAS_WHATSAPP` («LO QUE SE OFRECE…») y el encabezado de la lista de `ContextoDeCampana`.
 Debe comprobar (QA, con la IA real): un artículo sin foto que el bot mencionó antes en la misma conversación no vuelve a salir al preguntar «¿tienes carros de niño?».
+
+## 2026-12-01 — Último candado: quitar de la respuesta del bot lo que no se ofrece
+Dónde: `LecturaDeCompra.sinLineasDeLoQueNoSeOfrece`, `PedidoPorWhatsappService.quitarLoQueNoSeOfrece`, `RecibirMensajeWhatsappService` (rama Contestar).
+Debe comprobar:
+- Respuesta de la IA con dos juguetes y el código de uno sin foto → solo sale la línea del otro; el texto de antes y de después se conserva.
+- Todos los códigos fuera de venta → «Perdón, no te entendí bien… ¿Me lo puedes decir de otra forma?».
+- Sin códigos, o códigos que no existen o son ambiguos → el texto sale igual.
+- Si la revisión falla (excepción) → el texto sale tal cual y queda un aviso en el registro.
+- Los textos que arma el sistema (carrito, «Listo, agregué…») no pasan por este filtro.
