@@ -1285,3 +1285,9 @@ Debe comprobar:
 - Sin códigos, o códigos que no existen o son ambiguos → el texto sale igual.
 - Si la revisión falla (excepción) → el texto sale tal cual y queda un aviso en el registro.
 - Los textos que arma el sistema (carrito, «Listo, agregué…») no pasan por este filtro.
+
+## 2026-12-01 — Si el candado quita todos los artículos, el bot lo dice con honestidad
+Dónde: `PedidoPorWhatsappService.quitarLoQueNoSeOfrece`, `TextosDePedido.nadaParaOfrecer`.
+Debe comprobar:
+- Respuesta con «Aquí tienes estos carritos:» y dos renglones fuera de venta → «Por ahora no tengo eso disponible 😕 ¿Te muestro otra cosa?» (nunca un encabezado sin artículos).
+- Respuesta con un renglón fuera de venta y otro a la venta → solo queda el que sí se ofrece, con su texto.
