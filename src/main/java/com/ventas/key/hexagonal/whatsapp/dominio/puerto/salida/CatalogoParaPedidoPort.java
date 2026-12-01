@@ -15,6 +15,15 @@ public interface CatalogoParaPedidoPort {
      */
     Optional<ArticuloParaPedido> porCodigoDeBarras(String codigo);
 
+    /**
+     * R34: TODAS las opciones habilitadas (no internas) de ese código de barras, para que el sistema pregunte cuál cuando son varias. Si
+     * alguna se ofrece hoy (stock, foto) devuelve solo las que se ofrecen; si ninguna, devuelve una sola (para decirle al cliente el
+     * motivo). Vacía si el código no existe. Por defecto, la única de {@link #porCodigoDeBarras}.
+     */
+    default java.util.List<ArticuloParaPedido> opcionesPorCodigoDeBarras(String codigo) {
+        return porCodigoDeBarras(codigo).map(java.util.List::of).orElse(java.util.List.of());
+    }
+
     /** ¿Algún artículo de ese producto se ofrece hoy (habilitado, con stock, con imagen y no interno)? El mismo filtro de la tienda. */
     boolean productoSeOfrece(int productoId);
 }

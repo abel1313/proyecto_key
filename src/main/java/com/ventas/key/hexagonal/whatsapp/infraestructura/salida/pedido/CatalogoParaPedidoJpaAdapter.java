@@ -70,6 +70,30 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.List<ArticuloParaPedido> opcionesPorCodigoDeBarras(String codigo) {
+        if (codigo == null || codigo.isBlank() || codigo.length() > 40) {
+            return java.util.List.of();
+        }
+        String limpio = codigo.trim();
+        java.util.List<String> intentos = limpio.endsWith("#") ? java.util.List.of(limpio, limpio.substring(0, limpio.length() - 1))
+                : java.util.List.of(limpio, limpio + "#");
+        for (String intento : intentos) {
+            java.util.List<ArticuloParaPedido> todos = variantes.findByProductoCodigoBarrasCodigoBarras(intento).stream()
+                    .map(this::aArticulo).filter(a -> a.habilitado() && !a.esCatalogoInterno()).toList();
+            if (todos.isEmpty()) {
+                continue;
+            }
+            java.util.List<ArticuloParaPedido> aVenta = todos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+            if (aVenta.size() > 1) {
+                log.info("WhatsApp: el código de barras {} tiene {} opciones a la venta: el sistema pregunta cuál", intento, aVenta.size());
+            }
+            return aVenta.isEmpty() ? java.util.List.of(todos.get(0)) : aVenta;
+        }
+        return java.util.List.of();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean productoSeOfrece(int productoId) {
         return variantes.findByProductoId(productoId).stream().map(this::aArticulo).anyMatch(ArticuloParaPedido::seOfrece);
     }

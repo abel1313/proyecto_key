@@ -314,7 +314,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
                 // Pidió por NOMBRE un artículo que el bot acaba de mostrar («quiero 1 bolsa tote bag»): se resuelve con su código de barras.
-                porCodigo = alNombrarUnArticuloMostrado(cliente, mensaje);
+                porCodigo = alNombrarUnArticuloMostrado(cliente, mensaje, List.of());
             }
             if (porCodigo.isPresent()) {
                 enviarRespuestaDePedido(cliente, porCodigo.get());
@@ -358,6 +358,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             // R2 y R5: aquí se vuelve a validar la ventana con la hora de AHORA, por si el bot tardó.
             String textoBot = contestar.texto();
             if (pedidos != null) {
+                // R34: con la venta en curso vacía la IA no puede pedir datos de entrega ni de contacto.
+                Optional<RespuestaDePedido> enLugarDeLaIa = candadoDeDatosSinArticulos(cliente, mensaje, textoBot);
+                if (enLugarDeLaIa.isPresent()) {
+                    enviarRespuestaDePedido(cliente, enLugarDeLaIa.get());
+                    return;
+                }
                 try {
                     String sinLoQueNoSeOfrece = pedidos.quitarLoQueNoSeOfrece(textoBot);
                     textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA : sinLoQueNoSeOfrece;
@@ -502,19 +508,73 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         return true;
     }
 
-    private Optional<RespuestaDePedido> alNombrarUnArticuloMostrado(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
-        try {
-            List<String> delBot = new ArrayList<>();
-            for (MensajeWhatsapp m : mensajes.ultimos(cliente.id(), MAX_HISTORIAL + 1)) {
-                if (m.direccion() != DireccionMensaje.ENTRANTE && m.contenido() != null && m.estado().salioAlCliente()) {
-                    delBot.add(m.contenido());
-                }
+    /** Lo que el bot (o una persona) le escribió al cliente en los últimos mensajes y sí le llegó: ahí están los artículos que vio. */
+    private List<String> textosQueVioElCliente(long clienteId) {
+        List<String> delBot = new ArrayList<>();
+        for (MensajeWhatsapp m : mensajes.ultimos(clienteId, MAX_HISTORIAL + 1)) {
+            if (m.direccion() == DireccionMensaje.SALIENTE && m.contenido() != null && m.estado() != null && m.estado().salioAlCliente()) {
+                delBot.add(m.contenido());
             }
-            String codigo = LecturaDeCompra.codigoDeLoMostrado(mensaje.texto(), delBot);
-            return codigo == null ? Optional.empty() : pedidos.alRecibirCodigoDeBarras(cliente.id(), mensaje.texto() + " " + codigo);
+        }
+        return delBot;
+    }
+
+    /**
+     * R34-2: pidió por NOMBRE un artículo que ya se le mostró («quiero 1 bolsa tote bag de favor»): el sistema saca su código de barras de lo
+     * que vio y sigue por el mismo camino que si hubiera escrito el código (cantidad, varias opciones, «¿algo más?»). {@code ademas}: textos
+     * extra donde buscar (la respuesta que acaba de redactar la IA, en el candado).
+     */
+    private Optional<RespuestaDePedido> alNombrarUnArticuloMostrado(ClienteWhatsapp cliente, MensajeEntrante mensaje, List<String> ademas) {
+        try {
+            List<String> vistos = new ArrayList<>(textosQueVioElCliente(cliente.id()));
+            vistos.addAll(ademas);
+            String codigo = LecturaDeCompra.codigoDeLoMostrado(mensaje.texto(), vistos);
+            if (codigo == null) {
+                log.info("WhatsApp cliente {}: pidió un artículo por nombre pero no coincide (o coincide con varios) con lo que se le mostró: {}",
+                        cliente.id(), LecturaDeCompra.articulosMostrados(vistos).stream().map(LecturaDeCompra.Mostrado::nombre).distinct().limit(20).toList());
+                return Optional.empty();
+            }
+            Optional<RespuestaDePedido> r = pedidos.alRecibirCodigoDeBarras(cliente.id(), mensaje.texto() + " " + codigo);
+            if (r.isEmpty()) {
+                log.info("WhatsApp cliente {}: el artículo que nombró tiene el código {} pero ya no está en el catálogo", cliente.id(), codigo);
+            }
+            return r;
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la lectura del artículo por nombre ({}); sigue la IA", cliente.id(), e.toString());
             return Optional.empty();
+        }
+    }
+
+    /**
+     * R34, candado de respaldo: la IA quiere pedir datos del pedido (quién recibe, lugar, nombre, correo…) y la venta en curso está VACÍA (sin
+     * artículos guardados ni resumen esperando). Esa respuesta NO sale. Si el cliente dijo que quiere algo y se puede saber cuál (lo que ya se
+     * le mostró, o el ÚNICO artículo que la IA nombró en esa respuesta), el sistema lo agrega por el camino normal; si no, se le pide el
+     * artículo. Vacío = la respuesta de la IA puede salir.
+     */
+    private Optional<RespuestaDePedido> candadoDeDatosSinArticulos(ClienteWhatsapp cliente, MensajeEntrante mensaje, String respuestaIa) {
+        try {
+            if (!LecturaDeCompra.pideDatosDelPedido(respuestaIa) || pedidos.hayVentaEnProgreso(cliente.id())) {
+                return Optional.empty();
+            }
+            log.warn("WhatsApp cliente {}: la IA pidió datos del pedido con la venta en curso vacía; se descarta su respuesta: {}", cliente.id(),
+                    recortarParaLog(respuestaIa));
+            if (LecturaDeCompra.quiereComprar(mensaje.texto())) {
+                Optional<RespuestaDePedido> r = alNombrarUnArticuloMostrado(cliente, mensaje, List.of(respuestaIa));
+                if (r.isEmpty()) {
+                    List<String> nombrados = LecturaDeCompra.articulosMostrados(List.of(respuestaIa)).stream()
+                            .map(m -> m.codigo().toUpperCase(java.util.Locale.ROOT)).distinct().toList();
+                    if (nombrados.size() == 1) {
+                        r = pedidos.alRecibirCodigoDeBarras(cliente.id(), mensaje.texto() + " " + nombrados.get(0));
+                    }
+                }
+                if (r.isPresent()) {
+                    return r;
+                }
+            }
+            return Optional.of(new RespuestaDePedido(TextosDePedido.primeroElArticulo(), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo revisar si la IA pedía datos antes de tiempo ({})", cliente.id(), e.toString());
+            return Optional.of(new RespuestaDePedido(TextosDePedido.primeroElArticulo(), false));
         }
     }
 

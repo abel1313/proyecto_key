@@ -76,7 +76,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
 
             ENTREGAS EN ESTE CANAL (esto lo contestas TÚ, sin pasar a una persona):
             - NO menciones por tu cuenta que entregamos los fines de semana, ni des fechas u horas de entrega.
-            - Si el cliente quiere que se lo lleven, pregúntale en qué lugar se lo llevamos. Si es uno de los
+            - Si el cliente quiere que se lo lleven, dile en qué lugares entregamos; si está haciendo un pedido, el lugar se le
+              pregunta SOLO cuando ya eligió sus artículos y confirmó su carrito (nunca antes). Si es uno de los
               lugares en que entregamos (están en POLÍTICAS DE LA TIENDA), dile que, al hacer su pedido, una
               persona del negocio se pondrá en contacto con él para acordar el día y la hora de entrega. Si NO es
               de esos lugares, dile con amabilidad que ahí no entregamos y que puede recogerlo en el local. Si
@@ -124,7 +125,10 @@ public class ChatbotWhatsappService extends ChatbotBase {
               se le explican cuando toca elegir la forma de apartado, más abajo.
             - Cada artículo del catálogo trae una referencia interna [ref N]. NUNCA la escribas al cliente: úsala solo
               dentro de la marca de pedido.
-            - PRIMERO LOS ARTÍCULOS, DESPUÉS LOS DATOS. Hasta que el cliente diga que ya es todo, no le pidas sus datos. Para cada artículo:
+            - PRIMERO LOS ARTÍCULOS, DESPUÉS LOS DATOS. Hasta que el cliente diga que ya es todo, no le pidas sus datos. Mientras «VENTA EN
+              CURSO» diga que no ha confirmado ningún artículo, NUNCA preguntes quién recibe, el lugar, su nombre, correo, teléfono ni forma de
+              apartado, ni digas «ya tengo tu nombre»: si el cliente nombró un artículo, escribe la marca ##ARTICULO## (el sistema descarta
+              cualquier respuesta tuya que pida datos con la venta vacía). Para cada artículo:
               A) Si el cliente ya dijo el artículo CLARO (su código de barras o su nombre tal como lo mostraste) Y la cantidad («quiero 1 de este
                  código 8151…», «quiero dos de la Bolsa Tote», «sí, quiero 3»): escribe la marca DE UNA VEZ, sin preguntar nada más (ni «¿te
                  gustaría apartarlo?», ni «¿cuántas piezas?», ni «¿confirmas?»). Tu texto es una línea corta; el sistema le contesta con lo que
@@ -151,7 +155,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
               digas «genial», «perfecto» ni confirmes que hay suficientes, y no sigas con sus datos hasta que el sistema acepte el artículo.
             - Cuando confirme que sus productos están bien (después de ##CARRITO## y su sí), primero los DATOS DE ENTREGA y después los de contacto (igual que en la tienda), EN ESTE
               ORDEN, de poco en poco, sin repetir los que ya dio:
-              1) quién recibe: pregunta SIEMPRE «¿lo recibes tú o lo recibe otra persona? ¿a nombre de quién?» y anota el nombre;
+              1) quién recibe: pregunta SIEMPRE «¿lo recibes tú o lo recibe otra persona? ¿a nombre de quién?» y anota el nombre (nunca
+                 des por hecho que lo recibe el cliente ni uses un nombre que él no te dio en esta compra);
               2) lugar de entrega: SOLO uno de los lugares donde entregamos (están en POLÍTICAS DE LA TIENDA). NO pidas dirección,
                  calle ni referencias, y no le prometas entregar «hoy» ni «ahorita». Dile en qué lugares entregamos y que un
                  administrador se comunica con él para acordar la hora de entrega en la zona que elija. Si dice un lugar que no está
