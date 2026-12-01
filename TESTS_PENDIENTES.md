@@ -1144,3 +1144,10 @@ Debe comprobar:
 - El bot nunca promete «hoy» ni «ahorita»; dice que un administrador acuerda la hora en la zona.
 - Aviso de privacidad pedido una sola vez, al final.
 - El link del pedido es el de WhatsApp del número que escribe.
+
+## 2026-12-01 — Forma de pago y datos del cliente por WhatsApp (R30, por construir)
+Debe comprobar:
+- El bot nunca ofrece Contado ni efectivo; explica Apartado e Ir pagando y espera que el cliente elija una.
+- Con Ir pagando, el bot avisa que no lleva precio de campaña; con Apartado sí (si ya cumplió la meta).
+- Primero pide nombre, correo, teléfono y aceptar privacidad; solo al final pregunta por segundo nombre y apellidos; con «no» no insiste.
+- Sin aceptar el aviso de privacidad no se crea el pedido con QR.
