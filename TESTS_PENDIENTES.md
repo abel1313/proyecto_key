@@ -1343,3 +1343,21 @@ Debe comprobar:
 - Mismo código con 3 o más artículos (incluso 2 del mismo color) → lista numerada 1, 2, 3 (máx. 3 + «y N más»; sin ID); responder «2» → confirma el 2.º aunque su id en la base sea otro; «sí» → lo agrega.
 - Un número fuera de la lista → se vuelve a preguntar, no se agrega nada.
 - Artículo sin foto/stock → no se confirma; solo «De momento no contamos con este producto», sin decir si falta foto o stock.
+
+## 2026-12-01 — «Sí, es correcto» y nunca dar por hecho que no quiere más
+Dónde: `LecturaDeCompra.esConfirmacion`, `PedidoPorWhatsappCasoUso.puedePedirDatos` / `preguntarSiQuiereAlgoMas`, `RecibirMensajeWhatsappService.candadoDeDatosSinArticulos`.
+Debe comprobar:
+- Tras «¿Es este el que quieres?»: «si, es correcto», «sí, ese mismo», «claro», «correcto», «exacto» → agrega; «no», «si pero no», «no es ese» → no agrega.
+- Con artículos en la venta pero SIN haber dicho «es todo» ni haber visto el carrito, si la IA pregunta quién recibe/lugar/nombre → esa respuesta no sale; sale «Llevas: … ¿Quieres algo más?».
+- Con el carrito ya mostrado y aceptado, la IA SÍ puede pedir los datos.
+- Una venta en curso vieja (de pruebas anteriores) no salta este candado: sin haber visto el carrito en esta conversación no se piden datos.
+
+## 2026-12-01 — Precio de campaña en el carrito (opción A) y foto prometida que no sale
+Dónde: `PedidoPorWhatsappService.precioQueSeCobra` / `resumenDelCarrito` / `conArticuloElegido`, `PreciosDeCampanaParaPedidoAdapter`, `TextosDePedido.confirmaArticulo` / `renglonDeArticulo`, `RecibirMensajeWhatsappService.enviarFotos`.
+Debe comprobar:
+- Cliente que YA cumplió la meta + artículo en la campaña con precio menor: confirmación, carrito y «Llevas:» muestran ~$50~ *$40* y el total usa $40.
+- Cliente que NO cumplió la meta: precio de venta en todo; la confirmación dice «🎁 Al cumplir tu meta de $1,499 de la campaña, este artículo te sale en $40» y el carrito «Al cumplir tu meta…, tu total sería $X».
+- Artículo fuera de la campaña o con precio de campaña ≥ al de venta: sin tachado ni aviso.
+- Sin campaña vigente o si falla la consulta: precio de venta, sin error.
+- Código de barras con «#» final en la campaña vs sin «#» en el artículo: coincide.
+- Si la IA dice «te la mando 📸» y no sale ninguna foto (sin imagen, enlace caído, ref vacía) → llega «De momento no pude mandarte la foto…».

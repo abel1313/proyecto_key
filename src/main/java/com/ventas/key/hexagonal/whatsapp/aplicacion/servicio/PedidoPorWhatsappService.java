@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreciosDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BorradorDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DatosConocidos;
@@ -124,6 +125,48 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
     }
 
+    private com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.PreciosDeCampanaParaPedidoPort preciosDeCampana;
+
+    /** Opción A (2026-12-01): con esto el carrito muestra el precio de campaña a quien ya cumplió la meta. Sin esto se muestra el de venta. */
+    public void conPreciosDeCampana(com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.PreciosDeCampanaParaPedidoPort precios) {
+        this.preciosDeCampana = precios;
+    }
+
+    private Optional<PreciosDeCampana> preciosDe(long clienteId) {
+        if (preciosDeCampana == null) {
+            return Optional.empty();
+        }
+        try {
+            return preciosDeCampana.para(clienteId);
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Lo que se le cobra por pieza: el de campaña solo si ya cumplió la meta y es más bajo; si no, el de venta. */
+    private static double precioQueSeCobra(Optional<PreciosDeCampana> pc, ArticuloParaPedido a) {
+        Double c = pc.filter(PreciosDeCampana::cumplio).map(x -> x.menorQue(a.codigoBarras(), a.precioACobrar())).orElse(null);
+        return c != null ? c : a.precioACobrar();
+    }
+
+    @Override
+    public boolean puedePedirDatos(long clienteId) {
+        return hayResumenEsperando(clienteId) || carritoMostrado.contains(clienteId);
+    }
+
+    @Override
+    public Optional<RespuestaDePedido> preguntarSiQuiereAlgoMas(long clienteId) {
+        try {
+            if (ventasEnCurso.lineas(clienteId).isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(new RespuestaDePedido(TextosDePedido.llevasYAlgoMas(resumenConTotal(clienteId)), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo armar el «¿algo más?» ({})", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
     /**
      * R24: el cliente confirmó un artículo. El modelo solo dijo cuál (ref) y cuántas piezas; aquí se decide si existe, si se
      * ofrece y si alcanza. NO se descuenta stock: eso pasa solo al crear el Apartado, que vuelve a validar todo.
@@ -182,7 +225,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         // R34: se le confirmó un artículo («¿Es este?»): «sí» lo agrega (o pregunta cuántas piezas); «no» vuelve a preguntar cuál.
         ConfirmacionPendiente porConfirmar = confirmacionPendiente.get(clienteId);
         if (porConfirmar != null) {
-            if (LecturaDeCompra.esAfirmacion(texto)) {
+            if (LecturaDeCompra.esConfirmacion(texto)) {
                 confirmacionPendiente.remove(clienteId);
                 ArticuloParaPedido a = porConfirmar.articulo();
                 if (porConfirmar.cantidad() != null) {
@@ -266,8 +309,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return agregarArticulo(clienteId, new LineaSolicitada(articulo.id(), cantidad == null ? 1 : cantidad));
         }
         confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(articulo, cantidad));
+        Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+        Double campana = pc.map(p -> p.menorQue(articulo.codigoBarras(), articulo.precioACobrar())).orElse(null);
         return new RespuestaDePedido(TextosDePedido.confirmaArticulo(limpiar(articulo.nombre(), MAX_NOMBRE),
-                articulo.precioACobrar(), articulo.codigoBarras(), cantidad), false);
+                articulo.precioACobrar(), articulo.codigoBarras(), cantidad, campana, pc.map(PreciosDeCampana::cumplio).orElse(false),
+                pc.map(PreciosDeCampana::meta).orElse(null)), false);
     }
 
     /**
@@ -342,32 +388,43 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     @Override
     public RespuestaDePedido resumenDelCarrito(long clienteId) {
+        Optional<PreciosDeCampana> pc = preciosDe(clienteId);
         java.util.List<String> renglones = new java.util.ArrayList<>();
         double total = 0;
+        double totalConCampana = 0;
+        boolean hayAviso = false;
         for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
             Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
             if (a.isEmpty()) {
                 continue;
             }
-            total += a.get().precioACobrar() * l.cantidad();
-            renglones.add(TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(a.get().nombre(), MAX_NOMBRE),
-                    a.get().precioACobrar(), a.get().codigoBarras()));
+            ArticuloParaPedido x = a.get();
+            double cobra = precioQueSeCobra(pc, x);
+            total += cobra * l.cantidad();
+            Double campana = pc.map(p -> p.menorQue(x.codigoBarras(), x.precioACobrar())).orElse(null);
+            totalConCampana += (campana != null ? campana : x.precioACobrar()) * l.cantidad();
+            hayAviso |= campana != null && !pc.get().cumplio();
+            renglones.add(cobra < x.precioACobrar()
+                    ? TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(x.nombre(), MAX_NOMBRE), x.precioACobrar(), cobra, x.codigoBarras())
+                    : TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(x.nombre(), MAX_NOMBRE), x.precioACobrar(), x.codigoBarras()));
         }
         if (renglones.isEmpty()) {
             carritoMostrado.remove(clienteId);
         } else {
             carritoMostrado.add(clienteId);
         }
-        return new RespuestaDePedido(TextosDePedido.carrito(renglones, total), false);
+        String aviso = hayAviso ? "🎁 Al cumplir tu meta de la campaña, tu total sería " + TextosDePedido.dinero(totalConCampana) : null;
+        return new RespuestaDePedido(TextosDePedido.carrito(renglones, total, aviso), false);
     }
 
     /** Lo que lleva con su total: «2 × Bolsa ($250), 1 × Cartera ($120) — total $620.00». Así el cliente ve la cuenta en cada paso. */
     private String resumenConTotal(long clienteId) {
+        Optional<PreciosDeCampana> pc = preciosDe(clienteId);
         double total = 0;
         for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
             Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
             if (a.isPresent()) {
-                total += a.get().precioACobrar() * l.cantidad();
+                total += precioQueSeCobra(pc, a.get()) * l.cantidad();
             }
         }
         String r = resumenDeLaVentaEnCurso(clienteId);
@@ -376,6 +433,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     /** «2 × Bolsa roja ($250), 1 × Cartera ($120)»: con los precios de HOY de la base. */
     private String resumenDeLaVentaEnCurso(long clienteId) {
+        Optional<PreciosDeCampana> pc = preciosDe(clienteId);
         StringBuilder sb = new StringBuilder();
         for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
             Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
@@ -386,7 +444,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 sb.append(", ");
             }
             sb.append(l.cantidad()).append(" × ").append(limpiar(a.get().nombre(), MAX_NOMBRE))
-                    .append(" (").append(TextosDePedido.dinero(a.get().precioACobrar()))
+                    .append(" (").append(TextosDePedido.dinero(precioQueSeCobra(pc, a.get())))
                     .append(a.get().codigoBarras() == null || a.get().codigoBarras().isBlank() ? "" : ", cód. barras: " + a.get().codigoBarras())
                     .append(")");
         }

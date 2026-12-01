@@ -1,0 +1,29 @@
+package com.ventas.key.hexagonal.whatsapp.dominio.modelo;
+
+import java.math.BigDecimal;
+import java.util.Map;
+
+/**
+ * Los precios de campaña que aplican a UN cliente en el carrito (opción A del dueño, 2026-12-01): si ya cumplió la meta se le cobra (y se le
+ * muestra tachado + precio de campaña); si no, se le cobra el precio de venta y solo se le avisa cuánto le saldría al cumplirla. Java puro.
+ *
+ * @param cumplio       ya llegó a la meta de la campaña: solo entonces se cobra el precio de campaña
+ * @param meta          la meta (para el aviso «al cumplir tu meta de $…»); 0 = sin meta
+ * @param porCodigoDeBarras código de barras (sin «#», en mayúsculas) → precio de campaña
+ */
+public record PreciosDeCampana(boolean cumplio, BigDecimal meta, Map<String, Double> porCodigoDeBarras) {
+
+    public PreciosDeCampana {
+        porCodigoDeBarras = porCodigoDeBarras == null ? Map.of() : Map.copyOf(porCodigoDeBarras);
+    }
+
+    public static String normalizar(String codigo) {
+        return codigo == null ? "" : codigo.trim().replaceAll("#+$", "").toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /** El precio de campaña de ese artículo SOLO si es más bajo que el que lleva; si no, null. */
+    public Double menorQue(String codigoBarras, double precioActual) {
+        Double p = porCodigoDeBarras.get(normalizar(codigoBarras));
+        return p != null && p > 0 && p < precioActual ? p : null;
+    }
+}
