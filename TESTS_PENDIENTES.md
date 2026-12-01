@@ -1257,3 +1257,10 @@ Debe comprobar:
 - «mil piezas» con código → el sistema valida y contesta el stock (tope 999 / existencia).
 - «es todo», «nada más», «no gracias» con artículos guardados → carrito con total y «¿estás seguro?»; sin artículos guardados, o con el carrito ya mostrado, o esperando cantidad → no hace nada.
 - Un teléfono de 10 dígitos o cualquier número que no sea un código de barras NO agrega nada.
+
+## 2026-12-01 — El código de barras de un artículo que hoy no se ofrece lo resuelve el sistema
+Dónde: `CatalogoParaPedidoJpaAdapter.porCodigoDeBarras`.
+Debe comprobar:
+- Código de un artículo habilitado SIN imagen (caso «carro spray», 0 imágenes) o sin stock → el sistema contesta «Ya no tengo disponible *…*» (no deja que la IA lo ofrezca como si se pudiera apartar).
+- Un código con 2 artículos habilitados y solo 1 a la venta → usa ese; con 2 o más a la venta → ambiguo (lo decide la conversación) y queda en el registro.
+- Código inexistente o de un artículo deshabilitado → vacío y queda en el registro.
