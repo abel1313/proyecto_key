@@ -1391,3 +1391,6 @@ Debe comprobar:
 - «me muestras una foto de este artículo?» con un artículo en confirmación pendiente, o con UN solo artículo en el último mensaje del bot → «¡Claro! Te la mando 📸» + la foto. Con varios artículos mostrados y sin decir cuál → «¿De cuál artículo quieres la foto?». NUNCA «una persona te la manda».
 - «foto del 8151010020389» o «foto de la patrulla friccion» → esa foto.
 - Si la foto no sale (sin imagen o enlace caído) → «De momento no pude mandarte la foto…».
+
+## (Pendiente, aún sin código) 2026-12-01 — marca ##SALUDO## de la IA
+Cuando se haga (ver PLAN_WHATSAPP_BOT.md, «Idea 2026-12-01»), debe comprobar: «gola», «wenas», «qué onda» → la IA marca ##SALUDO## y se anuncia la campaña (si no se le ha mencionado en la ventana); la marca nunca llega al cliente; «hola, cuánto cuesta X» sigue anunciando; un mensaje que no es saludo no anuncia aunque la IA falle; si la IA no marca, el respaldo de la lista de palabras sigue funcionando.
