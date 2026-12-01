@@ -250,7 +250,7 @@ public final class TextosDePedido {
                     .append(b.direccion() == null || b.direccion().isBlank() ? "" : ", " + b.direccion())
                     .append(" (recibe: ").append(b.recibe()).append(")\n");
         }
-        sb.append("Contacto: ").append(b.nombre()).append(" · ").append(b.telefono()).append(" · ").append(b.correo()).append('\n');
+        sb.append("Contacto: ").append(b.nombreCompleto()).append(" · ").append(b.telefono()).append(" · ").append(b.correo()).append('\n');
         if (b.observacionesCliente() != null && !b.observacionesCliente().isBlank()) {
             sb.append("Nota: ").append(b.observacionesCliente().trim()).append('\n');
         }
@@ -305,6 +305,91 @@ public final class TextosDePedido {
         }
         sb.append(" ¡Gracias por tu compra! 💖");
         return sb.toString();
+    }
+
+    // ---- R35: identidad (quién hace el pedido y quién lo recibe), preguntada por el sistema con pasos fijos ----------
+
+    public static String identidadEmpieza() {
+        return "¡Perfecto! 💖 Ahora unos datos para tu pedido.\n";
+    }
+
+    public static String identidadRetoma() {
+        return "Sigamos con tus datos 😊\n";
+    }
+
+    public static String preguntaMismoQueRecibe() {
+        return "¿Tú haces el pedido y tú mismo lo recibes? Responde *sí* o *no* 😊";
+    }
+
+    public static String preguntaNombreDeQuienRecibe() {
+        return "¿Cómo se llama la persona que lo recibe? 😊";
+    }
+
+    public static String preguntaNombre(boolean loRecibeOtraPersona) {
+        return (loRecibeOtraPersona ? "Gracias 💖 Ahora tus datos, de quien hace el pedido: ¿cuál es tu nombre?"
+                : "¿Cuál es tu nombre?") + " Solo tu primer nombre, por favor; los apellidos te los pregunto después 😊";
+    }
+
+    public static String preguntaNombreTraeApellidos(String nombre) {
+        return "Anoté «" + corto(nombre, 60) + "» 💖 ¿Ahí ya vienen tus apellidos? Responde *sí* si ya vienen, o *no* si todo eso es tu nombre.";
+    }
+
+    public static String preguntaTieneSegundoNombre(String nombre) {
+        return "Gracias, " + corto(nombre, 60) + " 💖 ¿Tienes segundo nombre? Responde *sí* o *no*.";
+    }
+
+    public static String preguntaSegundoNombre() {
+        return "¿Cuál es tu segundo nombre? 😊";
+    }
+
+    public static String preguntaQuiereApellidos() {
+        return "¿Quieres darnos tus apellidos? Es opcional 😊 Responde *sí* o *no*.";
+    }
+
+    public static String preguntaApellidoPaterno() {
+        return "¿Cuál es tu apellido paterno?";
+    }
+
+    public static String preguntaApellidoMaterno() {
+        return "¿Y tu apellido materno? Si no tienes, responde *no tengo* 😊";
+    }
+
+    public static String identidadNombreInvalido() {
+        return "Perdón, no pude anotarlo así 🙈 Escríbelo solo con letras (sin números ni símbolos), por favor.\n";
+    }
+
+    public static String identidadNoEntendi() {
+        return "Perdón, no te entendí 🙈 ";
+    }
+
+    public static String identidadTeEspero() {
+        return "Claro, aquí te espero 😊 Cuando puedas:\n";
+    }
+
+    public static String identidadPreguntaFueraDeLugar() {
+        return "Con gusto te ayudo con eso en cuanto terminemos de anotar tu nombre 😊\n";
+    }
+
+    /**
+     * La identidad quedó completa: se le confirma lo anotado y se sigue con el lugar de entrega (las zonas reales del catálogo). Así la
+     * conversación no se queda parada esperando a que el cliente escriba algo.
+     */
+    public static String identidadLista(String aNombreDe, String recibe, List<String> zonas, boolean hayLocal) {
+        StringBuilder sb = new StringBuilder("¡Gracias! 💖 Anoté:\n• Pedido a nombre de: ").append(corto(aNombreDe, 120))
+                .append("\n• Lo recibe: ").append(corto(recibe, 120)).append("\n\n");
+        if (zonas == null || zonas.isEmpty()) {
+            sb.append(hayLocal ? "Ahora, ¿lo recoges en el local? 😊" : "Ahora, ¿en qué lugar te lo entregamos? 😊");
+        } else {
+            sb.append("Ahora, ¿en cuál de estos lugares te lo entregamos? ").append(String.join(", ", zonas))
+                    .append(hayLocal ? " (o si prefieres, lo recoges en el local)" : "")
+                    .append(". Una persona del negocio se comunica contigo para acordar la hora de entrega en el lugar que elijas 😊");
+        }
+        return sb.toString();
+    }
+
+    /** La IA preguntó un dato que ya dio (nombre, apellidos, quién recibe) y esa pregunta se quitó: no quedó nada más que decir. */
+    public static String seguimosConLoQueFalta() {
+        return "Tu nombre y quién lo recibe ya quedaron anotados 💖 ¿Seguimos con lo que falta de tu pedido?";
     }
 
     static String corto(String t, int max) {

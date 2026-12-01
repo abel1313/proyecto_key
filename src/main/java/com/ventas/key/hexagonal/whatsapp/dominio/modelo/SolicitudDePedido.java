@@ -33,6 +33,16 @@ public record SolicitudDePedido(List<LineaSolicitada> articulos, String nombre, 
         articulos = articulos == null ? List.of() : List.copyOf(articulos);
     }
 
+    /**
+     * R35: la misma solicitud con la identidad que preguntó el SISTEMA. Lo que haya escrito la IA en nombre, segundo nombre, apellidos
+     * y quién recibe se reemplaza (la IA no los puede cambiar ni borrar).
+     */
+    public SolicitudDePedido conIdentidad(IdentidadDelPedido id) {
+        return new SolicitudDePedido(articulos, id.nombre(), usarTelefonoDeWhatsapp, telefono, correo, id.quienRecibe(), direccion, lugar,
+                recogerEnLocal, observaciones, irPagando, usarDatosPrevios, aceptaPrivacidad, id.segundoNombreONada(),
+                id.apellidoPaternoONada(), id.apellidoMaternoONada());
+    }
+
     /** La misma solicitud con otros artículos (los de la venta en curso cuando el modelo no los repite en la marca). */
     public SolicitudDePedido conArticulos(List<LineaSolicitada> nuevos) {
         return new SolicitudDePedido(nuevos, nombre, usarTelefonoDeWhatsapp, telefono, correo, recibe, direccion, lugar,

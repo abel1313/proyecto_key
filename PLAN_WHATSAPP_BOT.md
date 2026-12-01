@@ -303,4 +303,13 @@ Después siguen, como ya estaban: lugar de entrega, Apartado / Ir pagando, telé
 
 - No cambia el modelo de datos: la marca `##PEDIDO{}##` ya trae `nombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno` y `recibe`.
 - Se cuida que NO se vuelva a pedir algo que ya dio (nombre, apellidos, teléfono o correo).
-- Pendiente de decidir: dejarlo solo en las instrucciones de la IA (rápido, pero la IA a veces se salta pasos) o hacerlo como pasos fijos del sistema (más confiable, más trabajo).
+- ~~Pendiente de decidir~~ **Decidido por el dueño (2026-12-01): pasos fijos del sistema.** 🟡 Construido (sin subir): **R35** en el README de `hexagonal/whatsapp`.
+
+**Cómo quedó (R35, 2026-12-01) 🟡**
+- Una máquina de estados por cliente, en memoria, que corre antes que la IA: `PreguntasDeIdentidad` (dominio, Java puro), estado `IdentidadDelPedido`, pasos `PasoDeIdentidad`, textos en `TextosDePedido`.
+- Arranca con el «sí» al carrito (nunca sin artículos ni sin carrito aceptado). Orden: ¿tú lo recibes? → (si no) nombre de quien recibe → tu nombre → ¿segundo nombre? → ¿apellidos? (opcional) → paterno → materno.
+- **Regla para no adivinar:** si en «tu nombre» escribe varias palabras, se guarda todo como nombre y se pregunta «¿ahí ya vienen tus apellidos?»: sí → se termina; no → no se pregunta segundo nombre y sí los apellidos. Nada se parte a mano.
+- Al terminar el sistema confirma lo anotado y pregunta el lugar de entrega; la IA sigue con forma de apartado, teléfono, correo, nota y privacidad. Los campos de identidad de `##PEDIDO##` los pone el sistema.
+- Respuestas inesperadas: una pregunta o «espera» → texto fijo + la misma pregunta; quitar/vaciar/cancelar/otro artículo/una persona → la máquina se pone en pausa y retoma con el siguiente «sí» al carrito sin repetir lo ya dado.
+- ⏳ Pendiente: ofrecer «¿Sigues siendo …?» con los datos de un pedido anterior (falta que `DatosConocidosPort` traiga segundo nombre y apellidos y decidir el riesgo del número reasignado); actualizar los apellidos de un cliente sin registro reutilizado.
+- [ ] Probar en QA (ver la guía paso a paso que se le dio al dueño el 2026-12-01).

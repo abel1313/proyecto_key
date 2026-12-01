@@ -41,6 +41,20 @@ public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String
                 segundoNombre, apellidoPaterno, apellidoMaterno);
     }
 
+    /** Nombre, segundo nombre y apellidos que haya dado (R35), para el resumen. */
+    public String nombreCompleto() {
+        StringBuilder sb = new StringBuilder();
+        for (String p : new String[]{nombre, segundoNombre, apellidoPaterno, apellidoMaterno}) {
+            if (p != null && !p.isBlank()) {
+                if (sb.length() > 0) {
+                    sb.append(' ');
+                }
+                sb.append(p.trim());
+            }
+        }
+        return sb.toString();
+    }
+
     public double total() {
         return lineas.stream().mapToDouble(LineaDePedido::subtotal).sum();
     }
