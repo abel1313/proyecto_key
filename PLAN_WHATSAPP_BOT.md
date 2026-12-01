@@ -97,7 +97,9 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
   el precio de campaña. Datos obligatorios: **nombre, correo, teléfono y aceptar el aviso de privacidad**; opcionales (se preguntan al final): segundo nombre, apellido paterno y materno.
   Venta directa muestra el aviso «¿Registrar los datos del cliente?» igual en Contado, Apartado e Ir pagando.
 
-## 3. Fases
+\n- **Modo de prueba (R31):** mientras el WhatsApp sea de prueba, el bot solo atiende (IA y pedidos) al número de prueba; cualquier otro número recibe solo un saludo y llega un correo al correo
+  registrado en la app (`whatsapp.aviso-email`) para contestarle a mano. En producción la lista va vacía = sin restricción.
+\n## 3. Fases
 ### Fase 0 — Conexión ✅
 - [x] Back y front en `dev` y `qa`; migración corrida en QA; variables cargadas; webhook verificado con Meta.
 - [x] Pantalla Sistema → WhatsApp (lista, chat, ventana de 24 h, plantillas, tomar/devolver al bot).

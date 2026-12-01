@@ -1151,3 +1151,10 @@ Debe comprobar:
 - Con Ir pagando, el bot avisa que no lleva precio de campaña; con Apartado sí (si ya cumplió la meta).
 - Primero pide nombre, correo, teléfono y aceptar privacidad; solo al final pregunta por segundo nombre y apellidos; con «no» no insiste.
 - Aceptar el aviso de privacidad es obligatorio: sin aceptarlo no se crea el pedido.
+
+## 2026-12-01 — Modo de prueba: solo el número de prueba (R31, por construir)
+Debe comprobar:
+- Número de la lista → el bot contesta con IA y toma pedidos como siempre.
+- Número fuera de la lista → solo un saludo (una vez), sin IA ni catálogo; llega un correo al correo registrado con el número y el mensaje; el mensaje queda guardado en la pantalla.
+- Lista vacía → todos los números se atienden normal (producción).
+- Un segundo mensaje del número ajeno no repite el saludo, pero sí manda su correo.
