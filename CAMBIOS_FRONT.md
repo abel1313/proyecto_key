@@ -24062,3 +24062,6 @@ Los mensajes que ya estaban escritos para personas no cambian. El front sigue le
 - **Duplicar** (`POST /v1/campanas/{id}/duplicar`) conserva la descripción.
 - **Antes / después:** antes la campaña solo tenía nombre, fechas, meta y juguetes; ahora además la descripción. Un front viejo que no la manda no la borra por error solo si vuelve a mandar el cuerpo completo: **un PUT sin `descripcion` la deja en `NULL`** (el PUT reemplaza la campaña completa).
 - **Requiere la migración** `migration_campana_descripcion.sql` antes del back.
+
+### Campañas: marcadores en `descripcion` (2026-12-01)
+El texto puede llevar `#META_MONTO` (o `#MONTO`), `#FECHA_INICIO`, `#FECHA_FIN` y `#NOMBRE`; el bot los cambia por los datos reales de la campaña al contestar. Se guardan tal cual (no cambia el contrato). Conviene que el formulario lo avise bajo el cuadro «Descripción».
