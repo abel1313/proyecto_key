@@ -17,7 +17,17 @@ import java.util.List;
 public record SolicitudDePedido(List<LineaSolicitada> articulos, String nombre, boolean usarTelefonoDeWhatsapp,
                                 String telefono, String correo, String recibe, String direccion, String lugar,
                                 boolean recogerEnLocal, String observaciones, boolean irPagando,
-                                boolean usarDatosPrevios, boolean aceptaPrivacidad) {
+                                boolean usarDatosPrevios, boolean aceptaPrivacidad,
+                                String segundoNombre, String apellidoPaterno, String apellidoMaterno) {
+
+    /** Sin los datos opcionales del cliente (segundo nombre y apellidos). */
+    public SolicitudDePedido(List<LineaSolicitada> articulos, String nombre, boolean usarTelefonoDeWhatsapp,
+                             String telefono, String correo, String recibe, String direccion, String lugar,
+                             boolean recogerEnLocal, String observaciones, boolean irPagando,
+                             boolean usarDatosPrevios, boolean aceptaPrivacidad) {
+        this(articulos, nombre, usarTelefonoDeWhatsapp, telefono, correo, recibe, direccion, lugar, recogerEnLocal, observaciones,
+                irPagando, usarDatosPrevios, aceptaPrivacidad, null, null, null);
+    }
 
     public SolicitudDePedido {
         articulos = articulos == null ? List.of() : List.copyOf(articulos);
@@ -26,6 +36,6 @@ public record SolicitudDePedido(List<LineaSolicitada> articulos, String nombre, 
     /** La misma solicitud con otros artículos (los de la venta en curso cuando el modelo no los repite en la marca). */
     public SolicitudDePedido conArticulos(List<LineaSolicitada> nuevos) {
         return new SolicitudDePedido(nuevos, nombre, usarTelefonoDeWhatsapp, telefono, correo, recibe, direccion, lugar,
-                recogerEnLocal, observaciones, irPagando, usarDatosPrevios, aceptaPrivacidad);
+                recogerEnLocal, observaciones, irPagando, usarDatosPrevios, aceptaPrivacidad, segundoNombre, apellidoPaterno, apellidoMaterno);
     }
 }

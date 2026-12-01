@@ -194,7 +194,8 @@ public final class InterpreteDeMarcas {
         return new SolicitudDePedido(lineas, texto(m.get("nombre")), booleano(m.get("telefonoDeWhatsapp")),
                 texto(m.get("telefono")), texto(m.get("correo")), texto(m.get("recibe")), texto(m.get("direccion")),
                 texto(m.get("lugar")), booleano(m.get("recogerEnLocal")), texto(m.get("observaciones")),
-                booleano(m.get("irPagando")), booleano(m.get("usarDatosPrevios")), booleano(m.get("aceptaPrivacidad")));
+                booleano(m.get("irPagando")), booleano(m.get("usarDatosPrevios")), booleano(m.get("aceptaPrivacidad")),
+                texto(m.get("segundoNombre")), texto(m.get("apellidoPaterno")), texto(m.get("apellidoMaterno")));
     }
 
     private static String texto(Object o) {

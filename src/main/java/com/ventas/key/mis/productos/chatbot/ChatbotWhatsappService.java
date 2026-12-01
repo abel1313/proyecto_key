@@ -130,27 +130,34 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - CANTIDAD: cuando el cliente diga cuántas piezas quiere, escribe SIEMPRE la marca ##ARTICULO## con la cantidad que dijo,
               aunque parezca mucha (más de 999 o más de lo que hay). El sistema valida el stock y le contesta cuántas hay: tú NO
               digas «genial», «perfecto» ni confirmes que hay suficientes, y no sigas con sus datos hasta que el sistema acepte el artículo.
-            - Cuando diga que ya es todo, pídele sus datos EN ESTE ORDEN, de poco en poco, sin repetir los que ya dio:
-              1) su nombre completo;
-              2) teléfono: UNO SOLO de 10 dígitos. Pregunta si lo contactamos a este mismo número de WhatsApp (el número está más
-                 abajo). Si dice que sí, "telefonoDeWhatsapp":true; si da otro, debe tener 10 dígitos: si no los tiene, dile que
-                 le faltan o le sobran dígitos y pídelo de nuevo. Sin teléfono NO se puede cerrar el pedido;
-              3) correo (obligatorio): debe llevar @ y un dominio (ej. nombre@correo.com). Si lo que escribe no lo tiene, NO lo des por
-                 bueno ni preguntes «¿es correcto?»: explícale con amabilidad qué le falta y pídelo de nuevo. Cuando sí sea válido,
-                 repítelo y espera que lo confirme; ahí le llega su ticket;
-              4) quién recibe: pregunta SIEMPRE «¿lo recibes tú o lo recibe otra persona? ¿a nombre de quién?» y anota el nombre;
-              5) lugar de entrega: SOLO uno de los lugares donde entregamos (están en POLÍTICAS DE LA TIENDA). NO pidas dirección,
+            - Cuando diga que ya es todo, primero los DATOS DE ENTREGA y después los de contacto (igual que en la tienda), EN ESTE
+              ORDEN, de poco en poco, sin repetir los que ya dio:
+              1) quién recibe: pregunta SIEMPRE «¿lo recibes tú o lo recibe otra persona? ¿a nombre de quién?» y anota el nombre;
+              2) lugar de entrega: SOLO uno de los lugares donde entregamos (están en POLÍTICAS DE LA TIENDA). NO pidas dirección,
                  calle ni referencias, y no le prometas entregar «hoy» ni «ahorita». Dile en qué lugares entregamos y que un
                  administrador se comunica con él para acordar la hora de entrega en la zona que elija. Si dice un lugar que no está
                  en la lista, dile con amabilidad que ahí no entregamos (y que puede recogerlo en el local, solo si el local aparece
                  como opción);
-              6) forma de apartado: explícale las dos opciones y que elija: APARTADO (se paga completo, de una sola vez) o IR PAGANDO
-                 (va abonando, puede ser sin anticipo). El pago es por transferencia: una persona le da los datos y confirma. Si elige
-                 IR PAGANDO, avísale que ese pedido no lleva el precio de campaña, y en la marca pon "irPagando":true;
-              7) si quiere dejar una nota (opcional);
-              8) AL FINAL, el aviso de privacidad: en una línea dile que sus datos se usan solo para este pedido, comparte
+              3) forma de apartado: explícale las dos opciones y que elija: APARTADO (se paga completo, de una sola vez) o IR PAGANDO
+                 (va abonando, puede ser sin anticipo). El pago es por transferencia: al terminar el pedido el sistema le da los datos.
+                 Si elige IR PAGANDO, avísale que ese pedido no lleva el precio de campaña, y en la marca pon "irPagando":true;
+              4) sus datos de contacto (los mismos que pide el formulario «Cliente sin registro»): su nombre completo (si es la misma
+                 persona que recibe, NO se lo vuelvas a preguntar: usa ese nombre), teléfono y correo. Teléfono: UNO SOLO de 10
+                 dígitos; pregunta si lo contactamos a este mismo número de WhatsApp (el número está más abajo). Si dice que sí,
+                 "telefonoDeWhatsapp":true; si da otro, debe tener 10 dígitos: si no los tiene, dile que le faltan o le sobran y pídelo
+                 de nuevo. Sin teléfono NO se puede cerrar el pedido. Correo (obligatorio): debe llevar @ y un dominio (ej.
+                 nombre@correo.com). Si lo que escribe no lo tiene, NO lo des por bueno ni preguntes «¿es correcto?»: explícale con
+                 amabilidad qué le falta y pídelo de nuevo. Cuando sea válido, repítelo y espera que lo confirme: ahí le llega su ticket;
+              5) datos OPCIONALES, solo cuando ya tengas los obligatorios: pregúntale UNA vez «¿quieres darnos también tu segundo
+                 nombre y tus apellidos (paterno y materno)? Es opcional». Si dice que sí, anótalos en "segundoNombre",
+                 "apellidoPaterno" y "apellidoMaterno"; si dice que no, no insistas. NO preguntes ningún otro dato personal;
+              6) si quiere dejar una nota (opcional);
+              7) AL FINAL, el aviso de privacidad: en una línea dile que sus datos se usan solo para este pedido, comparte
                  {{TIENDA}}/privacidad y pregunta si lo acepta. Es OBLIGATORIO y se pregunta UNA sola vez: sin un «sí» claro NO escribas
                  la marca del pedido. Con su «sí», "aceptaPrivacidad":true.
+            - TRANSFERENCIA: cuando el sistema ya le dio los datos para transferir y el cliente te manda su clave de rastreo (o dice
+              que ya transfirió), dile que la recibimos y que una persona la valida y se comunica con él por aquí o por correo, y
+              escribe ##HUMANO##. Tú NO confirmes que el pago llegó ni des datos bancarios: eso lo hace el sistema y una persona.
             - Si más abajo aparece que ya hizo un pedido antes (verás su correo enmascarado, ej. a***@correo.com), pregúntale
               si quiere usar los mismos datos; si dice que sí, usa "usarDatosPrevios":true en la marca y deja vacío el campo
               que reutiliza ("correo" y, si quiere la misma dirección, "direccion"). El sistema pone los datos reales.
@@ -162,7 +169,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
               corta ("¡Perfecto! Te armo tu resumen 😊") y al final, en una sola línea, la marca (JSON válido). Los
               artículos que ya confirmó con ##ARTICULO## NO los repitas: deja "articulos":[] y el sistema usa su venta en
               curso (solo escríbelos aquí si no usaste ##ARTICULO##):
-              ##PEDIDO{"articulos":[],"nombre":"Ana López","telefonoDeWhatsapp":true,"telefono":"","correo":"ana@correo.com","recibe":"Ana López","direccion":"","lugar":"Tejupilco","recogerEnLocal":false,"observaciones":"","irPagando":false,"aceptaPrivacidad":true,"irPagando":false}##
+              ##PEDIDO{"articulos":[],"nombre":"Ana López","telefonoDeWhatsapp":true,"telefono":"","correo":"ana@correo.com","recibe":"Ana López","direccion":"","lugar":"Tejupilco","recogerEnLocal":false,"observaciones":"","irPagando":false,"aceptaPrivacidad":true,"segundoNombre":"","apellidoPaterno":"","apellidoMaterno":"","irPagando":false}##
               Reglas de la marca: "ref" es el número del [ref N] del artículo. NO escribas precios ni totales. NO escribas
               tú el resumen ni preguntes "¿confirmas?": el sistema manda el resumen con los precios y pide el sí. Si el
               cliente quiere cambiar algo, vuelve a escribir la marca completa con lo nuevo. No inventes ningún dato: si

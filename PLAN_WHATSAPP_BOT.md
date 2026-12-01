@@ -137,9 +137,14 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 - ✅ B — Cantidad/stock: la IA escribe `##ARTICULO##` con la cantidad que dijo y el sistema valida; correo, teléfono (10 dígitos) y piezas con motivo exacto en el «me falta…»; quién recibe siempre se pregunta; entrega solo por zona (sin dirección).
 - ✅ C (parcial) — aviso de privacidad al final y obligatorio; Apartado e Ir pagando explicados (con Ir pagando sin precio de campaña).
 - ✅ Paso del QR (versión segura): si el número ya tiene código el bot lo usa; si el cliente dice que tiene QR y no hay avance para ese número, no se da precio de campaña y se pasa a una persona (`##HUMANO##`). Pregunta «¿ya tienes tu QR?» una vez al hacer un pedido sin avance.
-- ⏳ Falta: datos opcionales (segundo nombre y apellidos) al final (el borrador del pedido se guarda en la base: hay que ampliarlo sin romper los viejos), y D (transferencia: datos bancarios, clave de rastreo, correo «valida este pedido» y marcar pagado).
+- ✅ Orden del dueño (2026-12-01): primero los datos de ENTREGA (quién recibe, zona), luego forma de apartado, luego los de contacto (nombre —si es quien recibe no se repite—, teléfono, correo), luego los opcionales y al final la privacidad; después se crea el pedido.
+- ✅ Datos opcionales (segundo nombre, apellido paterno y materno): se preguntan una vez al final y se guardan en el cliente sin registro (el borrador vive en memoria, no se rompió nada).
+- ✅ D (versión inicial): al crear el Apartado el bot manda los datos para transferir (variables `WHATSAPP_BOT_TRANSFERENCIA_BANCO/TITULAR/CLABE/CUENTA`; sin CLABE ni cuenta no muestra nada) y pide la clave de rastreo; cuando el cliente la manda, el bot dice que una persona la valida y escribe `##HUMANO##` (llega el correo de «necesita a una persona» y el sobre ✉️).
+- ⏳ Falta: correo propio «valida este pedido pagado con transferencia» con número de pedido, monto y clave; marcar el pedido pagado; identificar a la persona por correo, otro teléfono o código QR para acumular (ver dudas).
 
-**Por confirmar con el dueño:** (1) si el código QR solo vale con el mismo número; (2) en el pago por transferencia, si el pedido se marca pagado completo o parcial al validarlo y si en Ir pagando se registra como un abono; (3) los datos bancarios que se guardarán en variables del VPS.
+**Decisiones del dueño 2026-12-01 (respuestas):** el QR se valida por correo, otro teléfono o el código del QR (para acumular compras hechas con otro número); el código se valida estricto (formato fijo, nunca se repite ni se ejecuta lo que escriba el cliente); los datos bancarios van en variables del VPS; la fecha de entrega NO se pone por el bot ni por el admin al vender: la pasa el admin cuando entrega.
+
+**Por confirmar con el dueño:** (1) cómo se prueba la identidad al buscar por correo/otro teléfono sin dar datos de otra persona (propuesta: solo decir «encontré tu registro», sin montos); (2) en el pago por transferencia, si el pedido se marca pagado completo o parcial al validarlo y si en Ir pagando se registra como un abono; (3) los datos bancarios que se guardarán en variables del VPS.
 
 ## 3. Fases
 ### Fase 0 — Conexión ✅

@@ -93,10 +93,38 @@ public class WhatsappBeans {
             VentasEnCursoPort ventasEnCurso, PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
             HorarioDeAtencionPort horario,
             @Value("${whatsapp.bot.pedido-vigencia-minutos:30}") long vigenciaMinutos,
-            @Value("${whatsapp.bot.max-apartados-abiertos:3}") int maxApartadosAbiertos) {
+            @Value("${whatsapp.bot.max-apartados-abiertos:3}") int maxApartadosAbiertos,
+            @Value("${whatsapp.bot.transferencia.banco:}") String banco,
+            @Value("${whatsapp.bot.transferencia.titular:}") String titular,
+            @Value("${whatsapp.bot.transferencia.clabe:}") String clabe,
+            @Value("${whatsapp.bot.transferencia.cuenta:}") String cuenta) {
         // max-apartados-abiertos: 3 por decisión del dueño (2026-11-28); 0 = sin tope.
         return new PedidoPorWhatsappService(catalogo, lugares, borradores, ventasEnCurso, pedidos, conocidos, notificaciones, RELOJ,
-                Duration.ofMinutes(vigenciaMinutos), horario, Math.max(0, maxApartadosAbiertos));
+                Duration.ofMinutes(vigenciaMinutos), horario, Math.max(0, maxApartadosAbiertos),
+                datosDeTransferencia(banco, titular, clabe, cuenta));
+    }
+
+    /** Los datos bancarios salen de variables de entorno del VPS (nunca del repositorio); sin CLABE ni cuenta no se muestra nada. */
+    static String datosDeTransferencia(String banco, String titular, String clabe, String cuenta) {
+        boolean hayClabe = clabe != null && !clabe.isBlank();
+        boolean hayCuenta = cuenta != null && !cuenta.isBlank();
+        if (!hayClabe && !hayCuenta) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        if (banco != null && !banco.isBlank()) {
+            sb.append("Banco: ").append(banco.trim()).append('\n');
+        }
+        if (titular != null && !titular.isBlank()) {
+            sb.append("A nombre de: ").append(titular.trim()).append('\n');
+        }
+        if (hayClabe) {
+            sb.append("CLABE: ").append(clabe.trim()).append('\n');
+        }
+        if (hayCuenta) {
+            sb.append("Cuenta: ").append(cuenta.trim()).append('\n');
+        }
+        return sb.toString().trim();
     }
 
     @Bean
