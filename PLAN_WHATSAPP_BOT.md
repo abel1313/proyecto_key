@@ -136,7 +136,8 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 - ✅ A — Modo de prueba (R31).
 - ✅ B — Cantidad/stock: la IA escribe `##ARTICULO##` con la cantidad que dijo y el sistema valida; correo, teléfono (10 dígitos) y piezas con motivo exacto en el «me falta…»; quién recibe siempre se pregunta; entrega solo por zona (sin dirección).
 - ✅ C (parcial) — aviso de privacidad al final y obligatorio; Apartado e Ir pagando explicados (con Ir pagando sin precio de campaña).
-- ⏳ Falta: datos opcionales (segundo nombre y apellidos) al final, paso del QR por número, y D (transferencia: datos bancarios, clave de rastreo, correo «valida este pedido» y marcar pagado).
+- ✅ Paso del QR (versión segura): si el número ya tiene código el bot lo usa; si el cliente dice que tiene QR y no hay avance para ese número, no se da precio de campaña y se pasa a una persona (`##HUMANO##`). Pregunta «¿ya tienes tu QR?» una vez al hacer un pedido sin avance.
+- ⏳ Falta: datos opcionales (segundo nombre y apellidos) al final (el borrador del pedido se guarda en la base: hay que ampliarlo sin romper los viejos), y D (transferencia: datos bancarios, clave de rastreo, correo «valida este pedido» y marcar pagado).
 
 **Por confirmar con el dueño:** (1) si el código QR solo vale con el mismo número; (2) en el pago por transferencia, si el pedido se marca pagado completo o parcial al validarlo y si en Ir pagando se registra como un abono; (3) los datos bancarios que se guardarán en variables del VPS.
 
