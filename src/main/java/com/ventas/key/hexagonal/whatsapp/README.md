@@ -314,7 +314,15 @@ Estado: **decidido y documentado; pendiente de construir** (plan de validación;
 - Orden de la conversación: artículos → datos obligatorios → entrega (zona del catálogo) → forma de pago → opcionales → resumen y «sí» → aviso de privacidad una sola vez.
 Estado: **decidido y documentado; pendiente de construir.**
 
-## Capas
+\n
+**R31 — Modo de prueba: el bot solo atiende al número de prueba (decisión del dueño, 2026-12-01).** Este WhatsApp todavía es de prueba. Mientras dure:
+- El bot **solo contesta con IA** (y toma pedidos) a los números de una **lista de números de prueba** (variable de entorno, por ejemplo `WHATSAPP_BOT_NUMEROS_DE_PRUEBA`, 10 dígitos
+  separados por coma; **vacía = sin restricción**, que es como queda en producción).
+- **Cualquier otro número recibe solo un saludo** (una vez por conversación, sin IA, sin catálogo, sin pedidos ni campaña) y **llega un correo al correo registrado en la aplicación**
+  (`whatsapp.aviso-email`) con el número y el mensaje, para que el dueño le conteste a mano. El mensaje se guarda en la pantalla de WhatsApp como siempre.
+- No cuenta para el tope de 20 mensajes del bot, porque el bot no contesta. Dentro de horario también puede salir el sobre ✉️ (R26).
+Estado: **decidido y documentado; pendiente de construir.**
+\n## Capas
 
 ```
 dominio/          Java puro (sin Spring): VentanaDe24Horas, PoliticaDeEnvio, PoliticaDeRespuestaWhatsapp,
