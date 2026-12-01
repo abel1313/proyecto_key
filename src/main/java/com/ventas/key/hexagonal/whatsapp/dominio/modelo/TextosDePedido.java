@@ -91,6 +91,11 @@ public final class TextosDePedido {
                 + " 💖\n¿Cuántas piezas quieres?";
     }
 
+    /** Todo lo que la respuesta ofrecía hoy no está a la venta. */
+    public static String nadaParaOfrecer() {
+        return "Por ahora no tengo eso disponible 😕 ¿Te muestro otra cosa? Dime qué te gustaría ver 💖";
+    }
+
     public static String articuloConfundido() {
         return "Creo que me confundí de artículo 🙈 No agregué nada. ¿Me dices cuál quieres, con su nombre o su código de barras? 💖";
     }

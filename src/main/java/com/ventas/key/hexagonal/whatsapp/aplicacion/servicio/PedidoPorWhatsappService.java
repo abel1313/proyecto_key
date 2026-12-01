@@ -219,7 +219,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     @Override
     public String quitarLoQueNoSeOfrece(String texto) {
-        return LecturaDeCompra.sinLineasDeLoQueNoSeOfrece(texto, codigo -> {
+        String limpio = LecturaDeCompra.sinLineasDeLoQueNoSeOfrece(texto, codigo -> {
             Optional<ArticuloParaPedido> a = leerPorCodigo(codigo);
             if (a.isPresent() && !a.get().seOfrece()) {
                 log.info("WhatsApp: se quitó de la respuesta del bot el artículo {} (código {}): hoy no se ofrece", a.get().id(), codigo);
@@ -227,6 +227,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             return false;
         });
+        if (limpio == null || limpio.equals(texto)) {
+            return limpio;
+        }
+        // Se quitó algo. Si no quedó ningún artículo en la respuesta, lo que sobra («Aquí tienes estos carritos:») sería engañoso.
+        boolean quedaAlgunArticulo = LecturaDeCompra.candidatosDeCodigo(limpio).stream().anyMatch(c -> leerPorCodigo(c).isPresent());
+        return quedaAlgunArticulo ? limpio : TextosDePedido.nadaParaOfrecer();
     }
 
     private Optional<ArticuloParaPedido> leerPorCodigo(String codigo) {
