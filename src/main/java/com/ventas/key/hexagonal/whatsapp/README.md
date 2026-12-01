@@ -337,6 +337,27 @@ Estado: **construido (2026-12-01)**: `RecibirMensajeWhatsappService.atiendeElBot
 3. **Si dijo la cantidad** («1», «2», «uno», «dos»): NO se vuelve a preguntar; se muestra el artículo con precio, cantidad y el cálculo (total).
 4. **Si no dijo la cantidad:** «¿Cuántas piezas quieres?» (un «sí» = 1).
 5. **Después** siempre: «¿Quieres algo más?». Si dice que sí, se le pregunta qué más busca; si dice que no («es todo»), se muestra el carrito y sigue el flujo de datos. Nunca se piden datos mientras el carrito esté vacío ni antes de preguntar si quiere algo más.
+6. **Nunca se da por hecho** que no quiere más cosas, que el que recibe es el cliente, ni un nombre que no dio en esta compra (ni el del perfil de WhatsApp ni el de un pedido anterior sin preguntarle).
+
+Construido (2026-12-01, segundo arreglo; el primero, `9a7122f7`, no bastó en QA):
+- **Causa del fallo «quiero 1 bolsa tote bag de favor»:** el sistema sí sacaba el código del renglón mostrado, pero (a) si el código de barras lo comparten
+  **varias opciones a la venta** (el mismo producto en varios colores o tallas) `CatalogoParaPedidoJpaAdapter.porCodigoDeBarras` lo daba por
+  «ambiguo» y devolvía vacío, y la conversación caía en la IA; (b) el renglón solo se reconocía con el formato exacto `*NOMBRE* (código de barras: X)`
+  (con «Código» en mayúscula, sin negritas, «cód. barras», el pie de una foto, el «Encontré:» o el carrito del sistema, o un espacio invisible, no se
+  reconocía) y solo si el cliente escribía el nombre COMPLETO; (c) ya en la IA, nada impedía que pidiera los datos con el carrito vacío.
+- **Varias opciones con el mismo código:** el sistema las enumera («1) BOLSA TOTE BAG rosa — $300…») y pregunta cuál; guarda la cantidad que ya dijo.
+  Acepta «2», «la 2», «la segunda», «la rosa»/«la negra». Si el cliente ya nombró el color/talla, no pregunta. Si todas se ven igual (mismo nombre y precio)
+  toma la de más piezas. (`CatalogoParaPedidoPort.opcionesPorCodigoDeBarras`, `PedidoPorWhatsappService.alRecibirCodigoDeBarras`, `LecturaDeCompra.eleccion`.)
+- **Lectura de lo mostrado** (`LecturaDeCompra.articulosMostrados` / `codigoDeLoMostrado`): todos los formatos de arriba; cuenta si todas las palabras
+  del nombre mostrado están en lo que escribió, o si lo que escribió (sin «quiero», «de favor», la cantidad…) son palabras de un solo artículo mostrado
+  («quiero 1 tote bag»). Dos artículos distintos que empatan → no se adivina.
+- **Candado de respaldo** (`RecibirMensajeWhatsappService.candadoDeDatosSinArticulos`, `LecturaDeCompra.pideDatosDelPedido`): si la IA pregunta quién
+  recibe, el lugar, el nombre, correo, teléfono, forma de apartado o aviso de privacidad (o dice «ya tengo tu nombre») y la venta en curso está VACÍA y
+  no hay resumen esperando, su respuesta NO sale. Si el cliente dijo «quiero…» y se sabe cuál artículo (lo mostrado, o el ÚNICO que la IA nombró en esa
+  respuesta) el sistema lo agrega por el camino normal (cantidad, «¿algo más?»); si no, contesta `TextosDePedido.primeroElArticulo()`. Solo revisa
+  PREGUNTAS: una respuesta que solo dice en qué lugares entregamos sí sale. Como el texto de la IA no se manda, el «¿algo más?» no se duplica.
+
+**R34-b (2026-12-01, pedido del dueño): SIEMPRE se confirma el artículo antes de agregarlo.** El sistema muestra «¿Es este el que quieres?» con nombre, precio y código de barras (nunca el ID) (y, si ya dijo cuántas piezas, el cálculo cantidad × precio = total, sin volver a preguntar la cantidad). «Sí» lo agrega y pregunta «¿Quieres algo más?»; «no» pregunta cuál quiere entonces. Si un mismo código de barras tiene varios artículos a la venta (distinto color/talla, o hasta repetidos por error), se muestran 3 numeradas 1, 2, 3… (el ID real del artículo NUNCA se le dice al cliente: es fácil de adivinar; el sistema lo guarda internamente) y el cliente elige por número o color/talla; después se confirma ese. Si el artículo no se puede vender (sin foto, sin stock…) solo se dice «De momento no contamos con este producto», sin explicar el motivo. Código: `PedidoPorWhatsappService.conArticuloElegido` / `confirmacionPendiente`, `TextosDePedido.confirmaArticulo` / `cualOpcion`, `LecturaDeCompra.eleccionPorId` / `esNegacion`.
 
 ## Capas
 
