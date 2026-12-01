@@ -24065,3 +24065,6 @@ Los mensajes que ya estaban escritos para personas no cambian. El front sigue le
 
 ### Campañas: marcadores en `descripcion` (2026-12-01)
 El texto puede llevar `#META_MONTO` (o `#MONTO`), `#FECHA_INICIO`, `#FECHA_FIN` y `#NOMBRE`; el bot los cambia por los datos reales de la campaña al contestar. Se guardan tal cual (no cambia el contrato). Conviene que el formulario lo avise bajo el cuadro «Descripción».
+
+### Campañas: la meta se cuenta por teléfono o correo (2026-12-01)
+`PersonasCampanaJpaAdapter.pagadoEntreFechas` (acumulado de la persona, el que usan Venta directa, el QR y el bot de WhatsApp) ahora suma lo pagado en las fechas de la campaña de TODOS los pedidos de clientes sin registro con el mismo teléfono (últimos 10 dígitos) o el mismo correo de la persona, además de los ligados a ella y a su cliente. Sin cambio de contrato: `acumulado` sube cuando hay más pedidos pagados con ese teléfono o correo; con menos de 10 dígitos de teléfono no se busca por teléfono.

@@ -112,7 +112,13 @@ public class PersonasCampanaJpaAdapter implements PersonasCampanaPort {
     private static final String PEDIDOS_DE_LA_PERSONA =
             "(p.id IN (SELECT x.pedido_id FROM campana_persona_pedido x WHERE x.persona_id = :persona) "
           + "OR (:cliente IS NOT NULL AND p.cliente_id = :cliente) "
-          + "OR (:sinRegistro IS NOT NULL AND p.cliente_sin_registro_id = :sinRegistro))";
+          + "OR (:sinRegistro IS NOT NULL AND p.cliente_sin_registro_id = :sinRegistro) "
+          // Decisión del dueño (2026-12-01): una persona se reconoce por su teléfono, su correo o su QR, aunque el nombre del cliente sin
+          // registro cambie de una venta a otra (cada venta sin cliente guardado crea un cliente sin registro nuevo).
+          + "OR (:telefono IS NOT NULL AND p.cliente_sin_registro_id IN (SELECT s.id FROM clientes_sin_registro s "
+          + "WHERE s.numero_telefonico LIKE CONCAT('%', :telefono))) "
+          + "OR (:correo IS NOT NULL AND p.cliente_sin_registro_id IN (SELECT s2.id FROM clientes_sin_registro s2 "
+          + "WHERE LOWER(s2.correo_electronico) = :correo)))";
 
     /**
      * Lo PAGADO por la persona entre la fecha de inicio y la de fin de la campaña (los dos días incluidos). Todo suma, juguetes incluidos. Lo anterior
@@ -125,7 +131,8 @@ public class PersonasCampanaJpaAdapter implements PersonasCampanaPort {
         if (campana == null || persona == null || persona.id() == null) {
             return BigDecimal.ZERO;
         }
-        return pagadoEntreFechas(campana, persona.id(), persona.clienteId(), persona.clienteSinRegistroId());
+        return pagadoEntreFechas(campana, persona.id(), persona.clienteId(), persona.clienteSinRegistroId(),
+                diezDigitos(persona.telefono()), minusculas(persona.correo()));
     }
 
     /** Lo pagado entre las fechas de la campaña por un cliente que todavía no tiene código (misma cuenta, sin pedidos ligados a una persona). */
@@ -136,10 +143,24 @@ public class PersonasCampanaJpaAdapter implements PersonasCampanaPort {
             return BigDecimal.ZERO;
         }
         // persona -1: ningún pedido ligado (los ids de persona empiezan en 1); solo cuentan los pedidos del cliente.
-        return pagadoEntreFechas(campana, -1, clienteId, clienteSinRegistroId);
+        return pagadoEntreFechas(campana, -1, clienteId, clienteSinRegistroId, null, null);
     }
 
-    private BigDecimal pagadoEntreFechas(Campana campana, int personaId, Integer clienteId, Integer clienteSinRegistroId) {
+    /** Los últimos 10 dígitos del teléfono, o null si no hay 10 (con menos, el LIKE sumaría pedidos de cualquiera). */
+    private static String diezDigitos(String telefono) {
+        if (telefono == null) {
+            return null;
+        }
+        String d = telefono.replaceAll("\\D", "");
+        return d.length() < 10 ? null : d.substring(d.length() - 10);
+    }
+
+    private static String minusculas(String correo) {
+        return correo == null || correo.isBlank() ? null : correo.trim().toLowerCase();
+    }
+
+    private BigDecimal pagadoEntreFechas(Campana campana, int personaId, Integer clienteId, Integer clienteSinRegistroId,
+                                         String telefono, String correo) {
         java.time.LocalDateTime desde = campana.fechaInicio().atStartOfDay();
         java.time.LocalDateTime hastaExcl = campana.fechaFin().plusDays(1).atStartOfDay();
 
@@ -150,7 +171,7 @@ public class PersonasCampanaJpaAdapter implements PersonasCampanaPort {
                 "SELECT COALESCE(SUM(LEAST(COALESCE(v.total_venta, 0), COALESCE(p.total_pedido, 0))), 0) FROM ventas v JOIN pedidos p ON p.id = v.pedido_id "
               + "WHERE " + PEDIDOS_DE_LA_PERSONA + " AND COALESCE(p.tipo_pedido, 'NORMAL') NOT IN ('APARTADO','FIADO') "
               + "AND LOWER(COALESCE(p.estado_pedido, '')) NOT IN ('pendiente','cancelado') AND COALESCE(v.estado_venta, '') <> 'Devuelta' "
-              + "AND v.fecha_venta >= :desde AND v.fecha_venta < :hasta"), personaId, clienteId, clienteSinRegistroId, desde, hastaExcl);
+              + "AND v.fecha_venta >= :desde AND v.fecha_venta < :hasta"), personaId, clienteId, clienteSinRegistroId, telefono, correo, desde, hastaExcl);
 
         BigDecimal credito = suma(em.createNativeQuery(
                 // Por pedido: lo abonado DENTRO del rango que todavía cabía en el total que el pedido tiene hoy. Se toma lo abonado hasta el fin de la
@@ -163,15 +184,17 @@ public class PersonasCampanaJpaAdapter implements PersonasCampanaPort {
               + "FROM abono_pedido a JOIN pedidos p ON p.id = a.pedido_id "
               + "WHERE " + PEDIDOS_DE_LA_PERSONA + " AND p.tipo_pedido IN ('APARTADO','FIADO') "
               + "AND LOWER(COALESCE(p.estado_pedido, '')) NOT IN ('pendiente','cancelado') AND a.fecha_pago < :hasta "
-              + "GROUP BY p.id, p.total_pedido) t"), personaId, clienteId, clienteSinRegistroId, desde, hastaExcl);
+              + "GROUP BY p.id, p.total_pedido) t"), personaId, clienteId, clienteSinRegistroId, telefono, correo, desde, hastaExcl);
         return contado.add(credito).setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     private static BigDecimal suma(jakarta.persistence.Query consulta, int personaId, Integer clienteId, Integer clienteSinRegistroId,
-                                   java.time.LocalDateTime desde, java.time.LocalDateTime hasta) {
+                                   String telefono, String correo, java.time.LocalDateTime desde, java.time.LocalDateTime hasta) {
         consulta.setParameter("persona", personaId);
         consulta.setParameter("cliente", clienteId);
         consulta.setParameter("sinRegistro", clienteSinRegistroId);
+        consulta.setParameter("telefono", telefono);
+        consulta.setParameter("correo", correo);
         consulta.setParameter("desde", desde);
         consulta.setParameter("hasta", hasta);
         Object r = consulta.getSingleResult();
