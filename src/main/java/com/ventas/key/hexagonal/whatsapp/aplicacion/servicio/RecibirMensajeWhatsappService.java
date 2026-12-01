@@ -310,6 +310,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 enviarRespuestaDePedido(cliente, alConfirmar.get());
                 return;
             }
+            // «Quiero ver las fotos de mis productos»: el sistema manda las fotos de lo que lleva (no depende de que la IA conozca los [ref]).
+            if (LecturaDeCompra.pideFotosDeLoQueLleva(mensaje.texto())) {
+                List<Integer> suyos = pedidos.articulosEnLaVenta(cliente.id());
+                if (!suyos.isEmpty()) {
+                    envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, "¡Claro! Te mando las fotos de lo que llevas 📸");
+                    enviarFotos(cliente, suyos, "te mando 📸");
+                    return;
+                }
+            }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {

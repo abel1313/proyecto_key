@@ -1361,3 +1361,11 @@ Debe comprobar:
 - Sin campaña vigente o si falla la consulta: precio de venta, sin error.
 - Código de barras con «#» final en la campaña vs sin «#» en el artículo: coincide.
 - Si la IA dice «te la mando 📸» y no sale ninguna foto (sin imagen, enlace caído, ref vacía) → llega «De momento no pude mandarte la foto…».
+
+## 2026-12-01 — Fotos de lo que ya lleva en el pedido
+Dónde: `LecturaDeCompra.pideFotosDeLoQueLleva`, `RecibirMensajeWhatsappService` (antes de la IA), `PedidoPorWhatsappService.articulosEnLaVenta`; la venta en curso que ve la IA ahora trae `[ref N]`.
+Debe comprobar:
+- Con 2 artículos en el pedido: «quiero ver las fotos de mis productos» / «mándame foto de lo que llevo» → «¡Claro! Te mando las fotos de lo que llevas 📸» + una foto por artículo (máx. 3) con nombre, precio y código; la IA no interviene.
+- Si ninguna foto sale → «De momento no pude mandarte la foto…».
+- Con el pedido vacío → sigue la IA normal (que pregunta cuál artículo).
+- «¿tienes fotos de carros?» (no habla de lo suyo) → no entra por este camino.
