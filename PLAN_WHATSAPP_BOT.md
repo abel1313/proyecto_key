@@ -85,6 +85,16 @@ administrador lo revise y se contacte. Lo demás lo hace una persona desde **Sis
 - **La campaña se menciona sola, sin esperar a que el cliente arme un pedido:** al saludar (primer mensaje) y cuando el cliente vuelve después de unas horas, el bot dice en una línea que hay una campaña y pregunta si quiere que se la explique; solo si dice que sí la explica; si no, sigue normal. Esto no depende de que el bot tome pedidos.
 - **Pedir una persona FUERA de horario:** el bot NO insiste en que «no hay nadie». Dice que ya avisó al equipo y que en cuanto una persona vea su mensaje le responde por aquí; el correo sale igual (uno) y la conversación queda marcada para verla después. Si insiste, confirma que ya se avisó.
 
+### Decisiones del dueño 2026-12-01 (datos del pedido, tras la prueba de «1000 piezas» en QA)
+- **Los datos del pedido son los de Venta directa y nada más** (captura en `hexagonal/whatsapp/docs/venta-directa-datos-de-entrega.webp`): artículo y cantidad, nombre,
+  **un solo teléfono de 10 dígitos**, **correo obligatorio**, nombre de quien recibe (siempre se pregunta si es el mismo u otro) y **lugar de entrega del select**.
+- **No hay dirección abierta.** Solo las zonas del catálogo; el bot dice en qué lugares entrega y que un administrador se comunica para acordar la hora en la
+  zona elegida. Al crear el pedido se avisa por correo (cliente y administrador).
+- **«Link» (en Venta directa «Link de Facebook») = el link de WhatsApp del número que escribe.** No se pregunta.
+- **Validar cada dato al recibirlo** (cantidad/stock, teléfono, correo) y que el «me falta…» diga el motivo; privacidad una sola vez, al final. Esto es lo que se construye.
+- **Forma de pago:** el bot no la pide; el pedido nace Apartado y el administrador acuerda el pago (efectivo o transferencia).
+- Pendiente de decidir: qué hacer con las demás formas de pago de Venta directa (Contado / Ir pagando) por WhatsApp; el dueño pasará más indicaciones.
+
 ## 3. Fases
 ### Fase 0 — Conexión ✅
 - [x] Back y front en `dev` y `qa`; migración corrida en QA; variables cargadas; webhook verificado con Meta.

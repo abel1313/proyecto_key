@@ -282,6 +282,23 @@ cola; el mensaje que se contesta no se repite en el historial que ve la IA. Un r
 Meta no duplica (R7: no se vuelve a guardar el mensaje). Si el bot falla a media respuesta, la pausa ya está apagada y no se
 reintenta (mismo criterio que un mensaje nuevo; la conversación queda marcada). Sin migración: usa `pausa_bot_desde` que ya existe.
 
+**R29 — Datos del pedido por WhatsApp: el mismo formulario de «Venta directa» (decisión del dueño, 2026-12-01).** El pedido del bot pide
+**los mismos datos que la pantalla Tienda → Venta directa**, no más (captura: `docs/venta-directa-datos-de-entrega.webp`). Reglas:
+- **Obligatorios:** artículo(s) con cantidad (de 1 a 999 y que alcance el stock), **nombre** del cliente, **un solo teléfono de 10 dígitos**,
+  **correo obligatorio** con formato válido, **nombre de quien recibe** (se pregunta siempre: «¿es el mismo nombre o es otra persona?») y
+  **lugar de entrega, elegido SOLO del catálogo** (Sistema → lugares de entrega; el mismo `select` «Lugar de entrega» de Venta directa).
+- **Sin dirección abierta:** el cliente NO escribe una dirección ni «llévalo a tal parte». El bot enumera las zonas del catálogo, dice que en
+  esos lugares se entrega y que **un administrador se comunica para acordar la hora de entrega** en la zona elegida. Nunca promete «hoy» ni «ahorita».
+- **Aviso:** al crearse el pedido salen los correos de siempre (ticket al cliente y aviso al administrador, R20).
+- **«Link de Facebook» de Venta directa = el link de WhatsApp del cliente:** en pedidos del bot el origen ya se sabe, no se pregunta; el link es el
+  del número que escribe (`Telefonos.ligaDeWhatsapp`, el que ya va en `urlWhatsapp` del borrador).
+- **Fecha de entrega y observaciones:** la fecha no la elige el bot (la acuerda el administrador); las observaciones son opcionales.
+- **Cada dato se valida en cuanto el cliente lo da** (cantidad y stock, teléfono, correo): si no vale, el sistema contesta con el motivo exacto y la IA no
+  puede decir «anotado» ni pedir «¿es correcto?» sobre un dato inválido. El aviso de privacidad se pide UNA sola vez, al final.
+- **Forma de pago:** el bot no cobra ni pide forma de pago. El pedido nace **Apartado** (también con «ir pagando», con una nota para el dueño) y
+  el administrador acuerda el pago por contacto (solo efectivo o transferencia). Con «Ir pagando» no entra el precio de campaña (regla de Venta directa).
+Estado: **decidido y documentado; pendiente de construir** (plan de validación; ver `PLAN_WHATSAPP_BOT.md`, «Decisiones 2026-12-01»).
+
 ## Capas
 
 ```
