@@ -1394,3 +1394,7 @@ Debe comprobar:
 
 ## (Pendiente, aún sin código) 2026-12-01 — marca ##SALUDO## de la IA
 Cuando se haga (ver PLAN_WHATSAPP_BOT.md, «Idea 2026-12-01»), debe comprobar: «gola», «wenas», «qué onda» → la IA marca ##SALUDO## y se anuncia la campaña (si no se le ha mencionado en la ventana); la marca nunca llega al cliente; «hola, cuánto cuesta X» sigue anunciando; un mensaje que no es saludo no anuncia aunque la IA falle; si la IA no marca, el respaldo de la lista de palabras sigue funcionando.
+
+## 2026-12-01 — No volver a pedir nombre y apellidos que ya dio
+Dónde: `REGLAS_PEDIDO` (pasos 1 y 5) de `ChatbotWhatsappService`.
+Debe comprobar: al preguntar quién recibe pide «nombre y apellidos»; si el cliente escribe «Abel Tiburcio Felipe» (2+ palabras) NO se le pregunta después por segundo nombre ni apellidos; si escribe solo «Abel», sí se pregunta UNA vez (opcional). Los datos de contacto no vuelven a pedir el nombre si es quien recibe. (Es regla del prompt: confirmar con el bot real en QA.)
