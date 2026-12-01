@@ -84,6 +84,25 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
         }
     }
 
+    @Override
+    public void mensajeDeNumeroNoDePrueba(String telefono, String nombre, String mensaje) {
+        if (destinatario == null || destinatario.isBlank()) {
+            log.warn("WhatsApp: no hay correo de administrador configurado, no se manda el aviso de número ajeno al modo de prueba");
+            return;
+        }
+        String quien = nombre == null || nombre.isBlank() ? "Alguien" : nombre;
+        String html = "<p><strong>" + esc(quien) + "</strong> (+" + esc(telefono) + ") escribió por WhatsApp.</p>"
+                + "<p>El asistente está en <strong>modo de prueba</strong>: solo lo saludó y no le contesta más. Atiéndelo tú.</p>"
+                + "<p><strong>Su mensaje:</strong><br>" + esc(recortar(mensaje)) + "</p>"
+                + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
+        String asunto = "WhatsApp: " + paraAsunto(quien) + " escribió (modo de prueba)";
+        try {
+            ejecutor.execute(() -> enviar(asunto, html));
+        } catch (RejectedExecutionException e) {
+            log.warn("WhatsApp: la cola de avisos por correo está llena, no se manda el aviso (la conversación sí quedó marcada)");
+        }
+    }
+
     private void enviar(String asunto, String html) {
         try {
             if (correo.enviarTicket(destinatario, asunto, html)) {

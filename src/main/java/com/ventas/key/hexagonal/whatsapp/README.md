@@ -321,7 +321,7 @@ Estado: **decidido y documentado; pendiente de construir.**
 - **Cualquier otro número recibe solo un saludo** (una vez por conversación, sin IA, sin catálogo, sin pedidos ni campaña) y **llega un correo al correo registrado en la aplicación**
   (`whatsapp.aviso-email`) con el número y el mensaje, para que el dueño le conteste a mano. El mensaje se guarda en la pantalla de WhatsApp como siempre.
 - No cuenta para el tope de 20 mensajes del bot, porque el bot no contesta. Dentro de horario también puede salir el sobre ✉️ (R26).
-Estado: **decidido y documentado; pendiente de construir.**
+Estado: **construido (2026-12-01)**: `RecibirMensajeWhatsappService.atiendeElBot` / `soloSaludarYAvisar`, propiedad `whatsapp.bot.numeros-de-prueba` (`WHATSAPP_BOT_NUMEROS_DE_PRUEBA`).
 
 ## Capas
 
