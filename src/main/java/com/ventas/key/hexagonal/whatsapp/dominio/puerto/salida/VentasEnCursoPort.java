@@ -21,6 +21,9 @@ public interface VentasEnCursoPort {
     /** Borra lo que no se ha movido desde antes de {@code limite} (ventas abandonadas); devuelve cuántas filas quitó. */
     int borrarSinMovimientoDesde(Instant limite);
 
+    /** Quita ese artículo de la venta en curso (los demás se quedan). */
+    void quitarLinea(long clienteId, int articuloId);
+
     /** Borra toda la venta en curso de esa conversación (se creó el Apartado, o el cliente quiso empezar de nuevo). */
     void vaciar(long clienteId);
 }

@@ -538,7 +538,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         boolean pideCancelar = InterpreteDeMarcas.contieneMarcaDeCancelacion(cruda);
         boolean confirmaArticulo = InterpreteDeMarcas.contieneMarcaDeArticulo(cruda);
         boolean pideVaciar = InterpreteDeMarcas.contieneMarcaDeVaciar(cruda);
-        if (!pidePedido && !pideCancelar && !confirmaArticulo && !pideVaciar) {
+        boolean pideQuitar = InterpreteDeMarcas.contieneMarcaDeQuitar(cruda);
+        boolean pideCarrito = InterpreteDeMarcas.contieneMarcaDeCarrito(cruda);
+        if (!pidePedido && !pideCancelar && !confirmaArticulo && !pideVaciar && !pideQuitar && !pideCarrito) {
             return false;
         }
         RespuestaDePedido respuesta;
@@ -546,6 +548,23 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (pideVaciar) {
                 // R24: empezar de nuevo.
                 respuesta = pedidos.vaciarVenta(cliente.id());
+            } else if ((pideQuitar || pideCarrito) && !pidePedido) {
+                // El cliente quitó un artículo o dijo «es todo»: primero se guarda lo que confirmó en este mismo mensaje, luego se quita, y el
+                // sistema contesta una sola vez con cómo queda su pedido.
+                respuesta = null;
+                if (confirmaArticulo) {
+                    for (LineaSolicitada linea : InterpreteDeMarcas.leerArticulos(cruda)) {
+                        pedidos.agregarArticulo(cliente.id(), linea);
+                    }
+                }
+                if (pideQuitar) {
+                    for (Integer ref : InterpreteDeMarcas.leerQuitar(cruda)) {
+                        respuesta = pedidos.quitarArticulo(cliente.id(), ref);
+                    }
+                }
+                if (pideCarrito || respuesta == null) {
+                    respuesta = pedidos.resumenDelCarrito(cliente.id());
+                }
             } else if (confirmaArticulo && !pidePedido) {
                 // R24: el cliente confirmó artículos: se guardan en su venta en curso (sin descontar stock). Si el modelo escribió
                 // varias marcas, el sistema contesta una sola vez con lo que lleva.

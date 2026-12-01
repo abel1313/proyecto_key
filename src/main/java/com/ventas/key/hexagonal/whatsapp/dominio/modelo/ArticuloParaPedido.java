@@ -7,7 +7,13 @@ package com.ventas.key.hexagonal.whatsapp.dominio.modelo;
  * @param esCatalogoInterno producto «sombra» (flores eternas): nunca se vende por este canal
  */
 public record ArticuloParaPedido(int id, String nombre, double precioACobrar, int stock, boolean habilitado,
-                                 boolean esCatalogoInterno, boolean tieneImagen) {
+                                 boolean esCatalogoInterno, boolean tieneImagen, String codigoBarras) {
+
+    /** Sin código de barras. */
+    public ArticuloParaPedido(int id, String nombre, double precioACobrar, int stock, boolean habilitado,
+                              boolean esCatalogoInterno, boolean tieneImagen) {
+        this(id, nombre, precioACobrar, stock, habilitado, esCatalogoInterno, tieneImagen, null);
+    }
 
     /** Lo mismo que exige la tienda en línea para mostrarlo: habilitado, con stock, con imagen y no interno. */
     public boolean seOfrece() {

@@ -58,6 +58,32 @@ public final class TextosDePedido {
                 + ".\n¿Quieres algo más? Si ya es todo, dime «es todo» y te pido tus datos 😊";
     }
 
+    /** Un renglón del carrito: cantidad, nombre, precio y código de barras (siempre que exista). */
+    public static String renglonDeArticulo(int cantidad, String nombre, double precio, String codigoBarras) {
+        return "• " + cantidad + " × " + corto(nombre, 80) + " — " + dinero(precio) + " c/u"
+                + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
+    }
+
+    /** «Es todo»: lo que lleva, para que confirme que está bien antes de pedirle sus datos. */
+    public static String carrito(java.util.List<String> renglones, double total) {
+        if (renglones.isEmpty()) {
+            return "Todavía no llevas ningún artículo 😊 Dime cuál te gusta y lo agrego.";
+        }
+        return "Estos son los productos que elegiste 💖\n" + String.join("\n", renglones) + "\n*Total: " + dinero(total)
+                + "*\n\n¿Estás seguro de que es todo? Responde *sí* para seguir con tus datos, o dime cuál quieres quitar.";
+    }
+
+    public static String articuloQuitado(String nombre, String codigoBarras, String resumen) {
+        String quien = corto(nombre, 80) + (codigoBarras == null || codigoBarras.isBlank() ? "" : " (código de barras: " + codigoBarras + ")");
+        return resumen == null || resumen.isBlank()
+                ? "Listo, quité " + quien + " de tu pedido 💖 Tu pedido quedó vacío: dime qué artículo quieres."
+                : "Listo, quité " + quien + " de tu pedido 💖\nAhora llevas: " + resumen + ".\n¿Quieres algo más? Si ya es todo, dime «es todo».";
+    }
+
+    public static String noEstabaEnElPedido(String resumen) {
+        return "Ese artículo no está en tu pedido 😊" + (resumen == null || resumen.isBlank() ? "" : " Llevas: " + resumen + ".");
+    }
+
     public static String ventaVaciada() {
         return "Listo, quité todo lo que llevabas 😊 ¿Qué te gustaría ver?";
     }
