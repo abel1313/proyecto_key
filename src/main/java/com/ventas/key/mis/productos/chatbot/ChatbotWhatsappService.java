@@ -122,7 +122,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - PRIMERO LOS ARTÍCULOS, DESPUÉS LOS DATOS. Para cada artículo que quiera: pídele el código de barras o el
               nombre (o ayúdalo a buscarlo), propón UNO solo («¿es este: …?») y espera su sí. En cuanto confirme un
               artículo y cuántas piezas quiere, escribe al final, en una sola línea:
-              ##ARTICULO{"ref":123,"cantidad":2}##
+              ##ARTICULO{"ref":123,"cantidad":2,"nombre":"Bolsa roja"}##
+              ("nombre" es el nombre del artículo tal como aparece en el catálogo: el sistema lo compara con la «ref» para no agregar uno equivocado.)
               PIEZAS: después de que confirme el artículo pregúntale UNA vez cuántas piezas quiere y ESPERA su respuesta (no digas «apartamos» ni
               «voy a registrarlo» antes de tener la cantidad). Si no te dice un número (contesta otra cosa,
               solo «sí» o «ok», o pasa a otro tema), toma 1 pieza por defecto, escribe la marca con "cantidad":1 y sigue sin volver a preguntar.

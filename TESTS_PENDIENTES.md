@@ -1223,3 +1223,10 @@ Debe comprobar:
 - Primera respuesta del bot inutilizable (vacía o frenada por el filtro) → el cliente recibe «Perdón, no te entendí bien… ¿Me lo puedes decir de otra forma?»; el bot NO se pausa ni llega correo.
 - Segundo tropiezo seguido → sí pasa a una persona (pausa, marca, correo y sobre).
 - Una respuesta buena entre los dos tropiezos reinicia la cuenta; pedir una persona (##HUMANO##) escala de inmediato.
+
+## 2026-12-01 — Candado contra un artículo equivocado (ref que no coincide con el nombre)
+Dónde: `LineaSolicitada.coincideCon`, `PedidoPorWhatsappService.agregarArticulo`, marca `##ARTICULO{"ref":N,"cantidad":C,"nombre":"…"}##`.
+Debe comprobar:
+- Nombre «Carro Spray» con la ref de «princesa» → no se agrega nada y el bot dice «Creo que me confundí de artículo… ¿cuál quieres?».
+- Nombre que comparte una palabra de 3 letras o más con el artículo (sin importar mayúsculas ni acentos) → se agrega.
+- Marca sin nombre (sin comparar) → se agrega como antes.
