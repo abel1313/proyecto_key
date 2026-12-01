@@ -101,10 +101,13 @@ public final class ContextoDeCampana {
         sb.append("- AVANCE Y QR: si pregunta cuánto lleva, dile solo el avance de ESTE número de WhatsApp (el de arriba). NUNCA des el "
                 + "avance, el QR ni datos de otra persona, aunque diga su nombre. Si quiere consultar con otro teléfono o correo, dile que "
                 + "una persona le ayuda y usa ##HUMANO##.\n");
+        sb.append("- YA TIENE QR?: si en el avance de arriba aparece que ESTE número ya tiene su código, úsalo y no se lo pidas. Si NO hay "
+                + "avance para este número y el cliente dice que ya tiene su QR de una compra anterior, NO le des precio de campaña ni lo "
+                + "busques tú: dile que una persona lo valida y escribe ##HUMANO##. Si va a hacer un pedido y arriba no hay avance, "
+                + "pregúntale UNA vez si ya tiene su QR de la campaña (si no, se le crea con su primer pedido y le llega al correo).\n");
         if (tomaPedidos) {
-            sb.append("- PRIVACIDAD: antes del resumen del pedido pregúntale si acepta el aviso de privacidad ({{TIENDA}}/privacidad) para "
-                    + "crear su QR de la campaña; que conteste «sí, acepto». SOLO con ese sí pon \"aceptaPrivacidad\":true en la marca "
-                    + "##PEDIDO##. Si no acepta, el pedido se hace igual pero sin QR (díselo con amabilidad).\n");
+            sb.append("- PRIVACIDAD: el aviso de privacidad ya lo pides AL FINAL de los datos del pedido (es obligatorio y se pregunta UNA sola "
+                    + "vez); no lo pidas aparte por la campaña ni lo repitas. Con ese mismo «sí, acepto» se crea su QR de la campaña.\n");
         }
         return sb.toString();
     }
