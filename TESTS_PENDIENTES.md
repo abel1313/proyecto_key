@@ -1158,3 +1158,12 @@ Debe comprobar:
 - Número fuera de la lista → solo un saludo (una vez), sin IA ni catálogo; llega un correo al correo registrado con el número y el mensaje; el mensaje queda guardado en la pantalla.
 - Lista vacía → todos los números se atienden normal (producción).
 - Un segundo mensaje del número ajeno no repite el saludo, pero sí manda su correo.
+
+## 2026-12-01 — Validación del pedido por WhatsApp (bloques B y C parcial)
+Dónde: `ValidadorDeSolicitud.faltas`, `TextosDePedido.faltan(faltas, solicitud)`, `REGLAS_PEDIDO`.
+Debe comprobar:
+- Solicitud con 1000 piezas, teléfono de 11 dígitos, correo «qa.pruebas» y sin privacidad → faltas CANTIDAD, TELEFONO, CORREO, PRIVACIDAD; con teléfono válido el texto dice «un correo completo (… debe llevar @ y un dominio)» y «de 1 a 999».
+- Sin dirección y con lugar del catálogo → no falta nada; sin lugar y sin recoger → falta LUGAR.
+- `aceptaPrivacidad=false` → no se crea el pedido.
+- El resumen no imprime «, » vacío cuando no hay dirección.
+- (A mano en QA) pedir 1000 piezas → el bot no dice «genial»; contesta el sistema con las piezas que hay.
