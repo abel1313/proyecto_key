@@ -1631,3 +1631,7 @@ Debe comprobar (con 1 artículo ya en el carrito):
 - «¿Es este?» pendiente y escribe otra cosa que no se entiende (hasta 12 palabras, p. ej. «mmm», «cual», «pues no sé») → «Todavía NO agregué X porque no entendí si lo quieres… escribe sí / no / mi carrito»; la confirmación sigue esperando. A la 3.ª vez seguida se suelta: «No pude entender tu respuesta, así que no agregué X… mándame de nuevo su nombre o código». Con «mi carrito», «es todo», un código o «quiero hablar con una persona» NO se re-pregunta. Un «sí» entre medio reinicia la cuenta.
 - «cuánto llevo en total?» / «cuántos productos llevo?» / «qué llevo» → muestra su carrito (nunca «ya cumpliste la meta»).
 - «¿ya cumplí la meta?» → sigue contestando solo sí / todavía no.
+
+## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en el ticket del correo
+Dónde: `NotificacionesDePedidoCorreoAdapter.tabla` (ticket al cliente y correo al administrador).
+Debe comprobar: «termo ANARANJADO» y «hot wheels Amarillo» salen «TERMO ANARANJADO» y «HOT WHEELS AMARILLO»; nombre con acentos/ñ («piñata») conserva la letra («PIÑATA»); nombre nulo no truena.
