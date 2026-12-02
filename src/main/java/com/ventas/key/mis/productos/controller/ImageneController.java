@@ -106,10 +106,35 @@ public class ImageneController {
             log.warn("No se encontró imagen en micro para imagenId={}", imagenId);
             return ResponseEntity.noContent().build();
         }
-        MediaType mediaType = imagenDto.getContentType() != null
-                ? getMediaType(imagenDto.getContentType())
-                : MediaType.APPLICATION_OCTET_STREAM;
+        // Meta (WhatsApp) descarga la foto desde esta liga y RECHAZA lo que no declare image/jpeg o image/png: antes salía como
+        // application/octet-stream y la foto «se mandaba» pero nunca le llegaba al cliente. Se declara el tipo real leyendo los bytes.
+        MediaType mediaType = tipoPorBytes(imagenDto.getImagen());
+        if (mediaType == null) {
+            mediaType = imagenDto.getContentType() != null
+                    ? getMediaType(imagenDto.getContentType())
+                    : MediaType.APPLICATION_OCTET_STREAM;
+        }
         return ResponseEntity.ok().contentType(mediaType).body(imagenDto.getImagen());
+    }
+
+    /** El tipo de imagen según sus primeros bytes (JPEG, PNG, GIF, WEBP); null si no se reconoce. */
+    static MediaType tipoPorBytes(byte[] b) {
+        if (b == null || b.length < 12) {
+            return null;
+        }
+        if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
+            return MediaType.IMAGE_JPEG;
+        }
+        if ((b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
+            return MediaType.IMAGE_PNG;
+        }
+        if (b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8') {
+            return MediaType.IMAGE_GIF;
+        }
+        if (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') {
+            return MediaType.parseMediaType("image/webp");
+        }
+        return null;
     }
 
     /**
