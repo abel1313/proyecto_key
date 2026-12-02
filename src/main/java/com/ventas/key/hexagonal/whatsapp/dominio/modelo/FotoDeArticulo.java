@@ -20,7 +20,7 @@ public record FotoDeArticulo(String nombre, double precio, String codigoBarras, 
 
     /** Pie de la foto: nombre, precio (igual que en el carrito) y, si lo hay, el código de barras. */
     public String pie() {
-        StringBuilder sb = new StringBuilder(nombre == null ? "Artículo" : nombre.trim());
+        StringBuilder sb = new StringBuilder(nombre == null ? "ARTÍCULO" : TextosDePedido.producto(nombre.trim()));
         sb.append("\nPrecio: ").append(TextosDePedido.precioMostrado(precio, precioCampana));
         if (codigoBarras != null && !codigoBarras.isBlank()) {
             sb.append("\nCódigo de barras: ").append(codigoBarras.trim());

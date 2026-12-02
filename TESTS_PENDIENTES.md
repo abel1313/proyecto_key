@@ -1635,3 +1635,7 @@ Debe comprobar (con 1 artículo ya en el carrito):
 ## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en el ticket del correo
 Dónde: `NotificacionesDePedidoCorreoAdapter.tabla` (ticket al cliente y correo al administrador).
 Debe comprobar: «termo ANARANJADO» y «hot wheels Amarillo» salen «TERMO ANARANJADO» y «HOT WHEELS AMARILLO»; nombre con acentos/ñ («piñata») conserva la letra («PIÑATA»); nombre nulo no truena.
+
+## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en todo lo que arma el sistema
+Dónde: `TextosDePedido.producto` (aplicado en `bloqueDeArticulo`, confirmación, «Encontré», «Todavía NO agregué», avisos de stock, `FotoDeArticulo.pie`) y en `PedidoPorWhatsappService` (confirmación, opciones numeradas, carrito, «Llevas», agregado/quitado, reescritura de renglones).
+Debe comprobar: confirmación, opciones 1/2/3, «Llevas», carrito, resumen, mensaje final y pie de foto dicen «HOT WHEELS AZUL»; el código de barras y los precios no cambian; la búsqueda y la elección por nombre siguen funcionando con minúsculas (el cambio es solo de pantalla). Lo que escribe la IA por su cuenta (listas) NO se convierte.
