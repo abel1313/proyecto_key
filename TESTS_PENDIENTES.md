@@ -1641,3 +1641,6 @@ Debe comprobar:
 - Resumen vigente y carrito igual (mismas piezas) + «sí» → se crea el pedido normal (una sola vez).
 - Pedido creado → no queda borrador en `whatsapp_estado_compra` (clave `borrador`).
 - Pedido creado → no queda NINGUNA fila de `whatsapp_estado_compra` de ese cliente (confirmaciones, cantidad, elección, identidad, datos, meta).
+## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en el ticket del correo
+Dónde: `NotificacionesDePedidoCorreoAdapter.tabla` (ticket al cliente y correo al administrador).
+Debe comprobar: «termo ANARANJADO» y «hot wheels Amarillo» salen «TERMO ANARANJADO» y «HOT WHEELS AMARILLO»; nombre con acentos/ñ («piñata») conserva la letra («PIÑATA»); nombre nulo no truena.
