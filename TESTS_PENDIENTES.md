@@ -1525,3 +1525,18 @@ Debe comprobar:
 - «Muéstrame los descuentos» sin carrito aceptado → lista con precio de venta sin «(con tu meta cumplida…)»; con carrito aceptado y meta cumplida → tachado y campaña.
 - Reinicio del pod después de «es todo»: el cálculo de la meta se conserva (no se vuelve a consultar) y el precio no cambia.
 - Artículo agotado/deshabilitado entre «es todo» y el «sí»: se quita del carrito, se borra el cálculo, no se crea el pedido (validación antes de vender).
+
+## 2026-12-02 — WhatsApp Fase C: los datos del pedido los pregunta el sistema con pasos fijos
+Dónde: `PreguntasDeDatos` / `DatosDelPedido` / `PasoDeDatos` (dominio), `PedidoPorWhatsappService` (`alDarSusDatos`, `aplicarDatos`, `armarResumen`, `alQuitarArticulo`, `sinPreguntasDeDatos`, `alResponder`, `reemplazarCarritoDeLaIa`), `RecibirMensajeWhatsappService` (orden: quitar → identidad → datos → código de barras), `TextosDePedido` (preguntas de la Fase C).
+Debe comprobar:
+- Después del nombre y de quien recibe, sale la lista numerada de lugares (con «Recoger en el local» al final); «2» y «Luvianos» eligen; «Luvianos?» también; «9» o «xyz» → «No encontré ese lugar» y se repite la lista.
+- Forma de pago: «1» = Apartado, «2» = Ir pagando, «ir pagando» = 2, «apartado completo» = 1; «3» o «no sé» → se repite la pregunta. Con meta cumplida y juguetes de campaña, elegir 2 avisa «no aplican los descuentos» y el resumen sale sin tachado.
+- Teléfono: «sí» usa el de WhatsApp; «55 1234 5678» guarda 10 dígitos; «123» → «Ese número no me sirve». Correo: «juan@correo» → inválido; «juan@correo.com» → «¿está bien?»; «no» → vuelve a pedirlo; «sí» sigue.
+- Nota: «no toquen el timbre» se guarda COMO NOTA (no como «no»); «no» / «nada» = sin nota. Privacidad: «sí acepto» sigue; cualquier otra cosa repite que es necesaria.
+- Con todo completo el SISTEMA manda el resumen («¿Confirmas tu pedido?») con precios de campaña si aplican; «sí» crea el pedido. Sin que la IA escriba nada de los datos (revisar el log: no debe haber «##PEDIDO»).
+- Desde el resumen: «quiero cambiar la forma de pago» → el sistema pregunta 1/2, cambia y vuelve a mostrar el resumen; ahí el «sí» crea el pedido (ya NO sale «tu resumen ya venció»). Igual con lugar, teléfono, correo y nota.
+- «Me equivoqué en el nombre» desde el resumen → pregunta la identidad de nuevo y regresa al resumen (sin volver a pedir lugar, teléfono, etc.). Un «no» al resumen → «¿Qué quieres cambiar?» y el resumen sigue vivo; «gracias» u otra pregunta no lo borra.
+- «Quita la bolsa roja» desde cualquier paso → la quita, muestra lo que lleva y, tras «es todo» + «sí», retoma lo que faltaba. Agregar un artículo con resumen pendiente descarta ese resumen.
+- Reinicio del pod a mitad de los datos → sigue en el mismo paso (el estado está en la base).
+- Si la IA escribe «Aquí está el resumen actualizado… $» con el carrito ya mostrado → sale el carrito del sistema. Si la IA pregunta correo, teléfono, lugar, forma de pago, nota o privacidad → esa pregunta se quita.
+- Validación antes de vender: artículo agotado entre los datos y el resumen → se quita, se avisa y se vuelve a mostrar el carrito; no se arma resumen con él.

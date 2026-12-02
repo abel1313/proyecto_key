@@ -467,3 +467,22 @@ La vigencia del resumen (30 min) y de la identidad (12 h) se siguen revisando al
   lo que lleva con los precios de ahora (`TextosDePedido.cambioDeFormaDePago`). El pedido se crea como Ir pagando (R19).
 - La lista de juguetes de la campaña («ver descuentos») muestra precio de venta; tachado solo si ya cumplió con su carrito (`PedidoPorWhatsappCasoUso.cumplioLaMetaConSuCarrito`).
 - Pendiente (Fase D): que el cliente pregunte «¿ya cumplí la meta?» (solo sí/no) y calcule en ese momento; acumulado y faltante en correo/ticket.
+
+### R39 — Los datos del pedido los pregunta el SISTEMA con pasos fijos (Fase C, 2026-12-02)
+Después de la identidad (R35) y del «sí» al carrito, una segunda máquina de estados (`PreguntasDeDatos`, Java puro; estado en `DatosDelPedido`, pasos en `PasoDeDatos`, textos en
+`TextosDePedido`; se guarda en `whatsapp_estado_compra`, clave `datos`) pregunta, en este orden: **1) lugar** (lista numerada del catálogo; «recoger en el local» al final; acepta el
+número o el nombre), **2) forma de pago** (1 Apartado / 2 Ir pagando), **3) teléfono** («sí» = este WhatsApp, o 10 dígitos), **4) correo** (se escribe y se confirma «¿está bien?»),
+**5) nota** (opcional, «no» = sin nota) y **6) aviso de privacidad** (sí). Con todo completo **el sistema arma el resumen** (`armarResumen` → `proponer`) y guarda su borrador al enviarlo;
+el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe nada de esto: su contexto lo dice, `sinPreguntasDeDatos` quita sus preguntas de datos y
+`reemplazarCarritoDeLaIa` cambia cualquier carrito/resumen que escriba por el del sistema cuando el cliente ya vio su carrito.
+- **Cambiar algo en cualquier momento:** «quiero cambiar la forma de pago / el lugar / el teléfono / el correo / la nota» (`PreguntasDeDatos.quiereCambiar`; también «me equivoqué en el correo»,
+  «mejor ir pagando», «quiero agregar una nota») → el sistema descarta el resumen, vuelve a preguntar ESE dato y al terminar arma el resumen de nuevo. El nombre y quién recibe se corrigen con
+  la máquina de identidad (descarta el resumen y, al terminar, regresa al resumen). «Quita la bolsa roja» (o su código) lo quita el sistema si reconoce UN solo artículo del carrito
+  (`alQuitarArticulo`); el cliente vuelve a ver su carrito y, con su «sí», se retoman los datos que falten.
+- **Un «no» al resumen** ya no lo borra: pregunta qué quiere cambiar (`queQuiereCambiar`). Lo que no es «sí» (preguntas, otro tema) tampoco lo borra; se descarta solo al confirmar, al
+  cambiar un dato, al cambiar el carrito o a los 30 min. Por eso «tu resumen ya venció» solo sale cuando de verdad venció.
+- **Forma de pago y campaña (B4):** al elegir/cambiar entre Apartado e Ir pagando con la meta cumplida y juguetes de campaña en el carrito, el sistema avisa antes de la siguiente pregunta.
+- **Se suelta la máquina** (queda en pausa, conserva lo dado) con: quitar/agregar/vaciar/cancelar/«cambiar» sin decir qué dato, un código de barras (8+ dígitos; en el teléfono, 10 dígitos son la respuesta)
+  o pedir a una persona. Una pregunta fuera de lugar se contesta «con gusto te ayudo en cuanto terminemos» y se repite la pregunta; una respuesta que sirve como dato (aunque lleve «?») se toma.
+- **Validación antes de vender:** cada mensaje de esta fase pasa por `depurarCarrito` (R36) y `proponer` revalida existencia, habilitado, imagen, stock y precio contra la base.
+- Pendiente: ofrecer los datos de un pedido anterior del mismo número (Fase F).

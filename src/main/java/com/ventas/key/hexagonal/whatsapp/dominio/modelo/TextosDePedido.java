@@ -384,6 +384,77 @@ public final class TextosDePedido {
                 + "\nSi quieres cambiarlo, dímelo; si no, seguimos con tu pedido 😊";
     }
 
+    // ---- Fase C: datos del pedido preguntados por el sistema (lugar, forma de pago, teléfono, correo, nota, privacidad) ---------
+
+    public static String datosCambiar() {
+        return "Claro, lo cambiamos 💖\n";
+    }
+
+    public static String datosPreguntaFueraDeLugar() {
+        return "Con gusto te ayudo con eso en cuanto terminemos con los datos de tu pedido 😊\n";
+    }
+
+    public static String datosNoEntendi(PasoDeDatos paso) {
+        return switch (paso) {
+            case LUGAR -> "No encontré ese lugar en la lista 🙈 Respóndeme con el número de la opción.\n";
+            case FORMA_DE_PAGO -> "Perdón, no te entendí 🙈 Respóndeme *1* para Apartado o *2* para Ir pagando.\n";
+            case TELEFONO -> "Ese número no me sirve 🙈 Necesito 10 dígitos (o responde *sí* para usar este mismo WhatsApp).\n";
+            case CORREO -> "Ese correo no parece válido 🙈 Debe llevar @ y un dominio, como nombre@correo.com.\n";
+            case CONFIRMAR_CORREO -> "Perdón, no te entendí 🙈 Responde *sí* si el correo está bien o *no* para escribirlo otra vez.\n";
+            case NOTA -> "Perdón, no te entendí 🙈 Escribe tu nota o responde *no* si no quieres dejar ninguna.\n";
+            case PRIVACIDAD -> "Para hacer tu pedido necesito que aceptes el aviso de privacidad 🙏 Si estás de acuerdo responde *sí*.\n";
+        };
+    }
+
+    /** Lista numerada de los lugares del catálogo (el de recoger en el local, si existe, va al final con ese nombre). */
+    public static String preguntaLugar(List<LugarDeEntrega> lugares) {
+        StringBuilder sb = new StringBuilder(lugares.stream().anyMatch(l -> !l.recogerEnLocal())
+                ? "¿En cuál de estos lugares te lo entregamos? Respóndeme con el número 👇\n"
+                : "¿Cómo lo quieres? Respóndeme con el número 👇\n");
+        int i = 1;
+        for (LugarDeEntrega l : lugares) {
+            sb.append(i++).append(") ").append(l.recogerEnLocal() ? "Recoger en el local" : corto(l.nombre(), 60)).append('\n');
+        }
+        return sb.append("Una persona del negocio se comunica contigo para acordar la hora en el lugar que elijas 😊").toString();
+    }
+
+    public static String preguntaFormaDePago() {
+        return "¿Cómo quieres tu pedido? Respóndeme con el número 👇\n"
+                + "1) *Apartado*: no pagas nada ahora; se paga completo cuando acordemos la entrega\n"
+                + "2) *Ir pagando*: puedes ir abonando poco a poco (sin precio de campaña en los juguetes)";
+    }
+
+    public static String preguntaTelefono() {
+        return "¿A qué número te contactamos? Si es este mismo WhatsApp responde *sí*, o escríbeme los 10 dígitos 📱";
+    }
+
+    public static String preguntaCorreo() {
+        return "¿Cuál es tu correo electrónico? Ahí te mandamos el ticket de tu pedido 📧";
+    }
+
+    public static String preguntaConfirmarCorreo(String correo) {
+        return "Anoté tu correo como *" + corto(correo, 120) + "* ¿está bien? Responde *sí*, o *no* para escribirlo otra vez 😊";
+    }
+
+    public static String preguntaNota() {
+        return "¿Quieres dejarnos una nota para tu pedido? (es opcional) Escríbela o responde *no* 📝";
+    }
+
+    public static String preguntaPrivacidad() {
+        return "Para crear tu pedido necesito que aceptes nuestro aviso de privacidad: " + PRIVACIDAD + "\n¿Lo aceptas? Responde *sí* 🔒";
+    }
+
+    /** La identidad quedó completa: se le confirma lo anotado y se sigue con los datos (el siguiente texto lo pone la máquina de datos). */
+    public static String identidadConfirmada(String aNombreDe, String recibe) {
+        return "¡Gracias! 💖 Anoté:\n• Pedido a nombre de: " + corto(aNombreDe, 120) + "\n• Lo recibe: " + corto(recibe, 120) + "\n\n";
+    }
+
+    /** Dijo «no» al resumen: no se descarta, se le pregunta qué quiere cambiar. */
+    public static String queQuiereCambiar() {
+        return "Sin problema 😊 ¿Qué quieres cambiar? Puedo cambiar el *lugar de entrega*, la *forma de pago* (Apartado o Ir pagando), "
+                + "el *teléfono*, el *correo*, la *nota* o el *nombre*; también puedes quitar un artículo. Dime cuál 💖";
+    }
+
     // ---- R35: identidad (quién hace el pedido y quién lo recibe), preguntada por el sistema con pasos fijos ----------
 
     public static String identidadEmpieza() {
