@@ -24,6 +24,14 @@ public interface CatalogoParaPedidoPort {
         return porCodigoDeBarras(codigo).map(java.util.List::of).orElse(java.util.List.of());
     }
 
+    /**
+     * Fase E: los artículos que SE OFRECEN hoy (habilitados, con stock y con foto) cuyo nombre coincide con lo que escribió el cliente, con
+     * tolerancia a errores de dedo; los de mejor coincidencia primero. Vacía si ninguno coincide con claridad.
+     */
+    default java.util.List<ArticuloParaPedido> buscarPorNombre(String termino, int max) {
+        return java.util.List.of();
+    }
+
     /** ¿Algún artículo de ese producto se ofrece hoy (habilitado, con stock, con imagen y no interno)? El mismo filtro de la tienda. */
     boolean productoSeOfrece(int productoId);
 }

@@ -78,19 +78,28 @@ public class CampanaParaElBotAdapter implements CampanaParaElBotPort {
         }
     }
 
-    /** El mismo filtro de la tienda: un producto sin stock, sin foto o deshabilitado no se muestra ni se ofrece. Si no se puede comprobar, se deja. */
-    private boolean seOfrece(int productoId) {
+    /**
+     * El mismo filtro de la tienda: un producto sin stock, sin foto o deshabilitado no se muestra ni se ofrece. Con código de barras se
+     * revisa el artículo concreto (no basta con que OTRO artículo del mismo producto se ofrezca). Si no se puede comprobar, NO se ofrece.
+     */
+    private boolean seOfrece(int productoId, String codigoBarras) {
         try {
+            if (codigoBarras != null && !codigoBarras.isBlank()) {
+                var opciones = catalogo.opcionesPorCodigoDeBarras(codigoBarras);
+                if (!opciones.isEmpty()) {
+                    return opciones.stream().anyMatch(com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido::seOfrece);
+                }
+            }
             return catalogo.productoSeOfrece(productoId);
         } catch (RuntimeException e) {
-            log.warn("WhatsApp: no se pudo comprobar si el producto {} se ofrece ({}); se deja en la lista", productoId, e.toString());
-            return true;
+            log.warn("WhatsApp: no se pudo comprobar si el producto {} se ofrece ({}); no se ofrece", productoId, e.toString());
+            return false;
         }
     }
 
     private InfoDeCampana aInfo(Campana c) {
         return new InfoDeCampana(c.nombre(), c.fechaInicio(), c.fechaFin(), c.metaMonto(),
-                c.precios().stream().filter(p -> seOfrece(p.productoId())).map(p -> new InfoDeCampana.JugueteDeCampana(p.nombre(), p.precioVenta(), p.precio(), p.codigoBarras())).toList(),
+                c.precios().stream().filter(p -> seOfrece(p.productoId(), p.codigoBarras())).map(p -> new InfoDeCampana.JugueteDeCampana(p.nombre(), p.precioVenta(), p.precio(), p.codigoBarras())).toList(),
                 c.descripcion());
     }
 }

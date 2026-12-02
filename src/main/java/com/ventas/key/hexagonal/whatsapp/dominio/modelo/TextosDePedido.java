@@ -135,6 +135,15 @@ public final class TextosDePedido {
      * R34: el código de barras (o el nombre) corresponde a varias opciones a la venta (tallas o colores): el sistema las enumera y pregunta
      * cuál. {@code renglones} = «nombre — $precio» de cada opción, en el orden en que el cliente las va a elegir.
      */
+    /** Fase E: varios artículos parecidos a lo que escribió (por nombre, no por código): el sistema las enumera y pregunta cuál. */
+    public static String cualOpcionPorNombre(java.util.List<String> renglones) {
+        StringBuilder sb = new StringBuilder("Encontré ").append(renglones.size()).append(" opciones parecidas 💖\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("¿Cuál te gusta? Dime el número 😊").toString();
+    }
+
     public static String cualOpcion(java.util.List<String> renglones, String codigoBarras) {
         int mostrar = Math.min(3, renglones.size());
         StringBuilder sb = new StringBuilder("Tengo ").append(renglones.size())
@@ -368,7 +377,7 @@ public final class TextosDePedido {
                     : "El apartado se paga completo, de una sola vez. ");
             sb.append("Cuando transfieras, mándame aquí tu *clave de rastreo*: una persona la valida y se comunica contigo.");
         }
-        sb.append(" ¡Gracias por tu compra! 💖");
+        sb.append(" ¡Gracias por tu compra! 💖\nTu pedido ya quedó confirmado y por aquí ya no se modifica: si necesitas cambiar algo, dime *quiero hablar con una persona* y te paso con un administrador.");
         return sb.toString();
     }
 
@@ -459,6 +468,12 @@ public final class TextosDePedido {
     public static String metaNoCumplida() {
         return "Todavía no has cumplido la meta de la campaña 😊 Cuando la cumplas, los juguetes de la campaña te salen a su precio de campaña."
                 + "\nPor seguridad no doy montos por aquí; el detalle de tu avance te llega a tu correo con el ticket de tu pedido 💖";
+    }
+
+    /** Fase E: quiere cambiar un pedido que ya se confirmó: ya no se modifica por aquí; si quiere, lo atiende un administrador. */
+    public static String pedidoYaConfirmado() {
+        return "Tu pedido ya quedó confirmado y por aquí ya no lo puedo modificar 😊 Si quieres cambiar algo, dime *quiero hablar con una persona* "
+                + "y te paso con un administrador 💖";
     }
 
     /** Dijo «no» al resumen: no se descarta, se le pregunta qué quiere cambiar. */
