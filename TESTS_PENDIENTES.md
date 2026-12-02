@@ -1441,3 +1441,11 @@ Debe comprobar: `curl -I …/v1/imagenes/file/<id>` → 200 con `Content-Type: i
 ## 2026-12-02 — Las fotos del bot salen del micro de imágenes
 Dónde: `FotosDeArticuloJpaAdapter` (propiedad `whatsapp.bot.imagenes-base-url`, con respaldo a `app.public-base-url`).
 Debe comprobar: con la propiedad puesta la liga es `<micro>/v1/imagenes/file/<id>`; vacía, usa `app.public-base-url`; ninguna de las dos HTTPS → no se manda foto y queda el aviso «no pude mandarte la foto»; desde WhatsApp la foto llega con nombre, precio y código.
+
+## 2026-12-02 — Resumen y mensaje final con el mismo precio de campaña que el carrito
+Dónde: `LineaDePedido.precioCampana` / `subtotalMostrado`, `BorradorDePedido.totalMostrado`, `TextosDePedido.resumen` / `creado`, `PedidoPorWhatsappService.proponer` / `campanaParaMostrar`.
+Debe comprobar:
+- Cliente que YA cumplió la meta: el resumen para confirmar muestra ~$300~ *$250* c/u y el total con campaña (igual que el carrito); el mensaje final muestra lo realmente cobrado con tachado cuando bajó y NO dice «te quedó mejor por una promoción» si el total ya era el del resumen.
+- Cliente que NO cumplió: un solo precio por producto en el resumen y en el final, sin tachado.
+- «Ir pagando»: no lleva precio de campaña (ni en el resumen ni en el cobro).
+- Si entre el resumen y el «sí» cambia un precio, el resumen nuevo también respeta esto.

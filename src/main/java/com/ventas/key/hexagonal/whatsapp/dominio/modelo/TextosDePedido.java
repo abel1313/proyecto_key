@@ -240,9 +240,10 @@ public final class TextosDePedido {
         StringBuilder sb = new StringBuilder("Este es el resumen de tu pedido 💖\n");
         for (LineaDePedido l : b.lineas()) {
             sb.append("• ").append(l.cantidad()).append(" × ").append(corto(l.nombre(), 80)).append(" — ")
-                    .append(dinero(l.precioUnitario())).append(" c/u = ").append(dinero(l.subtotal())).append('\n');
+                    .append(l.precioCampana() != null ? "~" + dinero(l.precioUnitario()) + "~ *" + dinero(l.precioCampana()) + "*" : dinero(l.precioUnitario()))
+                    .append(" c/u = ").append(dinero(l.subtotalMostrado())).append('\n');
         }
-        sb.append("*Total: ").append(dinero(b.total())).append("*\n");
+        sb.append("*Total: ").append(dinero(b.totalMostrado())).append("*\n");
         if (b.recogerEnLocal()) {
             sb.append("Entrega: lo recoges en el local (recibe: ").append(b.recibe()).append(")\n");
         } else {
@@ -282,11 +283,13 @@ public final class TextosDePedido {
         if (!lineas.isEmpty()) {
             for (ResultadoDeCreacion.LineaCobrada l : lineas) {
                 sb.append("• ").append(l.cantidad()).append(" × ").append(corto(l.nombre(), 80)).append(" — ")
-                        .append(dinero(l.precioCobrado())).append(" c/u\n");
+                        .append(l.precioCobrado() < l.precioNormal() - 0.005
+                                ? "~" + dinero(l.precioNormal()) + "~ *" + dinero(l.precioCobrado()) + "*" : dinero(l.precioCobrado()))
+                        .append(" c/u\n");
             }
         }
         sb.append("*Total: ").append(dinero(total)).append("*");
-        if (Math.abs(total - b.total()) > 0.005) {
+        if (Math.abs(total - b.totalMostrado()) > 0.005) {
             sb.append(" (te quedó mejor que en el resumen por una promoción)");
         }
         sb.append('\n');
