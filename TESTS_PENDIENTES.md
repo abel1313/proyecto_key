@@ -1587,3 +1587,13 @@ Debe comprobar:
 ## 2026-12-02 — WhatsApp: el correo de aviso al administrador lleva la fecha y hora del local
 Dónde: `AvisoAdministradorCorreoAdapter.cuando()` (los tres avisos: necesita una persona, límite diario, número fuera del modo de prueba).
 Debe comprobar: un aviso enviado a las 21:30 hora de Ciudad de México (03:30 UTC del día siguiente) dice la fecha y hora de México («martes 2 de diciembre de 2026, 21:30 (hora del local)»), no la de UTC; el cliente que escribe «quiero hablar con una persona / un administrador / alguien» recibe el aviso, el bot se aparta, la conversación queda marcada y sale UN solo correo aunque insista.
+
+## 2026-12-02 — WhatsApp: motivo y hora de «necesita una persona» en la lista de conversaciones
+Dónde: `ClientesWhatsappJpaAdapter.marcarAtencion(id, motivo, ahora)` (y la de 2 parámetros, que ahora limpia motivo y hora al quitar la marca), `TextoDeAtencion`, `ConversacionResponse`, `RecibirMensajeWhatsappService.escalar/soloSaludarYAvisar/limiteDelDia/dejarPendiente`. Columnas `whatsapp_cliente.atencion_motivo` y `atencion_desde` (`migration_whatsapp_atencion_motivo.sql`).
+Debe comprobar:
+- «Quiero hablar con una persona» → `GET /v1/whatsapp/conversaciones`: `requiereAtencion=true`, `atencionMotivo=PIDIO_UNA_PERSONA`, `atencionTexto="Pidió hablar con una persona"`, `atencionDesde` = la hora de ese mensaje en UTC con «Z».
+- Mandar una foto → `MANDO_UN_ADJUNTO`; un mensaje que Meta rechaza (fallo asíncrono) → `ENVIO_FALLIDO`; llegar al límite del día → `LIMITE_DEL_DIA`; número ajeno al modo de prueba → `MODO_DE_PRUEBA`; escribir fuera de la ventana de 24 h → `FUERA_DE_VENTANA`.
+- Ya marcada por `ENVIO_FALLIDO` y luego pide una persona → pasa a `PIDIO_UNA_PERSONA` con la hora nueva; marcada por `PIDIO_UNA_PERSONA` y luego llega un fallo de envío → se conserva `PIDIO_UNA_PERSONA` y su hora original.
+- Al contestar o quitar la marca → `atencionMotivo`, `atencionTexto` y `atencionDesde` vuelven a `null`.
+- Conversación marcada antes de la migración (motivo `null`): `requiereAtencion=true` y los tres campos nuevos `null` (el front muestra su aviso de siempre).
+- Un motivo desconocido guardado en la base → `atencionTexto = null` sin error.

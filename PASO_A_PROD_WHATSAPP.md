@@ -24,6 +24,8 @@ El archivo `.sql` NO está en el VPS: llevarlo con `scp` desde la PC del dueño 
 
 | 5 | `migration_whatsapp_estado_compra.sql` | Tabla `whatsapp_estado_compra` (estado de la compra del bot por cliente: carrito mostrado, datos, resumen pendiente; no guarda stock ni dinero). Requiere la #1. **Corrida en QA con MySQL real el 2026-12-02 (1 tabla, 5 columnas)**. Sin ella el bot no recuerda el estado entre mensajes | El `SELECT` del final: 1 tabla y 5 columnas |
 
+| 6 | `migration_whatsapp_atencion_motivo.sql` | Columnas `whatsapp_cliente.atencion_motivo` (VARCHAR 40) y `atencion_desde` (DATETIME), NULL: por qué y desde cuándo una conversación necesita a una persona (la pantalla lo muestra). **Obligatoria ANTES del back**: la entidad ya mapea las columnas. Requiere la #1. **Corrida en QA con MySQL real el 2026-12-02 (2 filas)** | El `SELECT` del final: 2 filas |
+
 - Son idempotentes y solo agregan. Si dice «ya existe», es normal.
 - La #2 es obligatoria antes del back: la entidad ya mapea las columnas y sin ellas **fallan las consultas de Negocio** (login/estado del negocio).
 - Después de la #1: **volver a entrar** (las pantallas viajan en el JWT) y comprobar que ROLE_ADMIN ve «WhatsApp».
@@ -98,7 +100,7 @@ No probado con IA real, correo real ni Meta real de punta a punta en prod; el ca
 
 ## 9. Anotado durante QA para cuando terminemos (actualizado 2026-11-29)
 
-**Migraciones en `inventario_key` (orden):** 1) `migration_whatsapp_cloud.sql` · 2) `migration_horario_fin_semana.sql` · 3) `migration_whatsapp_venta_en_curso.sql` (tabla `whatsapp_venta_en_curso`; QA ✅ MySQL real 2026-11-28) · 5) `migration_whatsapp_estado_compra.sql` (tabla `whatsapp_estado_compra`; QA ✅ MySQL real 2026-12-02; va después de la #3). Todas solo agregan. Respaldo antes y comprobar `SELECT DATABASE()` = `inventario_key`. Volver a entrar después de la #1.
+**Migraciones en `inventario_key` (orden):** 1) `migration_whatsapp_cloud.sql` · 2) `migration_horario_fin_semana.sql` · 3) `migration_whatsapp_venta_en_curso.sql` (tabla `whatsapp_venta_en_curso`; QA ✅ MySQL real 2026-11-28) · 5) `migration_whatsapp_estado_compra.sql` (tabla `whatsapp_estado_compra`; QA ✅ MySQL real 2026-12-02; va después de la #3). 6) `migration_whatsapp_atencion_motivo.sql` (QA ✅ MySQL real 2026-12-02; antes del back). Todas solo agregan. Respaldo antes y comprobar `SELECT DATABASE()` = `inventario_key`. Volver a entrar después de la #1.
 
 **Variables nuevas desde la última versión de este documento:** `WHATSAPP_BOT_MAX_MENSAJES_POR_DIA`, `WHATSAPP_AVISO_EMAIL`, `WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS` (ahora default 3), `WHATSAPP_BOT_PAUSA_MINUTOS` (default 5; quitar el 30 si el deployment lo fija). **Nunca encender `WHATSAPP_BOT_PEDIDOS_HABILITADO=true` en prod hasta cerrar las pruebas de QA.**
 

@@ -35,13 +35,19 @@ Permisos: los `GET` piden la pantalla `admin/whatsapp`; los `POST` piden además
 | `POST /v1/whatsapp/conversaciones/{id}/atendida` | Quita «requiere atención» sin contestar | `Conversacion` |
 | `GET /v1/whatsapp/plantillas` | Plantillas propuestas y si ya se pueden enviar | `{ puedeEnviarPlantillas, plantillas: [{ nombre, idioma, categoria, cuerpo, variables, pie }] }` |
 
-`Conversacion`: `{ id, telefono, nombre, ultimoMensaje, ultimaActividad, ultimoMensajeDelCliente, ventanaAbierta, ventanaCierraEn, botPausado, requiereAtencion, sinResponder }`.
+`Conversacion`: `{ id, telefono, nombre, ultimoMensaje, ultimaActividad, ultimoMensajeDelCliente, ventanaAbierta, ventanaCierraEn, botPausado, requiereAtencion, sinResponder, atencionMotivo, atencionTexto, atencionDesde }`.
 `Mensaje`: `{ id, direccion, origen, tipo, contenido, estado, motivo, codigoError, plantilla, fecha }`.
 - **Todas las fechas van en UTC, ISO-8601 con «Z»** (ej. `2026-11-26T22:00:00Z`): el front las convierte a la hora local.
 - `ventanaAbierta`/`ventanaCierraEn`: la ventana de 24 h desde el último mensaje del cliente; `ventanaCierraEn` es `null` si ya está cerrada. Con la ventana cerrada, la pantalla debe **bloquear el cuadro de texto** y ofrecer solo plantilla (si `puedeEnviarPlantillas`).
 - `direccion`: `ENTRANTE` | `SALIENTE`. `origen`: `CLIENTE` | `BOT` | `PERSONA` | `SISTEMA`. `tipo`: `text`, `image`, `template`, `audio`, …
 - `estado`: `RECIBIDO` · `ENVIADO` · `ENTREGADO` · `LEIDO` · `FALLIDO` · `BLOQUEADO_VENTANA` · `BLOQUEADO_SIN_PAGO` · `PENDIENTE_PLANTILLA`. Los tres últimos y `FALLIDO` traen `motivo` (y `codigoError` si lo dio Meta, ej. 131047): mostrarlo en la burbuja.
 - `botPausado`: una persona atiende (tomada, o contestó hace menos de 30 min). `requiereAtencion`: hay algo que revisar (el bot pasó la conversación, un mensaje no salió, o llegó algo que el bot no lee).
+- **Nuevo (2026-12-02) — por qué y desde cuándo necesita a una persona.** Solo vienen con datos cuando `requiereAtencion = true` (si no, los tres son `null`):
+  - `atencionTexto`: el texto listo para mostrar en el aviso, p. ej. «Pidió hablar con una persona». Si es `null` (conversaciones marcadas antes de este cambio), el front muestra su aviso de siempre.
+  - `atencionMotivo`: el código (`PIDIO_UNA_PERSONA`, `MANDO_UN_ADJUNTO`, `FALLO_EL_ASISTENTE`, `MODO_DE_PRUEBA`, `ENVIO_FALLIDO`, `LIMITE_DEL_DIA`, `FUERA_DE_VENTANA`, `ATENCION_DEL_BOT`) por si el front quiere un icono o color; no depender de que la lista no crezca.
+  - `atencionDesde`: ISO-8601 en UTC con «Z» (como las demás fechas); el front la convierte a la hora local: «Pidió hablar con una persona · hoy 21:30».
+  - Si ya estaba marcada por otra cosa y luego el cliente pide una persona, el motivo pasa a «Pidió hablar con una persona» (gana a los demás); en cualquier otro caso se conserva el primero. Al atenderla (la marca se quita) los tres vuelven a `null`.
+  - Antes: solo existía `requiereAtencion` sí/no. Los campos nuevos son aditivos: el front viejo los ignora. Requiere `migration_whatsapp_atencion_motivo.sql`.
 - Errores: `404` conversación inexistente · `400` texto vacío o plantilla inválida (el `mensaje` dice qué) · `409` el mensaje **no se envió por una regla** (ventana de 24 h cerrada o sin método de pago; ya quedó en el historial y el cuerpo trae ese `Mensaje`) · `502` Meta rechazó el envío (queda `FALLIDO` con su motivo; **no se reintenta solo**).
 - `POST /v1/whatsapp/webhook` y `GET /v1/whatsapp/webhook` son **solo para Meta** (firmados), el front no los llama.
 

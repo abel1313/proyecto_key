@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ClienteWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ResumenDeConversacion;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextoDeAtencion;
 
 import java.time.Instant;
 
@@ -12,13 +13,17 @@ import java.time.Instant;
 public record ConversacionResponse(long id, String telefono, String nombre, String ultimoMensaje,
                                    String ultimaActividad, String ultimoMensajeDelCliente,
                                    boolean ventanaAbierta, String ventanaCierraEn, boolean botPausado,
-                                   boolean requiereAtencion, long sinResponder) {
+                                   boolean requiereAtencion, long sinResponder,
+                                   String atencionMotivo, String atencionTexto, String atencionDesde) {
 
     public static ConversacionResponse de(ResumenDeConversacion r) {
         ClienteWhatsapp c = r.cliente();
         return new ConversacionResponse(c.id(), c.telefono(), c.nombre(), c.ultimoMensaje(), iso(c.ultimaActividadAt()),
                 iso(c.ultimoEntranteAt()), r.ventanaAbierta(), iso(r.ventanaCierraEn()), r.botPausado(),
-                c.requiereAtencion(), r.sinResponder());
+                c.requiereAtencion(), r.sinResponder(),
+                c.requiereAtencion() ? c.atencionMotivo() : null,
+                c.requiereAtencion() ? TextoDeAtencion.de(c.atencionMotivo()) : null,
+                c.requiereAtencion() ? iso(c.atencionDesde()) : null);
     }
 
     static String iso(Instant i) {

@@ -48,7 +48,14 @@ public interface ClientesWhatsappPort {
      */
     boolean limpiarPausaVencida(long id, Instant limite);
 
+    /** Marca (o quita, y con ello borra el motivo y la hora) «requiere atención». Sin motivo. */
     void marcarAtencion(long id, boolean requiere);
+
+    /**
+     * Marca la conversación y guarda POR QUÉ y desde cuándo ({@code TextoDeAtencion}). Si ya estaba marcada con un motivo se conserva el primero,
+     * salvo que ahora pidió una persona (ese pasa por encima de cualquier otro).
+     */
+    void marcarAtencion(long id, String motivo, Instant ahora);
 
     /** Cuántas conversaciones están marcadas «requiere atención» (para el icono de la aplicación). */
     long contarQueRequierenAtencion();
