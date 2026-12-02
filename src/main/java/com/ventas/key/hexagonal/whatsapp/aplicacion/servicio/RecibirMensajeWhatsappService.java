@@ -769,6 +769,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     private Optional<RespuestaDePedido> pedidoAlResponder(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
         try {
+            // El «sí» solo vale si lo ÚLTIMO que le dijo el bot fue el resumen (o su «responde solo SÍ»). Si el bot ya le preguntó otra cosa,
+            // el resumen que hubiera guardado quedó atrás: se descarta y el «sí» se atiende en el flujo normal.
+            if (pedidos.hayResumenEsperando(cliente.id()) && !ultimoMensajeDelBotEsElResumen(cliente.id())) {
+                log.info("WhatsApp cliente {}: guardian=RESUMEN_VIEJO el bot ya dijo otra cosa después del resumen; se descarta", cliente.id());
+                pedidos.descartar(cliente.id());
+            }
             Optional<RespuestaDePedido> r = pedidos.alResponder(cliente.id(), cliente.telefono(), cliente.nombre(),
                     mensaje.texto(), mensaje.enviadoEn());
             if (r.isPresent()) {
@@ -793,7 +799,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 MensajeWhatsapp m = recientes.get(i);
                 if (m.direccion() == DireccionMensaje.SALIENTE) {
                     return m.estado() != null && m.estado().salioAlCliente() && m.contenido() != null
-                            && m.contenido().contains(TextosDePedido.PREGUNTA_CONFIRMAR);
+                            && (m.contenido().contains(TextosDePedido.PREGUNTA_CONFIRMAR)
+                            || m.contenido().contains("responde solo *SÍ*") || m.contenido().contains("¿Qué quieres cambiar?"));
                 }
             }
         } catch (RuntimeException e) {
@@ -822,9 +829,39 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         return una.length() > 500 ? una.substring(0, 500) + "…" : una;
     }
 
+    private static final java.util.regex.Pattern PEDIDO_CREADO = java.util.regex.Pattern.compile("Tu pedido \\*#(\\d+)\\* quedó apartado");
+
+    /** El último mensaje del bot que dijo «Tu pedido #N quedó apartado» (el pedido ya se hizo); null si no hay en los mensajes recientes. */
+    private MensajeWhatsapp ultimoPedidoCreado(long clienteId) {
+        try {
+            List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 40);
+            for (int i = recientes.size() - 1; i >= 0; i--) {
+                MensajeWhatsapp m = recientes.get(i);
+                if (m.direccion() == DireccionMensaje.SALIENTE && m.contenido() != null && m.estado() != null
+                        && m.estado().salioAlCliente() && PEDIDO_CREADO.matcher(m.contenido()).find()) {
+                    return m;
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo buscar su último pedido en el hilo ({})", clienteId, e.toString());
+        }
+        return null;
+    }
+
     private String contextoDePedido(ClienteWhatsapp cliente) {
         try {
-            return pedidos.contextoParaElModelo(cliente.id(), cliente.telefono());
+            String base = pedidos.contextoParaElModelo(cliente.id(), cliente.telefono());
+            MensajeWhatsapp hecho = ultimoPedidoCreado(cliente.id());
+            if (hecho != null) {
+                java.util.regex.Matcher n = PEDIDO_CREADO.matcher(hecho.contenido());
+                String numero = n.find() ? "#" + n.group(1) : "";
+                base = (base == null ? "" : base) + "- PEDIDO ANTERIOR: este cliente YA hizo su pedido " + numero + " y ya quedó cerrado; "
+                        + "su ticket con el número de pedido y el detalle se mandó a su correo. NO lo menciones, NO repitas sus artículos ni su total. "
+                        + "Si pregunta si ya compró: dile que sí y que revise su correo, ahí viene el número de pedido y el detalle. "
+                        + "Si quiere cambiar o revisar algo de ese pedido: ofrécele pasarlo con un administrador (una persona). "
+                        + "Si quiere algo más, es un pedido NUEVO desde cero: pregúntale qué artículo quiere; el carrito empieza vacío.\n";
+            }
+            return base;
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: no se pudo armar el contexto del pedido ({})", cliente.id(), e.toString());
             return null;
@@ -1047,6 +1084,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         List<MensajeWhatsapp> recientes = new ArrayList<>(mensajes.ultimos(clienteId, MAX_HISTORIAL + 1));
         recientes.removeIf(r -> actual.waMessageId() != null && actual.waMessageId().equals(r.waMessageId()));
         List<TurnoDeConversacion> turnos = new ArrayList<>();
+        // Lo de antes del pedido ya hecho no se le da a la IA: la siguiente vez es una conversación nueva (no ve ni repite sus artículos).
+        MensajeWhatsapp hecho = ultimoPedidoCreado(clienteId);
+        if (hecho != null) {
+            long corte = hecho.id();
+            recientes.removeIf(r -> r.id() <= corte);
+        }
         for (MensajeWhatsapp m : recientes) {
             if (m.contenido() == null || m.contenido().isBlank() || !"text".equals(m.tipo())) {
                 continue;
