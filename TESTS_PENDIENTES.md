@@ -1540,3 +1540,14 @@ Debe comprobar:
 - Reinicio del pod a mitad de los datos → sigue en el mismo paso (el estado está en la base).
 - Si la IA escribe «Aquí está el resumen actualizado… $» con el carrito ya mostrado → sale el carrito del sistema. Si la IA pregunta correo, teléfono, lugar, forma de pago, nota o privacidad → esa pregunta se quita.
 - Validación antes de vender: artículo agotado entre los datos y el resumen → se quita, se avisa y se vuelve a mostrar el carrito; no se arma resumen con él.
+
+## 2026-12-02 — WhatsApp Fase D: «¿ya cumplí la meta?» solo sí/no y avance en correo, ticket y pedido
+Dónde: `PedidoPorWhatsappService.alPreguntarPorSuMeta` (+ `PREGUNTA_META`, `metaConsultada`, `preciosDe`), `ContextoDeCampana.bloque`, `RecibirMensajeWhatsappService` (orden y ya no consulta el avance para la IA), `AvanceEnCampana`, `BorradorDePedido.campana`/`observaciones()`, `NotificacionesDePedidoCorreoAdapter.campanaHtml`, `TextosDePedido.metaCumplida/metaNoCumplida`.
+Debe comprobar:
+- «¿Ya cumplí la meta?», «ya llegué a la meta de la campaña», «¿ya tengo el descuento?», «cuánto llevo», «cuánto me falta para la meta» → responde el sistema «Sí…» o «Todavía no…» SIN ningún monto, en cualquier momento (también a media identidad o datos, que siguen en su paso). «Quiero un juguete de la campaña», «completa mi pedido de la campaña», «me alcanza para la campaña» NO disparan esta respuesta.
+- Con meta ya cumplida con lo pagado (o faltando $100 y un carrito sin juguetes de $150): «Sí…»; los juguetes de la campaña salen desde ahí `~venta~ *campaña*`. Con meta no alcanzada: «Todavía no» y todo a precio de venta. Agregar un artículo después → vuelve a precio de venta hasta que pregunte o acepte el carrito.
+- Con Ir pagando elegido y meta cumplida: «Sí…» más «con Ir pagando no aplican esos descuentos»; los precios siguen sin campaña.
+- Sin campaña vigente: el sistema no contesta; la IA dice que no hay campaña (sin afirmar nada si falló la consulta).
+- La IA nunca da cifras de avance (revisar una conversación donde el cliente insiste en «dime cuánto llevo»): respuesta del sistema sin montos; el contexto de la IA ya no trae acumulado ni faltante.
+- Ticket al cliente (correo) de un pedido Apartado con campaña vigente y meta: bloque «Llevas $A pagado de la meta de $M (te faltan $F). Con este pedido ya cumples / todavía no cumples». Observaciones del pedido (pantalla de pedidos y correo al administrador): «Campaña: lleva… ». Pedido Ir pagando o sin campaña: sin ese bloque. Mensaje final del chat: sin montos.
+- El límite de intentos de campaña ya no se agota en conversaciones largas (solo se consulta al aceptar el carrito o preguntar por la meta).

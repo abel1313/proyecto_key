@@ -333,6 +333,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
             // Quitar un artículo del carrito desde cualquier paso: lo hace el sistema si sabe cuál es.
             try {
+                Optional<RespuestaDePedido> suMeta = pedidos.alPreguntarPorSuMeta(cliente.id(), mensaje.texto());
+                if (suMeta.isPresent()) {
+                    enviarRespuestaDePedido(cliente, suMeta.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló la respuesta sobre su meta ({}); sigue el flujo normal", cliente.id(), e.toString());
+            }
+            try {
                 Optional<RespuestaDePedido> quitado = pedidos.alQuitarArticulo(cliente.id(), mensaje.texto());
                 if (quitado.isPresent()) {
                     enviarRespuestaDePedido(cliente, quitado.get());
@@ -562,13 +571,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             // Con una pregunta cualquiera no se anuncia (decisión del dueño 2026-11-29): solo si la pide o pregunta por ella.
             boolean anunciar = esPrimeraVez || (ContextoDeCampana.esSaludo(mensaje.texto())
                     && noSeLeHaMencionadoLaCampana(cliente.id(), info.get().nombre(), reloj.instant()));
-            Optional<AvanceDeCampana> avance;
-            try {
-                avance = campana.avanceDe(cliente.telefono());
-            } catch (RuntimeException e) {
-                avance = Optional.empty();   // sin avance se trata como «todavía sin compras»: nunca se da precio de campaña por error
-            }
-            return ContextoDeCampana.bloque(info.get(), avance, tomaPedidos, anunciar);
+            // Fase D: la IA ya no recibe el avance del cliente (sensible; además cada consulta gastaba el límite de intentos de la campaña).
+            return ContextoDeCampana.bloque(info.get(), Optional.empty(), tomaPedidos, anunciar);
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: no se pudo consultar la campaña ({})", cliente.id(), e.toString());
             return ContextoDeCampana.NO_SE_PUDO_CONSULTAR;

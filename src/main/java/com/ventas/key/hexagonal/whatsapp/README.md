@@ -486,3 +486,13 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
   o pedir a una persona. Una pregunta fuera de lugar se contesta «con gusto te ayudo en cuanto terminemos» y se repite la pregunta; una respuesta que sirve como dato (aunque lleve «?») se toma.
 - **Validación antes de vender:** cada mensaje de esta fase pasa por `depurarCarrito` (R36) y `proponer` revalida existencia, habilitado, imagen, stock y precio contra la base.
 - Pendiente: ofrecer los datos de un pedido anterior del mismo número (Fase F).
+
+### R40 — «¿Ya cumplí la meta?» solo sí/no; el avance va en el correo, el ticket y el pedido (Fase D, 2026-12-02)
+- **En el chat nunca hay montos.** Si el cliente pregunta «¿ya cumplí la meta?», «¿ya tengo el descuento?» o «¿cuánto llevo / me falta?», contesta el SISTEMA (`PedidoPorWhatsappService.alPreguntarPorSuMeta`,
+  antes de la identidad y los datos, en cualquier paso): «Sí, ya cumpliste…» o «Todavía no…», más la aclaración de que el detalle le llega a su correo. La IA ya NO recibe el avance del cliente
+  (`ContextoDeCampana.bloque` sin avance: no da cifras, no calcula ni escribe precios de campaña).
+- **Preguntar es uno de los dos momentos en que se calcula la meta** (el otro es aceptar «es todo»): cuenta lo ya pagado + su carrito de ese momento, queda guardada (`preciosCampana`, `metaConsultada`)
+  y desde ahí los precios de campaña se le muestran tachados. Si el carrito cambia, se borra y vuelve a precio de venta hasta que pregunte o acepte otra vez. Sin campaña vigente no contesta el sistema: responde la IA («no hay campaña»).
+- **Correo/ticket y pedido:** el borrador lleva `AvanceEnCampana` (ya pagado, meta, lo que le falta y si con este pedido ya cumple). El ticket al cliente muestra «Llevas $X pagado de la meta de $Y (te faltan $Z). Con este pedido ya cumples / todavía no cumples»
+  y las observaciones del pedido (que ve el administrador, también en su correo) llevan «Campaña: lleva… (le faltan…); con este pedido…». Con Ir pagando no hay bloque de campaña. El mensaje final del chat sigue sin montos.
+- «Pagado» = contado y abonos entre las fechas de la campaña (un Apartado suma hasta que se paga), igual que el servicio de ventas.

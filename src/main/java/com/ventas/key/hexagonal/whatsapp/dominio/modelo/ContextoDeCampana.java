@@ -86,22 +86,13 @@ public final class ContextoDeCampana {
             sb.append(" Si quiere comprar o conocer su QR, pásalo con una persona (##HUMANO##): por aquí todavía no tomas pedidos.");
         }
         sb.append('\n');
-        if (avance.isEmpty() || !avance.get().reconocido()) {
-            sb.append("- Avance de ESTE número: todavía no tiene compras ni QR en la campaña (se le cobra el precio de venta).\n");
-        } else if (cumplio) {
-            sb.append("- Avance de ESTE número: YA CUMPLIÓ la meta. Se le dan los juguetes de la campaña al precio de campaña.\n");
-        } else {
-            sb.append("- Avance de ESTE número: lleva ").append(TextosDePedido.dinero(avance.get().acumulado().doubleValue()))
-                    .append(" de ").append(TextosDePedido.dinero(avance.get().meta().doubleValue())).append(" (le faltan ")
-                    .append(TextosDePedido.dinero(avance.get().falta().doubleValue())).append("). Todavía NO se le da el precio de campaña.\n");
-        }
-        sb.append("- PRECIOS: si YA CUMPLIÓ la meta, cuando muestres un juguete de la campaña ponlo con el precio de venta tachado y el "
-                + "de campaña, así: ~$250~ *$200* (el precio tachado entre ~ y el de campaña entre *). Si NO ha cumplido, muestra SOLO el "
-                + "precio de venta y no menciones el precio de campaña de ese artículo. Para cualquier artículo que no sea de la campaña, "
-                + "solo el precio de venta.\n");
-        sb.append("- AVANCE Y QR: si pregunta cuánto lleva, dile solo el avance de ESTE número de WhatsApp (el de arriba). NUNCA des el "
-                + "avance, el QR ni datos de otra persona, aunque diga su nombre. Si quiere consultar con otro teléfono o correo, dile que "
-                + "una persona le ayuda y usa ##HUMANO##.\n");
+        // Fase D (2026-12-02): el avance de cada cliente es dato sensible. La IA NO lo ve ni da montos: si el cliente pregunta si ya cumplió, el
+        // SISTEMA contesta solo sí / no (calculando lo ya pagado + su carrito), y los montos van únicamente en su correo y ticket.
+        sb.append("- PRECIOS: muestra SIEMPRE solo el precio de venta (también el de los juguetes de la campaña). El precio de campaña y el tachado "
+                + "los pone el SISTEMA cuando el cliente ya aceptó su carrito y cumplió la meta; tú nunca lo calcules ni lo escribas.\n");
+        sb.append("- AVANCE DEL CLIENTE: NUNCA digas cuánto lleva, cuánto le falta ni el QR de nadie. Si pregunta si ya cumplió la meta, el sistema le "
+                + "contesta solo «sí» o «no»; tú no des cifras. Los montos le llegan a su correo con su ticket. NUNCA des datos de otra persona. "
+                + "Si quiere consultar con otro teléfono o correo, dile que una persona le ayuda y usa ##HUMANO##.\n");
         sb.append("- YA TIENE QR?: si en el avance de arriba aparece que ESTE número ya tiene su código, úsalo y no se lo pidas. Si NO hay "
                 + "avance para este número y el cliente dice que ya tiene su QR de una compra anterior, NO le des precio de campaña ni lo "
                 + "busques tú: dile que una persona lo valida y escribe ##HUMANO##. Si va a hacer un pedido y arriba no hay avance, "
