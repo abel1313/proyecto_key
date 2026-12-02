@@ -134,7 +134,27 @@ public class ClientesWhatsappJpaAdapter implements ClientesWhatsappPort {
     @Override
     @Transactional
     public void marcarAtencion(long id, boolean requiere) {
-        repositorio.findById(id).ifPresent(e -> e.setRequiereAtencion(requiere));
+        repositorio.findById(id).ifPresent(e -> {
+            e.setRequiereAtencion(requiere);
+            if (!requiere) {
+                e.setAtencionMotivo(null);
+                e.setAtencionDesde(null);
+            }
+        });
+    }
+
+    @Override
+    @Transactional
+    public void marcarAtencion(long id, String motivo, Instant ahora) {
+        repositorio.findById(id).ifPresent(e -> {
+            boolean sobrescribe = !e.isRequiereAtencion() || e.getAtencionMotivo() == null
+                    || ("PIDIO_UNA_PERSONA".equals(motivo) && !"PIDIO_UNA_PERSONA".equals(e.getAtencionMotivo()));
+            e.setRequiereAtencion(true);
+            if (sobrescribe) {
+                e.setAtencionMotivo(motivo == null ? null : motivo.length() > 40 ? motivo.substring(0, 40) : motivo);
+                e.setAtencionDesde(aUtc(ahora));
+            }
+        });
     }
 
     @Override
@@ -148,7 +168,7 @@ public class ClientesWhatsappJpaAdapter implements ClientesWhatsappPort {
     static ClienteWhatsapp aDominio(WhatsappClienteEntidad e) {
         return new ClienteWhatsapp(e.getId(), e.getTelefono(), e.getNombre(), aInstant(e.getUltimoEntranteAt()),
                 aInstant(e.getUltimaActividadAt()), aInstant(e.getPausaBotDesde()), e.isBotFijoHumano(),
-                e.isRequiereAtencion(), e.getUltimoMensaje(), aInstant(e.getCreadoAt()));
+                e.isRequiereAtencion(), e.getAtencionMotivo(), aInstant(e.getAtencionDesde()), e.getUltimoMensaje(), aInstant(e.getCreadoAt()));
     }
 
     static LocalDateTime aUtc(Instant i) {
