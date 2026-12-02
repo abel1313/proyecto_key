@@ -9,9 +9,10 @@ Variable de entorno del deployment de QA: `WHATSAPP_SIMULADOR_HABILITADO=true` (
 ## Números ficticios
 `5215500000NNN` (10 dígitos que empiezan con 5500000). **Cada prueba usa su número** (empieza de cero: primera vez, sin datos previos). Aquí nunca van números reales.
 
-## Endpoints (token de admin de QA en `Authorization: Bearer …`; el token nunca va en el repositorio)
-- `GET  /v1/whatsapp/simulador/catalogo?q=bolsa&max=40` → artículos que el bot ofrece hoy (id, nombre, precio, stock, código de barras). **De aquí sale cada guion**: los datos de las pruebas son los reales de QA, nunca inventados.
-- `POST /v1/whatsapp/simulador/mensaje` con `{"telefono":"5215500000101","texto":"Hola","nombre":"Cliente de prueba"}` → `respuestas[]`, `requiereAtencion`, `atencionMotivo`, `botPausado`.
+## Endpoints
+Acceso: header `X-Simulador-Key: <clave>` (variable `WHATSAPP_SIMULADOR_CLAVE` en QA; solo vale para estas dos rutas y no es de admin) o, si no, token de admin en `Authorization: Bearer …`. La clave y los tokens nunca van en el repositorio. Al terminar, se borra la variable.
+- `GET  /mis-productos/v1/whatsapp/simulador/catalogo?q=bolsa&max=40` → artículos que el bot ofrece hoy (id, nombre, precio, stock, código de barras). **De aquí sale cada guion**: los datos de las pruebas son los reales de QA, nunca inventados.
+- `POST /mis-productos/v1/whatsapp/simulador/mensaje` con `{"telefono":"5215500000101","texto":"Hola","nombre":"Cliente de prueba"}` → `respuestas[]`, `requiereAtencion`, `atencionMotivo`, `botPausado`.
 
 ## Criterio: pruebas que sí pueden fallar
 No se validan cosas básicas que se ven a simple vista. Cada prueba busca un fallo que cuesta dinero o confianza:
