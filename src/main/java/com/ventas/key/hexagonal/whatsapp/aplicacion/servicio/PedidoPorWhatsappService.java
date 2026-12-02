@@ -405,7 +405,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 if (!mismoPrecio || !(deLaCampana || a.conDescuento())) {
                     return null;
                 }
-                return "• *" + limpiar(a.nombre(), MAX_NOMBRE) + "* (código de barras: " + codigo + "): " + precioTexto(pc, a);
+                return "• *" + TextosDePedido.producto(limpiar(a.nombre(), MAX_NOMBRE)) + "* (código de barras: " + codigo + "): " + precioTexto(pc, a);
             } catch (RuntimeException e) {
                 return null;
             }
@@ -525,7 +525,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         borradores.descartar(clienteId);   // el carrito cambió: el resumen anterior ya no vale
         pausarDatos(clienteId);
         log.info("WhatsApp cliente {}: artículo {} x{} guardado en su venta en curso (sin descontar stock)", clienteId, a.id(), pedida.cantidad());
-        return new RespuestaDePedido(TextosDePedido.articuloAgregado(limpiar(a.nombre(), MAX_NOMBRE), pedida.cantidad(),
+        return new RespuestaDePedido(TextosDePedido.articuloAgregado(TextosDePedido.producto(limpiar(a.nombre(), MAX_NOMBRE)), pedida.cantidad(),
                 resumenConTotal(clienteId)), false);
     }
 
@@ -900,7 +900,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     return Optional.of(agregarOPreguntarOtraCantidad(clienteId, a.id(), porConfirmar.cantidad()));
                 }
                 articuloEsperandoCantidad.put(clienteId, a.id());
-                return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasPiezas(limpiar(a.nombre(), MAX_NOMBRE),
+                return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasPiezas(TextosDePedido.producto(limpiar(a.nombre(), MAX_NOMBRE)),
                         precioTexto(preciosDe(clienteId), a), a.codigoBarras()), false));
             }
             if (LecturaDeCompra.esNegacion(texto)) {
@@ -961,7 +961,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             eleccionPendiente.put(clienteId, new EleccionPendiente(opciones, cantidad));
             Optional<PreciosDeCampana> preciosOpciones = preciosDe(clienteId);
             List<String> renglones = opciones.stream()
-                    .map(o -> limpiar(o.nombre(), MAX_NOMBRE) + " — " + precioTexto(preciosOpciones, o)).toList();
+                    .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(preciosOpciones, o)).toList();
             return Optional.of(new RespuestaDePedido(TextosDePedido.cualOpcion(renglones, opciones.get(0).codigoBarras()), false));
         }
         Integer esperando = articuloEsperandoCantidad.get(clienteId);
@@ -1025,7 +1025,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (elegido.seOfrece() && elegido.stock() >= (cantidad == null ? 1 : cantidad)) {
                 ultimoCarrito = r.texto();
             } else {
-                avisos.append("«").append(limpiar(elegido.nombre(), MAX_NOMBRE)).append("»: ").append(r.texto()).append('\n');
+                avisos.append("«").append(TextosDePedido.producto(limpiar(elegido.nombre(), MAX_NOMBRE))).append("»: ").append(r.texto()).append('\n');
             }
         }
         String cuerpo = (avisos.length() == 0 ? "" : avisos.toString().trim() + "\n\n") + (ultimoCarrito == null ? "" : ultimoCarrito);
@@ -1066,7 +1066,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(articulo, cantidad));
         Optional<PreciosDeCampana> pc = preciosDe(clienteId);
-        return new RespuestaDePedido(TextosDePedido.confirmaArticulo(limpiar(articulo.nombre(), MAX_NOMBRE),
+        return new RespuestaDePedido(TextosDePedido.confirmaArticulo(TextosDePedido.producto(limpiar(articulo.nombre(), MAX_NOMBRE)),
                 articulo.precioBase(), precioQueSeCobra(pc, articulo), articulo.codigoBarras(), cantidad), false);
     }
 
@@ -1150,7 +1150,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             Optional<PreciosDeCampana> pc = preciosDe(clienteId);
             List<String> renglones = encontrados.stream()
-                    .map(o -> limpiar(o.nombre(), MAX_NOMBRE) + " — " + precioTexto(pc, o)).toList();
+                    .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o)).toList();
             eleccionPendiente.put(clienteId, new EleccionPendiente(encontrados, termino.cantidad()));
             return Optional.of(new RespuestaDePedido(TextosDePedido.cualOpcionPorNombre(renglones), false));
         } catch (RuntimeException e) {
@@ -1223,7 +1223,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         pausarDatos(clienteId);
         borradores.descartar(clienteId);   // el resumen que hubiera quedado ya no vale
         log.info("WhatsApp cliente {}: artículo {} quitado de su venta en curso", clienteId, articuloId);
-        return new RespuestaDePedido(TextosDePedido.articuloQuitado(limpiar(a.get().nombre(), MAX_NOMBRE), a.get().codigoBarras(),
+        return new RespuestaDePedido(TextosDePedido.articuloQuitado(TextosDePedido.producto(limpiar(a.get().nombre(), MAX_NOMBRE)), a.get().codigoBarras(),
                 resumenConTotal(clienteId)), false);
     }
 
@@ -1251,10 +1251,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
             if (a.isEmpty() || !a.get().seOfrece() || a.get().stock() <= 0) {
                 ventasEnCurso.quitarLinea(clienteId, l.articuloId());
-                quitados.add(a.map(x -> limpiar(x.nombre(), MAX_NOMBRE)).orElse("un artículo que ya no existe"));
+                quitados.add(a.map(x -> TextosDePedido.producto(limpiar(x.nombre(), MAX_NOMBRE))).orElse("un artículo que ya no existe"));
             } else if (a.get().stock() < l.cantidad()) {
                 ventasEnCurso.guardarLinea(clienteId, l.articuloId(), a.get().stock(), reloj.instant());
-                ajustados.add(limpiar(a.get().nombre(), MAX_NOMBRE) + "|" + a.get().stock());
+                ajustados.add(TextosDePedido.producto(limpiar(a.get().nombre(), MAX_NOMBRE)) + "|" + a.get().stock());
             }
         }
         if (quitados.isEmpty() && ajustados.isEmpty()) {
@@ -1296,8 +1296,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             conGrupo |= LineaDePedido.GRUPO.equals(origenDeRebaja(pc, x, false)) && cobra < x.precioBase() - 0.005;
             total += cobra * l.cantidad();
             renglones.add(cobra < x.precioBase() - 0.005
-                    ? TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(x.nombre(), MAX_NOMBRE), x.precioBase(), cobra, x.codigoBarras())
-                    : TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(x.nombre(), MAX_NOMBRE), x.precioACobrar(), x.codigoBarras()));
+                    ? TextosDePedido.renglonDeArticulo(l.cantidad(), TextosDePedido.producto(limpiar(x.nombre(), MAX_NOMBRE)), x.precioBase(), cobra, x.codigoBarras())
+                    : TextosDePedido.renglonDeArticulo(l.cantidad(), TextosDePedido.producto(limpiar(x.nombre(), MAX_NOMBRE)), x.precioACobrar(), x.codigoBarras()));
         }
         if (renglones.isEmpty()) {
             soltarCarritoMostrado(clienteId);
@@ -1333,7 +1333,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (sb.length() > 0) {
                 sb.append(", ");
             }
-            sb.append(l.cantidad()).append(" × ").append(limpiar(a.get().nombre(), MAX_NOMBRE))
+            sb.append(l.cantidad()).append(" × ").append(TextosDePedido.producto(limpiar(a.get().nombre(), MAX_NOMBRE)))
                     .append(" (").append(precioTexto(pc, a.get()))
                     .append(a.get().codigoBarras() == null || a.get().codigoBarras().isBlank() ? "" : ", cód. barras: " + a.get().codigoBarras())
                     .append(")");
