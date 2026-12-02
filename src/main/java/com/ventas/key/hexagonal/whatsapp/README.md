@@ -66,7 +66,7 @@ escaló. Mientras el bot está apartado, los mensajes del cliente solo se guarda
 bot **retoma** solo (R23). «Tomar» apaga el bot de forma permanente (`bot_fijo_humano`) hasta que alguien pulse «Devolver al bot»:
 esa no vence nunca. Fuera del horario de atención el bot ya no se aparta al escalar (R12).
 
-**R11 — Control de abuso (cambiado 2026-12-02: el tope es por ventana de 12 h desde el primer mensaje, no por día; no aplica en medio de una compra —resumen, pregunta pendiente, carrito visto, identidad o datos—; el «no entendí» de la IA ya no bloquea 30 h; una excepción responde «repítelo» y queda `SIN_RESPUESTA motivo=EXCEPCION» en el log) (antes, 2026-11-28):** los mismos bloqueos y cooldown del chat del sitio
+**R11 — Control de abuso (cambiado 2026-12-02: el tope es por ventana de 12 h desde el primer mensaje, no por día; no aplica en medio de una compra —resumen, pregunta pendiente, carrito visto, identidad o datos—; el bloqueo por «no entendí» de la IA (cooldown 45 s y 30 h a la tercera) se CONSERVA por decisión del dueño; una excepción responde «repítelo» y queda `SIN_RESPUESTA motivo=EXCEPCION» en el log) (antes, 2026-11-28):** los mismos bloqueos y cooldown del chat del sitio
 (`ChatbotBlockService`), con la clave `whatsapp:<número>`, y un tope de mensajes **propio de WhatsApp: 20 por día y por número**
 (`whatsapp.bot.max-mensajes-por-dia`, variable `WHATSAPP_BOT_MAX_MENSAJES_POR_DIA`). El día es el de **México** y el contador se
 reinicia a las 00:00; no bloquea a nadie, solo el bot deja de contestar hasta el día siguiente. Cuando un cliente escribe **después**

@@ -1675,7 +1675,7 @@ Debe comprobar:
 ## 2026-12-02 — Fase 2: el bot no se queda callado (WhatsApp)
 Dónde: `ControlDeAbusoWhatsappAdapter` (ventana de 12 h), `PedidoPorWhatsappService.hayVentaEnProgreso`, `RecibirMensajeWhatsappService.atenderConElBot`/`recibir`.
 Debe comprobar:
-- La IA devuelve `##FAREWELL##` 3+ veces seguidas → el cliente siempre recibe respuesta; no hay cooldown de 45 s ni bloqueo de 30 h.
+- (Corregido 2026-12-02: el bloqueo se conserva) La IA devuelve `##FAREWELL##` 3 veces seguidas → cooldown de 45 s y a la tercera bloqueo de 30 h, como antes; un mensaje entendido en medio reinicia la cuenta.
 - Tope (20 mensajes) en ventana de 12 h: el mensaje 21 sin compra → un solo aviso y marca «Límite del día»; pasadas 12 h desde el primer mensaje de la ventana, el bot vuelve a contestar.
 - Con compra en curso (resumen, «¿Es este?» pendiente, cantidad, carrito visto, identidad o datos) el mensaje 21 SÍ se contesta.
 - Excepción forzada dentro de `atenderConElBot` → el cliente recibe «repítelo» y el log dice `SIN_RESPUESTA motivo=EXCEPCION`.
