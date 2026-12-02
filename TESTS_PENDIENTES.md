@@ -1462,3 +1462,20 @@ Debe comprobar, con un cliente que SÍ cumplió y otro que NO, el MISMO artícul
 ## 2026-12-02 — El descuento PROPIO del artículo también se ve tachado en todo el bot
 Dónde: `ArticuloParaPedido.precioNormal` / `conDescuento` / `precioBase` (viene de `Variantes.cobraConDescuento()` en `CatalogoParaPedidoJpaAdapter`), `LineaDePedido.precioNormal`, y las mismas piezas de «UNA sola forma de mostrar el precio».
 Debe comprobar: artículo con descuento activo (💲 «Precio descuento», R8) normal $400 / descuento $300, para CUALQUIER cliente: confirmación, «Encontré…», opciones, «Llevas:», carrito, resumen, final, pie de la foto y listas de la IA muestran ~$400~ *$300* y el total usa $300; artículo con «Precio venta» activo (descuento guardado pero sin usar) → un solo precio, sin tachado; artículo con descuento Y en campaña con cliente que cumplió → ~$400~ *campaña*; con descuento y cliente que no cumplió → ~$400~ *$300* y el aviso de campaña solo si la campaña da algo más bajo; «Ir pagando» conserva su descuento propio (solo pierde el de campaña). Los precios de grupo por cantidad y promociones los decide el servicio de ventas al final: se ven en el mensaje final (tachado + «te quedó mejor por una promoción»), no antes.
+
+## 2026-12-02 — WhatsApp: el stock del carrito se revisa en cada paso (R36)
+Dónde: `PedidoPorWhatsappService.depurarCarrito` / `resumenDelCarritoCon`, enganchado en `resumenDelCarrito`, `alDarSuIdentidad`, `proponer`, `preguntarSiQuiereAlgoMas` y `crear`; texto `TextosDePedido.carritoSinStock`.
+Debe comprobar:
+- Carrito con A (stock 0 hoy) y B (ok) → al decir «es todo» sale el aviso «A ya no está disponible, lo quité» y el carrito solo con B.
+- Línea de 3 piezas con stock 2 → se ajusta a 2 y se avisa «solo quedan 2».
+- Se agota algo entre el resumen y el «sí» → no se crea el pedido, mensaje «Todavía no hice tu pedido» + carrito nuevo; `carritoMostrado` y el borrador quedan limpios.
+- Se agota algo con el cliente a media identidad (nombre/apellidos) → vuelve a mostrar el carrito antes de seguir.
+- Se agotan todos → «Todavía no llevas ningún artículo» y no se piden datos.
+- Todo con stock → ningún aviso y nada cambia.
+
+## 2026-12-02 — WhatsApp: forma de pago recordada por el sistema y pedido sin apellidos
+Dónde: `PedidoPorWhatsappService.recordarFormaDePago` / `proponer` (irPagandoElegido), `TextosDePedido.resumen`, `PedidosApartadoVentaAdapter.clienteDelPedido`.
+Debe comprobar:
+- Cliente dice «ir pagando» y la IA manda la marca sin `irPagando` → el resumen dice «Forma de pago: Ir pagando» y las observaciones del pedido llevan «quiere Ir pagando».
+- Dice «ir pagando» y luego «mejor apartado completo» → queda Apartado.
+- Pedido sin apellidos (el cliente los salta) → el cliente sin registro se crea con `apeido_paterno = ''` y el pedido se crea (antes: 500 «Column 'apeido_Paterno' cannot be null»).

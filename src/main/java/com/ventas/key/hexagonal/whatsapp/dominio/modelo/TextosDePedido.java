@@ -85,6 +85,24 @@ public final class TextosDePedido {
                 + "\n\n¿Estás seguro de que es todo? Responde *sí* para seguir con tus datos, o dime cuál quieres quitar.";
     }
 
+    /**
+     * Aviso cuando algo del carrito se agotó (o quedan menos piezas): se quitó o se ajustó solo. {@code ajustados} viene como
+     * «nombre|piezas que quedan».
+     */
+    public static String carritoSinStock(java.util.List<String> quitados, java.util.List<String> ajustados) {
+        StringBuilder sb = new StringBuilder("Ojo 😕 revisé tu carrito y hubo cambios en el inventario:");
+        for (String q : quitados) {
+            sb.append("\n• *").append(corto(q, 80)).append("* ya no está disponible, lo quité de tu carrito.");
+        }
+        for (String a : ajustados) {
+            int i = a.lastIndexOf('|');
+            String n = i < 0 ? a : a.substring(0, i);
+            String k = i < 0 ? "" : a.substring(i + 1);
+            sb.append("\n• De *").append(corto(n, 80)).append("* solo quedan ").append(k).append(", lo ajusté a ").append(k).append(" en tu carrito.");
+        }
+        return sb.toString();
+    }
+
     public static String articuloQuitado(String nombre, String codigoBarras, String resumen) {
         String quien = corto(nombre, 80) + (codigoBarras == null || codigoBarras.isBlank() ? "" : " (código de barras: " + codigoBarras + ")");
         return resumen == null || resumen.isBlank()
@@ -269,12 +287,16 @@ public final class TextosDePedido {
         if (b.observacionesCliente() != null && !b.observacionesCliente().isBlank()) {
             sb.append("Nota: ").append(b.observacionesCliente().trim()).append('\n');
         }
-        sb.append("\nSe queda *apartado*: no se paga nada ahora. Una persona del negocio se pondrá en contacto contigo "
-                + "para acordar ");
-        sb.append(b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega");
-        sb.append(" y el pago (por transferencia).");
         if (b.irPagando()) {
-            sb.append(" Anoté que quieres ir pagando: una persona te confirma el enganche.");
+            sb.append("Forma de pago: *Ir pagando* (puedes abonar, sin anticipo; no lleva precio de campaña)\n");
+            sb.append("\nSe queda apartado: no se paga nada ahora. Una persona del negocio se pondrá en contacto contigo para acordar ");
+            sb.append(b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega");
+            sb.append(" y tus abonos (por transferencia).");
+        } else {
+            sb.append("Forma de pago: *Apartado* (se paga el total)\n");
+            sb.append("\nSe queda *apartado*: no se paga nada ahora. Una persona del negocio se pondrá en contacto contigo para acordar ");
+            sb.append(b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega");
+            sb.append(" y el pago (por transferencia).");
         }
         sb.append("\n\n" + PREGUNTA_CONFIRMAR + " Responde *SÍ* para hacerlo, o dime qué quieres cambiar. "
                 + "Datos personales: ").append(PRIVACIDAD);

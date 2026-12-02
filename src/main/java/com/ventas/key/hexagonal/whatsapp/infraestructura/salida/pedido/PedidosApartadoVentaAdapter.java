@@ -120,7 +120,8 @@ public class PedidosApartadoVentaAdapter implements PedidosApartadoPort {
         c.setNombrePersona(b.nombre());
         // Opcionales: solo si el cliente quiso darlos (el formulario «Cliente sin registro» de Venta directa los tiene).
         c.setSegundoNombre(vacioANull(b.segundoNombre()));
-        c.setApeidoPaterno(vacioANull(b.apellidoPaterno()));
+        // En la base real apeido_paterno es NOT NULL (la entidad no lo dice): sin apellido se manda vacío, nunca NULL.
+        c.setApeidoPaterno(b.apellidoPaterno() == null ? "" : b.apellidoPaterno().trim());
         c.setApeidoMaterno(vacioANull(b.apellidoMaterno()));
         c.setNumeroTelefonico(b.telefono());
         c.setCorreoElectronico(b.correo());

@@ -43,6 +43,12 @@ public record SolicitudDePedido(List<LineaSolicitada> articulos, String nombre, 
                 id.apellidoPaternoONada(), id.apellidoMaternoONada());
     }
 
+    /** La misma solicitud con la forma de pago que ELIGIÓ el cliente (la recuerda el sistema, no la IA). */
+    public SolicitudDePedido conIrPagando(boolean ir) {
+        return new SolicitudDePedido(articulos, nombre, usarTelefonoDeWhatsapp, telefono, correo, recibe, direccion, lugar,
+                recogerEnLocal, observaciones, ir, usarDatosPrevios, aceptaPrivacidad, segundoNombre, apellidoPaterno, apellidoMaterno);
+    }
+
     /** La misma solicitud con otros artículos (los de la venta en curso cuando el modelo no los repite en la marca). */
     public SolicitudDePedido conArticulos(List<LineaSolicitada> nuevos) {
         return new SolicitudDePedido(nuevos, nombre, usarTelefonoDeWhatsapp, telefono, correo, recibe, direccion, lugar,
