@@ -31,6 +31,16 @@ public interface PedidoPorWhatsappCasoUso {
     /** El resumen salió de verdad hacia el cliente (estado ENVIADO): desde ahora puede confirmarlo. */
     void resumenEnviado(long clienteId, BorradorDePedido borrador, Instant enviadoEn);
 
+    /**
+     * Se llama con CADA mensaje del cliente, antes de cualquier otra cosa. Si pasaron 12 h o más desde su último movimiento, su compra
+     * caducó: se borra todo y empieza de cero. Si regresa después de un rato (30 min o más) con artículos guardados, se REVALIDA su carrito
+     * contra la base (existe, habilitado, stock, foto) y se recalculan los precios de campaña con la campaña de HOY; si algo cambió se le avisa
+     * (el carrito no aparta stock). Vacío = no hay nada que avisar.
+     */
+    default Optional<RespuestaDePedido> alRetomar(long clienteId) {
+        return Optional.empty();
+    }
+
     /** ¿Hay un resumen vigente esperando el «sí» de este cliente? Es lo que el bot entiende por «está en medio de una venta» (R11). */
     boolean hayResumenEsperando(long clienteId);
 
