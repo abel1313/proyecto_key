@@ -238,6 +238,11 @@ public final class TextosDePedido {
                 + "o dime «mi carrito» para ver lo que llevas.";
     }
 
+    /** Saludo con un «¿Es este?» pendiente: se saluda y se repite la pregunta (no es un intento fallido). */
+    public static String saludoConPendiente(String nombre) {
+        return "¡Hola! 😊 Sigo esperando tu respuesta sobre *" + producto(corto(nombre, 80)) + "*: escribe *sí* para agregarlo o *no* si es otro.";
+    }
+
     /** Tras no entenderlo dos veces: se deja de insistir y se avisa que NO se agregó. */
     public static String noSeAgregoPorNoEntender(String nombre) {
         return "No pude entender tu respuesta, así que *no agregué* " + producto(corto(nombre, 80)) + " 😕 Si lo quieres, mándame de nuevo su nombre o código "

@@ -109,6 +109,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.confirmacionPendiente = new EstadoPorCliente<>(estado, "confirmacionPendiente", ConfirmacionPendiente.class, reloj);
         this.datosDeTransferencia = datosDeTransferencia == null ? "" : datosDeTransferencia;
         this.estadoDeCompra = estado;
+        this.reintentosDeConfirmacion = new EstadoPorCliente<>(estado, "reintentosConfirmacion", Integer.class, reloj);
         this.ultimoPedido = new EstadoPorCliente<>(estado, "ultimoPedido", String.class, reloj);
         this.catalogo = catalogo;
         this.lugares = lugares;
@@ -919,7 +920,19 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     /** Cuántas veces seguidas no se entendió la respuesta a «¿es este?» de cada cliente (a la tercera se suelta la confirmación). */
-    private final java.util.concurrent.ConcurrentHashMap<Long, Integer> reintentosDeConfirmacion = new java.util.concurrent.ConcurrentHashMap<>();
+    private final EstadoPorCliente<Integer> reintentosDeConfirmacion;
+
+    private static final java.util.regex.Pattern PREGUNTA = java.util.regex.Pattern.compile(
+            "^(que|cual|cuales|cuanto|cuantos|cuantas|como|donde|cuando|quien|por que|porque|tienen|tienes|hay|venden|manejan|aceptan|puedo|pueden|se puede)\\b.*");
+
+    /** «¿Tienen termos rosas?», «cuánto cuesta el envío»: una pregunta, no una respuesta a «¿Es este?». */
+    private static boolean esPreguntaLibre(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String t = TextosDePedido.clave(texto);
+        return texto.contains("?") || texto.contains("¿") || PREGUNTA.matcher(t).matches();
+    }
 
     @Override
     public Optional<RespuestaDePedido> alRecibirCodigoDeBarras(long clienteId, String texto) {
@@ -944,13 +957,26 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 confirmacionPendiente.remove(clienteId);
                 return Optional.of(new RespuestaDePedido(TextosDePedido.entoncesCual(), false));
             }
+            // Un saludo no es una respuesta fallida: se saluda y se repite la pregunta pendiente (no cuenta como intento).
+            if (com.ventas.key.hexagonal.whatsapp.dominio.modelo.ContextoDeCampana.esSaludo(texto)
+                    && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()) {
+                return Optional.of(new RespuestaDePedido(TextosDePedido.saludoConPendiente(limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE)), false));
+            }
+            // Una pregunta libre («¿tienen termos rosas?», «¿cuánto cuesta el envío?») la contesta la IA y la confirmación SIGUE viva:
+            // un «sí» después agrega el artículo original. No cuenta como intento fallido.
+            if (esPreguntaLibre(texto) && !LecturaDeCompra.esFinDeCompra(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto)
+                    && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()) {
+                return Optional.empty();
+            }
             // Mensaje corto que no es sí ni no ni un código ni «es todo»: no se entendió. NO se adivina: se vuelve a preguntar lo mismo, con las
             // dos salidas claras, y la confirmación sigue esperando.
             String claro = TextosDePedido.clave(texto);
             if (!claro.isBlank() && claro.split(" ").length <= 12 && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
                     && !LecturaDeCompra.esFinDeCompra(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto)) {
                 String nombre = limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE);
-                int intentos = reintentosDeConfirmacion.merge(clienteId, 1, Integer::sum);
+                Integer previos = reintentosDeConfirmacion.get(clienteId);
+                int intentos = (previos == null ? 0 : previos) + 1;
+                reintentosDeConfirmacion.put(clienteId, intentos);
                 if (intentos <= 2) {
                     // Se le dice claro que NO se agregó y cómo hacerlo.
                     return Optional.of(new RespuestaDePedido(TextosDePedido.noEntendiLaConfirmacion(nombre), false));
