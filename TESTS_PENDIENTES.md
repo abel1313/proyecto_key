@@ -1437,3 +1437,7 @@ Debe comprobar: una imagen JPEG responde `Content-Type: image/jpeg`; PNG → `im
 ## 2026-12-02 — HEAD público para la liga de la imagen (WhatsApp)
 Dónde: `SecurityConfig` (regla `HttpMethod.HEAD` sobre `/v1/imagenes/file/*` y `/v1/imagenes/thumbnail/*`).
 Debe comprobar: `curl -I …/v1/imagenes/file/<id>` → 200 con `Content-Type: image/jpeg` (antes 401); `curl -I …/v1/imagenes/cache/limpiar` → sigue 401/403 sin sesión de ADMIN (HEAD NO abre las rutas de caché); GET público de la imagen sigue igual.
+
+## 2026-12-02 — Las fotos del bot salen del micro de imágenes
+Dónde: `FotosDeArticuloJpaAdapter` (propiedad `whatsapp.bot.imagenes-base-url`, con respaldo a `app.public-base-url`).
+Debe comprobar: con la propiedad puesta la liga es `<micro>/v1/imagenes/file/<id>`; vacía, usa `app.public-base-url`; ninguna de las dos HTTPS → no se manda foto y queda el aviso «no pude mandarte la foto»; desde WhatsApp la foto llega con nombre, precio y código.
