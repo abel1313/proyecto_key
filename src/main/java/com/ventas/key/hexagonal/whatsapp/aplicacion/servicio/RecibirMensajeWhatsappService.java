@@ -364,6 +364,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 enviarRespuestaDePedido(cliente, identidad.get());
                 return;
             }
+            // Los datos para transferir SOLO se dan cuando el cliente los pide (anticipo, abono, «cómo pago»); no van en el mensaje del pedido.
+            Optional<RespuestaDePedido> datosParaPagar = pedidos.alPedirDatosParaPagar(cliente.id(), mensaje.texto());
+            if (datosParaPagar.isPresent()) {
+                enviarRespuestaDePedido(cliente, datosParaPagar.get());
+                return;
+            }
             // Fase C: lugar, forma de pago, teléfono, correo, nota y privacidad también los pregunta el sistema; cambiar uno regresa al resumen.
             Optional<RespuestaDePedido> datosDelPedido = alDarSusDatos(cliente, mensaje);
             if (datosDelPedido.isPresent()) {

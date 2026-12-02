@@ -837,6 +837,14 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final EstadoPorCliente<Integer> articuloEsperandoCantidad;
 
     @Override
+    public Optional<RespuestaDePedido> alPedirDatosParaPagar(long clienteId, String texto) {
+        if (datosDeTransferencia.isBlank() || !LecturaDeCompra.pideDatosParaPagar(texto)) {
+            return Optional.empty();
+        }
+        return Optional.of(new RespuestaDePedido(TextosDePedido.datosParaPagar(datosDeTransferencia), false));
+    }
+
+    @Override
     public Optional<RespuestaDePedido> alRecibirCodigoDeBarras(long clienteId, String texto) {
         if (texto == null || texto.isBlank()) {
             return Optional.empty();
