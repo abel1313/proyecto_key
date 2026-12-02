@@ -151,6 +151,7 @@ whatsapp:
   # Simulador del bot (SOLO QA): con true, los números ficticios 5215500000xxx hablan con el bot sin pasar por Meta (/v1/whatsapp/simulador). En producción SIEMPRE false.
   simulador:
     habilitado: ${WHATSAPP_SIMULADOR_HABILITADO:false}
+    clave: ${WHATSAPP_SIMULADOR_CLAVE:}
   bot:
     # Cuánto dura «ya se le mencionó la campaña al cliente»: el bot solo vuelve a anunciarla (cuando saluda) pasado este tiempo. 360 = 6 horas (producción); en QA 2 minutos para poder probarlo.
     campana-ventana-minutos: ${WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS:2}
