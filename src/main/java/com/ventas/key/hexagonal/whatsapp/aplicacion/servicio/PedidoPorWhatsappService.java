@@ -875,6 +875,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             // contestó otra cosa: se suelta la espera y sigue la lectura normal
         }
+        Optional<RespuestaDePedido> variosCodigos = variosCodigosEnUnMensaje(clienteId, texto);
+        if (variosCodigos.isPresent()) {
+            return variosCodigos;
+        }
         for (String candidato : LecturaDeCompra.candidatosDeCodigo(texto)) {
             List<ArticuloParaPedido> opciones = leerOpcionesPorCodigo(candidato);
             if (opciones.isEmpty()) {
@@ -907,6 +911,59 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // dijo otra cosa: se suelta la espera y la atiende la conversación normal
         }
         return Optional.empty();
+    }
+
+    /**
+     * «Quiero 2 de este Z11-01 y 2 de este FF120#»: DOS códigos (o más) en el mismo mensaje. Antes solo se leía el primero que existiera y el
+     * otro se ignoraba. Cada código lleva SU cantidad (el número que está junto a él; sin número, 1). Lo que no se puede vender se avisa por
+     * nombre, lo ambiguo (varias tallas o colores) se pide aparte y lo demás se agrega; el carrito que se muestra es el de al final.
+     * Vacío si el mensaje trae menos de dos códigos que existan (sigue el camino normal de un solo código).
+     */
+    private Optional<RespuestaDePedido> variosCodigosEnUnMensaje(long clienteId, String texto) {
+        List<String> candidatos = LecturaDeCompra.candidatosDeCodigo(texto);
+        if (candidatos.size() < 2) {
+            return Optional.empty();
+        }
+        List<String> encontrados = new java.util.ArrayList<>();
+        List<List<ArticuloParaPedido>> opcionesDe = new java.util.ArrayList<>();
+        for (String c : candidatos) {
+            List<ArticuloParaPedido> o = leerOpcionesPorCodigo(c);
+            if (!o.isEmpty()) {
+                encontrados.add(c);
+                opcionesDe.add(o);
+            }
+        }
+        if (encontrados.size() < 2) {
+            return Optional.empty();
+        }
+        articuloEsperandoCantidad.remove(clienteId);
+        StringBuilder avisos = new StringBuilder();
+        String ultimoCarrito = null;
+        int desde = 0;
+        for (int i = 0; i < encontrados.size(); i++) {
+            String c = encontrados.get(i);
+            int pos = texto.indexOf(c, desde);
+            int fin = pos < 0 ? texto.length() : pos + c.length();
+            String tramo = texto.substring(Math.min(desde, texto.length()), fin);
+            desde = fin;
+            Integer cantidad = LecturaDeCompra.cantidad(tramo, c);
+            List<ArticuloParaPedido> opciones = opcionesDe.get(i);
+            ArticuloParaPedido elegido = opciones.size() == 1 ? opciones.get(0) : unaSolaOpcion(tramo, opciones);
+            if (elegido == null) {
+                avisos.append("De «").append(limpiar(opciones.get(0).nombre(), MAX_NOMBRE))
+                        .append("» hay varias opciones: dime cuál quieres (mándame su código de barras ")
+                        .append(limpiar(c, MAX_NOMBRE)).append(" solo) y lo agrego.\n");
+                continue;
+            }
+            RespuestaDePedido r = agregarArticulo(clienteId, new LineaSolicitada(elegido.id(), cantidad == null ? 1 : cantidad));
+            if (elegido.seOfrece() && elegido.stock() >= (cantidad == null ? 1 : cantidad)) {
+                ultimoCarrito = r.texto();
+            } else {
+                avisos.append("«").append(limpiar(elegido.nombre(), MAX_NOMBRE)).append("»: ").append(r.texto()).append('\n');
+            }
+        }
+        String cuerpo = (avisos.length() == 0 ? "" : avisos.toString().trim() + "\n\n") + (ultimoCarrito == null ? "" : ultimoCarrito);
+        return Optional.of(new RespuestaDePedido(cuerpo.trim(), false));
     }
 
     /**

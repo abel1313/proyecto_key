@@ -89,6 +89,15 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
             }
             return aVenta.isEmpty() ? java.util.List.of(todos.get(0)) : aVenta;
         }
+        // El cliente escribió el código sin el final («Z11-01» por «Z11-01-#»): se acepta solo si lo que empieza así es UN solo código.
+        if (limpio.length() >= 5) {
+            java.util.List<ArticuloParaPedido> parecidos = variantes.findByProductoCodigoBarrasCodigoBarrasStartingWith(limpio).stream()
+                    .map(this::aArticulo).filter(a -> a.habilitado() && !a.esCatalogoInterno()).toList();
+            if (!parecidos.isEmpty() && parecidos.stream().map(ArticuloParaPedido::codigoBarras).distinct().count() == 1) {
+                java.util.List<ArticuloParaPedido> aVenta = parecidos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+                return aVenta.isEmpty() ? java.util.List.of(parecidos.get(0)) : aVenta;
+            }
+        }
         return java.util.List.of();
     }
 

@@ -69,6 +69,8 @@ public interface IVarianteRepository extends BaseRepository<Variantes, Integer> 
 
     List<Variantes> findByProductoCodigoBarrasCodigoBarras(String codigoBarras);
     Page<Variantes> findByProductoCodigoBarrasCodigoBarras(String codigoBarras, Pageable pageable);
+    /** Códigos que EMPIEZAN con lo escrito (WhatsApp: «Z11-01» para el código «Z11-01-#»). Solo se usa si el exacto no existe. */
+    List<Variantes> findByProductoCodigoBarrasCodigoBarrasStartingWith(String inicioDeCodigo);
 
     // BUG 2026-07-13: el buscador admin (buscarPorCodigoBarrasPaginado) usaba el metodo exacto de
     // arriba, asi que "glpd" nunca encontraba "GLPD-066" -- mismo bug que en IProductosRepository

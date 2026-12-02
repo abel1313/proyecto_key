@@ -1597,3 +1597,12 @@ Debe comprobar:
 - Al contestar o quitar la marca → `atencionMotivo`, `atencionTexto` y `atencionDesde` vuelven a `null`.
 - Conversación marcada antes de la migración (motivo `null`): `requiereAtencion=true` y los tres campos nuevos `null` (el front muestra su aviso de siempre).
 - Un motivo desconocido guardado en la base → `atencionTexto = null` sin error.
+
+## WhatsApp · tope de 10 artículos, lista de campaña y varios códigos en un mensaje (2026-12-02)
+Dónde vive: `LecturaDeCompra.limitarArticulos` (cuenta BLOQUES de artículo, con o sin código), `ContextoDeCampana.pideVerLosDescuentos` y el bloque de la campaña (la IA no enumera juguetes), `PedidoPorWhatsappService.variosCodigosEnUnMensaje`, `CatalogoParaPedidoJpaAdapter.opcionesPorCodigoDeBarras` (código sin el final «-#») y `IVarianteRepository.findByProductoCodigoBarrasCodigoBarrasStartingWith`.
+Debe comprobar:
+- «los juguetes de la campaña día de reyes» / «qué juguetes hay en la campaña» → lista del SISTEMA de 10 en 10 con «ver más» (no la redacta la IA).
+- Respuesta de la IA con 15 artículos en formato de 3 líneas (`• *X*` / `- Precio` / `- Código de barras`), unos con código y otros sin → sale con 10 y «Tengo más opciones…».
+- «quiero 2 de este Z11-01, y 2 de este FF120#» → agrega cada uno con SU cantidad y muestra el carrito; si uno no se ofrece (sin stock o sin foto) lo dice por nombre y agrega el otro; si hay varias tallas/colores de uno, pide cuál.
+- «Z11-01» (el código real es «Z11-01-#») → lo encuentra si solo ese código empieza así; si empieza igual más de un código, no adivina.
+- Un solo código en el mensaje → sigue igual que antes (pregunta «¿Es este?»).
