@@ -10,6 +10,16 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-02 — Filtros por defecto de tienda/buscar y productos/buscar (configurables)
+
+Antes `JUGUETES` estaba fijo en el código del front. Ahora hay una pantalla **Sistema → 🔎 Filtros por defecto** (ruta `admin/filtros-defecto`, solo ROLE_ADMIN): por cada filtro se elige su valor y una casilla **Tienda** y/o **Productos** dice en cuál pantalla viene puesto.
+
+- **Migración (correr antes del back):** `migration_filtros_defecto.sql` agrega `configuracion_negocio.filtros_defecto_json` (TEXT, NULL = ninguno), deja la categoría `JUGUETES` en las dos pantallas la primera vez (nada cambia hoy) y da de alta la pantalla `admin/filtros-defecto`. Idempotente. **Después de correrla: volver a entrar** (las pantallas viajan en el JWT).
+- `GET /v1/negocio/filtros-por-defecto` — **cualquier sesión**. Response (`ResponseGeneric.data`): `{ "filtros": { "<clave>": { "valor": "JUGUETES" | 12.5 | true, "tienda": true, "productos": false } } }`. Sin nada: `{ "filtros": {} }`.
+- `PUT /v1/negocio/filtros-por-defecto` — escritura en `admin/filtros-defecto`. Body igual al response; **reemplaza todo** (lo que no viene se quita). Un filtro sin valor, o con `tienda` y `productos` en false, no se guarda. 400 con `mensaje` si: clave desconocida, `productos:true` en un filtro solo de Tienda, tipo equivocado, texto > 100 letras o JSON > 4000.
+- **Claves:** en las dos pantallas `filtroCategoria` (texto, se guarda en MAYÚSCULAS) y las casillas `mostrarConStock`, `mostrarSinStock`, `mostrarConImagenes`, `mostrarSinImagenes`, `mostrarHabilitados`, `mostrarNoHabilitados`, `mostrarCodigoGenerado`, `mostrarCodigoReal` (valor `true`). **Solo Tienda:** `filtroTalla`, `filtroColor`, `filtroMarca` (texto) y `filtroPrecioMin`, `filtroPrecioMax` (número ≥ 0). Las fechas no se pueden poner por defecto.
+- **Front:** tienda/buscar los aplica solo al personal con sesión. Solo entran si la persona **no tiene filtros guardados** (antes la categoría entraba aunque hubiera otros guardados); talla/color/marca/categoría solo si esa opción existe hoy. Si el GET falla, abre sin filtros.
+
 ## 2026-11-26 — WhatsApp con la API de Meta: conversaciones, historial y contestar a mano
 
 ### [BUG-KEY-47] 🆕 WhatsApp: recibir los mensajes de los clientes, que conteste el bot y poder contestarlos a mano (2026-11-26) — back listo, front pendiente
