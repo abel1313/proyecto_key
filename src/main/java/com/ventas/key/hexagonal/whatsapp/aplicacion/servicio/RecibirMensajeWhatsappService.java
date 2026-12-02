@@ -85,6 +85,13 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private final Duration ventanaDeCampana;
     /** Modo de prueba (R31): números (10 dígitos) que el bot atiende. Vacío = todos (producción). */
     private final java.util.Set<String> numerosDePrueba;
+    /** Simulador de QA: números ficticios que el bot siempre atiende, aunque no estén en la lista de prueba. Nunca en producción. */
+    private java.util.function.Predicate<String> siempreAtiende = t -> false;
+
+    public RecibirMensajeWhatsappService conNumerosSiempreAtendidos(java.util.function.Predicate<String> atiende) {
+        this.siempreAtiende = atiende == null ? t -> false : atiende;
+        return this;
+    }
 
     public RecibirMensajeWhatsappService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
                                          CerebroWhatsappPort cerebro, ControlDeAbusoWhatsappPort abuso,
@@ -167,6 +174,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     /** R31: con lista de números de prueba, el bot solo atiende a esos; lista vacía = a todos (producción). */
     boolean atiendeElBot(String telefono) {
+        if (siempreAtiende.test(telefono)) {
+            return true;
+        }
         if (numerosDePrueba.isEmpty()) {
             return true;
         }
