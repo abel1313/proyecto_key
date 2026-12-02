@@ -100,6 +100,11 @@ public interface PedidoPorWhatsappCasoUso {
     /** Último candado: quita de lo que redactó la IA las líneas con el código de barras de un artículo que hoy no se ofrece. */
     String quitarLoQueNoSeOfrece(String texto);
 
+    /** B2/B3: ¿ya se calculó la meta de este cliente con su carrito (lo aceptó) y la cumplió? Antes de eso todo es precio de venta. */
+    default boolean cumplioLaMetaConSuCarrito(long clienteId) {
+        return false;
+    }
+
     /** El cliente confirmó quitar ese artículo de su venta en curso. */
     RespuestaDePedido quitarArticulo(long clienteId, int articuloId);
 

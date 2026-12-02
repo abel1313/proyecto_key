@@ -24068,3 +24068,6 @@ El texto puede llevar `#META_MONTO` (o `#MONTO`), `#FECHA_INICIO`, `#FECHA_FIN` 
 
 ### Campañas: la meta se cuenta por teléfono o correo (2026-12-01)
 `PersonasCampanaJpaAdapter.pagadoEntreFechas` (acumulado de la persona, el que usan Venta directa, el QR y el bot de WhatsApp) ahora suma lo pagado en las fechas de la campaña de TODOS los pedidos de clientes sin registro con el mismo teléfono (últimos 10 dígitos) o el mismo correo de la persona, además de los ligados a ella y a su cliente. Sin cambio de contrato: `acumulado` sube cuando hay más pedidos pagados con ese teléfono o correo; con menos de 10 dígitos de teléfono no se busca por teléfono.
+
+## Campañas: el carrito de la venta también cuenta para la meta en Apartado (2026-12-02)
+`ParticiparEnCampanaService`: para decidir si el cliente cumple la meta, el ticket de la venta SIN juguetes de la campaña ahora cuenta en **Contado y en Apartado** (antes solo en Contado). Ir pagando sigue sin precio de campaña. Afecta a Venta directa con Apartado (mismo servicio): el pedido que ya llevaba lo suficiente para la meta recibe el precio de campaña en sus juguetes. No cambia ningún endpoint ni campo.

@@ -313,3 +313,11 @@ Después siguen, como ya estaban: lugar de entrega, Apartado / Ir pagando, telé
 - Respuestas inesperadas: una pregunta o «espera» → texto fijo + la misma pregunta; quitar/vaciar/cancelar/otro artículo/una persona → la máquina se pone en pausa y retoma con el siguiente «sí» al carrito sin repetir lo ya dado.
 - ⏳ Pendiente: ofrecer «¿Sigues siendo …?» con los datos de un pedido anterior (falta que `DatosConocidosPort` traiga segundo nombre y apellidos y decidir el riesgo del número reasignado); actualizar los apellidos de un cliente sin registro reutilizado.
 - [ ] Probar en QA (ver la guía paso a paso que se le dio al dueño el 2026-12-01).
+
+## Avance 2026-12-02 — Fase A (estado persistente) construida, sin subir
+Plan completo y orden de fases (A estado persistente → B precio/meta → C pasos fijos → D meta sí/no y correo → E búsqueda/escalada → F menores): ver el plan aprobado del 2026-12-02.
+Fase A hecha: tabla `whatsapp_estado_compra`, `EstadoDeCompraPort`, borradores persistentes. Falta correr la migración en una base desechable y luego en QA.
+Decisiones del dueño del 2026-12-02: la meta se evalúa al aceptar el carrito o si pregunta (contando lo ya pagado + este pedido); Ir pagando nunca lleva campaña ni tachado; «¿ya cumplí?» solo sí/no; productos validados contra la base antes de cualquier venta.
+
+## Avance 2026-12-02 — Fase B (precio y meta) construida, sin subir
+Meta calculada al aceptar el carrito (lo pagado + el carrito), todo precio de venta mientras arma, sin avisos de campaña, Ir pagando real (FIADO, sin campaña, con aviso al elegirlo), un solo formateador de precio. Ver R38 y R19 del README. Falta: «¿ya cumplí?» sí/no (Fase D) y probar en QA.

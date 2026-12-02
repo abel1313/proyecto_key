@@ -10,11 +10,33 @@ import java.util.Map;
  * @param cumplio       ya llegó a la meta de la campaña: solo entonces se cobra el precio de campaña
  * @param meta          la meta (para el aviso «al cumplir tu meta de $…»); 0 = sin meta
  * @param porCodigoDeBarras código de barras (sin «#», en mayúsculas) → precio de campaña
+ * @param acumulado     lo que ya pagó en la campaña (sin contar el carrito de ahora)
  */
-public record PreciosDeCampana(boolean cumplio, BigDecimal meta, Map<String, Double> porCodigoDeBarras) {
+public record PreciosDeCampana(boolean cumplio, BigDecimal meta, Map<String, Double> porCodigoDeBarras, BigDecimal acumulado) {
 
     public PreciosDeCampana {
         porCodigoDeBarras = porCodigoDeBarras == null ? Map.of() : Map.copyOf(porCodigoDeBarras);
+        acumulado = acumulado == null ? BigDecimal.ZERO : acumulado;
+    }
+
+    /** Sin el acumulado (ya pagado en la campaña). */
+    public PreciosDeCampana(boolean cumplio, BigDecimal meta, Map<String, Double> porCodigoDeBarras) {
+        this(cumplio, meta, porCodigoDeBarras, BigDecimal.ZERO);
+    }
+
+    /**
+     * La misma regla del servicio de ventas: llega a la meta si lo ya pagado MÁS lo que lleva en este pedido sin juguetes de la campaña
+     * suma la meta o más (meta 0 = sin meta). El carrito cuenta aunque lo que lo haga pasar la meta no sea un producto de campaña.
+     */
+    public boolean cumplioCon(double ticketSinJuguetes) {
+        if (meta == null || meta.signum() <= 0) {
+            return false;
+        }
+        return acumulado.add(BigDecimal.valueOf(ticketSinJuguetes)).compareTo(meta) >= 0;
+    }
+
+    public PreciosDeCampana conCumplio(boolean cumplio) {
+        return new PreciosDeCampana(cumplio, meta, porCodigoDeBarras, acumulado);
     }
 
     public static String normalizar(String codigo) {

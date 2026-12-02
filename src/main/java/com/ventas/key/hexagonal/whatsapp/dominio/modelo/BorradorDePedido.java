@@ -75,7 +75,7 @@ public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String
             sb.append(" | Nota del cliente: ").append(observacionesCliente.trim());
         }
         if (irPagando) {
-            sb.append(" | El cliente quiere Ir pagando: cambiar a Ir pagando cuando llegue el enganche");
+            sb.append(" | Pedido Ir pagando: sin precio de campaña; acordar entrega y abonos con el cliente");
         }
         return sb.toString();
     }

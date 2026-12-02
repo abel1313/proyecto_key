@@ -610,12 +610,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (info.isEmpty()) {
                 return Optional.empty();
             }
-            boolean cumplio = false;
-            try {
-                cumplio = campana.avanceDe(cliente.telefono()).map(AvanceDeCampana::cumplio).orElse(false);
-            } catch (RuntimeException e) {
-                // sin avance: se trata como «todavía no cumple» (nunca se da precio de campaña por error)
-            }
+            // Solo se enseña el precio de campaña si la meta ya se calculó con su carrito (aceptó «es todo») y la cumplió; antes, precio de venta.
+            boolean cumplio = pedidos != null && pedidos.cumplioLaMetaConSuCarrito(cliente.id());
             int pagina = ContextoDeCampana.pideVerMas(texto) ? paginaDeCampana.getOrDefault(cliente.id(), 0) : 0;
             String lista = ContextoDeCampana.listaParaCliente(info.get(), cumplio, pagina, JUGUETES_POR_PAGINA);
             boolean hayMas = (pagina + 1) * JUGUETES_POR_PAGINA < info.get().juguetes().size();
