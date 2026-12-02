@@ -1691,3 +1691,11 @@ Debe comprobar:
 - «quiero cambiar mi pedido» → se ofrece pasar con un administrador (no se modifica nada).
 - «quiero otra cosa» → pedido NUEVO desde cero: carrito vacío, «¿Es este?», sin mencionar lo del pedido anterior.
 - Antes de crear el pedido, el historial sigue completo (12 mensajes).
+
+## 2026-12-02 — Fase 2: el bot no se queda callado (WhatsApp)
+Dónde: `ControlDeAbusoWhatsappAdapter` (ventana de 12 h), `PedidoPorWhatsappService.hayVentaEnProgreso`, `RecibirMensajeWhatsappService.atenderConElBot`/`recibir`.
+Debe comprobar:
+- La IA devuelve `##FAREWELL##` 3+ veces seguidas → el cliente siempre recibe respuesta; no hay cooldown de 45 s ni bloqueo de 30 h.
+- Tope (20 mensajes) en ventana de 12 h: el mensaje 21 sin compra → un solo aviso y marca «Límite del día»; pasadas 12 h desde el primer mensaje de la ventana, el bot vuelve a contestar.
+- Con compra en curso (resumen, «¿Es este?» pendiente, cantidad, carrito visto, identidad o datos) el mensaje 21 SÍ se contesta.
+- Excepción forzada dentro de `atenderConElBot` → el cliente recibe «repítelo» y el log dice `SIN_RESPUESTA motivo=EXCEPCION`.
