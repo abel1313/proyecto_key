@@ -124,6 +124,15 @@ public interface PedidoPorWhatsappCasoUso {
         return false;
     }
 
+    /**
+     * Fase D: «¿ya cumplí la meta?», «¿ya tengo el descuento?», «¿cuánto llevo?»: contesta el SISTEMA solo «sí» o «no» (sin montos: son datos
+     * sensibles y van en su correo y ticket). Calcula la meta con lo ya pagado + su carrito y, desde ahí, los precios de campaña se le muestran.
+     * Vacío si no hay campaña vigente o el mensaje no es de eso (sigue el flujo normal).
+     */
+    default java.util.Optional<RespuestaDePedido> alPreguntarPorSuMeta(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     /** «Quita la bolsa roja» (o su código de barras): el sistema lo quita si reconoce UN solo artículo del carrito; vacío si no está claro cuál. */
     default java.util.Optional<RespuestaDePedido> alQuitarArticulo(long clienteId, String texto) {
         return java.util.Optional.empty();

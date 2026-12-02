@@ -324,3 +324,6 @@ Meta calculada al aceptar el carrito (lo pagado + el carrito), todo precio de ve
 
 ## Avance 2026-12-02 — Fase C (pasos fijos de datos) construida, sin subir
 Lugar numerado, forma de pago 1/2, teléfono, correo con confirmación, nota y privacidad los pregunta el sistema; el resumen lo arma el sistema y guarda su borrador; cambiar cualquier dato regresa al resumen; un «no» o una pregunta ya no borran el resumen; la IA ya no puede pedir datos ni escribir resúmenes. Ver R39. Falta probar en QA.
+
+## Avance 2026-12-02 — Fase D (meta sí/no y avance en correo/ticket) construida, sin subir
+«¿Ya cumplí?» lo contesta el sistema solo sí/no y calcula la meta en ese momento; la IA ya no ve ni da el avance; el ticket al cliente y las observaciones del pedido llevan lo pagado, la meta y lo que falta. Ver R40.

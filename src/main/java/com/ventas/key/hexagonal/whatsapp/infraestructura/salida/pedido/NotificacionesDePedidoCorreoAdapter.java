@@ -51,6 +51,7 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
         String html = "<p>Hola " + esc(b.nombre()) + ", ¡recibimos tu pedido por WhatsApp! 🎉</p>"
                 + "<p><strong>Pedido #" + c.pedidoId() + "</strong> (" + (b.irPagando() ? "Ir pagando" : "Apartado") + ")</p>"
                 + tabla(c)
+                + campanaHtml(b)
                 + "<p>Tu pedido quedó <strong>" + (b.irPagando() ? "registrado como Ir pagando" : "apartado") + "</strong>: no se paga nada ahora. Una persona del negocio se "
                 + "pondrá en contacto contigo para acordar " + (b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega")
                 + " y el pago (solo efectivo o transferencia).</p>"
@@ -142,6 +143,20 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
                 ? "Recoge en el local (recibe: " + esc(b.recibe()) + ")"
                 : "Entrega en " + esc(b.lugar() == null ? "" : b.lugar().nombre()) + ": " + esc(b.direccion())
                 + " (recibe: " + esc(b.recibe()) + ")";
+    }
+
+    /**
+     * Fase D: lo que lleva el cliente en la campaña (ya pagado, meta, lo que le falta y si con este pedido la cumple). Va en el ticket del cliente y, para el administrador, en las
+     * observaciones del pedido; nunca en el chat (son datos sensibles). Vacío si no hay campaña con meta.
+     */
+    private static String campanaHtml(BorradorDePedido b) {
+        var c = b.campana();
+        if (c == null || !c.hayMeta()) {
+            return "";
+        }
+        return "<p>🎁 <strong>Campaña</strong>: llevas " + dinero(c.acumulado().doubleValue()) + " pagado de la meta de "
+                + dinero(c.meta().doubleValue()) + " (te faltan " + dinero(c.falta().doubleValue()) + "). Con este pedido "
+                + (c.cumpleConEstePedido() ? "ya cumples la meta ✅" : "todavía no cumples la meta") + ".<br><span style=\"color:#6b7280;font-size:13px;\">Cuenta lo que ya está pagado (contado y abonos); un Apartado suma hasta que se pague.</span></p>";
     }
 
     /** Las líneas y el total REALES que cobró el servicio de ventas. */

@@ -20,7 +20,18 @@ public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String
                                String observacionesCliente, boolean irPagando, String telefonoWhatsapp,
                                String urlWhatsapp, Instant creadoEn, Instant resumenEnviadoEn,
                                boolean aceptaPrivacidad, String segundoNombre, String apellidoPaterno,
-                               String apellidoMaterno) {
+                               String apellidoMaterno, AvanceEnCampana campana) {
+
+    /** Sin el avance de campaña. */
+    public BorradorDePedido(List<LineaDePedido> lineas, String nombre, String telefono, String correo,
+                            String recibe, String direccion, LugarDeEntrega lugar, boolean recogerEnLocal,
+                            String observacionesCliente, boolean irPagando, String telefonoWhatsapp,
+                            String urlWhatsapp, Instant creadoEn, Instant resumenEnviadoEn,
+                            boolean aceptaPrivacidad, String segundoNombre, String apellidoPaterno, String apellidoMaterno) {
+        this(lineas, nombre, telefono, correo, recibe, direccion, lugar, recogerEnLocal, observacionesCliente, irPagando,
+                telefonoWhatsapp, urlWhatsapp, creadoEn, resumenEnviadoEn, aceptaPrivacidad, segundoNombre, apellidoPaterno,
+                apellidoMaterno, null);
+    }
 
     /** Sin los datos opcionales del cliente. */
     public BorradorDePedido(List<LineaDePedido> lineas, String nombre, String telefono, String correo,
@@ -28,7 +39,7 @@ public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String
                             String observacionesCliente, boolean irPagando, String telefonoWhatsapp,
                             String urlWhatsapp, Instant creadoEn, Instant resumenEnviadoEn, boolean aceptaPrivacidad) {
         this(lineas, nombre, telefono, correo, recibe, direccion, lugar, recogerEnLocal, observacionesCliente, irPagando,
-                telefonoWhatsapp, urlWhatsapp, creadoEn, resumenEnviadoEn, aceptaPrivacidad, null, null, null);
+                telefonoWhatsapp, urlWhatsapp, creadoEn, resumenEnviadoEn, aceptaPrivacidad, null, null, null, null);
     }
 
     public BorradorDePedido {
@@ -38,7 +49,7 @@ public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String
     public BorradorDePedido conResumenEnviado(Instant cuando) {
         return new BorradorDePedido(lineas, nombre, telefono, correo, recibe, direccion, lugar, recogerEnLocal,
                 observacionesCliente, irPagando, telefonoWhatsapp, urlWhatsapp, creadoEn, cuando, aceptaPrivacidad,
-                segundoNombre, apellidoPaterno, apellidoMaterno);
+                segundoNombre, apellidoPaterno, apellidoMaterno, campana);
     }
 
     /** Nombre, segundo nombre y apellidos que haya dado (R35), para el resumen. */
@@ -73,6 +84,9 @@ public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String
         StringBuilder sb = new StringBuilder("Pedido hecho por WhatsApp +").append(telefonoWhatsapp);
         if (observacionesCliente != null && !observacionesCliente.isBlank()) {
             sb.append(" | Nota del cliente: ").append(observacionesCliente.trim());
+        }
+        if (campana != null && campana.hayMeta()) {
+            sb.append(" | ").append(campana.texto());
         }
         if (irPagando) {
             sb.append(" | Pedido Ir pagando: sin precio de campaña; acordar entrega y abonos con el cliente");

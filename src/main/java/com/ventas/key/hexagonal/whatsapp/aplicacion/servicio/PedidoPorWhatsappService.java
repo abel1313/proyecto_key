@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.AvanceEnCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DatosDelPedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PasoDeDatos;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreciosDeCampana;
@@ -98,6 +99,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.irPagandoElegido = new EstadoPorCliente<>(estado, "irPagando", Boolean.class, reloj);
         this.preciosCalculados = new EstadoPorCliente<>(estado, "preciosCampana", PreciosDeCampana.class, reloj);
         this.datos = new EstadoPorCliente<>(estado, "datos", DatosDelPedido.class, reloj);
+        this.metaConsultada = new EstadoPorCliente<>(estado, "metaConsultada", Boolean.class, reloj);
         this.articuloEsperandoCantidad = new EstadoPorCliente<>(estado, "esperandoCantidad", Integer.class, reloj);
         this.eleccionPendiente = new EstadoPorCliente<>(estado, "eleccionPendiente", EleccionPendiente.class, reloj);
         this.confirmacionPendiente = new EstadoPorCliente<>(estado, "confirmacionPendiente", ConfirmacionPendiente.class, reloj);
@@ -156,7 +158,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return Optional.empty();
         }
         try {
-            if (Boolean.TRUE.equals(irPagandoElegido.get(clienteId)) || !carritoMostrado.containsKey(clienteId)) {
+            if (Boolean.TRUE.equals(irPagandoElegido.get(clienteId))
+                    || (!carritoMostrado.containsKey(clienteId) && !metaConsultada.containsKey(clienteId))) {
                 return Optional.empty();
             }
             PreciosDeCampana guardados = preciosCalculados.get(clienteId);
@@ -193,6 +196,42 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private void soltarCarritoMostrado(long clienteId) {
         carritoMostrado.remove(clienteId);
         preciosCalculados.remove(clienteId);
+        metaConsultada.remove(clienteId);
+    }
+
+    private static final String VERBO_META = "(cumpli\\w*|cumplo|cumple|llegue|llegamos|alcance|alcanzado|alcanzo|califiq\\w*|califico|logre|lograr)";
+    private static final java.util.regex.Pattern PREGUNTA_META = java.util.regex.Pattern.compile(
+            "(\\b" + VERBO_META + "\\b.*\\b(meta|campana|descuento|promocion)\\b|\\b(meta|campana|descuento|promocion)\\b.*\\b" + VERBO_META + "\\b"
+                    + "|ya tengo (el )?(descuento|precio de campana)|ya me toca (el )?descuento|me toca (el )?descuento"
+                    + "|cuanto (llevo|me falta|he acumulado|acumule|tengo acumulado))");
+
+    @Override
+    public Optional<RespuestaDePedido> alPreguntarPorSuMeta(long clienteId, String texto) {
+        if (texto == null || preciosDeCampana == null) {
+            return Optional.empty();
+        }
+        String n = TextosDePedido.clave(texto);
+        if (!PREGUNTA_META.matcher(n).find() || n.contains("cumpleanos")) {
+            return Optional.empty();
+        }
+        try {
+            // Validación antes de vender: la meta se calcula con el carrito de HOY (lo agotado se quita antes).
+            depurarCarrito(clienteId);
+            Optional<PreciosDeCampana> calculados;
+            metaConsultada.put(clienteId, Boolean.TRUE);
+            preciosCalculados.remove(clienteId);
+            calculados = calcularPreciosDeCampana(clienteId);
+            if (calculados.isEmpty()) {
+                metaConsultada.remove(clienteId);
+                return Optional.empty();   // sin campaña vigente (o no se pudo consultar): lo contesta la IA con su contexto, sin afirmar nada
+            }
+            log.info("WhatsApp cliente {}: preguntó por su meta; se calculó con su carrito (cumplió={})", clienteId, calculados.get().cumplio());
+            boolean irPagando = Boolean.TRUE.equals(irPagandoElegido.get(clienteId));
+            return Optional.of(new RespuestaDePedido(calculados.get().cumplio() ? TextosDePedido.metaCumplida(irPagando) : TextosDePedido.metaNoCumplida(), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo calcular su meta ({})", clienteId, e.toString());
+            return Optional.empty();
+        }
     }
 
     @Override
@@ -425,6 +464,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final EstadoPorCliente<PreciosDeCampana> preciosCalculados;
     /** Fase C: lugar, forma de pago, teléfono, correo, nota y privacidad que el sistema ya preguntó. */
     private final EstadoPorCliente<DatosDelPedido> datos;
+    /** Fase D: el cliente preguntó si ya cumplió la meta: desde ahí se calcula con su carrito y se le muestran los precios de campaña. */
+    private final EstadoPorCliente<Boolean> metaConsultada;
 
     /** Lee la elección «ir pagando» / «apartado completo» del mensaje del cliente y la guarda; la última que dijo es la que vale. */
     private boolean recordarFormaDePago(long clienteId, String texto) {
@@ -1173,7 +1214,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 recoger ? null : limpiar(s.direccion(), MAX_DIRECCION), lugar, recoger,
                 limpiar(s.observaciones(), MAX_NOTA), s.irPagando(), digitos(telefonoWhatsapp),
                 Telefonos.ligaDeWhatsapp(telefonoWhatsapp), reloj.instant(), null, s.aceptaPrivacidad(),
-                limpiar(s.segundoNombre(), MAX_NOMBRE), limpiar(s.apellidoPaterno(), MAX_NOMBRE), limpiar(s.apellidoMaterno(), MAX_NOMBRE));
+                limpiar(s.segundoNombre(), MAX_NOMBRE), limpiar(s.apellidoPaterno(), MAX_NOMBRE), limpiar(s.apellidoMaterno(), MAX_NOMBRE),
+                preciosPc.map(p -> new AvanceEnCampana(p.acumulado(), p.meta(), p.cumplio())).orElse(null));
         // C1: el borrador NO se guarda aquí. Quien envía el resumen lo guarda solo si de verdad salió (resumenEnviado).
         return new RespuestaDePedido(TextosDePedido.resumen(borrador), false, borrador);
     }
@@ -1353,7 +1395,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     borrador.recibe(), borrador.direccion(), borrador.lugar(), borrador.recogerEnLocal(),
                     borrador.observacionesCliente(), borrador.irPagando(), borrador.telefonoWhatsapp(),
                     borrador.urlWhatsapp(), reloj.instant(), null, borrador.aceptaPrivacidad(),
-                    borrador.segundoNombre(), borrador.apellidoPaterno(), borrador.apellidoMaterno());
+                    borrador.segundoNombre(), borrador.apellidoPaterno(), borrador.apellidoMaterno(), borrador.campana());
             log.info("WhatsApp cliente {}: cambió el precio de algo del pedido, se vuelve a proponer", clienteId);
             return new RespuestaDePedido(TextosDePedido.precioCambio() + TextosDePedido.resumen(nuevo), false, nuevo);
         }
