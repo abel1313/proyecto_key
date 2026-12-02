@@ -40,6 +40,18 @@ public class AdministrarConversacionesService implements AdministrarConversacion
     private final BorradoresDePedidoPort borradores;
     /** El mismo horario que usa el bot: dentro de él el icono avisa; fuera solo llega el correo (R26). */
     private final HorarioDeAtencionPort horario;
+    /** Para la pantalla «Ventas en curso del bot»; puede ser null. */
+    private com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.VentasEnCursoPort ventasEnCurso;
+
+    public AdministrarConversacionesService conVentasEnCurso(com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.VentasEnCursoPort ventas) {
+        this.ventasEnCurso = ventas;
+        return this;
+    }
+
+    @Override
+    public java.util.List<com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentaEnCursoDeCliente> ventasEnCurso() {
+        return ventasEnCurso == null ? java.util.List.of() : ventasEnCurso.todas();
+    }
 
     public AdministrarConversacionesService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
                                             EnvioConVentanaService envio, Clock reloj, Duration pausaDelBot,

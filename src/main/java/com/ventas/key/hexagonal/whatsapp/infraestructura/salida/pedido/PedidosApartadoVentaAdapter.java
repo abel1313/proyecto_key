@@ -118,7 +118,22 @@ public class PedidosApartadoVentaAdapter implements PedidosApartadoPort {
         Optional<ClienteSinRegistro> previo = clientes.findFirstByNumeroTelefonicoOrderByIdDesc(b.telefono());
         if (previo.isPresent() && mismo(previo.get().getCorreoElectronico(), b.correo())
                 && mismo(previo.get().getNombrePersona(), b.nombre())) {
-            return previo.get();
+            // F3: al reutilizarlo se completan segundo nombre y apellidos que antes no había dado (solo campos vacíos; nunca se pisa lo que ya había).
+            ClienteSinRegistro c = previo.get();
+            boolean cambio = false;
+            if (vacio(c.getSegundoNombre()) && !vacio(b.segundoNombre())) {
+                c.setSegundoNombre(b.segundoNombre().trim());
+                cambio = true;
+            }
+            if (vacio(c.getApeidoPaterno()) && !vacio(b.apellidoPaterno())) {
+                c.setApeidoPaterno(b.apellidoPaterno().trim());
+                cambio = true;
+            }
+            if (vacio(c.getApeidoMaterno()) && !vacio(b.apellidoMaterno())) {
+                c.setApeidoMaterno(b.apellidoMaterno().trim());
+                cambio = true;
+            }
+            return cambio ? clientes.save(c) : c;
         }
         ClienteSinRegistro c = new ClienteSinRegistro();
         c.setNombrePersona(b.nombre());
@@ -131,6 +146,10 @@ public class PedidosApartadoVentaAdapter implements PedidosApartadoPort {
         c.setCorreoElectronico(b.correo());
         c.setCorreoVerificado(false);   // el correo se confirmó en la conversación, pero no con un código
         return clientes.save(c);
+    }
+
+    private static boolean vacio(String t) {
+        return t == null || t.isBlank();
     }
 
     private static String vacioANull(String t) {

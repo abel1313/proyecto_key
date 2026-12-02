@@ -19,6 +19,9 @@ public interface AdministrarConversacionesWhatsappCasoUso {
     /** Cuántas conversaciones esperan a una persona y si ahora es horario de atención (icono de sobre, R26). */
     PendientesDeAtencion pendientes();
 
+    /** Fase F: lo que llevan en su venta en curso los clientes que todavía no terminan su pedido (pantalla «Ventas en curso del bot»). */
+    java.util.List<com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentaEnCursoDeCliente> ventasEnCurso();
+
     ResumenDeConversacion conversacion(long clienteId);
 
     /** La conversación de ese número (dígitos), para el botón «Ver conversación» de un pedido hecho por WhatsApp. Lanza {@code ConversacionNoEncontradaException} si nunca escribió. */

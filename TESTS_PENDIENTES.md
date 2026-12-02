@@ -1561,3 +1561,29 @@ Debe comprobar:
 - «Quiero hablar con una persona», «pásame con un administrador», «necesito un asesor», «quiero que me atienda el dueño» → escala (en horario: «En un momento te atendemos…», bot en pausa y correo; fuera de horario: aviso del horario). «No quiero hablar con una persona» y «lo recibe otra persona» NO escalan. A media identidad o datos y con un resumen esperando: escala y el resumen se descarta.
 - Mensaje final del pedido: dice que ya no se modifica por aquí y que pida hablar con una persona. Con un pedido confirmado y sin estar armando otro, «quiero cambiar mi pedido» → «ya quedó confirmado… dime quiero hablar con una persona».
 - Sin el repositorio de imágenes (o si falla) el catálogo de la IA queda vacío en vez de sin filtrar; si falla la comprobación de un juguete de la campaña no se muestra en la lista; un juguete cuyo producto tiene otro artículo con stock pero él no se ofrece no aparece en la lista.
+
+## 2026-12-02 — WhatsApp Fase F: ##SALUDO##, datos del pedido anterior, apellidos reutilizados, precio por cantidad y ventas en curso
+Dónde: `ChatbotWhatsappService.REGLAS_WHATSAPP` + `RecibirMensajeWhatsappService.anuncioDeCampana` (saludo); `DatosConocidos.coincideCon`, `IdentidadDelPedido.desdeDatosPrevios`, `PedidoPorWhatsappService.ofrecerDatosAnteriores/responderOfertaAnterior` (datos anteriores); `PedidosApartadoVentaAdapter.clienteDelPedido`; `PreciosPorCantidadParaPedidoAdapter` + `PedidoPorWhatsappService.gruposDe/rebajaParaMostrar`; `VentasEnCursoJdbcAdapter.todas` + `WhatsappConversacionesController.ventasEnCurso`.
+Debe comprobar:
+- «gola», «wenas», «qué onda» (con la IA real) → la IA escribe ##SALUDO## y el cliente recibe el anuncio de la campaña (si hay campaña y no se le ha mencionado en la ventana); el cliente NUNCA ve «##SALUDO##». Una pregunta cualquiera («¿tienen bolsas?») no anuncia la campaña. Si la IA no escribe la marca pero el texto es «hola», el respaldo lo anuncia.
+- Cliente con un pedido anterior desde el mismo número: escribe «Abel» (o «Abel Tiburcio Felipe») cuando se le pide el nombre → pregunta «¿Uso los mismos datos de ese pedido?» SIN enseñar ningún dato; «sí» → pasa directo al lugar de entrega y NO pregunta correo; el resumen lleva el nombre completo y el correo anteriores. «no» → sigue con segundo nombre/apellidos y correo normales. Escribe «Ana» (otro nombre) → no ofrece nada. Un número sin pedidos anteriores → no ofrece nada. No vuelve a ofrecerlo en el mismo pedido.
+- Pedido nuevo de un cliente reutilizado (mismo teléfono, correo y nombre) que ahora sí da apellidos → el cliente sin registro queda con los apellidos; si ya tenía apellidos, no se cambian.
+- (Corrección 2026-12-02, ver la entrada «precio por cantidad» de abajo: el grupo SÍ se muestra.) El bot NO muestra tachado del 💲 «Precio descuento»: un artículo con descuento propio activo se muestra con UN solo precio (el establecido) en la confirmación, el carrito, el «Llevas», el resumen, el final y el pie de foto; sin campaña activa (apagada, sin fechas vigentes o sin artículos cargados) no aparece ningún tachado; con campaña activa y meta cumplida, solo los artículos de la campaña llevan `~venta~ *campaña*`. Si el servicio de ventas aplica un grupo por cantidad y el total baja, el mensaje final dice «te quedó mejor que en el resumen».
+- `GET /v1/whatsapp/ventas-en-curso` con un token sin la pantalla `admin/whatsapp` → 403; con ROLE_ADMIN → lista con los clientes que tienen artículos guardados (nombre del artículo tal como se ve, piezas, última vez que se movió), vacía si no hay.
+
+
+## 2026-12-02 — WhatsApp: precio por cantidad (grupos) de vuelta en el bot, solo lectura
+Dónde: `PreciosPorCantidadParaPedidoPort` + `PreciosPorCantidadParaPedidoAdapter` (sobre `CalcularPreciosPorCantidadCasoUso`), `PedidoPorWhatsappService.preciosDe/gruposDelCarrito/campanaParaMostrar/origenDeRebaja`, `PreciosDeCampana.conPreciosDeGrupo/grupoMenorQue`, `LineaDePedido.origenRebaja`, `TextosDePedido.AVISO_PRECIO_POR_CANTIDAD`.
+Debe comprobar:
+- Grupo «mínimo 3 piezas, $80» (normal $100): 1 o 2 piezas del grupo en el carrito → un solo precio $100, sin tachado ni aviso; con 3 (aunque sean 2 artículos distintos del mismo grupo o de otra talla/color) → `~$100~ *$80*` en «Llevas», carrito y resumen, el total usa $80 y aparece el aviso «precio por cantidad».
+- Un artículo que NO está en ningún grupo nunca lleva tachado de grupo; los grupos no mezclan piezas de grupos distintos.
+- No espera al «es todo»: sale en cuanto se junta el mínimo; si quita una pieza y baja del mínimo, vuelve a $100.
+- «Ir pagando»: el grupo se conserva y la campaña se pierde (con el aviso de siempre).
+- Artículo con grupo Y campaña con meta cumplida: se muestra y se cobra el MÁS BAJO; con meta no cumplida, solo el de grupo.
+- El total del resumen coincide con el que cobra el servicio de ventas y con el mensaje final (sin «te quedó mejor»).
+- Sin el dominio de grupos o con falla al consultarlo: se muestra el precio de venta y el bot sigue.
+- Grupo desactivado o fuera de fechas → sin tachado. El 💲 descuento propio sigue sin mostrarse.
+
+## 2026-12-02 — WhatsApp: el correo de aviso al administrador lleva la fecha y hora del local
+Dónde: `AvisoAdministradorCorreoAdapter.cuando()` (los tres avisos: necesita una persona, límite diario, número fuera del modo de prueba).
+Debe comprobar: un aviso enviado a las 21:30 hora de Ciudad de México (03:30 UTC del día siguiente) dice la fecha y hora de México («martes 2 de diciembre de 2026, 21:30 (hora del local)»), no la de UTC; el cliente que escribe «quiero hablar con una persona / un administrador / alguien» recibe el aviso, el bot se aparta, la conversación queda marcada y sale UN solo correo aunque insista.

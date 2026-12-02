@@ -50,6 +50,9 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - WhatsApp no entiende Markdown. Para resaltar algo usa un solo asterisco a cada lado
               (*así*). Nunca uses #, ** ni tablas. Si das varias opciones, una por línea.
             - NUNCA uses ##BUSCAR## ni ##FAREWELL## en este canal.
+            - SALUDO: si el mensaje del cliente es un saludo (hola, buenas, buenas tardes, qué tal, «gola», «wenas», «ola»… aunque venga mal escrito),
+              escribe la marca ##SALUDO## al final de tu respuesta. Es una marca interna: el sistema la quita y nunca se la muestres al cliente.
+              Si no es un saludo, no la escribas.
             - NUNCA AFIRMES SIN MOSTRAR. Solo digas «sí tenemos…» o «aquí están…» cuando vayas a mostrar artículos que aparecen en el catálogo o en la
               campaña de ESTE mensaje, y siempre con su nombre, su precio y su código de barras. Si el cliente pide un tipo de producto («juguetes de
               niño», «bolsas rojas») y ninguno aparece ahí, dile con amabilidad: «De momento no contamos con [lo que pidió]», y ofrécele algo

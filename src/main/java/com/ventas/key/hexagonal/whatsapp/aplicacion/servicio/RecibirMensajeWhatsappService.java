@@ -472,7 +472,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: no se pudo revisar lo que ofrece el bot ({}); se manda tal cual", cliente.id(), e.toString());
                 }
             }
-            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoBot + anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto()));
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoBot
+                    + anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto(), cruda != null && cruda.contains(MARCA_SALUDO)));
             enviarFotos(cliente, InterpreteDeMarcas.leerFotos(cruda), textoBot);
         }
     }
@@ -482,7 +483,10 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      * no la IA: el modelo a veces ignoraba la instrucción y el cliente nunca se enteraba. Solo dice nombre y fechas (nada inventado);
      * si la respuesta del bot ya habla de la campaña, no se repite. Vacío si no toca o si no se pudo consultar.
      */
-    private String anuncioDeCampana(ClienteWhatsapp cliente, MensajeEntrante mensaje, boolean esPrimeraVez, String respuesta) {
+    /** La IA la escribe cuando el cliente saluda (aunque lo escriba mal); el sistema la quita y con ella anuncia la campaña. */
+    static final String MARCA_SALUDO = "##SALUDO##";
+
+    private String anuncioDeCampana(ClienteWhatsapp cliente, MensajeEntrante mensaje, boolean esPrimeraVez, String respuesta, boolean saludoMarcado) {
         if (campana == null) {
             return "";
         }
@@ -491,7 +495,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (info.isEmpty()) {
                 return "";
             }
-            boolean toca = esPrimeraVez || (ContextoDeCampana.esSaludo(mensaje.texto())
+            // F1: la IA decide cuándo es un saludo (##SALUDO##); la lista de palabras queda solo como respaldo si la IA no la escribió.
+            boolean toca = esPrimeraVez || ((saludoMarcado || ContextoDeCampana.esSaludo(mensaje.texto()))
                     && noSeLeHaMencionadoLaCampana(cliente.id(), info.get().nombre(), reloj.instant()));
             String yaDicho = respuesta == null ? "" : respuesta.toLowerCase();
             String nombre = info.get().nombre() == null ? "" : info.get().nombre().trim().toLowerCase();
