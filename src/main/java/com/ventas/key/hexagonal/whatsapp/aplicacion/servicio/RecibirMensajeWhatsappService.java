@@ -1,6 +1,7 @@
 package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TrazaDeTurno;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ClienteWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DireccionMensaje;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.EstadoDeEntrega;
@@ -450,6 +451,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         String cruda;
         try {
             String contextoDePedido = pedidos == null ? null : contextoDePedido(cliente);
+            TrazaDeTurno.marcar("IA");
             cruda = cerebro.responder(mensaje.texto(), historialPara(cliente.id(), mensaje), esPrimeraVez, contextoDePedido,
                     contextoDeCampana(cliente, mensaje, esPrimeraVez));
         } catch (RuntimeException e) {
@@ -488,6 +490,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 // R34: con la venta en curso vacía la IA no puede pedir datos de entrega ni de contacto.
                 Optional<RespuestaDePedido> enLugarDeLaIa = candadoDeDatosSinArticulos(cliente, mensaje, textoBot);
                 if (enLugarDeLaIa.isPresent()) {
+                    TrazaDeTurno.marcar("IA_DESCARTADA:candado_datos_sin_articulos");
                     enviarRespuestaDePedido(cliente, enLugarDeLaIa.get());
                     return;
                 }
@@ -495,6 +498,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 try {
                     if (GuardianDeRespuestaIa.afirmaUnaAccionSobreElCarrito(textoBot)) {
                         log.info("WhatsApp cliente {}: guardian=AFIRMA_ACCION la IA dijo que agregó algo; contesta el sistema con su carrito real", cliente.id());
+                        TrazaDeTurno.marcar("IA_DESCARTADA:guardian_afirma_accion");
                         Optional<RespuestaDePedido> real = pedidos.preguntarSiQuiereAlgoMas(cliente.id());
                         enviarRespuestaDePedido(cliente, real.orElseGet(() -> new RespuestaDePedido(
                                 "Todavía no agregué nada 😊 Dime el código de barras o el nombre del artículo que quieres y te confirmo cuál es.", false)));
@@ -504,34 +508,50 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     if (sinMeta != null && !sinMeta.equals(textoBot)) {
                         log.info("WhatsApp cliente {}: guardian=META_DE_LA_IA se quitó lo que la IA dijo de meta/campaña", cliente.id());
                         textoBot = sinMeta.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA : sinMeta;
+                        TrazaDeTurno.marcar("IA_RETOCADA:sin_meta_ni_campana");
                     }
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: falló el guardián de la IA ({}); sigue el resto de filtros", cliente.id(), e.toString());
                 }
                 try {
                     // R35: la IA no vuelve a pedir nombre, apellidos ni quién recibe: esas preguntas se quitan.
+                    String antesDeIdentidad = textoBot;
                     textoBot = pedidos.sinPreguntasDeIdentidad(cliente.id(), textoBot);
                     textoBot = pedidos.sinPreguntasDeDatos(cliente.id(), textoBot);
+                    if (!java.util.Objects.equals(antesDeIdentidad, textoBot)) {
+                        TrazaDeTurno.marcar("IA_RETOCADA:sin_preguntas_de_identidad_o_datos");
+                    }
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: no se pudo revisar si la IA repetía la identidad ({})", cliente.id(), e.toString());
                 }
                 try {
                     // El resumen del carrito siempre lo pone el sistema (piezas, precio de venta, descuento y total reales).
+                    String antesDelCarrito = textoBot;
                     textoBot = pedidos.reemplazarCarritoDeLaIa(cliente.id(), textoBot);
+                    if (!java.util.Objects.equals(antesDelCarrito, textoBot)) {
+                        TrazaDeTurno.marcar("IA_RETOCADA:carrito_puesto_por_el_sistema");
+                    }
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: no se pudo revisar el resumen del carrito de la IA ({})", cliente.id(), e.toString());
                 }
                 try {
+                    String antesDelCatalogo = textoBot;
                     String sinLoQueNoSeOfrece = pedidos.quitarLoQueNoSeOfrece(textoBot);
                     textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA
                             : pedidos.unificarPrecios(cliente.id(),
                                     LecturaDeCompra.limitarArticulos(sinLoQueNoSeOfrece, MAX_ARTICULOS_POR_RESPUESTA, java.util.concurrent.ThreadLocalRandom.current()));
+                    if (!java.util.Objects.equals(antesDelCatalogo, textoBot)) {
+                        TrazaDeTurno.marcar("IA_RETOCADA:catalogo_precios_o_lista_recortada");
+                    }
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: no se pudo revisar lo que ofrece el bot ({}); se manda tal cual", cliente.id(), e.toString());
                 }
             }
-            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoBot
-                    + anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto(), cruda != null && cruda.contains(MARCA_SALUDO)));
+            String anuncio = anuncioDeCampana(cliente, mensaje, esPrimeraVez, contestar.texto(), cruda != null && cruda.contains(MARCA_SALUDO));
+            if (!anuncio.isEmpty()) {
+                TrazaDeTurno.marcar("SISTEMA_ANEXO:campana");
+            }
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoBot + anuncio);
             enviarFotos(cliente, InterpreteDeMarcas.leerFotos(cruda), textoBot);
         }
     }
@@ -1010,6 +1030,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         if (respuesta.esIgnorar()) {
             return;
         }
+        TrazaDeTurno.marcar("SISTEMA:pedido");
         MensajeWhatsapp enviado = envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, respuesta.texto());
         boolean salio = enviado != null && enviado.estado() == EstadoMensaje.ENVIADO;
         if (respuesta.borradorPendiente() != null) {
