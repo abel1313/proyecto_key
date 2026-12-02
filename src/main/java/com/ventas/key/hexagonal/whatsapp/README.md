@@ -88,7 +88,7 @@ ese artículo) y `##VACIAR##` para empezar de nuevo; el sistema contesta con tex
 - Máximo 10 artículos distintos; cantidad 1–999; el artículo debe existir, estar habilitado, tener imagen, no ser interno y alcanzar el stock.
 - «Venta en progreso» (excepción del tope diario, R11) = resumen vigente **o** al menos una línea en la venta en curso.
 - Sin la tabla (migración sin correr) guardar un artículo falla y el bot pasa a una persona; solo importa con `whatsapp.bot.pedidos-habilitado=true`.
-- **Caducidad (2026-11-29):** un barrido diario (4:15 a.m. México, `VentasEnCursoCaducidadJob`) borra lo que lleva `whatsapp.bot.venta-en-curso-dias` días sin moverse (7 por defecto; 0 = nunca). No libera stock porque nunca lo aparta.
+- **Caducidad (cambiada 2026-12-02):** la compra del bot (carrito y estado) vive **12 h** sin moverse. `VentasEnCursoCaducidadJob` corre cada hora y borra lo que lleva `whatsapp.bot.venta-en-curso-horas` (12) horas sin moverse, y `alRetomar` lo hace al instante cuando el cliente escribe. Si regresa antes de las 12 h (y pasaron 30 min o más), el sistema revalida su carrito (existe, habilitado, stock, foto) y recalcula los precios de campaña con la campaña de HOY. No libera stock porque nunca lo aparta.
 - Pendiente: pantalla del administrador «Ventas en curso del bot».
 
 **R25 — Campaña en el bot (2026-11-28).** Con una campaña vigente (`CampanaParaElBotPort` → casos de uso de `hexagonal/campana`, solo lectura) el contexto que recibe

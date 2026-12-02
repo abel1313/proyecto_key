@@ -79,6 +79,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final Duration vigenciaDelResumen;
     private final EstadoDeCompraPort estadoDeCompra;
     private final EstadoPorCliente<String> ultimoPedido;
+    private final EstadoPorCliente<String> ultimoMovimiento;
     private final HorarioDeAtencionPort horario;
     private final int maxApartadosAbiertos;
     /** Texto con los datos bancarios para transferir (banco, titular, CLABE, cuenta), de variables de entorno; vacío = no se muestran. */
@@ -109,6 +110,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.confirmacionPendiente = new EstadoPorCliente<>(estado, "confirmacionPendiente", ConfirmacionPendiente.class, reloj);
         this.datosDeTransferencia = datosDeTransferencia == null ? "" : datosDeTransferencia;
         this.estadoDeCompra = estado;
+        this.ultimoMovimiento = new EstadoPorCliente<>(estado, "ultimoMovimiento", String.class, reloj);
         this.reintentosDeConfirmacion = new EstadoPorCliente<>(estado, "reintentosConfirmacion", Integer.class, reloj);
         this.ultimoPedido = new EstadoPorCliente<>(estado, "ultimoPedido", String.class, reloj);
         this.catalogo = catalogo;
@@ -545,6 +547,50 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         log.info("WhatsApp cliente {}: artículo {} x{} guardado en su venta en curso (sin descontar stock)", clienteId, a.id(), pedida.cantidad());
         return new RespuestaDePedido(TextosDePedido.articuloAgregado(TextosDePedido.producto(limpiar(a.nombre(), MAX_NOMBRE)), pedida.cantidad(),
                 resumenConTotal(clienteId)), false);
+    }
+
+    /** La compra vive 12 h sin movimiento; después de eso empieza de cero. */
+    static final java.time.Duration VIDA_DE_LA_COMPRA = java.time.Duration.ofHours(12);
+    /** Si el cliente regresa después de este rato, se revalida su carrito (stock, existencia, campaña de hoy). */
+    static final java.time.Duration RATO_PARA_REVALIDAR = java.time.Duration.ofMinutes(30);
+
+    @Override
+    public Optional<RespuestaDePedido> alRetomar(long clienteId) {
+        try {
+            Instant ahora = reloj.instant();
+            String previo = ultimoMovimiento.get(clienteId);
+            long inactivo = -1;
+            if (previo != null) {
+                try {
+                    inactivo = ahora.toEpochMilli() - Long.parseLong(previo);
+                } catch (NumberFormatException e) {
+                    inactivo = -1;
+                }
+            }
+            if (inactivo >= VIDA_DE_LA_COMPRA.toMillis()) {
+                log.info("WhatsApp cliente {}: su compra llevaba más de 12 h sin moverse; empieza de cero", clienteId);
+                ventasEnCurso.vaciar(clienteId);
+                estadoDeCompra.borrarTodo(clienteId);
+                ultimoMovimiento.put(clienteId, String.valueOf(ahora.toEpochMilli()));
+                return Optional.empty();
+            }
+            ultimoMovimiento.put(clienteId, String.valueOf(ahora.toEpochMilli()));
+            if (inactivo >= RATO_PARA_REVALIDAR.toMillis() && !ventasEnCurso.lineas(clienteId).isEmpty()) {
+                // Regresó: la campaña pudo haber terminado y el stock cambiar. Los precios se vuelven a calcular con lo de HOY.
+                preciosCalculados.remove(clienteId);
+                metaConsultada.remove(clienteId);
+                soltarCarritoMostrado(clienteId);
+                borradores.descartar(clienteId);
+                Optional<String> aviso = depurarCarrito(clienteId);
+                if (aviso.isPresent()) {
+                    log.info("WhatsApp cliente {}: al retomar, su carrito cambió por stock/existencia; se le avisa", clienteId);
+                    return Optional.of(resumenDelCarritoCon(clienteId, aviso.get()));
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo revisar si retoma su compra ({})", clienteId, e.toString());
+        }
+        return Optional.empty();
     }
 
     @Override
