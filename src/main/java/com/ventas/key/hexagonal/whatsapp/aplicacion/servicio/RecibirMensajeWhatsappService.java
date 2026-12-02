@@ -408,6 +408,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: no se pudo revisar si la IA repetía la identidad ({})", cliente.id(), e.toString());
                 }
                 try {
+                    // El resumen del carrito siempre lo pone el sistema (piezas, precio de venta, descuento y total reales).
+                    textoBot = pedidos.reemplazarCarritoDeLaIa(cliente.id(), textoBot);
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: no se pudo revisar el resumen del carrito de la IA ({})", cliente.id(), e.toString());
+                }
+                try {
                     String sinLoQueNoSeOfrece = pedidos.quitarLoQueNoSeOfrece(textoBot);
                     textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA
                             : pedidos.unificarPrecios(cliente.id(),

@@ -49,6 +49,13 @@ public interface PedidoPorWhatsappCasoUso {
      */
     String unificarPrecios(long clienteId, String texto);
 
+    /**
+     * Si la IA redactó por su cuenta el resumen de lo que lleva el cliente («Llevas ahora: …», «¿Es todo?»), lo reemplaza por el del
+     * SISTEMA (con piezas, precio de venta, descuento tachado, código de barras y total reales de la base). Si el texto no es un
+     * resumen de carrito, o el cliente no lleva nada, devuelve el mismo texto.
+     */
+    String reemplazarCarritoDeLaIa(long clienteId, String texto);
+
     /** El precio de campaña que se le muestra a ESTE cliente en ese artículo (solo si ya cumplió la meta y es más bajo); null si no aplica. */
     Double precioDeCampanaVisible(long clienteId, int articuloId);
 
