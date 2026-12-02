@@ -1138,9 +1138,16 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public String quitarLoQueNoSeOfrece(String texto) {
         String limpio = LecturaDeCompra.sinLineasDeLoQueNoSeOfrece(texto, codigo -> {
-            Optional<ArticuloParaPedido> a = leerPorCodigo(codigo);
-            if (a.isPresent() && !a.get().seOfrece()) {
-                log.info("WhatsApp: se quitó de la respuesta del bot el artículo {} (código {}): hoy no se ofrece", a.get().id(), codigo);
+            // Se revisan TODAS las opciones del código: si ninguna se ofrece (agotado, sin foto, deshabilitado) la línea se quita, aunque el
+            // código sea ambiguo (varios artículos). Un código que no existe, escrito como «código de barras: X», tampoco se deja pasar.
+            List<ArticuloParaPedido> opciones = opcionesPorCodigo(codigo);
+            if (!opciones.isEmpty() && opciones.stream().noneMatch(ArticuloParaPedido::seOfrece)) {
+                log.info("WhatsApp: guardian=NO_SE_OFRECE se quitó de la respuesta del bot el código {}: hoy no se ofrece", codigo);
+                return true;
+            }
+            if (opciones.isEmpty() && java.util.regex.Pattern.compile("barras\\W{0,4}" + java.util.regex.Pattern.quote(codigo),
+                    java.util.regex.Pattern.CASE_INSENSITIVE).matcher(texto).find()) {
+                log.info("WhatsApp: guardian=CODIGO_INEXISTENTE se quitó de la respuesta del bot el código {}: no existe", codigo);
                 return true;
             }
             return false;
@@ -1149,8 +1156,17 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return limpio;
         }
         // Se quitó algo. Si no quedó ningún artículo en la respuesta, lo que sobra («Aquí tienes estos carritos:») sería engañoso.
-        boolean quedaAlgunArticulo = LecturaDeCompra.candidatosDeCodigo(limpio).stream().anyMatch(c -> leerPorCodigo(c).isPresent());
+        boolean quedaAlgunArticulo = LecturaDeCompra.candidatosDeCodigo(limpio).stream().anyMatch(c -> !opcionesPorCodigo(c).isEmpty());
         return quedaAlgunArticulo ? limpio : TextosDePedido.nadaParaOfrecer();
+    }
+
+    private List<ArticuloParaPedido> opcionesPorCodigo(String codigo) {
+        try {
+            return catalogo.opcionesPorCodigoDeBarras(codigo);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp: no se pudo buscar el código de barras ({})", e.toString());
+            return List.of();
+        }
     }
 
     private Optional<ArticuloParaPedido> leerPorCodigo(String codigo) {

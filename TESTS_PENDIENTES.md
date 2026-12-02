@@ -1712,3 +1712,12 @@ Debe comprobar:
 - La IA escribe `##ARTICULO{...}##` → NO entra al carrito: el sistema pregunta «¿Es este?» (con cantidad si la dio) y solo el «sí» lo agrega; con ref que no coincide con el nombre → «artículo confundido»; varias marcas → solo se propone la primera.
 - `##ARTICULO##` junto con `##PEDIDO##`, quitar o «es todo» → el artículo NO se agrega (`guardian=ARTICULO_IA_IGNORADO`).
 - El historial que ve la IA reemplaza los turnos del bot con renglones de artículo/precio por «(el sistema le mostró artículos o su carrito…)».
+
+## 2026-12-02 — Fase 4: lista de campaña y respuestas de la IA sin artículos que no se venden (WhatsApp)
+Dónde: `PedidoPorWhatsappService.quitarLoQueNoSeOfrece` (+ `opcionesPorCodigo`), `CampanaParaElBotAdapter.seOfrece`.
+Debe comprobar:
+- Artículo con varias opciones por código y NINGUNA se ofrece (sin stock/foto/deshabilitado) → la línea se quita de lo que escribe la IA (`guardian=NO_SE_OFRECE`); si alguna se ofrece, se queda.
+- Línea con «código de barras: X» donde X no existe en la base → se quita (`guardian=CODIGO_INEXISTENTE`); un número que no es código (teléfono, precio) NO se quita.
+- Producto de campaña con código sin artículo vendible (FF120#: sin foto/stock) → NO aparece en «ver juguetes de la campaña» ni se cae al producto; con código y una opción vendible → aparece.
+- Campaña con 23 juguetes vendibles: «1 a 10», «ver más» 11 a 20, luego 21 a 23 y «Esos son todos».
+- «quiero FF120#» → «De momento no contamos con este producto».
