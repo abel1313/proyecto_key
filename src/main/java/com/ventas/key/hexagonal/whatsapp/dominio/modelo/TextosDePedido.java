@@ -232,6 +232,18 @@ public final class TextosDePedido {
         return "Por pedido puedo apartar hasta " + max + " artículos distintos. Si quieres más, terminemos este pedido y hacemos otro 😊";
     }
 
+    /** No se entendió la respuesta a «¿es este?»: se pregunta de nuevo, con las salidas a la vista. */
+    public static String noEntendiLaConfirmacion(String nombre) {
+        return "Todavía NO agregué *" + corto(nombre, 80) + "* porque no entendí si lo quieres 😅\nEscribe *sí* para agregarlo, *no* si es otro, "
+                + "o dime «mi carrito» para ver lo que llevas.";
+    }
+
+    /** Tras no entenderlo dos veces: se deja de insistir y se avisa que NO se agregó. */
+    public static String noSeAgregoPorNoEntender(String nombre) {
+        return "No pude entender tu respuesta, así que *no agregué* " + corto(nombre, 80) + " 😕 Si lo quieres, mándame de nuevo su nombre o código "
+                + "de barras y lo agrego. También puedes decirme «quiero hablar con una persona».";
+    }
+
     public static String articuloNoEncontrado() {
         return "No encontré ese artículo para apartarlo 😕 ¿Me dices cuál es? Puedes mandarme el nombre tal como lo viste.";
     }

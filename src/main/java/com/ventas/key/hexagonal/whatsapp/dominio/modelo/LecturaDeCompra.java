@@ -106,6 +106,13 @@ public final class LecturaDeCompra {
         return !t.isEmpty() && t.split(" ").length <= 15 && PIDE_DATOS_PARA_PAGAR.matcher(t).find();
     }
 
+    /** «Mi carrito», «cuánto llevo», «ver juguetes de la campaña»: peticiones claras que NO son la respuesta a «¿es este?» y no deben re-preguntarse. */
+    public static boolean pideVerCampanaOCarrito(String texto) {
+        String t = sinAcentos(texto == null ? "" : texto).replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");
+        return t.contains("carrito") || t.contains("llevo") || t.contains("campana") || t.contains("juguete") || t.contains("quitar")
+                || t.contains("quita") || t.contains("persona") || t.contains("administrador") || t.contains("cancel");
+    }
+
     /** Un «sí», «ok», «dale»… solo (sin más). */
     public static boolean esAfirmacion(String texto) {
         if (texto == null) {
@@ -443,7 +450,8 @@ public final class LecturaDeCompra {
     private static final Pattern NEGACION = Pattern.compile("(no|nel|no es ese|no es esa|ese no|esa no|no ese|no esa|no gracias|otro|otra|ninguno)");
 
     private static final Pattern EMPIEZA_AFIRMANDO = Pattern.compile(
-            "^(si|sii+|sip|simon|claro|correcto|exacto|exactamente|ese|esa|ese mismo|esa misma|dale|ok|okay|va|vale|asi es|afirmativo|perfecto|aja|uhum|por supuesto|desde luego|de acuerdo|listo|sale)\\b.*");
+            "^(si|sii+|sip|simon|claro|correcto|exacto|exactamente|ese|esa|ese mismo|esa misma|dale|ok|okay|va|vale|asi es|afirmativo|perfecto|aja|uhum|por supuesto|desde luego|de acuerdo|listo|sale"
+                    + "|agrega\\w*|anade\\w*|ponl[oa]|metel[oa]|me l[oa] llevo|l[oa] quiero|ese quiero|esa quiero|ese es|esa es|el mismo|la misma)\\b.*");
 
     /**
      * «Sí» al confirmar un artículo: acepta también «sí, es correcto», «ese mismo», «claro que sí»… mientras no traiga un «no».
