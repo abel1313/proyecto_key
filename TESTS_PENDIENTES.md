@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-02 — Filtros por defecto de tienda/buscar y productos/buscar (pantalla Sistema → Filtros por defecto)
+**Dónde:** back `NegocioController.get/actualizarFiltrosPorDefecto` → `NegocioService` (JSON en `configuracion_negocio.filtros_defecto_json`; claves permitidas en `FILTROS_TIPO`/`SOLO_TIENDA`), `SecurityConfig` (GET `authenticated()`, PUT escritura en `admin/filtros-defecto`), `migration_filtros_defecto.sql`. Front: `admin/filtros-defecto`, `BuscarComponent.aplicarFiltrosPorDefecto`, `AllComponent`.
+**Tipo:** servicio/controller (validación y permisos) · MySQL (migración) · componente Angular
+**Debe comprobar:**
+- [ ] PUT con `{filtros:{filtroCategoria:{valor:" juguetes ",tienda:true,productos:true}}}` guarda `JUGUETES`; el GET lo devuelve igual; PUT con `{filtros:{}}` borra todo (GET → `{filtros:{}}`).
+- [ ] PUT reemplaza: lo que no viene se quita. Un filtro con tienda=false y productos=false, valor vacío o casilla `false` no se guarda.
+- [ ] Errores 400: clave desconocida («no existe»), `filtroTalla` con `productos:true` («solo existe en Tienda»), booleano que no es boolean, número negativo o texto, texto de más de 100 letras, JSON de más de 4000 caracteres.
+- [ ] Seguridad: GET con cualquier sesión → 200, sin sesión → 401; PUT sin escritura en `admin/filtros-defecto` → 403.
+- [ ] Migración: primera corrida deja `{"filtros":{"filtroCategoria":{"valor":"JUGUETES","tienda":true,"productos":true}}}` y da de alta la pantalla (solo ROLE_ADMIN, después de `admin/negocio`); la segunda NO pisa lo elegido (ni lo vuelve a JUGUETES si se dejó vacío). **No se corrió contra MySQL (no hay en el contenedor): correrla dos veces en base desechable antes de QA.**
+- [ ] tienda/buscar: personal sin filtros guardados abre con los de «Tienda»; cliente y visitante abren en «Todas» sin pedir la configuración; talla/color/marca/categoría que ya no existen se ignoran; si el GET falla abre sin filtros; con filtros guardados de la persona NO se aplican los de por defecto (antes la categoría sí se aplicaba aunque hubiera otros guardados).
+- [ ] productos/buscar: igual con los de «Productos»; un filtro marcado solo en Tienda no aparece aquí y viceversa; al «Limpiar» todo y recargar vuelven los de por defecto.
+- [ ] Pantalla: no deja guardar si no cargó lo guardado; un filtro marcado sin valor avisa «Falta elegir el valor»; «Productos» deshabilitado en talla/color/marca/precio; un valor guardado que ya no está en las opciones se sigue mostrando.
+
 ### AAAA-MM-DD — Qué se hizo
 **Dónde:** clase.metodo() / endpoint
 **Tipo:** unitario (dominio/servicio con puertos simulados) · MySQL (SQL nativo) · controller (URL y status)

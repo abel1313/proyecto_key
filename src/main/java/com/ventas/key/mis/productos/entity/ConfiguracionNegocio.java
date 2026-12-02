@@ -68,5 +68,12 @@ public class ConfiguracionNegocio extends BaseId {
     @Column(name = "longitud")
     private Double longitud;
 
+    /**
+     * Filtros que vienen puestos al abrir tienda/buscar y productos/buscar. JSON {clave: {valor, tienda, productos}}; null = ninguno.
+     * Se valida y se lee en NegocioService (lista de claves permitidas ahí).
+     */
+    @Column(name = "filtros_defecto_json", columnDefinition = "TEXT")
+    private String filtrosDefectoJson;
+
     public static final int UMBRAL_DEFAULT_STOCK_BAJO = 5;
 }
