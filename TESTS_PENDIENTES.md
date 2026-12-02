@@ -1741,3 +1741,14 @@ Debe comprobar:
 - Mensajes seguidos (< 30 min) no revalidan ni avisan.
 - El barrido cada hora borra estado y ventas en curso con más de 12 h; con `venta-en-curso-horas=0` no borra la venta en curso.
 - El carrito NO aparta stock en ningún momento.
+
+## 2026-12-02 — Simulador del bot de WhatsApp para QA (sin pasar por Meta)
+Dónde: `hexagonal/whatsapp/infraestructura/simulador/` (`WhatsappSimuladorController`, `EnvioSimuladoAdapter`, `NumerosSimulados`), `RecibirMensajeWhatsappService.conNumerosSiempreAtendidos`, propiedad `whatsapp.simulador.habilitado` (`WHATSAPP_SIMULADOR_HABILITADO`, false por defecto).
+Debe comprobar:
+- Con la propiedad en false: `POST /v1/whatsapp/simulador/mensaje` y `GET .../catalogo` responden 404 y un número ficticio SÍ intentaría Meta (el adaptador no existe).
+- Con true y admin: `POST` con `{telefono:"5215500000101", texto:"Hola"}` → 200 con `respuestas` (el bot contestó), sin ninguna llamada a Meta; los mensajes quedan en el historial de la pantalla WhatsApp.
+- Teléfono que NO empieza con 5500000 (ej. 5215512345678) → 400 «El teléfono debe ser ficticio»; nunca llega al bot ni a Meta.
+- Sin texto o sin teléfono → 400. Sin token o rol que no sea admin → 401/403.
+- Un número ficticio fuera de la lista `numeros-de-prueba` SÍ es atendido por el bot; uno real fuera de la lista sigue recibiendo solo el saludo de modo de prueba.
+- `GET /catalogo?q=bolsa&max=10` solo trae artículos que se ofrecen (habilitado, stock > 0, con foto, no interno), con precio y stock reales.
+- Un Apartado hecho por el simulador crea el pedido real y baja el stock (es QA): confirmarlo en Mis pedidos.
