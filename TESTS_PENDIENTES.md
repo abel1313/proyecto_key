@@ -1632,6 +1632,15 @@ Debe comprobar (con 1 artículo ya en el carrito):
 - «cuánto llevo en total?» / «cuántos productos llevo?» / «qué llevo» → muestra su carrito (nunca «ya cumpliste la meta»).
 - «¿ya cumplí la meta?» → sigue contestando solo sí / todavía no.
 
+## 2026-12-02 — Un resumen viejo ya no se confirma con el «sí» de otra pregunta (WhatsApp)
+Dónde: `PedidoPorWhatsappService.alResponder` (+ `elCarritoYaNoEsElDelResumen`) y `crear` (descarta el borrador al terminar).
+Pasó: tras terminar un pedido, el cliente pidió un termo NEGRO y contestó «sí» a «¿Es este?»; el bot creó el pedido #231 con artículos del pedido anterior.
+Debe comprobar:
+- Resumen viejo guardado + «¿Es este?» pendiente + «sí» → se descarta el resumen, se AGREGA el artículo nuevo y NO se crea ningún pedido.
+- Resumen viejo + carrito con otros artículos/piezas + «sí» → el resumen se descarta, no se crea.
+- Resumen vigente y carrito igual (mismas piezas) + «sí» → se crea el pedido normal (una sola vez).
+- Pedido creado → no queda borrador en `whatsapp_estado_compra` (clave `borrador`).
+- Pedido creado → no queda NINGUNA fila de `whatsapp_estado_compra` de ese cliente (confirmaciones, cantidad, elección, identidad, datos, meta).
 ## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en el ticket del correo
 Dónde: `NotificacionesDePedidoCorreoAdapter.tabla` (ticket al cliente y correo al administrador).
 Debe comprobar: «termo ANARANJADO» y «hot wheels Amarillo» salen «TERMO ANARANJADO» y «HOT WHEELS AMARILLO»; nombre con acentos/ñ («piñata») conserva la letra («PIÑATA»); nombre nulo no truena.
