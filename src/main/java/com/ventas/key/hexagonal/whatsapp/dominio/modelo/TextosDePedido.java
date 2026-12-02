@@ -60,14 +60,36 @@ public final class TextosDePedido {
 
     /** Renglón con precio de campaña (ya cumplió la meta): precio de venta tachado y el de campaña. */
     public static String renglonDeArticulo(int cantidad, String nombre, double precioVenta, double precioCampana, String codigoBarras) {
-        return "• " + cantidad + " × " + corto(nombre, 80) + " — " + precioMostrado(precioVenta, precioCampana) + " c/u"
-                + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
+        return bloqueDeArticulo(cantidad, nombre, precioVenta, precioCampana, codigoBarras);
     }
 
     /** Un renglón del carrito: cantidad, nombre, precio y código de barras (siempre que exista). */
     public static String renglonDeArticulo(int cantidad, String nombre, double precio, String codigoBarras) {
-        return "• " + cantidad + " × " + corto(nombre, 80) + " — " + precioMostrado(precio, null) + " c/u"
-                + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
+        return bloqueDeArticulo(cantidad, nombre, precio, null, codigoBarras);
+    }
+
+    /**
+     * UNA sola forma de enseñar un artículo (carrito, resumen y mensaje final), cada dato en su línea:
+     * <pre>
+     * • 1 × *Termo*
+     *   Precio: ~$280~ → *$270* c/u
+     *   Código de barras: 0928202649533
+     * </pre>
+     * El precio tachado y el que se paga van con una flecha, para que no parezcan dos precios. Con más de una pieza se agrega el subtotal.
+     * («Precio:» va antes del código a propósito: {@code LecturaDeCompra} saca el nombre de lo que se mostró leyendo hacia arriba.)
+     */
+    public static String bloqueDeArticulo(int cantidad, String nombre, double precioBase, Double precioFinal, String codigoBarras) {
+        boolean rebaja = precioFinal != null && precioFinal < precioBase - 0.005;
+        double cobra = rebaja ? precioFinal : precioBase;
+        StringBuilder sb = new StringBuilder("• ").append(cantidad).append(" × *").append(corto(nombre, 80)).append("*\n  Precio: ")
+                .append(rebaja ? "~" + dinero(precioBase) + "~ → *" + dinero(precioFinal) + "*" : dinero(precioBase)).append(" c/u");
+        if (cantidad > 1) {
+            sb.append(" · Subtotal: ").append(dinero(cobra * cantidad));
+        }
+        if (codigoBarras != null && !codigoBarras.isBlank()) {
+            sb.append("\n  Código de barras: ").append(codigoBarras);
+        }
+        return sb.toString();
     }
 
     /** Cuando alguna línea lleva precio por cantidad: le dice por qué (y que si también hay campaña se cobra el más bajo). */
@@ -282,33 +304,35 @@ public final class TextosDePedido {
     public static String resumen(BorradorDePedido b) {
         StringBuilder sb = new StringBuilder("Este es el resumen de tu pedido 💖\n");
         for (LineaDePedido l : b.lineas()) {
-            sb.append("• ").append(l.cantidad()).append(" × ").append(corto(l.nombre(), 80)).append(" — ")
-                    .append(precioMostrado(l.precioBase(), l.precioFinal()))
-                    .append(" c/u = ").append(dinero(l.subtotalMostrado()))
-                    .append(l.codigoBarras() == null || l.codigoBarras().isBlank() ? "" : " — código de barras: " + l.codigoBarras()).append('\n');
+            sb.append(bloqueDeArticulo(l.cantidad(), l.nombre(), l.precioBase(), l.precioFinal(), l.codigoBarras())).append('\n');
         }
-        sb.append("*Total: ").append(dinero(b.totalMostrado())).append("*\n");
+        sb.append("\n*Total: ").append(dinero(b.totalMostrado())).append("*\n");
         if (b.lineas().stream().anyMatch(LineaDePedido::conPrecioDeGrupo)) {
             sb.append(AVISO_PRECIO_POR_CANTIDAD).append('\n');
         }
+        sb.append('\n');
         if (b.recogerEnLocal()) {
-            sb.append("Entrega: lo recoges en el local (recibe: ").append(b.recibe()).append(")\n");
+            sb.append("*Entrega:* lo recoges en el local\n");
         } else {
-            sb.append("Entrega: ").append(b.lugar().nombre())
-                    .append(b.direccion() == null || b.direccion().isBlank() ? "" : ", " + b.direccion())
-                    .append(" (recibe: ").append(b.recibe()).append(")\n");
+            sb.append("*Entrega:* ").append(b.lugar().nombre()).append('\n');
+            if (b.direccion() != null && !b.direccion().isBlank()) {
+                sb.append("*Dirección:* ").append(b.direccion()).append('\n');
+            }
         }
-        sb.append("Contacto: ").append(b.nombreCompleto()).append(" · ").append(b.telefono()).append(" · ").append(b.correo()).append('\n');
+        sb.append("*Recibe:* ").append(b.recibe()).append('\n');
+        sb.append("*Contacto:* ").append(b.nombreCompleto()).append('\n');
+        sb.append("*Teléfono:* ").append(b.telefono()).append('\n');
+        sb.append("*Correo:* ").append(b.correo()).append('\n');
         if (b.observacionesCliente() != null && !b.observacionesCliente().isBlank()) {
-            sb.append("Nota: ").append(b.observacionesCliente().trim()).append('\n');
+            sb.append("*Nota:* ").append(b.observacionesCliente().trim()).append('\n');
         }
         if (b.irPagando()) {
-            sb.append("Forma de pago: *Ir pagando* (puedes abonar, sin anticipo; no lleva precio de campaña)\n");
+            sb.append("*Forma de pago:* Ir pagando (puedes abonar, sin anticipo; no lleva precio de campaña)\n");
             sb.append("\nSe queda registrado como *Ir pagando*: no se paga nada ahora. Una persona del negocio se pondrá en contacto contigo para acordar ");
             sb.append(b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega");
             sb.append(" y tus abonos (por transferencia).");
         } else {
-            sb.append("Forma de pago: *Apartado* (se paga el total)\n");
+            sb.append("*Forma de pago:* Apartado (se paga el total)\n");
             sb.append("\nSe queda *apartado*: no se paga nada ahora. Una persona del negocio se pondrá en contacto contigo para acordar ");
             sb.append(b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega");
             sb.append(" y el pago (por transferencia).");
@@ -355,18 +379,24 @@ public final class TextosDePedido {
         return "";
     }
 
-    /** Con los datos para pagar por transferencia (si están configurados). */
+    /** Los datos bancarios, cuando el cliente pide pagar o dar un anticipo. */
+    public static String datosParaPagar(String datosDeTransferencia) {
+        return "💳 *Pago por transferencia*\n" + datosDeTransferencia.trim()
+                + "\nCuando transfieras, mándame aquí tu *clave de rastreo*: una persona la valida y se comunica contigo 😊";
+    }
+
+    /** Sin los datos para pagar: el mensaje del pedido solo confirma; los datos se dan si el cliente los pide. */
     public static String creado(int pedidoId, double total, BorradorDePedido b, boolean ticketSalio,
                                 java.util.List<ResultadoDeCreacion.LineaCobrada> lineas, String datosDeTransferencia) {
         StringBuilder sb = new StringBuilder("¡Listo! Tu pedido *#").append(pedidoId).append("* quedó apartado 🎉\n");
         if (!lineas.isEmpty()) {
             for (ResultadoDeCreacion.LineaCobrada l : lineas) {
-                sb.append("• ").append(l.cantidad()).append(" × ").append(corto(l.nombre(), 80)).append(" — ")
-                        .append(precioMostrado(Math.max(l.precioNormal(), baseDeLaLinea(b, l.nombre())), l.precioCobrado()))
-                        .append(" c/u").append(codigoDeLaLinea(b, l.nombre())).append('\n');
+                String codigo = codigoDeLaLinea(b, l.nombre()).replace(" — código de barras: ", "");
+                sb.append(bloqueDeArticulo(l.cantidad(), l.nombre(), Math.max(l.precioNormal(), baseDeLaLinea(b, l.nombre())),
+                        l.precioCobrado(), codigo)).append('\n');
             }
         }
-        sb.append("*Total: ").append(dinero(total)).append("*");
+        sb.append("\n*Total: ").append(dinero(total)).append("*");
         if (Math.abs(total - b.totalMostrado()) > 0.005) {
             sb.append(" (te quedó mejor que en el resumen por una promoción)");
         }
@@ -377,13 +407,7 @@ public final class TextosDePedido {
         sb.append(b.recogerEnLocal()
                 ? "Una persona se pondrá en contacto contigo para acordar cuándo pasas a recogerlo y el pago."
                 : "Una persona se pondrá en contacto contigo para acordar el día, la hora de entrega y el pago.");
-        if (datosDeTransferencia != null && !datosDeTransferencia.isBlank()) {
-            sb.append("\n\n💳 *Pago por transferencia*\n").append(datosDeTransferencia.trim()).append('\n');
-            sb.append(b.irPagando()
-                    ? "Puedes transferir lo que quieras abonar ahora, o nada por ahora si prefieres. "
-                    : "El apartado se paga completo, de una sola vez. ");
-            sb.append("Cuando transfieras, mándame aquí tu *clave de rastreo*: una persona la valida y se comunica contigo.");
-        }
+        // Los datos para transferir ya NO se mandan aquí: solo cuando el cliente los pide (ver datosParaPagar).
         sb.append(" ¡Gracias por tu compra! 💖\nTu pedido ya quedó confirmado y por aquí ya no se modifica: si necesitas cambiar algo, dime *quiero hablar con una persona* y te paso con un administrador.");
         return sb.toString();
     }

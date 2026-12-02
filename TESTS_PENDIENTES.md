@@ -1606,3 +1606,19 @@ Debe comprobar:
 - «quiero 2 de este Z11-01, y 2 de este FF120#» → agrega cada uno con SU cantidad y muestra el carrito; si uno no se ofrece (sin stock o sin foto) lo dice por nombre y agrega el otro; si hay varias tallas/colores de uno, pide cuál.
 - «Z11-01» (el código real es «Z11-01-#») → lo encuentra si solo ese código empieza así; si empieza igual más de un código, no adivina.
 - Un solo código en el mensaje → sigue igual que antes (pregunta «¿Es este?»).
+
+## WhatsApp · los datos de transferencia solo se dan cuando el cliente los pide (2026-12-02)
+Dónde vive: `TextosDePedido.creado` (ya no trae el bloque 💳), `TextosDePedido.datosParaPagar`, `LecturaDeCompra.pideDatosParaPagar`, `PedidoPorWhatsappService.alPedirDatosParaPagar` (llamado desde `RecibirMensajeWhatsappService` antes de los pasos de datos).
+Debe comprobar:
+- Pedido creado (Apartado o Ir pagando) → el mensaje final NO trae banco, titular ni CLABE.
+- «pásame la clabe», «¿cómo te pago?», «quiero dar un anticipo», «datos para transferir» → el sistema manda banco, titular, CLABE y pide la clave de rastreo.
+- Mensaje largo (más de 15 palabras) que solo menciona «transferencia» → lo atiende la conversación normal, no manda datos.
+- Sin variables de banco configuradas → no manda nada y sigue la conversación normal.
+
+## WhatsApp · formato de artículos, resumen y ticket (2026-12-02)
+Dónde vive: `TextosDePedido.bloqueDeArticulo` (carrito, resumen y mensaje final), `TextosDePedido.resumen` (datos uno por línea), `NotificacionesDePedidoCorreoAdapter.tabla` y `entrega`.
+Debe comprobar:
+- Carrito, resumen y mensaje final: cada artículo en 3 líneas («• 1 × *Termo*» / «Precio: ~$280~ → *$270* c/u» / «Código de barras: X»); con 2 o más piezas agrega « · Subtotal: $». Sin rebaja: solo «Precio: $250 c/u».
+- Resumen: Entrega, Dirección (si hay), Recibe, Contacto, Teléfono, Correo, Nota y Forma de pago, cada uno en su línea.
+- Ticket por correo: tabla con columnas Producto · Cant. · Precio c/u · Subtotal; con rebaja el precio de antes tachado → el que se paga; el importe de la fila aparece solo en Subtotal; Total al final. Datos de entrega con Entrega / Dirección / Recibe en líneas separadas.
+- Con el carrito mostrado, pedir «quiero 1 termo» sigue encontrando el artículo por nombre (LecturaDeCompra lee el nombre hacia arriba del código).

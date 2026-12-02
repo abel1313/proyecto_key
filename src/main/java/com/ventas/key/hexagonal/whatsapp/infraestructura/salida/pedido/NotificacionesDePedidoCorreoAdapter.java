@@ -139,10 +139,11 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
     }
 
     private static String entrega(BorradorDePedido b) {
+        String dir = b.direccion() == null || b.direccion().isBlank() ? "" : "<br><strong>Dirección:</strong> " + esc(b.direccion());
         return b.recogerEnLocal()
-                ? "Recoge en el local (recibe: " + esc(b.recibe()) + ")"
-                : "Entrega en " + esc(b.lugar() == null ? "" : b.lugar().nombre()) + ": " + esc(b.direccion())
-                + " (recibe: " + esc(b.recibe()) + ")";
+                ? "<strong>Entrega:</strong> recoge en el local<br><strong>Recibe:</strong> " + esc(b.recibe())
+                : "<strong>Entrega:</strong> " + esc(b.lugar() == null ? "" : b.lugar().nombre()) + dir
+                + "<br><strong>Recibe:</strong> " + esc(b.recibe());
     }
 
     /**
@@ -161,14 +162,25 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
 
     /** Las líneas y el total REALES que cobró el servicio de ventas. */
     private static String tabla(ResultadoDeCreacion.Creado c) {
-        StringBuilder sb = new StringBuilder("<table style=\"border-collapse:collapse;width:100%;\">");
+        // Una columna por dato (Producto · Cant. · Precio c/u · Subtotal): el precio de antes (tachado) y el que se paga van juntos en
+        // «Precio c/u» con una flecha, y el importe de la fila aparece UNA sola vez, en «Subtotal».
+        String celda = "padding:6px 8px;border-bottom:1px solid #e5e7eb;";
+        StringBuilder sb = new StringBuilder("<table style=\"border-collapse:collapse;width:100%;\">")
+                .append("<tr style=\"background:#f3f4f6;text-align:left;font-size:13px;color:#374151;\">")
+                .append("<th style=\"padding:6px 8px;\">Producto</th>")
+                .append("<th style=\"padding:6px 8px;text-align:center;\">Cant.</th>")
+                .append("<th style=\"padding:6px 8px;text-align:right;\">Precio c/u</th>")
+                .append("<th style=\"padding:6px 8px;text-align:right;\">Subtotal</th></tr>");
         for (ResultadoDeCreacion.LineaCobrada l : c.lineas()) {
-            sb.append("<tr><td style=\"padding:4px 8px;\">").append(l.cantidad()).append(" × ").append(esc(l.nombre()))
-                    .append(l.precioCobrado() < l.precioNormal() - 0.005
-                            ? " — <s>" + dinero(l.precioNormal()) + "</s> <strong>" + dinero(l.precioCobrado()) + "</strong> c/u" : "")
-                    .append("</td><td style=\"padding:4px 8px;text-align:right;\">").append(dinero(l.subtotal())).append("</td></tr>");
+            boolean rebaja = l.precioCobrado() < l.precioNormal() - 0.005;
+            sb.append("<tr><td style=\"").append(celda).append("\">").append(esc(l.nombre())).append("</td>")
+                    .append("<td style=\"").append(celda).append("text-align:center;\">").append(l.cantidad()).append("</td>")
+                    .append("<td style=\"").append(celda).append("text-align:right;\">")
+                    .append(rebaja ? "<s style=\"color:#9ca3af;\">" + dinero(l.precioNormal()) + "</s> → <strong>" + dinero(l.precioCobrado()) + "</strong>"
+                            : dinero(l.precioCobrado()))
+                    .append("</td><td style=\"").append(celda).append("text-align:right;\">").append(dinero(l.subtotal())).append("</td></tr>");
         }
-        sb.append("<tr><td style=\"padding:4px 8px;\"><strong>Total</strong></td><td style=\"padding:4px 8px;text-align:right;\">")
+        sb.append("<tr><td colspan=\"3\" style=\"padding:8px;text-align:right;\"><strong>Total</strong></td><td style=\"padding:8px;text-align:right;\">")
                 .append("<strong>").append(dinero(c.total())).append("</strong></td></tr></table>");
         return sb.toString();
     }

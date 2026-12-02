@@ -92,6 +92,20 @@ public final class LecturaDeCompra {
         return null;
     }
 
+    private static final Pattern PIDE_DATOS_PARA_PAGAR = Pattern.compile(
+            "(clabe|cuenta (bancaria|para)|datos (bancarios|de (la )?(cuenta|transferencia)|para (transferir|pagar|depositar))"
+                    + "|numero de cuenta|transferencia|transferir|depositar|deposito|anticipo|enganche|adelanto|como (te )?(pago|abono|deposito)"
+                    + "|donde (te )?(pago|deposito|transfiero)|a donde (te )?(pago|deposito|transfiero)|quiero (pagar|abonar))");
+
+    /** «Pásame la clabe», «¿cómo te pago?», «quiero dar un anticipo»: pide los datos para pagar. Mensajes largos no cuentan (hasta 15 palabras). */
+    public static boolean pideDatosParaPagar(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String t = sinAcentos(texto).replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");
+        return !t.isEmpty() && t.split(" ").length <= 15 && PIDE_DATOS_PARA_PAGAR.matcher(t).find();
+    }
+
     /** Un «sí», «ok», «dale»… solo (sin más). */
     public static boolean esAfirmacion(String texto) {
         if (texto == null) {
