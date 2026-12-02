@@ -106,7 +106,7 @@ public class ParticiparEnCampanaService implements ParticiparEnCampanaCasoUso {
         }
         // Sin datos del cliente (ni código, ni correo, ni teléfono, ni cliente) solo vale la casilla manual.
         boolean recurrente = reconocida != null || hayCliente
-                ? ReglasCampana.califica(acumulado, s.cobro() == FormaDeCobro.CONTADO ? sinJuguetes : BigDecimal.ZERO, campana.metaMonto(), s.recurrenteManual())
+                ? ReglasCampana.califica(acumulado, s.cobro() != FormaDeCobro.IR_PAGANDO ? sinJuguetes : BigDecimal.ZERO, campana.metaMonto(), s.recurrenteManual())
                 : s.recurrenteManual();
 
         Map<Integer, BigDecimal> precios = new HashMap<>();

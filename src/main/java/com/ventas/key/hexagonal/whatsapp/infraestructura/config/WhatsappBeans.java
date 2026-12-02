@@ -92,6 +92,7 @@ public class WhatsappBeans {
             CatalogoParaPedidoPort catalogo, LugaresDeEntregaPort lugares, BorradoresDePedidoPort borradores,
             VentasEnCursoPort ventasEnCurso, PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
             HorarioDeAtencionPort horario, CampanaParaElBotPort campanaParaPrecios, ClientesWhatsappPort clientesParaPrecios,
+            com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.EstadoDeCompraPort estado,
             @Value("${whatsapp.bot.pedido-vigencia-minutos:30}") long vigenciaMinutos,
             @Value("${whatsapp.bot.max-apartados-abiertos:3}") int maxApartadosAbiertos,
             @Value("${whatsapp.bot.transferencia.banco:}") String banco,
@@ -101,7 +102,7 @@ public class WhatsappBeans {
         // max-apartados-abiertos: 3 por decisión del dueño (2026-11-28); 0 = sin tope.
         PedidoPorWhatsappService servicio = new PedidoPorWhatsappService(catalogo, lugares, borradores, ventasEnCurso, pedidos, conocidos,
                 notificaciones, RELOJ, Duration.ofMinutes(vigenciaMinutos), horario, Math.max(0, maxApartadosAbiertos),
-                datosDeTransferencia(banco, titular, clabe, cuenta));
+                datosDeTransferencia(banco, titular, clabe, cuenta), estado);
         servicio.conPreciosDeCampana(new com.ventas.key.hexagonal.whatsapp.infraestructura.salida.campana.PreciosDeCampanaParaPedidoAdapter(
                 campanaParaPrecios, clientesParaPrecios));
         return servicio;

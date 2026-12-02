@@ -1501,3 +1501,27 @@ Debe comprobar:
 - La IA escribe un «Llevas… ¿quieres algo más?» → sale el «Llevas: … — total» del sistema.
 - Texto que no es un resumen (una lista de productos, un saludo) → no se toca.
 - Cliente sin nada en el carrito → no se toca.
+
+## 2026-12-02 — WhatsApp Fase A: el estado de la compra sobrevive a un reinicio
+Dónde: `EstadoDeCompraPort` / `EstadoDeCompraJdbcAdapter` (tabla `whatsapp_estado_compra`), `EstadoPorCliente`, `BorradoresDePedidoJdbcAdapter` (reemplaza a `BorradoresDePedidoMemoriaAdapter`), `PedidoPorWhatsappService` (carritoMostrado, identidad, irPagando, esperandoCantidad, eleccionPendiente, confirmacionPendiente, intentosTelefono), `VentasEnCursoCaducidadJob` (barrido de 2 días).
+Debe comprobar:
+- Migración `migration_whatsapp_estado_compra.sql` en base desechable, dos veces: 1 tabla y 5 columnas; borrar un `whatsapp_cliente` borra sus filas (CASCADE).
+- Ida y vuelta JSON (ya comprobada a mano): `IdentidadDelPedido`, `BorradorDePedido`, `EleccionPendiente`, `ConfirmacionPendiente`, Boolean, Integer devuelven un valor igual al guardado.
+- Cliente con carrito mostrado, a media identidad, reinicio del pod → su «sí»/nombre sigue el flujo (no cae en la IA) y no sale «Tu resumen ya venció».
+- Resumen enviado, reinicio y «sí» antes de 30 min → crea el pedido; después de 30 min → «ya venció».
+- Sin la tabla (migración sin correr) → el bot sigue contestando, solo loguea avisos (no tira la conversación).
+- «Empezar de nuevo» y pedido creado limpian carrito mostrado, identidad y forma de pago.
+- Barrido nocturno: filas con más de 2 días sin moverse se borran; las recientes no.
+
+## 2026-12-02 — WhatsApp Fase B: la meta se calcula al aceptar el carrito; Ir pagando real sin campaña
+Dónde: `PedidoPorWhatsappService` (`preciosDe`, `calcularPreciosDeCampana`, `soltarCarritoMostrado`, `resumenDelCarritoSinRevisar`, `recordarFormaDePago`, `avisoPorCambioDeFormaDePago`), `PreciosDeCampana.cumplioCon`, `PreciosDeCampanaParaPedidoAdapter`, `TextosDePedido` (`confirmaArticulo`, `renglonDeArticulo`, `cambioDeFormaDePago`), `ContextoDeCampana.listaParaCliente`, `RecibirMensajeWhatsappService.listaDeCampana`, `PedidosApartadoVentaAdapter.crearApartado`, `NotificacionesDePedidoCorreoAdapter`, y en el servicio de ventas `ParticiparEnCampanaService` (el carrito cuenta también en Apartado).
+Debe comprobar:
+- Faltan $100 para la meta; pide un artículo de $150 que no es de campaña y luego un juguete de campaña: «¿Es este?», «Llevas…» y la lista muestran todo a precio de venta, sin aviso de campaña.
+- «Es todo» → el carrito ya sale `~venta~ *campaña*` en el juguete y el total suma la campaña; el resumen, el mensaje final y el correo igual. Con el mismo carrito pero lo no-juguete en $99 → sin campaña.
+- Agregar un artículo después del carrito → vuelve a precio de venta hasta que acepte otra vez el carrito (se recalcula).
+- Servicio de ventas: Apartado cuenta el carrito sin juguetes para la meta (Venta directa en Apartado: faltan $100, carrito sin juguetes de $150 → ya aplica la campaña a los juguetes); Contado igual que antes; Ir pagando nunca.
+- Elegir «ir pagando» con la meta cumplida y un juguete de campaña → aviso «con Ir pagando no aplican…», lo que lleva a precio de venta, sin tachado en ningún lado, y el resumen anterior ya no se puede confirmar. Volver a «apartado» → regresa el precio de campaña. Sin juguetes de campaña o sin meta cumplida → no hay aviso.
+- Pedido creado con Ir pagando: `tipo_pedido = FIADO`, `entregado = false`, sin precio de campaña, total = el del resumen, ticket y aviso al administrador dicen «Ir pagando» (no «Apartado»). Pedido Apartado: igual que antes.
+- «Muéstrame los descuentos» sin carrito aceptado → lista con precio de venta sin «(con tu meta cumplida…)»; con carrito aceptado y meta cumplida → tachado y campaña.
+- Reinicio del pod después de «es todo»: el cálculo de la meta se conserva (no se vuelve a consultar) y el precio no cambia.
+- Artículo agotado/deshabilitado entre «es todo» y el «sí»: se quita del carrito, se borra el cálculo, no se crea el pedido (validación antes de vender).

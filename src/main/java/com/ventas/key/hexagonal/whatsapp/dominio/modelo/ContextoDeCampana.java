@@ -173,7 +173,7 @@ public final class ContextoDeCampana {
         int hasta = Math.min(todos.size(), desde + tamano);
         StringBuilder sb = new StringBuilder(cumplio
                 ? "¡Ya cumpliste tu meta! 🎉 Estos son los juguetes de la campaña con tu precio de campaña:\n"
-                : "Estos son los juguetes de la campaña. Al cumplir tu meta se te dan al precio de campaña:\n");
+                : "Estos son los juguetes de la campaña:\n");
         for (int i = desde; i < hasta; i++) {
             InfoDeCampana.JugueteDeCampana j = todos.get(i);
             sb.append("• *").append(limpio(j.nombre())).append("*");
@@ -185,9 +185,10 @@ public final class ContextoDeCampana {
             if (j.precioVenta() == null || j.precioVenta() <= camp) {
                 sb.append(TextosDePedido.dinero(j.precioVenta() == null ? camp : j.precioVenta()));
             } else if (cumplio) {
-                sb.append("~").append(TextosDePedido.dinero(j.precioVenta())).append("~ *").append(TextosDePedido.dinero(camp)).append("*");
+                sb.append(TextosDePedido.precioMostrado(j.precioVenta(), camp));
             } else {
-                sb.append(TextosDePedido.dinero(j.precioVenta())).append(" (con tu meta cumplida: ").append(TextosDePedido.dinero(camp)).append(")");
+                // Mientras no se calcule la meta del cliente (acepta su carrito o la pregunta) todo es precio de venta, sin avisos.
+                sb.append(TextosDePedido.dinero(j.precioVenta()));
             }
             sb.append('\n');
         }

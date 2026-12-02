@@ -76,7 +76,11 @@ public class PedidosApartadoVentaAdapter implements PedidosApartadoPort {
                 VentaDirectaRequest req = new VentaDirectaRequest();
                 req.setUsuarioId(vendedor.get());
                 req.setClienteSinRegistroId(cliente.getId());
-                req.setTipoPedido("APARTADO");   // siempre: el bot nunca anota dinero (regla R16)
+                // El bot nunca anota dinero (R16): Apartado, o Ir pagando si el cliente lo eligió (sin campaña: lo decide el servicio de ventas).
+                req.setTipoPedido(b.irPagando() ? "FIADO" : "APARTADO");
+                if (b.irPagando()) {
+                    req.setEntregado(false);   // Ir pagando «se lo lleva» al crearse salvo que se diga que no: aquí la entrega se acuerda después
+                }
                 req.setObservaciones(b.observaciones());
                 req.setNombreReceptor(b.recibe());
                 req.setDireccionEntrega(b.direccion());
