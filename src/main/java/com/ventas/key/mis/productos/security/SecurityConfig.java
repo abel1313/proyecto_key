@@ -45,6 +45,13 @@ public class SecurityConfig {
     @Value("${seguridad.cors.origenes-permitidos}")
     private String[] origenesPermitidos;
 
+    /** Simulador del bot (solo QA): clave propia para entrar sin token de admin. Vacía o simulador apagado = no hace nada. */
+    @Value("${whatsapp.simulador.habilitado:false}")
+    private boolean simuladorHabilitado;
+
+    @Value("${whatsapp.simulador.clave:}")
+    private String simuladorClave;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
@@ -766,6 +773,8 @@ public class SecurityConfig {
                 )
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new com.ventas.key.hexagonal.whatsapp.infraestructura.simulador.SimuladorClaveFilter(
+                        simuladorHabilitado, simuladorClave), JwtAuthenticationFilter.class)
                 .build();
     }
 

@@ -1752,3 +1752,12 @@ Debe comprobar:
 - Un número ficticio fuera de la lista `numeros-de-prueba` SÍ es atendido por el bot; uno real fuera de la lista sigue recibiendo solo el saludo de modo de prueba.
 - `GET /catalogo?q=bolsa&max=10` solo trae artículos que se ofrecen (habilitado, stock > 0, con foto, no interno), con precio y stock reales.
 - Un Apartado hecho por el simulador crea el pedido real y baja el stock (es QA): confirmarlo en Mis pedidos.
+
+### 2026-12-02 (adenda) — Clave del simulador `X-Simulador-Key` (sin token de admin)
+Dónde vive: `SimuladorClaveFilter` (armado dentro de `SecurityConfig.filterChain`, antes del filtro JWT); variable `WHATSAPP_SIMULADOR_CLAVE`.
+**Debe comprobar:**
+- Simulador encendido + clave puesta + header correcto en `/v1/whatsapp/simulador/catalogo` → 200.
+- Header con clave equivocada, o sin header ni token → 401.
+- Clave correcta en OTRA ruta (ej. `/v1/pedidos/buscar`, `/v1/whatsapp/conversaciones`) → 401/403: la clave solo vale para `/v1/whatsapp/simulador/**`.
+- Variable `WHATSAPP_SIMULADOR_CLAVE` vacía o simulador apagado → el header se ignora (401).
+- Con token de admin sin header sigue funcionando.
