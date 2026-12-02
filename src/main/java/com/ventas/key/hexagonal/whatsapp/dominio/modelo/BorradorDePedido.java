@@ -59,6 +59,11 @@ public record BorradorDePedido(List<LineaDePedido> lineas, String nombre, String
         return lineas.stream().mapToDouble(LineaDePedido::subtotal).sum();
     }
 
+    /** El total que se le muestra al cliente (con precio de campaña en las líneas que le toca). */
+    public double totalMostrado() {
+        return lineas.stream().mapToDouble(LineaDePedido::subtotalMostrado).sum();
+    }
+
     public boolean vigente(Instant ahora, Duration duracion) {
         return creadoEn != null && ahora.isBefore(creadoEn.plus(duracion));
     }
