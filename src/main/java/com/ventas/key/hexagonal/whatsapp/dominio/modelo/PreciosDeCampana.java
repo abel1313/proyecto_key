@@ -21,6 +21,11 @@ public record PreciosDeCampana(boolean cumplio, BigDecimal meta, Map<String, Dou
         return codigo == null ? "" : codigo.trim().replaceAll("#+$", "").toUpperCase(java.util.Locale.ROOT);
     }
 
+    /** ¿Ese artículo está en la campaña vigente (tenga o no precio más bajo para este cliente)? */
+    public boolean esDeLaCampana(String codigoBarras) {
+        return porCodigoDeBarras.containsKey(normalizar(codigoBarras));
+    }
+
     /** El precio de campaña de ese artículo SOLO si es más bajo que el que lleva; si no, null. */
     public Double menorQue(String codigoBarras, double precioActual) {
         Double p = porCodigoDeBarras.get(normalizar(codigoBarras));

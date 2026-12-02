@@ -200,6 +200,49 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     @Override
+    public Double precioDeCampanaVisible(long clienteId, int articuloId) {
+        try {
+            Optional<ArticuloParaPedido> a = leerArticulo(articuloId);
+            return a.isEmpty() ? null : campanaParaMostrar(preciosDe(clienteId), a.get(), false);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** El precio de un artículo tal como se le muestra a este cliente (misma regla en todo el bot). */
+    private String precioTexto(Optional<PreciosDeCampana> pc, ArticuloParaPedido a) {
+        return TextosDePedido.precioMostrado(a.precioACobrar(), campanaParaMostrar(pc, a, false));
+    }
+
+    @Override
+    public String unificarPrecios(long clienteId, String texto) {
+        Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+        if (pc.isEmpty()) {
+            return texto;   // sin campaña vigente no se toca nada de lo que redactó la IA
+        }
+        return LecturaDeCompra.reescribirRenglonesDeArticulo(texto, codigo -> {
+            try {
+                if (!pc.get().esDeLaCampana(codigo)) {
+                    return null;   // solo los artículos de la campaña: los demás se quedan como los escribió la IA
+                }
+                List<ArticuloParaPedido> opciones = leerOpcionesPorCodigo(codigo);
+                if (opciones.isEmpty() || !opciones.get(0).seOfrece()) {
+                    return null;
+                }
+                // varios artículos con ese código y precios distintos: no se adivina cuál, se deja lo que escribió la IA
+                ArticuloParaPedido a = opciones.get(0);
+                boolean mismoPrecio = opciones.stream().allMatch(o -> Math.abs(o.precioACobrar() - a.precioACobrar()) < 0.005);
+                if (!mismoPrecio) {
+                    return null;
+                }
+                return "• *" + limpiar(a.nombre(), MAX_NOMBRE) + "* (código de barras: " + codigo + "): " + precioTexto(pc, a);
+            } catch (RuntimeException e) {
+                return null;
+            }
+        });
+    }
+
+    @Override
     public boolean puedePedirDatos(long clienteId) {
         return hayResumenEsperando(clienteId) || carritoMostrado.contains(clienteId);
     }
@@ -366,7 +409,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 }
                 articuloEsperandoCantidad.put(clienteId, a.id());
                 return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasPiezas(limpiar(a.nombre(), MAX_NOMBRE),
-                        a.precioACobrar(), a.codigoBarras()), false));
+                        precioTexto(preciosDe(clienteId), a), a.codigoBarras()), false));
             }
             if (LecturaDeCompra.esNegacion(texto)) {
                 confirmacionPendiente.remove(clienteId);
@@ -403,8 +446,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // el sistema y guarda la cantidad que ya dijo, para no volver a preguntarla.
             articuloEsperandoCantidad.remove(clienteId);
             eleccionPendiente.put(clienteId, new EleccionPendiente(opciones, cantidad));
+            Optional<PreciosDeCampana> preciosOpciones = preciosDe(clienteId);
             List<String> renglones = opciones.stream()
-                    .map(o -> limpiar(o.nombre(), MAX_NOMBRE) + " — " + TextosDePedido.dinero(o.precioACobrar())).toList();
+                    .map(o -> limpiar(o.nombre(), MAX_NOMBRE) + " — " + precioTexto(preciosOpciones, o)).toList();
             return Optional.of(new RespuestaDePedido(TextosDePedido.cualOpcion(renglones, opciones.get(0).codigoBarras()), false));
         }
         Integer esperando = articuloEsperandoCantidad.get(clienteId);
@@ -577,7 +621,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 sb.append(", ");
             }
             sb.append(l.cantidad()).append(" × ").append(limpiar(a.get().nombre(), MAX_NOMBRE))
-                    .append(" (").append(TextosDePedido.dinero(precioQueSeCobra(pc, a.get())))
+                    .append(" (").append(precioTexto(pc, a.get()))
                     .append(a.get().codigoBarras() == null || a.get().codigoBarras().isBlank() ? "" : ", cód. barras: " + a.get().codigoBarras())
                     .append(")");
         }

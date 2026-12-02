@@ -473,6 +473,35 @@ public final class LecturaDeCompra {
                 + "\n\nTengo más opciones 😊 Dime qué tipo de producto buscas (por ejemplo carros o muñecas) y te muestro de ese.";
     }
 
+    /**
+     * Reescribe cada renglón de artículo de la respuesta de la IA («• *X* (código de barras: Y): $…») con lo que diga {@code renglonPorCodigo}
+     * (nombre y precio SALIDOS DE LA BASE, con la misma regla de precios de todo el bot). Si devuelve null para un código, ese renglón se deja tal cual.
+     */
+    public static String reescribirRenglonesDeArticulo(String texto, java.util.function.Function<String, String> renglonPorCodigo) {
+        if (texto == null || texto.isBlank()) {
+            return texto;
+        }
+        String[] lineas = limpiarInvisibles(texto).split("\\n", -1);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lineas.length; i++) {
+            String linea = lineas[i];
+            if (RENGLON_DE_ARTICULO.matcher(linea).matches()) {
+                Matcher m = CODIGO_EN_RENGLON.matcher(linea);
+                if (m.find()) {
+                    String nuevo = renglonPorCodigo.apply(m.group(1));
+                    if (nuevo != null) {
+                        linea = nuevo;
+                    }
+                }
+            }
+            sb.append(linea);
+            if (i < lineas.length - 1) {
+                sb.append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
     /** Un «no», «ese no», «otro»… solo (sin más): no es el artículo que se le confirmó. */
     public static boolean esNegacion(String texto) {
         return texto != null && NEGACION.matcher(normalizar(texto)).matches();
