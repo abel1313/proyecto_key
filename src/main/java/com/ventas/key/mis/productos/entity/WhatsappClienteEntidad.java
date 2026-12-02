@@ -55,6 +55,13 @@ public class WhatsappClienteEntidad {
     @Column(name = "requiere_atencion", nullable = false)
     private boolean requiereAtencion;
 
+    /** Por qué necesita a una persona (código, ver TextoDeAtencion) y desde cuándo (UTC); null = sin motivo guardado. migration_whatsapp_atencion_motivo.sql */
+    @Column(name = "atencion_motivo", length = 40)
+    private String atencionMotivo;
+
+    @Column(name = "atencion_desde")
+    private LocalDateTime atencionDesde;
+
     @Column(name = "ultimo_mensaje", length = 200)
     private String ultimoMensaje;
 

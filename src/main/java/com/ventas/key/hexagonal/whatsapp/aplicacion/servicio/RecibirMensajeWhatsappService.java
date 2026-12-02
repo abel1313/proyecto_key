@@ -18,6 +18,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MarcaDePedidoInvalidaExc
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.RespuestaDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.SolicitudDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MotivoDeEscalada;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextoDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeEntrante;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.OrigenMensaje;
@@ -165,7 +166,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private void soloSaludarYAvisar(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
         log.info("WhatsApp cliente {}: modo de prueba, el bot no atiende este número; se avisa al administrador", cliente.id());
         boolean primeraVez = !mensajes.yaLeHabiamosEscrito(cliente.id());
-        clientes.marcarAtencion(cliente.id(), true);
+        clientes.marcarAtencion(cliente.id(), TextoDeAtencion.MODO_DE_PRUEBA, reloj.instant());
         if (primeraVez) {
             try {
                 envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, SALUDO_MODO_PRUEBA);
@@ -188,7 +189,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         mensajes.actualizarEstadoPorWaId(estado).ifPresent(clienteId -> {
             if (estado.estado() == EstadoMensaje.FALLIDO) {
                 // R6: un fallo asíncrono (ej. 131047) se registra y se avisa a una persona. Jamás se reintenta.
-                clientes.marcarAtencion(clienteId, true);
+                clientes.marcarAtencion(clienteId, TextoDeAtencion.ENVIO_FALLIDO, reloj.instant());
                 log.warn("WhatsApp cliente {}: Meta avisó que el mensaje {} falló (código {}), sin reintento",
                         clienteId, estado.waMessageId(), estado.codigoError());
             }
@@ -254,7 +255,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     /** R11: el bot ya no contesta hoy a este número. Queda marcada en la pantalla y se avisa por correo una vez al día. */
     private void limiteDelDia(ClienteWhatsapp cliente, MensajeEntrante mensaje, String clave) {
-        clientes.marcarAtencion(cliente.id(), true);
+        clientes.marcarAtencion(cliente.id(), TextoDeAtencion.LIMITE_DEL_DIA, reloj.instant());
         log.info("WhatsApp cliente {}: llegó al límite de mensajes del día, el bot no contesta hasta mañana", cliente.id());
         if (!abuso.primerAvisoDeLimiteDelDia(clave)) {
             return;
@@ -931,7 +932,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
         }
         if (respuesta.requiereAtencion()) {
-            clientes.marcarAtencion(cliente.id(), true);
+            clientes.marcarAtencion(cliente.id(), TextoDeAtencion.ATENCION_DEL_BOT, reloj.instant());
         }
     }
 
@@ -951,7 +952,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             // persona, también fuera de horario. Para no mandar uno por cada insistencia, solo se manda si la conversación todavía
             // no estaba marcada (la primera vez que lo pide).
             boolean yaEstabaMarcada = cliente.requiereAtencion();
-            clientes.marcarAtencion(cliente.id(), true);
+            clientes.marcarAtencion(cliente.id(), motivo.name(), reloj.instant());
             log.info("WhatsApp cliente {}: necesita una persona fuera del horario ({}), el bot sigue", cliente.id(), h.get().aTexto());
             if (!yaEstabaMarcada) {
                 avisarPorCorreo(cliente, motivo, ultimoMensaje, true);
@@ -963,7 +964,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             // R23: si el aviso de escalado NO salió (Meta lo rechazó, ventana…), el bot no se aparta ni se manda correo: la
             // conversación solo queda marcada. Apartarlo dejaría un mensaje sin responder que se reescalaría cada 5 min.
             boolean yaEstabaMarcada = cliente.requiereAtencion();
-            clientes.marcarAtencion(cliente.id(), true);
+            clientes.marcarAtencion(cliente.id(), motivo.name(), reloj.instant());
             log.warn("WhatsApp cliente {}: el aviso de escalado no salió al cliente, el bot no se aparta", cliente.id());
             // El correo NO depende de que el mensaje al cliente haya salido: la persona pidió a alguien y alguien tiene que enterarse.
             if (!yaEstabaMarcada) {
@@ -973,7 +974,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
         descartarBorrador(cliente.id());
         clientes.pausarBot(cliente.id(), reloj.instant());
-        clientes.marcarAtencion(cliente.id(), true);
+        clientes.marcarAtencion(cliente.id(), motivo.name(), reloj.instant());
         avisarPorCorreo(cliente, motivo, ultimoMensaje, false);
     }
 
@@ -1031,7 +1032,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private void dejarPendiente(ClienteWhatsapp cliente, Instant ahora) {
         mensajes.guardarSaliente(cliente.id(), OrigenMensaje.SISTEMA, "text", MOTIVO_PENDIENTE,
                 EstadoMensaje.PENDIENTE_PLANTILLA, null, MOTIVO_PENDIENTE, null, null, ahora);
-        clientes.marcarAtencion(cliente.id(), true);
+        clientes.marcarAtencion(cliente.id(), TextoDeAtencion.FUERA_DE_VENTANA, ahora);
         log.info("WhatsApp cliente {}: ventana cerrada al llegar el mensaje, respuesta pendiente", cliente.id());
     }
 
