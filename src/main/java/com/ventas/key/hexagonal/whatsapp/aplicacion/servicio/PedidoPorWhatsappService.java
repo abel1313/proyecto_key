@@ -145,6 +145,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
     }
 
+    /** El precio de campaña que se le MUESTRA en el resumen: solo si ya cumplió la meta, es más bajo y el pedido no es «Ir pagando» (ese no lleva campaña). */
+    private static Double campanaParaMostrar(Optional<PreciosDeCampana> pc, ArticuloParaPedido a, boolean irPagando) {
+        return irPagando ? null : pc.filter(PreciosDeCampana::cumplio).map(x -> x.menorQue(a.codigoBarras(), a.precioACobrar())).orElse(null);
+    }
+
     /** Lo que se le cobra por pieza: el de campaña solo si ya cumplió la meta y es más bajo; si no, el de venta. */
     private static double precioQueSeCobra(Optional<PreciosDeCampana> pc, ArticuloParaPedido a) {
         Double c = pc.filter(PreciosDeCampana::cumplio).map(x -> x.menorQue(a.codigoBarras(), a.precioACobrar())).orElse(null);
@@ -697,6 +702,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             pedidas.merge(l.articuloId(), l.cantidad(), Integer::sum);
         }
         ArrayList<LineaDePedido> lineas = new ArrayList<>();
+        Optional<PreciosDeCampana> preciosPc = preciosDe(clienteId);
         for (Map.Entry<Integer, Integer> e : pedidas.entrySet()) {
             Optional<ArticuloParaPedido> articulo = leerArticulo(e.getKey());
             if (articulo.isEmpty() || articulo.get().esCatalogoInterno() || articulo.get().precioACobrar() <= 0) {
@@ -707,7 +713,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return new RespuestaDePedido(TextosDePedido.noDisponible(a.nombre(),
                         a.habilitado() && a.tieneImagen() && a.stock() > 0), false);
             }
-            lineas.add(new LineaDePedido(a.id(), a.nombre(), e.getValue(), a.precioACobrar()));
+            lineas.add(new LineaDePedido(a.id(), a.nombre(), e.getValue(), a.precioACobrar(), campanaParaMostrar(preciosPc, a, s.irPagando())));
         }
 
         BorradorDePedido borrador = new BorradorDePedido(lineas,
@@ -863,6 +869,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         // I1: entre el resumen y el «sí» el dueño pudo cambiar un precio o agotarse algo. Se revisa ANTES de crear: si cambió
         // el precio no es un error del sistema, se arma el resumen de nuevo con los precios de hoy y se vuelve a preguntar.
         ArrayList<LineaDePedido> deHoy = new ArrayList<>();
+        Optional<PreciosDeCampana> preciosHoy = preciosDe(clienteId);
         boolean cambioElPrecio = false;
         for (LineaDePedido l : borrador.lineas()) {
             Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
@@ -872,7 +879,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (Math.abs(a.get().precioACobrar() - l.precioUnitario()) > 0.005) {
                 cambioElPrecio = true;
             }
-            deHoy.add(new LineaDePedido(l.articuloId(), a.get().nombre(), l.cantidad(), a.get().precioACobrar()));
+            deHoy.add(new LineaDePedido(l.articuloId(), a.get().nombre(), l.cantidad(), a.get().precioACobrar(),
+                    campanaParaMostrar(preciosHoy, a.get(), borrador.irPagando())));
         }
         if (cambioElPrecio) {
             BorradorDePedido nuevo = new BorradorDePedido(deHoy, borrador.nombre(), borrador.telefono(), borrador.correo(),
