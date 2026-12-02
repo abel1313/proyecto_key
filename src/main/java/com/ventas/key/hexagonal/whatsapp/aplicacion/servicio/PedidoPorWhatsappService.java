@@ -2,7 +2,10 @@ package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DatosDelPedido;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PasoDeDatos;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreciosDeCampana;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreguntasDeDatos;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BorradorDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DatosConocidos;
@@ -94,6 +97,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.identidades = new EstadoPorCliente<>(estado, "identidad", IdentidadDelPedido.class, reloj);
         this.irPagandoElegido = new EstadoPorCliente<>(estado, "irPagando", Boolean.class, reloj);
         this.preciosCalculados = new EstadoPorCliente<>(estado, "preciosCampana", PreciosDeCampana.class, reloj);
+        this.datos = new EstadoPorCliente<>(estado, "datos", DatosDelPedido.class, reloj);
         this.articuloEsperandoCantidad = new EstadoPorCliente<>(estado, "esperandoCantidad", Integer.class, reloj);
         this.eleccionPendiente = new EstadoPorCliente<>(estado, "eleccionPendiente", EleccionPendiente.class, reloj);
         this.confirmacionPendiente = new EstadoPorCliente<>(estado, "confirmacionPendiente", ConfirmacionPendiente.class, reloj);
@@ -310,11 +314,19 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         try {
             String t = java.text.Normalizer.normalize(texto.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-            boolean hayRenglones = java.util.Arrays.stream(texto.split("\\n")).anyMatch(l -> l.toLowerCase(java.util.Locale.ROOT).contains("barras")
-                    && (l.contains("$")));
-            boolean esResumen = t.contains("llevas") || t.contains("elegiste") || t.contains("es todo") || t.contains("quieres algo mas");
+            // Un renglón de artículo con precio: lleva «código de barras», «×» o empieza con viñeta, y un «$».
+            boolean hayRenglones = java.util.Arrays.stream(texto.split("\\n")).anyMatch(l -> l.contains("$")
+                    && (l.toLowerCase(java.util.Locale.ROOT).contains("barras") || l.contains("×") || l.trim().startsWith("•")
+                    || l.trim().startsWith("-") || l.trim().startsWith("*")));
+            boolean esResumen = t.contains("llevas") || t.contains("elegiste") || t.contains("es todo") || t.contains("quieres algo mas")
+                    || t.contains("resumen") || t.contains("actualizado") || t.contains("tu pedido") || t.contains("tu carrito");
             if (!hayRenglones || !esResumen || ventasEnCurso.lineas(clienteId).isEmpty()) {
                 return texto;
+            }
+            if (carritoMostrado.containsKey(clienteId)) {
+                // Ya vio su carrito y el sistema lleva sus datos: la IA no escribe resúmenes; sale el carrito del sistema (piezas, precios y total reales).
+                log.info("WhatsApp cliente {}: la IA redactó un resumen en la fase de datos; se reemplaza por el carrito del sistema", clienteId);
+                return resumenDelCarrito(clienteId).texto();
             }
             boolean preguntaSiEsTodo = t.contains("es todo") && (t.contains("responde si") || t.contains("seguir con tus datos")
                     || t.contains("quitar"));
@@ -380,6 +392,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         ventasEnCurso.guardarLinea(clienteId, a.id(), pedida.cantidad(), reloj.instant());
         soltarCarritoMostrado(clienteId);
+        borradores.descartar(clienteId);   // el carrito cambió: el resumen anterior ya no vale
+        pausarDatos(clienteId);
         log.info("WhatsApp cliente {}: artículo {} x{} guardado en su venta en curso (sin descontar stock)", clienteId, a.id(), pedida.cantidad());
         return new RespuestaDePedido(TextosDePedido.articuloAgregado(limpiar(a.nombre(), MAX_NOMBRE), pedida.cantidad(),
                 resumenConTotal(clienteId)), false);
@@ -394,6 +408,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         confirmacionPendiente.remove(clienteId);
         irPagandoElegido.remove(clienteId);
         preciosCalculados.remove(clienteId);
+        datos.remove(clienteId);
         identidades.remove(clienteId);   // R35: empezar de nuevo también olvida el nombre y quién recibe
         borradores.descartar(clienteId);
         return new RespuestaDePedido(TextosDePedido.ventaVaciada(), false);
@@ -408,6 +423,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final EstadoPorCliente<Boolean> irPagandoElegido;
     /** B2/B3: la evaluación de la meta de este carrito (se guarda al aceptar «es todo»; se borra cuando el carrito cambia). */
     private final EstadoPorCliente<PreciosDeCampana> preciosCalculados;
+    /** Fase C: lugar, forma de pago, teléfono, correo, nota y privacidad que el sistema ya preguntó. */
+    private final EstadoPorCliente<DatosDelPedido> datos;
 
     /** Lee la elección «ir pagando» / «apartado completo» del mensaje del cliente y la guarda; la última que dijo es la que vale. */
     private boolean recordarFormaDePago(long clienteId, String texto) {
@@ -458,10 +475,18 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     @Override
     public Optional<RespuestaDePedido> alDarSuIdentidad(long clienteId, String texto) {
+        return alDarSuIdentidad(clienteId, null, texto);
+    }
+
+    @Override
+    public Optional<RespuestaDePedido> alDarSuIdentidad(long clienteId, String telefonoWhatsapp, String texto) {
         if (texto == null || texto.isBlank()) {
             return Optional.empty();
         }
-        boolean cambioLaForma = recordarFormaDePago(clienteId, texto);
+        // Con la identidad completa y el carrito aceptado la forma de pago la pregunta la máquina de datos (1 / 2), no se adivina por palabras.
+        IdentidadDelPedido idPrevia = identidadVigente(clienteId);
+        boolean laDirigenLosDatos = idPrevia != null && idPrevia.completa() && carritoMostrado.containsKey(clienteId);
+        boolean cambioLaForma = !laDirigenLosDatos && recordarFormaDePago(clienteId, texto);
         Instant ahora = reloj.instant();
         IdentidadDelPedido id = identidadVigente(clienteId);
         // R34: sin artículos en la venta nunca se pide identidad.
@@ -487,23 +512,24 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         // «Me equivoqué en el nombre»: se pregunta todo de nuevo, aunque ya estuviera completa (solo con el carrito ya aceptado).
         if (id != null && id.esperando() == null && carritoMostrado.containsKey(clienteId) && PreguntasDeIdentidad.quiereCorregirElNombre(texto)) {
-            return Optional.of(aplicarIdentidad(clienteId, PreguntasDeIdentidad.empezar(IdentidadDelPedido.nueva(ahora), ahora)));
+            borradores.descartar(clienteId);   // corrigió su nombre: el resumen que hubiera ya no vale
+            return Optional.of(aplicarIdentidad(clienteId, telefonoWhatsapp, PreguntasDeIdentidad.empezar(IdentidadDelPedido.nueva(ahora), ahora)));
         }
         if (id != null && id.esperando() != null) {
-            return Optional.ofNullable(aplicarIdentidad(clienteId, PreguntasDeIdentidad.responder(id, texto, ahora)));
+            return Optional.ofNullable(aplicarIdentidad(clienteId, telefonoWhatsapp, PreguntasDeIdentidad.responder(id, texto, ahora)));
         }
         // Arranca (o retoma, si se había ido a otra cosa) SOLO con el «sí» al carrito: carrito mostrado, nada esperando respuesta y sin resumen.
         boolean esperandoOtraCosa = confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
                 || articuloEsperandoCantidad.containsKey(clienteId) || hayResumenEsperando(clienteId);
         if (carritoMostrado.containsKey(clienteId) && !esperandoOtraCosa && (id == null || !id.completa())
                 && LecturaDeCompra.esConfirmacion(texto)) {
-            return Optional.ofNullable(aplicarIdentidad(clienteId, PreguntasDeIdentidad.empezar(id, ahora)));
+            return Optional.ofNullable(aplicarIdentidad(clienteId, telefonoWhatsapp, PreguntasDeIdentidad.empezar(id, ahora)));
         }
         return Optional.empty();
     }
 
     /** Guarda la identidad que resultó y arma el texto. null = se soltó la máquina (sigue el flujo normal). */
-    private RespuestaDePedido aplicarIdentidad(long clienteId, PreguntasDeIdentidad.Resultado r) {
+    private RespuestaDePedido aplicarIdentidad(long clienteId, String telefonoWhatsapp, PreguntasDeIdentidad.Resultado r) {
         identidades.put(clienteId, r.identidad());
         if (r instanceof PreguntasDeIdentidad.Soltar) {
             log.info("WhatsApp cliente {}: dejó la identidad a medias para hacer otra cosa; queda en pausa", clienteId);
@@ -514,11 +540,139 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         IdentidadDelPedido id = r.identidad();
         log.info("WhatsApp cliente {}: identidad completa (la preguntó el sistema)", clienteId);
+        // Fase C: sigue el SISTEMA con el resto de los datos (lugar, forma de pago, teléfono, correo, nota, privacidad).
+        Instant ahora = reloj.instant();
+        return aplicarDatos(clienteId, telefonoWhatsapp, id,
+                PreguntasDeDatos.empezar(datosVigentes(clienteId), ahora, lugaresParaElegir(),
+                        TextosDePedido.identidadConfirmada(id.nombreCompleto(), id.quienRecibe())), null);
+    }
+
+    // ---- Fase C: lugar, forma de pago, teléfono, correo, nota y privacidad preguntados por el sistema ------------------------
+
+    private DatosDelPedido datosVigentes(long clienteId) {
+        DatosDelPedido d = datos.get(clienteId);
+        if (d != null && !d.vigente(reloj.instant())) {
+            datos.remove(clienteId);
+            return null;
+        }
+        return d;
+    }
+
+    private void pausarDatos(long clienteId) {
+        DatosDelPedido d = datos.get(clienteId);
+        if (d != null) {
+            datos.put(clienteId, d.enPausa(reloj.instant()));
+        }
+    }
+
+    /** El catálogo de lugares en el orden en que se le numeran al cliente: las zonas por nombre y «recoger en el local» al final. */
+    private List<LugarDeEntrega> lugaresParaElegir() {
         List<LugarDeEntrega> todos = leerLugares();
-        List<String> zonas = todos.stream().filter(l -> !l.recogerEnLocal()).map(LugarDeEntrega::nombre)
-                .sorted(String.CASE_INSENSITIVE_ORDER).toList();
-        boolean hayLocal = todos.stream().anyMatch(LugarDeEntrega::recogerEnLocal);
-        return new RespuestaDePedido(TextosDePedido.identidadLista(id.nombreCompleto(), id.quienRecibe(), zonas, hayLocal), false);
+        List<LugarDeEntrega> orden = new ArrayList<>(todos.stream().filter(l -> !l.recogerEnLocal())
+                .sorted(java.util.Comparator.comparing(LugarDeEntrega::nombre, String.CASE_INSENSITIVE_ORDER)).toList());
+        todos.stream().filter(LugarDeEntrega::recogerEnLocal).findFirst().ifPresent(orden::add);
+        return orden;
+    }
+
+    @Override
+    public Optional<RespuestaDePedido> alDarSusDatos(long clienteId, String telefonoWhatsapp, String texto) {
+        if (texto == null || texto.isBlank()) {
+            return Optional.empty();
+        }
+        IdentidadDelPedido id = identidadVigente(clienteId);
+        // Solo con la identidad completa y el carrito ya aceptado (R34); antes siguen la identidad y el carrito.
+        if (id == null || !id.completa() || id.esperando() != null || !carritoMostrado.containsKey(clienteId)) {
+            return Optional.empty();
+        }
+        try {
+            if (ventasEnCurso.lineas(clienteId).isEmpty()) {
+                return Optional.empty();
+            }
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+        // Validación antes de vender: si algo del carrito se agotó se quita, se avisa y el cliente vuelve a aceptar su carrito.
+        Optional<String> sinStock = depurarCarrito(clienteId);
+        if (sinStock.isPresent()) {
+            pausarDatos(clienteId);
+            return Optional.of(resumenDelCarritoCon(clienteId, sinStock.get()));
+        }
+        Instant ahora = reloj.instant();
+        DatosDelPedido d = datosVigentes(clienteId);
+        List<LugarDeEntrega> lugares = lugaresParaElegir();
+        // Cambiar un dato en cualquier momento: el sistema va al paso, lo cambia y regresa al resumen.
+        Optional<PasoDeDatos> cambio = PreguntasDeDatos.quiereCambiar(texto);
+        if (cambio.isPresent()) {
+            borradores.descartar(clienteId);   // el resumen con el dato de antes ya no se puede confirmar
+            PreguntasDeDatos.Preguntar p = PreguntasDeDatos.paraCambiar(d == null ? DatosDelPedido.nuevo(ahora) : d, cambio.get(), ahora, lugares);
+            datos.put(clienteId, p.datos());
+            return Optional.of(new RespuestaDePedido(p.texto(), false));
+        }
+        if (d != null && d.esperando() != null) {
+            return Optional.ofNullable(aplicarDatos(clienteId, telefonoWhatsapp, id, PreguntasDeDatos.responder(d, texto, ahora, lugares), d));
+        }
+        if (hayResumenEsperando(clienteId)) {
+            return Optional.empty();   // su «sí» lo atiende alResponder; lo demás sigue el flujo normal
+        }
+        boolean esperandoOtraCosa = confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                || articuloEsperandoCantidad.containsKey(clienteId);
+        if (!esperandoOtraCosa && LecturaDeCompra.esConfirmacion(texto)) {
+            // arranca o retoma con el «sí» al carrito: pregunta lo que falte o, si ya está todo, arma el resumen
+            return Optional.ofNullable(aplicarDatos(clienteId, telefonoWhatsapp, id, PreguntasDeDatos.empezar(d, ahora, lugares, null), d));
+        }
+        return Optional.empty();
+    }
+
+    /** Guarda lo que resultó de la máquina de datos y arma el texto. null = se soltó la máquina (sigue el flujo normal). */
+    private RespuestaDePedido aplicarDatos(long clienteId, String telefonoWhatsapp, IdentidadDelPedido id,
+                                           PreguntasDeDatos.Resultado r, DatosDelPedido antes) {
+        datos.put(clienteId, r.datos());
+        if (r instanceof PreguntasDeDatos.Soltar) {
+            log.info("WhatsApp cliente {}: dejó los datos del pedido a medias para hacer otra cosa; quedan en pausa", clienteId);
+            return null;
+        }
+        // La forma de pago elegida se guarda aparte porque de ella dependen los precios de campaña (B4).
+        String aviso = null;
+        Boolean ir = r.datos().irPagando();
+        if (ir != null && !ir.equals(irPagandoElegido.get(clienteId))) {
+            boolean primeraVez = irPagandoElegido.get(clienteId) == null && Boolean.FALSE.equals(ir);
+            irPagandoElegido.put(clienteId, ir);
+            if (!primeraVez) {
+                aviso = avisoPorCambioDeFormaDePago(clienteId).map(RespuestaDePedido::texto).orElse(null);
+            }
+        }
+        if (r instanceof PreguntasDeDatos.Preguntar p) {
+            return new RespuestaDePedido((aviso == null ? "" : aviso + "\n\n") + p.texto(), false);
+        }
+        return armarResumen(clienteId, telefonoWhatsapp, id, r.datos(), aviso);
+    }
+
+    /** Todos los datos están: el SISTEMA arma el resumen (con el borrador que se guarda al enviarlo) y pregunta «¿Confirmas?». */
+    private RespuestaDePedido armarResumen(long clienteId, String telefonoWhatsapp, IdentidadDelPedido id, DatosDelPedido d, String prefijo) {
+        if (telefonoWhatsapp == null) {
+            // sin el número de WhatsApp (corrección de nombre) se pide un «sí» y el resumen se arma en el siguiente mensaje
+            return new RespuestaDePedido((prefijo == null ? "" : prefijo + "\n\n") + "Listo, ya corregí tus datos 💖 Responde *sí* para ver el resumen de tu pedido.", false);
+        }
+        irPagandoElegido.put(clienteId, Boolean.TRUE.equals(d.irPagando()));
+        SolicitudDePedido s = new SolicitudDePedido(List.of(), id.nombre(), Boolean.TRUE.equals(d.usarTelefonoDeWhatsapp()), d.telefono(),
+                d.correo(), id.quienRecibe(), null, d.lugar(), Boolean.TRUE.equals(d.recogerEnLocal()),
+                Boolean.TRUE.equals(d.tieneNota()) ? d.nota() : "", Boolean.TRUE.equals(d.irPagando()), false, Boolean.TRUE.equals(d.aceptaPrivacidad()));
+        RespuestaDePedido r = proponer(clienteId, telefonoWhatsapp, s);
+        return prefijo == null || prefijo.isBlank() ? r : new RespuestaDePedido(prefijo + "\n\n" + r.texto(), r.requiereAtencion(), r.borradorPendiente());
+    }
+
+    @Override
+    public String sinPreguntasDeDatos(long clienteId, String texto) {
+        IdentidadDelPedido id = identidadVigente(clienteId);
+        if (id == null || !id.completa() || texto == null || !carritoMostrado.containsKey(clienteId)) {
+            return texto;
+        }
+        String limpio = PreguntasDeDatos.sinPreguntasDeDatos(texto);
+        if (limpio.equals(texto.trim())) {
+            return texto;
+        }
+        log.info("WhatsApp cliente {}: la IA preguntó un dato que ya lleva el sistema; se quitó esa pregunta", clienteId);
+        return limpio.isBlank() ? TextosDePedido.seguimosConLoQueFalta() : limpio;
     }
 
     @Override
@@ -704,6 +858,39 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
     }
 
+    private static final java.util.regex.Pattern QUITAR = java.util.regex.Pattern.compile("\\b(quita|quitar|quitale|quitalo|quitala|elimina|eliminar|borra|borrar|saca|sacar)\\b");
+
+    @Override
+    public Optional<RespuestaDePedido> alQuitarArticulo(long clienteId, String texto) {
+        if (texto == null || !QUITAR.matcher(TextosDePedido.clave(texto)).find()) {
+            return Optional.empty();
+        }
+        try {
+            String claveTexto = " " + TextosDePedido.clave(texto) + " ";
+            List<Integer> candidatos = new ArrayList<>();
+            for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
+                Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
+                if (a.isEmpty()) {
+                    continue;
+                }
+                boolean porCodigo = a.get().codigoBarras() != null && !a.get().codigoBarras().isBlank()
+                        && claveTexto.contains(" " + TextosDePedido.clave(a.get().codigoBarras()) + " ");
+                // por nombre: todas las palabras de 3+ letras del nombre del artículo están en lo que escribió
+                List<String> palabras = java.util.Arrays.stream(TextosDePedido.clave(a.get().nombre()).split(" ")).filter(w -> w.length() >= 3).toList();
+                boolean porNombre = !palabras.isEmpty() && palabras.stream().allMatch(w -> claveTexto.contains(" " + w + " ") || claveTexto.contains(" " + w.replaceAll("s$", "") + " "));
+                if (porCodigo || porNombre) {
+                    candidatos.add(l.articuloId());
+                }
+            }
+            if (candidatos.size() != 1) {
+                return Optional.empty();   // no se adivina cuál: sigue el flujo normal (la IA lo pregunta)
+            }
+            return Optional.of(quitarArticulo(clienteId, candidatos.get(0)));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
     @Override
     public RespuestaDePedido quitarArticulo(long clienteId, int articuloId) {
         boolean estaba = ventasEnCurso.lineas(clienteId).stream().anyMatch(l -> l.articuloId() == articuloId);
@@ -713,6 +900,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         ventasEnCurso.quitarLinea(clienteId, articuloId);
         soltarCarritoMostrado(clienteId);
+        pausarDatos(clienteId);
         borradores.descartar(clienteId);   // el resumen que hubiera quedado ya no vale
         log.info("WhatsApp cliente {}: artículo {} quitado de su venta en curso", clienteId, articuloId);
         return new RespuestaDePedido(TextosDePedido.articuloQuitado(limpiar(a.get().nombre(), MAX_NOMBRE), a.get().codigoBarras(),
@@ -859,12 +1047,16 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // «ok?», «¿ya está listo?»: parece un sí pero es una pregunta. No se crea nada ni se descarta el resumen.
             return Optional.of(new RespuestaDePedido(TextosDePedido.soloSi(), false));
         }
-        // El resumen se usa UNA sola vez: conteste lo que conteste el cliente, se descarta aquí. Así un reintento o un
-        // mensaje repetido nunca puede crear dos pedidos.
-        borradores.descartar(clienteId);
         if (dijo != Confirmacion.Resultado.SI) {
+            // H9: lo que no es un «sí» ya NO borra el resumen (antes el cliente decía «cambia la forma de pago» y después el «sí» daba
+            // «tu resumen ya venció»). Un «no» pregunta qué quiere cambiar; un cambio de dato lo atiende el sistema y arma un resumen nuevo.
+            if (PreguntasDeDatos.esNegativa(mensajeDelCliente)) {
+                return Optional.of(new RespuestaDePedido(TextosDePedido.queQuiereCambiar(), false));
+            }
             return Optional.empty();
         }
+        // Un «sí» usa el resumen UNA sola vez: se descarta aquí. Así un reintento o un mensaje repetido nunca puede crear dos pedidos.
+        borradores.descartar(clienteId);
         return Optional.of(crear(clienteId, borrador));
     }
 
@@ -904,7 +1096,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return resumenDelCarrito(clienteId);   // R34: primero ve su carrito y dice que sí
             }
             log.info("WhatsApp cliente {}: la IA armó el pedido sin la identidad completa; la pregunta el sistema", clienteId);
-            RespuestaDePedido r = aplicarIdentidad(clienteId, PreguntasDeIdentidad.empezar(identidad, reloj.instant()));
+            RespuestaDePedido r = aplicarIdentidad(clienteId, telefonoWhatsapp, PreguntasDeIdentidad.empezar(identidad, reloj.instant()));
             return r != null ? r : new RespuestaDePedido(TextosDePedido.primeroElArticulo(), false);
         }
         s = s.conIdentidad(identidad);
@@ -999,6 +1191,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         if (enCurso != null) {
             identidades.put(clienteId, enCurso.enPausa(reloj.instant()));
         }
+        DatosDelPedido datosEnCurso = datos.get(clienteId);
+        if (datosEnCurso != null) {
+            datos.put(clienteId, datosEnCurso.enPausa(reloj.instant()));
+        }
     }
 
     @Override
@@ -1058,9 +1254,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             sb.append("Avísale con amabilidad cuál ya no está disponible: ese no se puede vender. ");
         }
         if (carritoMostrado.containsKey(clienteId)) {
-            sb.append("\n- FASE: DATOS. El cliente ya vio su carrito. Pídele lo que falta EN EL ORDEN de las reglas (lugar de entrega, forma de "
-                    + "apartado, teléfono, correo, nota opcional y la privacidad al final) y manda ##PEDIDO{...}## SIN el campo \"articulos\" (el "
-                    + "sistema usa lo que ya confirmó). Si en vez de eso quiere agregar o quitar algo, atiéndelo con las marcas de artículo.\n");
+            sb.append("\n- FASE: DATOS. El cliente ya vio su carrito y el SISTEMA le está pidiendo sus datos con pasos fijos (lugar, forma de pago, "
+                    + "teléfono, correo, nota y privacidad) y arma él mismo el resumen. NO pidas ningún dato, NO escribas carritos ni resúmenes y NO "
+                    + "escribas ##PEDIDO##: si el cliente hace una pregunta, contéstala en una o dos frases y deja que el sistema siga. Si quiere "
+                    + "agregar o quitar algo, atiéndelo con las marcas de artículo.\n");
             sb.append(contextoDeIdentidad(clienteId));
         } else {
             sb.append("\n- FASE: ELEGIR ARTÍCULOS. Lleva artículos guardados pero NO ha visto su carrito todavía: NO le pidas datos. Pregúntale si quiere "
@@ -1188,6 +1385,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 ventasEnCurso.vaciar(clienteId);   // R24: el pedido ya existe; lo guardado en la venta en curso ya no hace falta
                 soltarCarritoMostrado(clienteId);
                 irPagandoElegido.remove(clienteId);
+                datos.remove(clienteId);
                 identidades.remove(clienteId);     // R35: el siguiente pedido vuelve a preguntar quién pide y quién recibe
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: no se pudo vaciar su venta en curso ({})", clienteId, e.toString());
