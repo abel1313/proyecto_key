@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.whatsapp.infraestructura.salida.correo;
 
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MotivoDeEscalada;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.AvisoAlAdministradorPort;
 import com.ventas.key.mis.productos.service.EmailService;
@@ -9,6 +10,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -53,6 +57,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
         }
         String quien = nombre == null || nombre.isBlank() ? "Un cliente" : nombre;
         String html = "<p><strong>" + esc(quien) + "</strong> (+" + esc(telefono) + ") necesita a una persona por WhatsApp.</p>"
+                + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
                 + "<p><strong>Motivo:</strong> " + esc(motivo.descripcion()) + ".</p>"
                 + "<p><strong>Su último mensaje:</strong><br>" + esc(recortar(ultimoMensaje)) + "</p>"
                 + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
@@ -73,6 +78,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
         String quien = nombre == null || nombre.isBlank() ? "Un cliente" : nombre;
         String html = "<p><strong>" + esc(quien) + "</strong> (+" + esc(telefono) + ") ya usó sus " + limiteDiario
                 + " mensajes de hoy con el asistente de WhatsApp y volvió a escribir.</p>"
+                + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
                 + "<p>El asistente <strong>ya no le contesta</strong> hasta mañana. Si no es spam, atiéndelo tú.</p>"
                 + "<p><strong>Su último mensaje:</strong><br>" + esc(recortar(ultimoMensaje)) + "</p>"
                 + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
@@ -92,6 +98,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
         }
         String quien = nombre == null || nombre.isBlank() ? "Alguien" : nombre;
         String html = "<p><strong>" + esc(quien) + "</strong> (+" + esc(telefono) + ") escribió por WhatsApp.</p>"
+                + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
                 + "<p>El asistente está en <strong>modo de prueba</strong>: solo lo saludó y no le contesta más. Atiéndelo tú.</p>"
                 + "<p><strong>Su mensaje:</strong><br>" + esc(recortar(mensaje)) + "</p>"
                 + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
@@ -101,6 +108,13 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
         } catch (RejectedExecutionException e) {
             log.warn("WhatsApp: la cola de avisos por correo está llena, no se manda el aviso (la conversación sí quedó marcada)");
         }
+    }
+
+    private static final DateTimeFormatter CUANDO = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy, HH:mm", new Locale("es", "MX"));
+
+    /** La fecha y hora del aviso en la hora del local (Ciudad de México), no en UTC. */
+    static String cuando() {
+        return CUANDO.format(Instant.now().atZone(HorarioDeAtencion.ZONA_DEL_NEGOCIO)) + " (hora del local)";
     }
 
     private void enviar(String asunto, String html) {

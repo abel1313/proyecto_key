@@ -24,6 +24,11 @@ public interface VentasEnCursoPort {
     /** Quita ese artículo de la venta en curso (los demás se quedan). */
     void quitarLinea(long clienteId, int articuloId);
 
+    /** Fase F: las ventas en curso de TODAS las conversaciones (pantalla del administrador), la más reciente primero. Solo lectura. */
+    default List<com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentaEnCursoDeCliente> todas() {
+        return List.of();
+    }
+
     /** Borra toda la venta en curso de esa conversación (se creó el Apartado, o el cliente quiso empezar de nuevo). */
     void vaciar(long clienteId);
 }

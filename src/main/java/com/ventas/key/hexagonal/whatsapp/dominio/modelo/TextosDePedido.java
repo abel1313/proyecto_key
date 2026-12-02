@@ -70,6 +70,10 @@ public final class TextosDePedido {
                 + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
     }
 
+    /** Cuando alguna línea lleva precio por cantidad: le dice por qué (y que si también hay campaña se cobra el más bajo). */
+    public static final String AVISO_PRECIO_POR_CANTIDAD = "🛍️ Llevas *precio por cantidad* en lo que ves tachado: al juntar varias piezas del mismo grupo "
+            + "cada una te sale más barata. Si un artículo tuviera también precio de campaña, se te cobra el más bajo.";
+
     /** «Es todo»: lo que lleva, para que confirme que está bien antes de pedirle sus datos. */
     public static String carrito(java.util.List<String> renglones, double total) {
         return carrito(renglones, total, null);
@@ -284,6 +288,9 @@ public final class TextosDePedido {
                     .append(l.codigoBarras() == null || l.codigoBarras().isBlank() ? "" : " — código de barras: " + l.codigoBarras()).append('\n');
         }
         sb.append("*Total: ").append(dinero(b.totalMostrado())).append("*\n");
+        if (b.lineas().stream().anyMatch(LineaDePedido::conPrecioDeGrupo)) {
+            sb.append(AVISO_PRECIO_POR_CANTIDAD).append('\n');
+        }
         if (b.recogerEnLocal()) {
             sb.append("Entrega: lo recoges en el local (recibe: ").append(b.recibe()).append(")\n");
         } else {
@@ -474,6 +481,16 @@ public final class TextosDePedido {
     public static String pedidoYaConfirmado() {
         return "Tu pedido ya quedó confirmado y por aquí ya no lo puedo modificar 😊 Si quieres cambiar algo, dime *quiero hablar con una persona* "
                 + "y te paso con un administrador 💖";
+    }
+
+    /** Fase F: el nombre que escribió coincide con un pedido anterior desde este número; no se le enseña ningún dato, solo se pregunta si los reutiliza. */
+    public static String preguntaUsarDatosAnteriores() {
+        return "Veo que ya habías hecho un pedido con nosotros desde este número 💖 ¿Uso los mismos datos de ese pedido (tu nombre completo y tu correo)? "
+                + "Responde *sí*, o *no* para anotarlos de nuevo.";
+    }
+
+    public static String repiteUsarDatosAnteriores() {
+        return "Perdón, no te entendí 🙈 ¿Uso los mismos datos de tu pedido anterior? Responde *sí* o *no*.";
     }
 
     /** Dijo «no» al resumen: no se descarta, se le pregunta qué quiere cambiar. */

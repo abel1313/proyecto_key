@@ -151,7 +151,9 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
                     precio == null ? 0.0 : precio, Math.max(0, Math.min(v.getStock(), stockProducto)), habilitado,
                     p == null || Boolean.TRUE.equals(p.getEsCatalogoInterno()), imagenes.existsByVarianteId(v.getId()),
                     p == null || p.getCodigoBarras() == null ? null : p.getCodigoBarras().getCodigoBarras(),
-                    v.cobraConDescuento() ? v.precioNormal() : null);
+                    // El bot muestra UN solo precio, el que el sistema ya tiene establecido (decisión del dueño, 2026-12-02): el descuento propio del artículo
+                    // lo pone el admin en el front y lo vende la tienda; aquí no se tacha ni se presenta como rebaja. Solo la campaña activa lleva tachado.
+                    null);
         }
     }
 }

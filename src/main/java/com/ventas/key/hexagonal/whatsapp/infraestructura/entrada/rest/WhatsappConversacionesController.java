@@ -49,6 +49,14 @@ public class WhatsappConversacionesController {
         return ResponseEntity.ok(new ResponseGeneric<>(PaginaResponse.de(p, ConversacionResponse::de)));
     }
 
+    /** Pantalla «Ventas en curso del bot»: lo que llevan los clientes que todavía no terminan su pedido (solo lectura; no descuenta stock). */
+    @GetMapping("/ventas-en-curso")
+    public ResponseEntity<ResponseGeneric<com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.VentaEnCursoResponse>> ventasEnCurso() {
+        // la lista viaja en el campo «lista» del ResponseGeneric (como el resto de listados del sistema)
+        return ResponseEntity.ok(new ResponseGeneric<>(conversaciones.ventasEnCurso().stream()
+                .map(com.ventas.key.hexagonal.whatsapp.infraestructura.entrada.rest.dto.VentaEnCursoResponse::de).toList()));
+    }
+
     /** El icono de sobre de la aplicación (R26): cuántas conversaciones esperan a una persona y si ahora es horario de atención. */
     @GetMapping("/pendientes")
     public ResponseEntity<ResponseGeneric<PendientesResponse>> pendientes() {

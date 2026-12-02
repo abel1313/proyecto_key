@@ -6,7 +6,37 @@ package com.ventas.key.hexagonal.whatsapp.dominio.modelo;
  *
  * @param direccion puede ser null
  */
-public record DatosConocidos(String nombre, String correo, String direccion) {
+public record DatosConocidos(String nombre, String correo, String direccion, String segundoNombre, String apellidoPaterno, String apellidoMaterno) {
+
+    public DatosConocidos(String nombre, String correo, String direccion) {
+        this(nombre, correo, direccion, null, null, null);
+    }
+
+    /**
+     * Fase F: ¿el nombre que escribió el cliente es el de ese pedido anterior? Mismo primer nombre y todo lo que escribió está entre el nombre,
+     * el segundo nombre y los apellidos de entonces (sin acentos ni mayúsculas). Solo así se le OFRECE reutilizar sus datos, sin enseñar ninguno.
+     */
+    public boolean coincideCon(String escrito) {
+        java.util.List<String> dicho = palabras(escrito);
+        java.util.List<String> propio = palabras(nombre);
+        if (dicho.isEmpty() || propio.isEmpty() || !dicho.get(0).equals(propio.get(0))) {
+            return false;
+        }
+        java.util.Set<String> todas = new java.util.HashSet<>(propio);
+        todas.addAll(palabras(segundoNombre));
+        todas.addAll(palabras(apellidoPaterno));
+        todas.addAll(palabras(apellidoMaterno));
+        return todas.containsAll(dicho);
+    }
+
+    private static java.util.List<String> palabras(String t) {
+        if (t == null) {
+            return java.util.List.of();
+        }
+        String n = java.text.Normalizer.normalize(t.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replaceAll("[^a-z0-9 ]", " ").trim();
+        return n.isEmpty() ? java.util.List.of() : java.util.Arrays.asList(n.split("\\s+"));
+    }
 
     /** {@code ana@correo.com} → {@code a***@correo.com}. */
     public String correoEnmascarado() {

@@ -24071,3 +24071,8 @@ El texto puede llevar `#META_MONTO` (o `#MONTO`), `#FECHA_INICIO`, `#FECHA_FIN` 
 
 ## Campañas: el carrito de la venta también cuenta para la meta en Apartado (2026-12-02)
 `ParticiparEnCampanaService`: para decidir si el cliente cumple la meta, el ticket de la venta SIN juguetes de la campaña ahora cuenta en **Contado y en Apartado** (antes solo en Contado). Ir pagando sigue sin precio de campaña. Afecta a Venta directa con Apartado (mismo servicio): el pedido que ya llevaba lo suficiente para la meta recibe el precio de campaña en sus juguetes. No cambia ningún endpoint ni campo.
+
+## WhatsApp: ventas en curso del bot — endpoint para la pantalla del administrador (2026-12-02)
+**Request:** `GET /v1/whatsapp/ventas-en-curso` (mismo permiso que el resto de `GET /v1/whatsapp/**`: pantalla `admin/whatsapp`). Sin parámetros.
+**Response:** `ResponseGeneric` con la lista en el campo `lista`; cada elemento: `clienteId`, `telefono` (dígitos tal como llegó de Meta), `nombre` (el del perfil de WhatsApp; puede ser null), `piezas` (suma de piezas), `actualizadoEn` (ISO-8601 UTC, «Z»), `lineas: [{articuloId, nombre, cantidad}]`. La más reciente primero; solo clientes con al menos un artículo guardado.
+**Qué es:** lo que el cliente ya confirmó por WhatsApp pero todavía no se convirtió en pedido (no descuenta stock; se borra a los 7 días sin moverse). 200 con lista vacía si no hay; 403 sin permiso. La pantalla Angular queda pendiente.

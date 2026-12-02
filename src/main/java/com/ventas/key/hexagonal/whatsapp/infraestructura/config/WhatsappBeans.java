@@ -93,6 +93,8 @@ public class WhatsappBeans {
             VentasEnCursoPort ventasEnCurso, PedidosApartadoPort pedidos, DatosConocidosPort conocidos, NotificacionesDePedidoPort notificaciones,
             HorarioDeAtencionPort horario, CampanaParaElBotPort campanaParaPrecios, ClientesWhatsappPort clientesParaPrecios,
             com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.EstadoDeCompraPort estado,
+            org.springframework.beans.factory.ObjectProvider<com.ventas.key.hexagonal.preciocantidad.dominio.puerto.entrada.CalcularPreciosPorCantidadCasoUso> precioCantidad,
+            com.ventas.key.mis.productos.repository.IVarianteRepository variantesParaGrupos,
             @Value("${whatsapp.bot.pedido-vigencia-minutos:30}") long vigenciaMinutos,
             @Value("${whatsapp.bot.max-apartados-abiertos:3}") int maxApartadosAbiertos,
             @Value("${whatsapp.bot.transferencia.banco:}") String banco,
@@ -105,6 +107,9 @@ public class WhatsappBeans {
                 datosDeTransferencia(banco, titular, clabe, cuenta), estado);
         servicio.conPreciosDeCampana(new com.ventas.key.hexagonal.whatsapp.infraestructura.salida.campana.PreciosDeCampanaParaPedidoAdapter(
                 campanaParaPrecios, clientesParaPrecios));
+        // Precio por cantidad ya configurado (solo lectura): si ese dominio no está disponible, el bot muestra el precio de venta.
+        precioCantidad.ifAvailable(calculo -> servicio.conPreciosPorCantidad(
+                new com.ventas.key.hexagonal.whatsapp.infraestructura.salida.pedido.PreciosPorCantidadParaPedidoAdapter(calculo, variantesParaGrupos)));
         return servicio;
     }
 
@@ -135,7 +140,9 @@ public class WhatsappBeans {
     public AdministrarConversacionesWhatsappCasoUso administrarConversacionesWhatsappCasoUso(
             ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes, EnvioConVentanaService envio,
             BorradoresDePedidoPort borradores, HorarioDeAtencionPort horario,
+            com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.VentasEnCursoPort ventasEnCurso,
             @Value("${whatsapp.bot.pausa-minutos:5}") long pausaMinutos) {
-        return new AdministrarConversacionesService(clientes, mensajes, envio, RELOJ, Duration.ofMinutes(pausaMinutos), borradores, horario);
+        return new AdministrarConversacionesService(clientes, mensajes, envio, RELOJ, Duration.ofMinutes(pausaMinutos), borradores, horario)
+                .conVentasEnCurso(ventasEnCurso);
     }
 }

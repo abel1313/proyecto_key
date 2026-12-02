@@ -50,6 +50,37 @@ public class VentasEnCursoJdbcAdapter implements VentasEnCursoPort {
     }
 
     @Override
+    public List<com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentaEnCursoDeCliente> todas() {
+        record Fila(long clienteId, String telefono, String nombre, int articuloId, String articulo, int cantidad, Timestamp movido) {
+        }
+        List<Fila> filas = jdbc.query("""
+                SELECT e.cliente_id, c.telefono, c.nombre, e.variante_id,
+                       TRIM(CONCAT_WS(' ', p.nombre, v.talla, v.color)) AS articulo, e.cantidad, e.actualizado_at
+                FROM whatsapp_venta_en_curso e
+                JOIN whatsapp_cliente c ON c.id = e.cliente_id
+                LEFT JOIN variantes v ON v.id = e.variante_id
+                LEFT JOIN producto p ON p.id = v.producto_id
+                ORDER BY e.actualizado_at DESC, e.id
+                """, (rs, n) -> new Fila(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getString(5), rs.getInt(6), rs.getTimestamp(7)));
+        java.util.Map<Long, List<Fila>> porCliente = new java.util.LinkedHashMap<>();
+        for (Fila f : filas) {
+            porCliente.computeIfAbsent(f.clienteId(), k -> new java.util.ArrayList<>()).add(f);
+        }
+        List<com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentaEnCursoDeCliente> r = new java.util.ArrayList<>();
+        for (List<Fila> grupo : porCliente.values()) {
+            Fila primera = grupo.get(0);
+            Instant ultimo = grupo.stream().map(g -> g.movido().toLocalDateTime().toInstant(ZoneOffset.UTC)).max(Instant::compareTo).orElse(null);
+            r.add(new com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentaEnCursoDeCliente(primera.clienteId(), primera.telefono(), primera.nombre(),
+                    grupo.stream().map(g -> new com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentaEnCursoDeCliente.Linea(g.articuloId(),
+                            g.articulo() == null || g.articulo().isBlank() ? "(artículo que ya no existe)" : g.articulo(), g.cantidad())).toList(),
+                    ultimo));
+        }
+        r.sort(java.util.Comparator.comparing(com.ventas.key.hexagonal.whatsapp.dominio.modelo.VentaEnCursoDeCliente::actualizadoEn,
+                java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        return r;
+    }
+
+    @Override
     public void quitarLinea(long clienteId, int articuloId) {
         jdbc.update("DELETE FROM whatsapp_venta_en_curso WHERE cliente_id = ? AND variante_id = ?", clienteId, articuloId);
     }
