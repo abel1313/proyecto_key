@@ -211,20 +211,14 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     /** El precio de un artículo tal como se le muestra a este cliente (misma regla en todo el bot). */
     private String precioTexto(Optional<PreciosDeCampana> pc, ArticuloParaPedido a) {
-        return TextosDePedido.precioMostrado(a.precioACobrar(), campanaParaMostrar(pc, a, false));
+        return TextosDePedido.precioMostrado(a.precioBase(), precioQueSeCobra(pc, a));
     }
 
     @Override
     public String unificarPrecios(long clienteId, String texto) {
         Optional<PreciosDeCampana> pc = preciosDe(clienteId);
-        if (pc.isEmpty()) {
-            return texto;   // sin campaña vigente no se toca nada de lo que redactó la IA
-        }
         return LecturaDeCompra.reescribirRenglonesDeArticulo(texto, codigo -> {
             try {
-                if (!pc.get().esDeLaCampana(codigo)) {
-                    return null;   // solo los artículos de la campaña: los demás se quedan como los escribió la IA
-                }
                 List<ArticuloParaPedido> opciones = leerOpcionesPorCodigo(codigo);
                 if (opciones.isEmpty() || !opciones.get(0).seOfrece()) {
                     return null;
@@ -232,7 +226,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 // varios artículos con ese código y precios distintos: no se adivina cuál, se deja lo que escribió la IA
                 ArticuloParaPedido a = opciones.get(0);
                 boolean mismoPrecio = opciones.stream().allMatch(o -> Math.abs(o.precioACobrar() - a.precioACobrar()) < 0.005);
-                if (!mismoPrecio) {
+                // Solo cuando hay algo que cuidar: el artículo es de la campaña vigente o se vende con descuento propio.
+                boolean deLaCampana = pc.map(p -> p.esDeLaCampana(codigo)).orElse(false);
+                if (!mismoPrecio || !(deLaCampana || a.conDescuento())) {
                     return null;
                 }
                 return "• *" + limpiar(a.nombre(), MAX_NOMBRE) + "* (código de barras: " + codigo + "): " + precioTexto(pc, a);
@@ -487,10 +483,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(articulo, cantidad));
         Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+        boolean cumplio = pc.map(PreciosDeCampana::cumplio).orElse(false);
         Double campana = pc.map(p -> p.menorQue(articulo.codigoBarras(), articulo.precioACobrar())).orElse(null);
         return new RespuestaDePedido(TextosDePedido.confirmaArticulo(limpiar(articulo.nombre(), MAX_NOMBRE),
-                articulo.precioACobrar(), articulo.codigoBarras(), cantidad, campana, pc.map(PreciosDeCampana::cumplio).orElse(false),
-                pc.map(PreciosDeCampana::meta).orElse(null)), false);
+                articulo.precioBase(), precioQueSeCobra(pc, articulo), articulo.codigoBarras(), cantidad,
+                cumplio ? null : campana, pc.map(PreciosDeCampana::meta).orElse(null)), false);
     }
 
     /**
@@ -581,8 +578,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             Double campana = pc.map(p -> p.menorQue(x.codigoBarras(), x.precioACobrar())).orElse(null);
             totalConCampana += (campana != null ? campana : x.precioACobrar()) * l.cantidad();
             hayAviso |= campana != null && !pc.get().cumplio();
-            renglones.add(cobra < x.precioACobrar()
-                    ? TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(x.nombre(), MAX_NOMBRE), x.precioACobrar(), cobra, x.codigoBarras())
+            renglones.add(cobra < x.precioBase() - 0.005
+                    ? TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(x.nombre(), MAX_NOMBRE), x.precioBase(), cobra, x.codigoBarras())
                     : TextosDePedido.renglonDeArticulo(l.cantidad(), limpiar(x.nombre(), MAX_NOMBRE), x.precioACobrar(), x.codigoBarras()));
         }
         if (renglones.isEmpty()) {
@@ -757,7 +754,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return new RespuestaDePedido(TextosDePedido.noDisponible(a.nombre(),
                         a.habilitado() && a.tieneImagen() && a.stock() > 0), false);
             }
-            lineas.add(new LineaDePedido(a.id(), a.nombre(), e.getValue(), a.precioACobrar(), campanaParaMostrar(preciosPc, a, s.irPagando()), a.codigoBarras()));
+            lineas.add(new LineaDePedido(a.id(), a.nombre(), e.getValue(), a.precioACobrar(), campanaParaMostrar(preciosPc, a, s.irPagando()), a.codigoBarras(),
+                    a.conDescuento() ? a.precioNormal() : null));
         }
 
         BorradorDePedido borrador = new BorradorDePedido(lineas,
@@ -924,7 +922,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 cambioElPrecio = true;
             }
             deHoy.add(new LineaDePedido(l.articuloId(), a.get().nombre(), l.cantidad(), a.get().precioACobrar(),
-                    campanaParaMostrar(preciosHoy, a.get(), borrador.irPagando()), a.get().codigoBarras()));
+                    campanaParaMostrar(preciosHoy, a.get(), borrador.irPagando()), a.get().codigoBarras(),
+                    a.get().conDescuento() ? a.get().precioNormal() : null));
         }
         if (cambioElPrecio) {
             BorradorDePedido nuevo = new BorradorDePedido(deHoy, borrador.nombre(), borrador.telefono(), borrador.correo(),

@@ -503,7 +503,10 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 FotoDeArticulo laFoto = foto.get();
                 if (pedidos != null) {
                     // el precio de la foto es el mismo que ve en el carrito: con campaña tachada si ya cumplió la meta
-                    laFoto = laFoto.conPrecioDeCampana(pedidos.precioDeCampanaVisible(cliente.id(), ref));
+                    Double deCampana = pedidos.precioDeCampanaVisible(cliente.id(), ref);
+                    if (deCampana != null) {
+                        laFoto = laFoto.conPrecioDeCampana(deCampana);
+                    }
                 }
                 MensajeWhatsapp m = envio.enviarImagen(cliente.id(), OrigenMensaje.BOT, laFoto.urlImagen(), laFoto.pie());
                 if (m != null && m.estado() != null && m.estado().salioAlCliente()) {

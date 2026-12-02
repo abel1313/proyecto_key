@@ -65,7 +65,7 @@ public class FotosDeArticuloJpaAdapter implements FotosDeArticuloPort {
             codigo = v.get().getProducto().getCodigoBarras().getCodigoBarras();
         }
         ArticuloParaPedido a = articulo.get();
-        return Optional.of(new FotoDeArticulo(a.nombre(), a.precioACobrar(), codigo,
-                baseBack + "/v1/imagenes/file/" + imagenId.longValue()));
+        return Optional.of(new FotoDeArticulo(a.nombre(), a.precioBase(), codigo,
+                baseBack + "/v1/imagenes/file/" + imagenId.longValue(), a.conDescuento() ? a.precioACobrar() : null));
     }
 }
