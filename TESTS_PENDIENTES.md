@@ -1721,3 +1721,13 @@ Debe comprobar:
 - Producto de campaña con código sin artículo vendible (FF120#: sin foto/stock) → NO aparece en «ver juguetes de la campaña» ni se cae al producto; con código y una opción vendible → aparece.
 - Campaña con 23 juguetes vendibles: «1 a 10», «ver más» 11 a 20, luego 21 a 23 y «Esos son todos».
 - «quiero FF120#» → «De momento no contamos con este producto».
+
+## 2026-12-02 — Fase 5: con «¿Es este?» pendiente, saludos y preguntas ya no cuentan como «no entendí» (WhatsApp)
+Dónde: `PedidoPorWhatsappService.alRecibirCodigoDeBarras` (+ `esPreguntaLibre`, `reintentosDeConfirmacion` ahora en `whatsapp_estado_compra`), `TextosDePedido.saludoConPendiente`.
+Debe comprobar (con «¿Es este?» pendiente de un artículo):
+- «hola» → «¡Hola! Sigo esperando tu respuesta sobre X…»; no se agrega nada, no cuenta como intento y la confirmación sigue viva (un «sí» después agrega X).
+- «¿tienen termos rosas?» / «cuánto cuesta el envío» → contesta la IA y la confirmación SIGUE viva; «sí» después agrega el artículo original.
+- «que tengo al momento» / «mi carrito» → carrito real (la confirmación se suelta, como antes).
+- «Z11-01» (otro código) → se atiende el código nuevo y se suelta la confirmación.
+- «asdf» dos veces → dos avisos «Todavía NO agregué X…»; a la tercera se suelta y avisa. El contador sobrevive a un reinicio (persistido).
+- Un reinicio del servidor entre intentos no reinicia el contador de intentos.
