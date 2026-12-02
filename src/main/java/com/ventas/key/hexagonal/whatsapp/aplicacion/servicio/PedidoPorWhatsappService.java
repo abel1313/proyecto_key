@@ -136,7 +136,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     @Override
     public boolean hayVentaEnProgreso(long clienteId) {
-        if (hayResumenEsperando(clienteId)) {
+        // En medio de una compra el bot nunca se detiene por el tope: resumen, pregunta pendiente, carrito visto, identidad o datos.
+        if (hayResumenEsperando(clienteId) || confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                || articuloEsperandoCantidad.containsKey(clienteId) || carritoMostrado.containsKey(clienteId)
+                || identidades.containsKey(clienteId) || datos.containsKey(clienteId)) {
             return true;
         }
         try {

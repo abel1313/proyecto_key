@@ -146,7 +146,19 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             soloSaludarYAvisar(actual, mensaje);
             return;
         }
-        atenderConElBot(actual, mensaje);
+        try {
+            atenderConElBot(actual, mensaje);
+        } catch (RuntimeException e) {
+            // Red de seguridad: una excepción nunca deja al cliente en silencio. Se registra con su motivo y, si la ventana está abierta, se le pide repetirlo.
+            log.error("WhatsApp cliente {}: SIN_RESPUESTA motivo=EXCEPCION ({})", actual.id(), e.toString(), e);
+            try {
+                if (actual.ventanaAbierta(reloj.instant())) {
+                    envio.enviarTexto(actual.id(), OrigenMensaje.BOT, TEXTO_PEDIR_QUE_LO_REPITA);
+                }
+            } catch (RuntimeException e2) {
+                log.warn("WhatsApp cliente {}: tampoco se pudo avisar del tropiezo ({})", actual.id(), e2.toString());
+            }
+        }
     }
 
     /** Texto único que recibe un número que no es de prueba (R31). */
@@ -426,11 +438,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     PoliticaDeRespuestaWhatsapp.saludoEscalado(esPrimeraVez));
             return;
         }
-        if (cruda != null && cruda.contains("##FAREWELL##")) {
-            abuso.registrarNoEntendido(clave);
-        } else {
-            abuso.registrarEntendido(clave);
-        }
+        // En WhatsApp un «no entendí» de la IA (##FAREWELL##) ya NO acumula bloqueo ni cooldown (antes, a la tercera, el número quedaba 30 h
+        // sin respuesta y sin aviso): el bot siempre contesta, aunque sea pidiendo que lo repita.
+        abuso.registrarEntendido(clave);
 
         if (pedidos != null && atenderMarcasDePedido(cliente, cruda)) {
             return;

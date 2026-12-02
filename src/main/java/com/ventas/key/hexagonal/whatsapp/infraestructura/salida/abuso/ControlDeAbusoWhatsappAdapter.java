@@ -6,7 +6,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
-import java.time.LocalDate;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,7 +53,7 @@ public class ControlDeAbusoWhatsappAdapter implements ControlDeAbusoWhatsappPort
     @Override
     public boolean limiteExcedido(String clave) {
         DiaDeUnNumero d = hoy.get(clave);
-        return d != null && d.dia.equals(hoy()) && d.mensajes >= maxMensajesPorDia;
+        return d != null && vigente(d) && d.mensajes >= maxMensajesPorDia;
     }
 
     @Override
@@ -93,22 +94,29 @@ public class ControlDeAbusoWhatsappAdapter implements ControlDeAbusoWhatsappPort
         bloqueos.registrarMensajeNormal(clave);
     }
 
-    private LocalDate hoy() {
-        return LocalDate.now(reloj);
+    /** La ventana del tope es de 12 horas desde el primer mensaje (ya no el día calendario de México). */
+    static final Duration VENTANA = Duration.ofHours(12);
+
+    private Instant hoy() {
+        return reloj.instant();
+    }
+
+    private boolean vigente(DiaDeUnNumero d) {
+        return hoy().isBefore(d.dia.plus(VENTANA));
     }
 
     private void reiniciarSiEsOtroDia(String clave, DiaDeUnNumero d) {
-        if (!d.dia.equals(hoy())) {
+        if (!vigente(d)) {
             hoy.put(clave, new DiaDeUnNumero(hoy()));
         }
     }
 
     private static final class DiaDeUnNumero {
-        final LocalDate dia;
+        final Instant dia;
         int mensajes;
         boolean avisado;
 
-        DiaDeUnNumero(LocalDate dia) {
+        DiaDeUnNumero(Instant dia) {
             this.dia = dia;
         }
     }
