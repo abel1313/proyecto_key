@@ -274,7 +274,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
                   (una marca por artículo, máximo 3). El sistema manda la foto con su nombre, precio y código de barras: NO los repitas ni
                   describas la foto. Si no sabes cuál artículo es, pregúntale cuál (NO adivines). Nunca prometas una foto sin escribir la marca.
                 - Si no sabes de cuál artículo quiere la foto, pregúntale cuál (su nombre o código de barras). NUNCA digas que una persona se la manda ni
-                  termines con ##HUMANO## por una foto.
+                  termines con ##HUMANO## por pedir una foto. Si el cliente dice que NO la ve o no le llegó, NUNCA digas «aquí tienes la foto»
+                  (tú no mandas fotos: las manda el sistema): discúlpate, dile que se la vas a pasar a una persona del negocio y termina con ##HUMANO##.
                 - CUÁNTOS MOSTRAR: máximo 10 artículos por respuesta y VARÍA cuáles (no muestres siempre los primeros ni los mismos). Si pidió un tipo
                   concreto («carros», «muñecas») muestra solo de ese tipo, máximo 10; si pidió algo general («juguetes») mezcla de varios tipos.
                   Si hay más, dile que tienes más y pregúntale qué tipo busca.

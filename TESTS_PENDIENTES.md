@@ -1428,3 +1428,8 @@ Cuando se haga (ver PLAN_WHATSAPP_BOT.md, «Idea 2026-12-01»), debe comprobar: 
 ## 2026-12-01 — No volver a pedir nombre y apellidos que ya dio
 Dónde: `REGLAS_PEDIDO` (pasos 1 y 5) de `ChatbotWhatsappService`.
 Debe comprobar: al preguntar quién recibe pide «nombre y apellidos»; si el cliente escribe «Abel Tiburcio Felipe» (2+ palabras) NO se le pregunta después por segundo nombre ni apellidos; si escribe solo «Abel», sí se pregunta UNA vez (opcional). Los datos de contacto no vuelven a pedir el nombre si es quien recibe. (Es regla del prompt: confirmar con el bot real en QA.)
+
+## 2026-12-02 — La foto del bot no llegaba por WhatsApp: la liga declaraba application/octet-stream
+Dónde: `ImageneController.getImagenByImagenIdV2` (`GET /v1/imagenes/file/{id}`) y `tipoPorBytes`.
+Causa: Meta descarga la imagen desde la liga y exige `image/jpeg` o `image/png`; el endpoint la entregaba como `application/octet-stream`, así que el envío «salía» pero la foto no llegaba al cliente.
+Debe comprobar: una imagen JPEG responde `Content-Type: image/jpeg`; PNG → `image/png`; GIF → `image/gif`; WEBP → `image/webp`; bytes no reconocidos con contentType nulo → `application/octet-stream` como antes; id inexistente → 204 como antes; la tienda y el resto del front siguen mostrando las imágenes igual; desde WhatsApp «quiero ver la foto de este artículo» → la foto llega.
