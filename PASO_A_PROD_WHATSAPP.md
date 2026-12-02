@@ -121,3 +121,6 @@ No probado con IA real, correo real ni Meta real de punta a punta en prod; el ca
 ## Variables nuevas del bot (2026-12-01)
 - `WHATSAPP_BOT_NUMEROS_DE_PRUEBA` — números (10 dígitos, coma) que el bot atiende; **vacía en producción** = todos.
 - `WHATSAPP_BOT_TRANSFERENCIA_BANCO`, `_TITULAR`, `_CLABE`, `_CUENTA` — datos para pagar por transferencia. Van en un Secret de Kubernetes (nunca en el repositorio, que es público) y, como el deployment lee cada llave por separado, cada una se da de alta con `kubectl set env ... --from=secret/... --keys=...` y se reinicia el pod. Verificar midiendo caracteres, no con `printenv | grep -c`.
+
+## Variable nueva (2026-12-02): `WHATSAPP_BOT_IMAGENES_BASE_URL`
+Base de las ligas de las fotos que el bot manda por WhatsApp (`<base>/v1/imagenes/file/<id>`). Meta exige que la liga declare `image/jpeg` o `image/png`. En QA/dev apunta por defecto al micro de imágenes (`https://qa.backend-imagenes.novedades-jade.com.mx/mis-productos`, verificado con curl: 200 e `image/jpeg`). En prod queda VACÍA (usa `app.public-base-url`, el back, que desde esta fecha también declara el tipo real); para usar el micro de prod: `kubectl set env deployment/proyecto-key-deployment -n default WHATSAPP_BOT_IMAGENES_BASE_URL="https://<host del micro de prod>/mis-productos"` (probar antes con `curl -s -D - -o /dev/null <base>/v1/imagenes/file/<id>`).

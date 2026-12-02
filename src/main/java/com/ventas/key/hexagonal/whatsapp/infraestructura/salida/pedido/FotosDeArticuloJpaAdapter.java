@@ -34,18 +34,21 @@ public class FotosDeArticuloJpaAdapter implements FotosDeArticuloPort {
     private final String baseBack;
 
     public FotosDeArticuloJpaAdapter(CatalogoParaPedidoPort catalogo, IVarianteRepository variantes,
-                                     IVarianteImagenRepository imagenes, @Value("${app.public-base-url:}") String baseBack) {
+                                     IVarianteImagenRepository imagenes, @Value("${app.public-base-url:}") String baseBack,
+                                     @Value("${whatsapp.bot.imagenes-base-url:}") String baseMicroImagenes) {
         this.catalogo = catalogo;
         this.variantes = variantes;
         this.imagenes = imagenes;
-        this.baseBack = baseBack == null ? "" : baseBack.trim().replaceAll("/+$", "");
+        // Las fotos del bot se piden al MICRO de imágenes (declara image/jpeg y cachea); si no está configurado, al back (que ahora también declara el tipo).
+        String micro = baseMicroImagenes == null ? "" : baseMicroImagenes.trim().replaceAll("/+$", "");
+        this.baseBack = !micro.isEmpty() ? micro : (baseBack == null ? "" : baseBack.trim().replaceAll("/+$", ""));
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<FotoDeArticulo> foto(int articuloId) {
         if (!baseBack.startsWith("https://")) {
-            log.warn("WhatsApp: app.public-base-url no es una liga HTTPS ('{}'), no se pueden mandar fotos", baseBack);
+            log.warn("WhatsApp: la base de las imágenes (whatsapp.bot.imagenes-base-url o app.public-base-url) no es una liga HTTPS ('{}'), no se pueden mandar fotos", baseBack);
             return Optional.empty();
         }
         Optional<ArticuloParaPedido> articulo = catalogo.articulo(articuloId);
