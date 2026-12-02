@@ -173,7 +173,7 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
                 .append("<th style=\"padding:6px 8px;text-align:right;\">Subtotal</th></tr>");
         for (ResultadoDeCreacion.LineaCobrada l : c.lineas()) {
             boolean rebaja = l.precioCobrado() < l.precioNormal() - 0.005;
-            sb.append("<tr><td style=\"").append(celda).append("\">").append(esc(l.nombre())).append("</td>")
+            sb.append("<tr><td style=\"").append(celda).append("\">").append(esc(l.nombre() == null ? "" : l.nombre().toUpperCase(new Locale("es", "MX")))).append("</td>")
                     .append("<td style=\"").append(celda).append("text-align:center;\">").append(l.cantidad()).append("</td>")
                     .append("<td style=\"").append(celda).append("text-align:right;\">")
                     .append(rebaja ? "<s style=\"color:#9ca3af;\">" + dinero(l.precioNormal()) + "</s> → <strong>" + dinero(l.precioCobrado()) + "</strong>"
