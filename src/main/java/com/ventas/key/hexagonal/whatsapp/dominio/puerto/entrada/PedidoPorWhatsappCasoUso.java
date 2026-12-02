@@ -43,6 +43,15 @@ public interface PedidoPorWhatsappCasoUso {
     /** ¿Ya puede pedírsele sus datos? Solo si vio su carrito y lo aceptó, o si ya hay un resumen esperando su «sí» (R34). */
     boolean puedePedirDatos(long clienteId);
 
+    /**
+     * Reescribe los renglones de artículo DE LA CAMPAÑA VIGENTE de lo que redactó la IA (sin campaña no toca nada) con el nombre y el precio de la BASE, con la misma regla de precios del
+     * carrito (tachado + campaña solo si ya cumplió la meta). Así la IA no puede mostrar un precio distinto al del resto del bot.
+     */
+    String unificarPrecios(long clienteId, String texto);
+
+    /** El precio de campaña que se le muestra a ESTE cliente en ese artículo (solo si ya cumplió la meta y es más bajo); null si no aplica. */
+    Double precioDeCampanaVisible(long clienteId, int articuloId);
+
     /** Los artículos (ids) de su venta en curso, para mandarle sus fotos. */
     java.util.List<Integer> articulosEnLaVenta(long clienteId);
 

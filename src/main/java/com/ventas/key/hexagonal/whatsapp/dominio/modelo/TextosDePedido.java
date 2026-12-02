@@ -97,8 +97,18 @@ public final class TextosDePedido {
     }
 
     /** Encontró el artículo por su código y falta saber cuántas piezas. */
+    /** UNA sola forma de mostrar un precio en todo el bot: con campaña ya cumplida «~$300~ *$250*»; si no, solo «$300». */
+    public static String precioMostrado(double venta, Double campana) {
+        return campana != null && campana < venta - 0.005 ? "~" + dinero(venta) + "~ *" + dinero(campana) + "*" : dinero(venta);
+    }
+
     public static String cuantasPiezas(String nombre, double precio, String codigoBarras) {
-        return "Encontré: *" + corto(nombre, 80) + "* — " + dinero(precio)
+        return cuantasPiezas(nombre, dinero(precio), codigoBarras);
+    }
+
+    /** {@code precioTexto}: el precio ya armado con {@link #precioMostrado}. */
+    public static String cuantasPiezas(String nombre, String precioTexto, String codigoBarras) {
+        return "Encontré: *" + corto(nombre, 80) + "* — " + precioTexto
                 + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras)
                 + " 💖\n¿Cuántas piezas quieres?";
     }

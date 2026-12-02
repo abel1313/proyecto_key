@@ -149,6 +149,8 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
         StringBuilder sb = new StringBuilder("<table style=\"border-collapse:collapse;width:100%;\">");
         for (ResultadoDeCreacion.LineaCobrada l : c.lineas()) {
             sb.append("<tr><td style=\"padding:4px 8px;\">").append(l.cantidad()).append(" × ").append(esc(l.nombre()))
+                    .append(l.precioCobrado() < l.precioNormal() - 0.005
+                            ? " — <s>" + dinero(l.precioNormal()) + "</s> <strong>" + dinero(l.precioCobrado()) + "</strong> c/u" : "")
                     .append("</td><td style=\"padding:4px 8px;text-align:right;\">").append(dinero(l.subtotal())).append("</td></tr>");
         }
         sb.append("<tr><td style=\"padding:4px 8px;\"><strong>Total</strong></td><td style=\"padding:4px 8px;text-align:right;\">")
