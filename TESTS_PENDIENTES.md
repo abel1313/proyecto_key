@@ -1449,3 +1449,5 @@ Debe comprobar:
 - Cliente que NO cumplió: un solo precio por producto en el resumen y en el final, sin tachado.
 - «Ir pagando»: no lleva precio de campaña (ni en el resumen ni en el cobro).
 - Si entre el resumen y el «sí» cambia un precio, el resumen nuevo también respeta esto.
+
+- (2026-12-02, mismo cambio) El resumen y el mensaje final también llevan «— código de barras: X» en cada línea, igual que el carrito (en el final se busca por el nombre de la línea del resumen; sin coincidencia no se pone).
