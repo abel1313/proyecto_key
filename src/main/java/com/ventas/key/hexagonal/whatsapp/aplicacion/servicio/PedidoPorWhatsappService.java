@@ -713,7 +713,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return new RespuestaDePedido(TextosDePedido.noDisponible(a.nombre(),
                         a.habilitado() && a.tieneImagen() && a.stock() > 0), false);
             }
-            lineas.add(new LineaDePedido(a.id(), a.nombre(), e.getValue(), a.precioACobrar(), campanaParaMostrar(preciosPc, a, s.irPagando())));
+            lineas.add(new LineaDePedido(a.id(), a.nombre(), e.getValue(), a.precioACobrar(), campanaParaMostrar(preciosPc, a, s.irPagando()), a.codigoBarras()));
         }
 
         BorradorDePedido borrador = new BorradorDePedido(lineas,
@@ -880,7 +880,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 cambioElPrecio = true;
             }
             deHoy.add(new LineaDePedido(l.articuloId(), a.get().nombre(), l.cantidad(), a.get().precioACobrar(),
-                    campanaParaMostrar(preciosHoy, a.get(), borrador.irPagando())));
+                    campanaParaMostrar(preciosHoy, a.get(), borrador.irPagando()), a.get().codigoBarras()));
         }
         if (cambioElPrecio) {
             BorradorDePedido nuevo = new BorradorDePedido(deHoy, borrador.nombre(), borrador.telefono(), borrador.correo(),
