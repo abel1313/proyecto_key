@@ -1711,3 +1711,13 @@ Debe comprobar (con «¿Es este?» pendiente de un artículo):
 - «Z11-01» (otro código) → se atiende el código nuevo y se suelta la confirmación.
 - «asdf» dos veces → dos avisos «Todavía NO agregué X…»; a la tercera se suelta y avisa. El contador sobrevive a un reinicio (persistido).
 - Un reinicio del servidor entre intentos no reinicia el contador de intentos.
+
+## 2026-12-02 — Fase 6: la compra dura 12 h y al retomar se revalida (WhatsApp)
+Dónde: `PedidoPorWhatsappService.alRetomar` (clave `ultimoMovimiento`), `RecibirMensajeWhatsappService` (se llama antes de todo), `VentasEnCursoCaducidadJob` (cada hora, `whatsapp.bot.venta-en-curso-horas`=12).
+Debe comprobar:
+- Cliente con carrito que regresa a las 13 h → todo empieza de cero (carrito vacío, sin «¿Es este?» ni resumen pendientes).
+- Regresa a las 2 h con carrito, y un artículo ya no tiene stock → el bot avisa qué se quitó/ajustó y muestra el carrito real antes de seguir; si todo sigue igual, no avisa y sigue normal.
+- Regresa a las 2 h y la campaña terminó ayer → los precios vuelven a precio de venta (sin tachado de campaña); con campaña vigente se recalcula la meta de hoy.
+- Mensajes seguidos (< 30 min) no revalidan ni avisan.
+- El barrido cada hora borra estado y ventas en curso con más de 12 h; con `venta-en-curso-horas=0` no borra la venta en curso.
+- El carrito NO aparta stock en ningún momento.

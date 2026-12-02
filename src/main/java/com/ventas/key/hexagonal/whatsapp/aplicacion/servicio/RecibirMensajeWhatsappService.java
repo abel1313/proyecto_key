@@ -324,6 +324,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
 
         if (pedidos != null) {
+            // Retomar: la compra caduca a las 12 h; si el cliente regresa con artículos guardados, primero se revalida el stock y la campaña de hoy.
+            try {
+                Optional<RespuestaDePedido> alRetomar = pedidos.alRetomar(cliente.id());
+                if (alRetomar.isPresent()) {
+                    enviarRespuestaDePedido(cliente, alRetomar.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló la revisión al retomar ({}); sigue el flujo normal", cliente.id(), e.toString());
+            }
             // R16: si hay un resumen esperando el «sí» del cliente, eso se resuelve aquí con reglas fijas, sin la IA.
             Optional<RespuestaDePedido> alConfirmar = pedidoAlResponder(cliente, mensaje);
             if (alConfirmar.isPresent()) {
