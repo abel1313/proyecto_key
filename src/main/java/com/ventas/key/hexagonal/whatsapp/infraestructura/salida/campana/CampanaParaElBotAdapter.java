@@ -86,9 +86,8 @@ public class CampanaParaElBotAdapter implements CampanaParaElBotPort {
         try {
             if (codigoBarras != null && !codigoBarras.isBlank()) {
                 var opciones = catalogo.opcionesPorCodigoDeBarras(codigoBarras);
-                if (!opciones.isEmpty()) {
-                    return opciones.stream().anyMatch(com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido::seOfrece);
-                }
+                // Con código, solo cuenta SU artículo: si no hay ninguno con ese código, o ninguno se ofrece, no se muestra (no se cae al producto).
+                return opciones.stream().anyMatch(com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido::seOfrece);
             }
             return catalogo.productoSeOfrece(productoId);
         } catch (RuntimeException e) {
