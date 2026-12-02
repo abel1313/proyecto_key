@@ -5,11 +5,16 @@ package com.ventas.key.hexagonal.whatsapp.dominio.modelo;
  *
  * @param precioUnitario precio de venta (el que se manda al servicio de ventas, que decide el de campaña)
  * @param precioCampana  solo para MOSTRAR: el precio de campaña que le toca a quien ya cumplió la meta (null = no aplica)
+ * @param codigoBarras   solo para MOSTRAR en el resumen (null si el artículo no tiene)
  */
-public record LineaDePedido(int articuloId, String nombre, int cantidad, double precioUnitario, Double precioCampana) {
+public record LineaDePedido(int articuloId, String nombre, int cantidad, double precioUnitario, Double precioCampana, String codigoBarras) {
 
     public LineaDePedido(int articuloId, String nombre, int cantidad, double precioUnitario) {
-        this(articuloId, nombre, cantidad, precioUnitario, null);
+        this(articuloId, nombre, cantidad, precioUnitario, null, null);
+    }
+
+    public LineaDePedido(int articuloId, String nombre, int cantidad, double precioUnitario, Double precioCampana) {
+        this(articuloId, nombre, cantidad, precioUnitario, precioCampana, null);
     }
 
     /** Lo que se cobra con el precio de venta. */

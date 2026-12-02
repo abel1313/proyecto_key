@@ -241,7 +241,8 @@ public final class TextosDePedido {
         for (LineaDePedido l : b.lineas()) {
             sb.append("• ").append(l.cantidad()).append(" × ").append(corto(l.nombre(), 80)).append(" — ")
                     .append(l.precioCampana() != null ? "~" + dinero(l.precioUnitario()) + "~ *" + dinero(l.precioCampana()) + "*" : dinero(l.precioUnitario()))
-                    .append(" c/u = ").append(dinero(l.subtotalMostrado())).append('\n');
+                    .append(" c/u = ").append(dinero(l.subtotalMostrado()))
+                    .append(l.codigoBarras() == null || l.codigoBarras().isBlank() ? "" : " — código de barras: " + l.codigoBarras()).append('\n');
         }
         sb.append("*Total: ").append(dinero(b.totalMostrado())).append("*\n");
         if (b.recogerEnLocal()) {
@@ -276,6 +277,20 @@ public final class TextosDePedido {
         return creado(pedidoId, total, b, ticketSalio, lineas, "");
     }
 
+    private static String codigoDeLaLinea(BorradorDePedido b, String nombre) {
+        if (b == null || nombre == null) {
+            return "";
+        }
+        String n = nombre.trim().toLowerCase(java.util.Locale.ROOT);
+        for (LineaDePedido x : b.lineas()) {
+            if (x.nombre() != null && x.nombre().trim().toLowerCase(java.util.Locale.ROOT).equals(n)
+                    && x.codigoBarras() != null && !x.codigoBarras().isBlank()) {
+                return " — código de barras: " + x.codigoBarras();
+            }
+        }
+        return "";
+    }
+
     /** Con los datos para pagar por transferencia (si están configurados). */
     public static String creado(int pedidoId, double total, BorradorDePedido b, boolean ticketSalio,
                                 java.util.List<ResultadoDeCreacion.LineaCobrada> lineas, String datosDeTransferencia) {
@@ -285,7 +300,7 @@ public final class TextosDePedido {
                 sb.append("• ").append(l.cantidad()).append(" × ").append(corto(l.nombre(), 80)).append(" — ")
                         .append(l.precioCobrado() < l.precioNormal() - 0.005
                                 ? "~" + dinero(l.precioNormal()) + "~ *" + dinero(l.precioCobrado()) + "*" : dinero(l.precioCobrado()))
-                        .append(" c/u\n");
+                        .append(" c/u").append(codigoDeLaLinea(b, l.nombre())).append('\n');
             }
         }
         sb.append("*Total: ").append(dinero(total)).append("*");
