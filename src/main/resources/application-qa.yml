@@ -151,6 +151,8 @@ whatsapp:
   bot:
     # Cuánto dura «ya se le mencionó la campaña al cliente»: el bot solo vuelve a anunciarla (cuando saluda) pasado este tiempo. 360 = 6 horas (producción); en QA 2 minutos para poder probarlo.
     campana-ventana-minutos: ${WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS:2}
+    # Base de las fotos que el bot manda por WhatsApp: el micro de imágenes (Meta exige image/jpeg|png en la liga).
+    imagenes-base-url: ${WHATSAPP_BOT_IMAGENES_BASE_URL:https://qa.backend-imagenes.novedades-jade.com.mx/mis-productos}
     # R31 modo de prueba: números (10 dígitos, separados por coma) que el bot atiende; los demás solo reciben un saludo y llega un correo. Vacío = todos (producción).
     numeros-de-prueba: ${WHATSAPP_BOT_NUMEROS_DE_PRUEBA:}
     # Datos para pagar por transferencia (variables del VPS; nunca en el repositorio). Sin CLABE ni cuenta el bot no los muestra.
