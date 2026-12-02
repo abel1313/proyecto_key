@@ -215,6 +215,11 @@ public final class TextosDePedido {
         return "De momento no contamos con esa cantidad de este producto 😕 ¿Te aparto menos piezas o prefieres otra cosa?";
     }
 
+    /** El artículo sí se vende pero no alcanzan las piezas pedidas: se queda esperando otra cantidad del MISMO artículo. */
+    public static String cantidadNoAlcanza() {
+        return "De momento no contamos con esa cantidad de este producto 😕 ¿Cuántas piezas quieres? Dime otro número y lo agrego 😊";
+    }
+
     public static String lugarNoValido(String lugar, List<String> zonas, boolean hayLocal) {
         String donde = zonas.isEmpty() ? "" : " Llevamos a: " + String.join(", ", zonas) + ".";
         return "Por ahora no llevamos pedidos a " + lugar + "." + donde

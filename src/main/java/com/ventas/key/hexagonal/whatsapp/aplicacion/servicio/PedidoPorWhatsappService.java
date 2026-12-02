@@ -217,14 +217,24 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public String unificarPrecios(long clienteId, String texto) {
         Optional<PreciosDeCampana> pc = preciosDe(clienteId);
-        return LecturaDeCompra.reescribirRenglonesDeArticulo(texto, codigo -> {
+        return LecturaDeCompra.reescribirRenglonesDeArticulo(texto, (codigo, renglon) -> {
             try {
                 List<ArticuloParaPedido> opciones = leerOpcionesPorCodigo(codigo);
                 if (opciones.isEmpty() || !opciones.get(0).seOfrece()) {
                     return null;
                 }
-                // varios artículos con ese código y precios distintos: no se adivina cuál, se deja lo que escribió la IA
-                ArticuloParaPedido a = opciones.get(0);
+                ArticuloParaPedido elegido = opciones.get(0);
+                if (opciones.size() > 1) {
+                    // varios artículos con el mismo código (colores, tallas): el renglón es del que lleva ESE nombre; si no se
+                    // reconoce, se deja lo que escribió la IA (nunca se le pone el nombre de otro artículo).
+                    String escrito = renglon.replaceAll("^[^*]*\\*([^*]+)\\*.*$", "$1").trim();
+                    elegido = opciones.stream().filter(o -> o.nombre() != null && o.nombre().trim().equalsIgnoreCase(escrito))
+                            .findFirst().orElse(null);
+                    if (elegido == null || !elegido.seOfrece()) {
+                        return null;
+                    }
+                }
+                final ArticuloParaPedido a = elegido;
                 boolean mismoPrecio = opciones.stream().allMatch(o -> Math.abs(o.precioACobrar() - a.precioACobrar()) < 0.005);
                 // Solo cuando hay algo que cuidar: el artículo es de la campaña vigente o se vende con descuento propio.
                 boolean deLaCampana = pc.map(p -> p.esDeLaCampana(codigo)).orElse(false);
@@ -236,6 +246,32 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return null;
             }
         });
+    }
+
+    @Override
+    public String reemplazarCarritoDeLaIa(long clienteId, String texto) {
+        if (texto == null) {
+            return null;
+        }
+        try {
+            String t = java.text.Normalizer.normalize(texto.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+            boolean hayRenglones = java.util.Arrays.stream(texto.split("\\n")).anyMatch(l -> l.toLowerCase(java.util.Locale.ROOT).contains("barras")
+                    && (l.contains("$")));
+            boolean esResumen = t.contains("llevas") || t.contains("elegiste") || t.contains("es todo") || t.contains("quieres algo mas");
+            if (!hayRenglones || !esResumen || ventasEnCurso.lineas(clienteId).isEmpty()) {
+                return texto;
+            }
+            boolean preguntaSiEsTodo = t.contains("es todo") && (t.contains("responde si") || t.contains("seguir con tus datos")
+                    || t.contains("quitar"));
+            log.info("WhatsApp cliente {}: la IA redactó su propio resumen del carrito; se reemplaza por el del sistema", clienteId);
+            if (preguntaSiEsTodo) {
+                return resumenDelCarrito(clienteId).texto();
+            }
+            Optional<String> sinStock = depurarCarrito(clienteId);
+            return sinStock.map(av -> av + "\n\n").orElse("") + TextosDePedido.llevasYAlgoMas(resumenConTotal(clienteId));
+        } catch (RuntimeException e) {
+            return texto;
+        }
     }
 
     @Override
@@ -427,7 +463,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 confirmacionPendiente.remove(clienteId);
                 ArticuloParaPedido a = porConfirmar.articulo();
                 if (porConfirmar.cantidad() != null) {
-                    return Optional.of(agregarArticulo(clienteId, new LineaSolicitada(a.id(), porConfirmar.cantidad())));
+                    return Optional.of(agregarOPreguntarOtraCantidad(clienteId, a.id(), porConfirmar.cantidad()));
                 }
                 articuloEsperandoCantidad.put(clienteId, a.id());
                 return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasPiezas(limpiar(a.nombre(), MAX_NOMBRE),
@@ -481,11 +517,24 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             articuloEsperandoCantidad.remove(clienteId);
             if (cantidad != null) {
-                return Optional.of(agregarArticulo(clienteId, new LineaSolicitada(esperando, cantidad)));
+                return Optional.of(agregarOPreguntarOtraCantidad(clienteId, esperando, cantidad));
             }
             // dijo otra cosa: se suelta la espera y la atiende la conversación normal
         }
         return Optional.empty();
+    }
+
+    /**
+     * Agrega el artículo; si SÍ se ofrece pero no alcanzan las piezas que pidió, NO se pierde el artículo: sigue esperando otra cantidad
+     * («quiero 2» → «no alcanza» → «quiero 1» agrega ESE artículo, no otro).
+     */
+    private RespuestaDePedido agregarOPreguntarOtraCantidad(long clienteId, int articuloId, int cantidad) {
+        Optional<ArticuloParaPedido> x = leerArticulo(articuloId);
+        if (x.isPresent() && x.get().seOfrece() && x.get().stock() < cantidad) {
+            articuloEsperandoCantidad.put(clienteId, articuloId);
+            return new RespuestaDePedido(TextosDePedido.cantidadNoAlcanza(), false);
+        }
+        return agregarArticulo(clienteId, new LineaSolicitada(articuloId, cantidad));
     }
 
     /** R34: el cliente dio el código y varias opciones lo comparten; esperando a que diga cuál (con la cantidad que ya dijo, o null). */

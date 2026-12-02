@@ -1479,3 +1479,25 @@ Debe comprobar:
 - Cliente dice «ir pagando» y la IA manda la marca sin `irPagando` → el resumen dice «Forma de pago: Ir pagando» y las observaciones del pedido llevan «quiere Ir pagando».
 - Dice «ir pagando» y luego «mejor apartado completo» → queda Apartado.
 - Pedido sin apellidos (el cliente los salta) → el cliente sin registro se crea con `apeido_paterno = ''` y el pedido se crea (antes: 500 «Column 'apeido_Paterno' cannot be null»).
+
+## 2026-12-02 — WhatsApp: renglones de varios artículos con el mismo código (colores)
+Dónde: `PedidoPorWhatsappService.unificarPrecios` + `LecturaDeCompra.reescribirRenglonesDeArticulo` (ahora recibe código y renglón).
+Debe comprobar:
+- La IA lista «hot wheels Azul» y «hot wheels Amarillo» con el mismo código → cada renglón conserva SU nombre (antes los dos salían «Azul»).
+- Renglón cuyo nombre no coincide con ninguna opción del código → se deja tal cual lo escribió la IA.
+- Código con un solo artículo → igual que antes (nombre y precio salidos de la base).
+
+## 2026-12-02 — WhatsApp: la cantidad que no alcanza no pierde el artículo
+Dónde: `PedidoPorWhatsappService.agregarOPreguntarOtraCantidad` (usado al contestar la cantidad y al confirmar con cantidad ya dicha), `TextosDePedido.cantidadNoAlcanza`.
+Debe comprobar:
+- Artículo confirmado con stock 1; cliente dice «quiero 2 piezas» → «De momento no contamos con esa cantidad… ¿Cuántas piezas quieres?»; luego «1 pieza» → se agrega ESE artículo (antes se perdía y la IA agregaba otro del carrito).
+- Stock 0 o artículo deshabilitado → mensaje de no disponible y se suelta la espera.
+- Cantidad válida a la primera → igual que antes.
+
+## 2026-12-02 — WhatsApp: el resumen del carrito lo pone siempre el sistema
+Dónde: `PedidoPorWhatsappService.reemplazarCarritoDeLaIa`, llamado en `RecibirMensajeWhatsappService` (rama Contestar).
+Debe comprobar:
+- La IA escribe «Llevas ahora: • Termo (código de barras: X): $280 … ¿Es todo?» → el cliente recibe el carrito del sistema (piezas, precio de venta, descuento tachado, total) y queda como «carrito mostrado».
+- La IA escribe un «Llevas… ¿quieres algo más?» → sale el «Llevas: … — total» del sistema.
+- Texto que no es un resumen (una lista de productos, un saludo) → no se toca.
+- Cliente sin nada en el carrito → no se toca.

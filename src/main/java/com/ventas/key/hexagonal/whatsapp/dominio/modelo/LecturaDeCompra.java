@@ -477,7 +477,7 @@ public final class LecturaDeCompra {
      * Reescribe cada renglón de artículo de la respuesta de la IA («• *X* (código de barras: Y): $…») con lo que diga {@code renglonPorCodigo}
      * (nombre y precio SALIDOS DE LA BASE, con la misma regla de precios de todo el bot). Si devuelve null para un código, ese renglón se deja tal cual.
      */
-    public static String reescribirRenglonesDeArticulo(String texto, java.util.function.Function<String, String> renglonPorCodigo) {
+    public static String reescribirRenglonesDeArticulo(String texto, java.util.function.BiFunction<String, String, String> renglonPorCodigo) {
         if (texto == null || texto.isBlank()) {
             return texto;
         }
@@ -488,7 +488,7 @@ public final class LecturaDeCompra {
             if (RENGLON_DE_ARTICULO.matcher(linea).matches()) {
                 Matcher m = CODIGO_EN_RENGLON.matcher(linea);
                 if (m.find()) {
-                    String nuevo = renglonPorCodigo.apply(m.group(1));
+                    String nuevo = renglonPorCodigo.apply(m.group(1), linea);
                     if (nuevo != null) {
                         linea = nuevo;
                     }
