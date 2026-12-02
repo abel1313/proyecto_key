@@ -40,11 +40,11 @@ public class PreciosDeCampanaParaPedidoAdapter implements PreciosDeCampanaParaPe
                     precios.put(PreciosDeCampana.normalizar(j.codigoBarras()), j.precioCampana().doubleValue());
                 }
             }
-            boolean cumplio = clientes.porId(clienteId)
-                    .flatMap(c -> campana.avanceDe(c.telefono()))
-                    .map(AvanceDeCampana::cumplio).orElse(false);
+            Optional<AvanceDeCampana> avance = clientes.porId(clienteId).flatMap(c -> campana.avanceDe(c.telefono()));
             BigDecimal meta = info.get().meta() == null ? BigDecimal.ZERO : info.get().meta();
-            return Optional.of(new PreciosDeCampana(cumplio, meta, precios));
+            // «cumplio» aquí es solo con lo ya pagado; el bot lo vuelve a calcular con lo que lleva en el carrito (PreciosDeCampana.cumplioCon).
+            return Optional.of(new PreciosDeCampana(avance.map(AvanceDeCampana::cumplio).orElse(false), meta, precios,
+                    avance.map(AvanceDeCampana::acumulado).orElse(BigDecimal.ZERO)));
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: no se pudieron leer los precios de campaña ({}); se muestra el precio de venta", clienteId, e.toString());
             return Optional.empty();

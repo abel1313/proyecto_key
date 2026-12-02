@@ -23,16 +23,27 @@ class VentasEnCursoCaducidadJob {
     private static final Logger log = LoggerFactory.getLogger(VentasEnCursoCaducidadJob.class);
 
     private final VentasEnCursoPort ventas;
+    private final com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.EstadoDeCompraPort estado;
     private final long dias;
     private final Clock reloj = Clock.systemUTC();
 
-    VentasEnCursoCaducidadJob(VentasEnCursoPort ventas, @Value("${whatsapp.bot.venta-en-curso-dias:7}") long dias) {
+    VentasEnCursoCaducidadJob(VentasEnCursoPort ventas, com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.EstadoDeCompraPort estado, @Value("${whatsapp.bot.venta-en-curso-dias:7}") long dias) {
         this.ventas = ventas;
+        this.estado = estado;
         this.dias = dias;
     }
 
     @Scheduled(cron = "0 15 4 * * *", zone = "America/Mexico_City")
     void barrer() {
+        try {
+            // El estado de la compra (identidad, carrito mostrado, borrador…) vale 12 h; lo que lleva 2 días sin moverse es basura.
+            int e = estado.borrarSinMovimientoDesde(reloj.instant().minus(Duration.ofDays(2)));
+            if (e > 0) {
+                log.info("WhatsApp: se borraron {} filas de estado de compra abandonadas", e);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("WhatsApp: no se pudo limpiar el estado de compra abandonado ({})", ex.toString());
+        }
         if (dias <= 0) {
             return;
         }

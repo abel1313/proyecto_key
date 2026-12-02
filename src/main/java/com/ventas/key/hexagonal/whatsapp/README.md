@@ -207,10 +207,10 @@ mismo nombre y correo, se reutiliza; si no, se crea uno nuevo (con el correo **s
 no con un código). El «vendedor» que pide el servicio es la cuenta `whatsapp.bot.usuario-id` (`WHATSAPP_BOT_USUARIO_ID`); con 0
 (por defecto) se usa la primera cuenta ROLE_ADMIN activa. Un Apartado no genera venta; solo se valida que la cuenta exista.
 
-**R19 — Siempre Apartado, siempre sin dinero.** El bot nunca anota dinero. Si el cliente dice que quiere ir pagando o dar un
-enganche, igual nace Apartado, y las observaciones dicen «El cliente quiere Ir pagando: cambiar a Ir pagando cuando llegue el
-enganche»; si no lo dijo, esa nota no existe. Observaciones del pedido: «Pedido hecho por WhatsApp +<número>» (+ la nota del
-cliente, + la de Ir pagando). El campo «link» del pedido (`url_facebook`) lleva la liga directa a su WhatsApp
+**R19 — Sin dinero (cambiado 2026-12-02, Fase B).** El bot nunca anota dinero. El pedido nace **Apartado**, o **Ir pagando** (`tipoPedido = FIADO`, con `entregado = false`
+porque la entrega se acuerda después) si el cliente lo eligió; con Ir pagando el servicio de ventas NO aplica campaña. Antes todo nacía Apartado y la campaña se cobraba aunque el bot
+la hubiera mostrado sin ella. Observaciones del pedido: «Pedido hecho por WhatsApp +<número>» (+ la nota del
+cliente, + «Pedido Ir pagando: sin precio de campaña…» si aplica). El campo «link» del pedido (`url_facebook`) lleva la liga directa a su WhatsApp
 (`https://wa.me/<número>`). El administrador abona a mano cuando ve la transferencia (reglas de pedidos, 2.1). Si se pasó el
 tiempo y el artículo se agotó entre el resumen y el «sí», no se crea nada y se le dice al cliente («ya no está disponible en esa
 cantidad»); eso no es un error del sistema y no manda correo.
@@ -448,3 +448,22 @@ Todas las fechas se guardan **en UTC**; la API las entrega en ISO-8601 con «Z»
 Sin stock, deshabilitado o inexistente → se quita del carrito; con menos piezas que las pedidas → se ajusta a las que hay. Se avisa
 al cliente (`TextosDePedido.carritoSinStock`), el carrito deja de estar «mostrado» y el resumen pendiente se descarta: debe ver su
 carrito y aceptarlo de nuevo. Si pasa entre el resumen y el «sí», NO se crea el pedido ("Todavía no hice tu pedido").
+
+### R37 — El estado de la compra se guarda en la base (Fase A, 2026-12-02)
+Carrito ya mostrado, identidad (R35), forma de pago elegida, confirmación «¿es este?», elección entre opciones, cantidad pendiente, intentos de
+teléfono y el borrador del resumen viven en `whatsapp_estado_compra` (una fila por conversación y clave, valor JSON; `EstadoDeCompraPort`,
+`EstadoDeCompraJdbcAdapter`), ya no en mapas en memoria: un deploy a mitad de una compra no los pierde. Migración `migration_whatsapp_estado_compra.sql`
+(solo QA primero). Si la tabla falta, el bot no se cae: loguea y actúa como si no hubiera estado. El barrido de las 4:15 a. m. borra lo que lleva más de 2 días sin moverse.
+La vigencia del resumen (30 min) y de la identidad (12 h) se siguen revisando al leer. Reemplaza lo dicho en R35 sobre «un reinicio lo pierde».
+
+### R38 — Precio y meta de campaña: se calcula al aceptar el carrito (Fase B, 2026-12-02, decisión del dueño)
+- **Armando el carrito = todo precio de venta** (solo el descuento propio 💲 del artículo). No se consulta la campaña ni se muestra ningún aviso («al cumplir tu meta…» ya no existe).
+- **La meta se calcula cuando el cliente acepta su carrito** («es todo» → `resumenDelCarritoSinRevisar`): cuenta lo **ya pagado + este carrito** (los artículos de la campaña no
+  cuentan para calificarse a sí mismos; el carrito sí cuenta aunque lo que haga pasar la meta no sea un juguete). Misma regla que el servicio de ventas, que desde hoy también cuenta el
+  carrito en **Apartado** (antes solo en Contado). Resultado guardado en `whatsapp_estado_compra` (clave `preciosCampana`): no se consulta en cada mensaje (ya no gasta el límite de intentos de campaña).
+- **Si cumplió:** los artículos de la campaña salen `~venta~ *campaña*` en carrito, resumen, mensaje final y ticket, y el total suma la campaña. Si el carrito cambia (agrega, quita, vacía) se borra
+  el cálculo y vuelve a «armando».
+- **Ir pagando = nunca campaña** (ni tachado en ningún lado). Al elegir (o salir de) Ir pagando, si cumplió la meta y lleva juguetes de la campaña, el sistema avisa, descarta el resumen y muestra
+  lo que lleva con los precios de ahora (`TextosDePedido.cambioDeFormaDePago`). El pedido se crea como Ir pagando (R19).
+- La lista de juguetes de la campaña («ver descuentos») muestra precio de venta; tachado solo si ya cumplió con su carrito (`PedidoPorWhatsappCasoUso.cumplioLaMetaConSuCarrito`).
+- Pendiente (Fase D): que el cliente pregunte «¿ya cumplí la meta?» (solo sí/no) y calcule en ese momento; acumulado y faltante en correo/ticket.

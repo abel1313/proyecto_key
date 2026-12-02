@@ -49,9 +49,9 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
     @Override
     public boolean ticketAlCliente(BorradorDePedido b, ResultadoDeCreacion.Creado c) {
         String html = "<p>Hola " + esc(b.nombre()) + ", ¡recibimos tu pedido por WhatsApp! 🎉</p>"
-                + "<p><strong>Pedido #" + c.pedidoId() + "</strong> (Apartado)</p>"
+                + "<p><strong>Pedido #" + c.pedidoId() + "</strong> (" + (b.irPagando() ? "Ir pagando" : "Apartado") + ")</p>"
                 + tabla(c)
-                + "<p>Tu pedido quedó <strong>apartado</strong>: no se paga nada ahora. Una persona del negocio se "
+                + "<p>Tu pedido quedó <strong>" + (b.irPagando() ? "registrado como Ir pagando" : "apartado") + "</strong>: no se paga nada ahora. Una persona del negocio se "
                 + "pondrá en contacto contigo para acordar " + (b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega")
                 + " y el pago (solo efectivo o transferencia).</p>"
                 + "<p>" + entrega(b) + "</p>"
@@ -62,7 +62,7 @@ public class NotificacionesDePedidoCorreoAdapter implements NotificacionesDePedi
 
     @Override
     public void ventaAlAdministrador(BorradorDePedido b, ResultadoDeCreacion.Creado c) {
-        String html = "<p><strong>Nuevo Apartado por WhatsApp</strong> — pedido #" + c.pedidoId() + ".</p>"
+        String html = "<p><strong>Nuevo " + (b.irPagando() ? "pedido Ir pagando" : "Apartado") + " por WhatsApp</strong> — pedido #" + c.pedidoId() + ".</p>"
                 + datos(b) + tabla(c)
                 + "<p>Contacta al cliente para acordar entrega y pago. Revísalo en <strong>Pedidos</strong>.</p>";
         enviarAlAdministrador("venta del pedido " + c.pedidoId(), "Pedido #" + c.pedidoId() + " por WhatsApp de " + paraAsunto(b.nombre()), html);

@@ -60,13 +60,13 @@ public final class TextosDePedido {
 
     /** Renglón con precio de campaña (ya cumplió la meta): precio de venta tachado y el de campaña. */
     public static String renglonDeArticulo(int cantidad, String nombre, double precioVenta, double precioCampana, String codigoBarras) {
-        return "• " + cantidad + " × " + corto(nombre, 80) + " — ~" + dinero(precioVenta) + "~ *" + dinero(precioCampana) + "* c/u"
+        return "• " + cantidad + " × " + corto(nombre, 80) + " — " + precioMostrado(precioVenta, precioCampana) + " c/u"
                 + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
     }
 
     /** Un renglón del carrito: cantidad, nombre, precio y código de barras (siempre que exista). */
     public static String renglonDeArticulo(int cantidad, String nombre, double precio, String codigoBarras) {
-        return "• " + cantidad + " × " + corto(nombre, 80) + " — " + dinero(precio) + " c/u"
+        return "• " + cantidad + " × " + corto(nombre, 80) + " — " + precioMostrado(precio, null) + " c/u"
                 + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
     }
 
@@ -152,19 +152,13 @@ public final class TextosDePedido {
     /**
      * @param base              el precio «de antes» (tachado si cobra menos): normal si tiene descuento propio, o el de venta
      * @param cobra             lo que de verdad paga (descuento propio o campaña ya cumplida)
-     * @param campanaAlCumplir  si aún NO cumple la meta y el artículo es de la campaña: su precio de campaña, solo para avisar (null = nada)
      */
-    public static String confirmaArticulo(String nombre, double base, double cobra, String codigoBarras, Integer cantidad,
-                                          Double campanaAlCumplir, java.math.BigDecimal meta) {
+    public static String confirmaArticulo(String nombre, double base, double cobra, String codigoBarras, Integer cantidad) {
         StringBuilder sb = new StringBuilder("¿Es este el que quieres? 💖\n• *").append(corto(nombre, 80)).append("* — ")
                 .append(precioMostrado(base, cobra))
                 .append(codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
         if (cantidad != null) {
             sb.append("\n").append(cantidad).append(" × ").append(dinero(cobra)).append(" = *").append(dinero(cobra * cantidad)).append("*");
-        }
-        if (campanaAlCumplir != null) {
-            sb.append("\n🎁 Al cumplir tu meta").append(meta != null && meta.signum() > 0 ? " de " + dinero(meta.doubleValue()) : "")
-                    .append(" de la campaña, este artículo te sale en ").append(dinero(campanaAlCumplir));
         }
         return sb.append("\nResponde *sí* para agregarlo o *no* si es otro 😊").toString();
     }
@@ -294,7 +288,7 @@ public final class TextosDePedido {
         }
         if (b.irPagando()) {
             sb.append("Forma de pago: *Ir pagando* (puedes abonar, sin anticipo; no lleva precio de campaña)\n");
-            sb.append("\nSe queda apartado: no se paga nada ahora. Una persona del negocio se pondrá en contacto contigo para acordar ");
+            sb.append("\nSe queda registrado como *Ir pagando*: no se paga nada ahora. Una persona del negocio se pondrá en contacto contigo para acordar ");
             sb.append(b.recogerEnLocal() ? "cuándo pasas por él" : "el día y la hora de entrega");
             sb.append(" y tus abonos (por transferencia).");
         } else {
@@ -376,6 +370,18 @@ public final class TextosDePedido {
         }
         sb.append(" ¡Gracias por tu compra! 💖");
         return sb.toString();
+    }
+
+    /**
+     * B4: el cliente cambió la forma de pago y eso mueve el precio de los juguetes de la campaña. {@code irPagando}: true = eligió Ir pagando
+     * (ahí no aplican los descuentos de campaña); false = volvió a Apartado (sí aplican). {@code llevas} = lo que lleva con sus precios de ahora.
+     */
+    public static String cambioDeFormaDePago(boolean irPagando, String llevas) {
+        return (irPagando
+                ? "Ojo 💖 con *Ir pagando* no aplican los descuentos de los juguetes de la campaña: tus artículos quedan a su precio de venta."
+                : "Listo 💖 con *Apartado* sí aplica el precio de campaña a los juguetes de la campaña.")
+                + (llevas == null || llevas.isBlank() ? "" : "\nAhora llevas: " + llevas + ".")
+                + "\nSi quieres cambiarlo, dímelo; si no, seguimos con tu pedido 😊";
     }
 
     // ---- R35: identidad (quién hace el pedido y quién lo recibe), preguntada por el sistema con pasos fijos ----------
