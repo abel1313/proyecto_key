@@ -84,6 +84,13 @@ public interface PedidoPorWhatsappCasoUso {
     java.util.Optional<RespuestaDePedido> alRecibirCodigoDeBarras(long clienteId, String texto);
 
     /**
+     * El cliente pregunta cómo pagar o pide los datos para transferir / dar un anticipo («pásame la clabe», «¿cómo te pago?», «quiero dar un
+     * anticipo»): el SISTEMA le da los datos bancarios configurados. Solo así se muestran; el mensaje del pedido ya no los trae.
+     * Vacío si el mensaje no lo pide o no hay datos configurados.
+     */
+    java.util.Optional<RespuestaDePedido> alPedirDatosParaPagar(long clienteId, String texto);
+
+    /**
      * R35: la identidad (quién hace el pedido y quién lo recibe) la pregunta el SISTEMA con pasos fijos, antes que la IA. Arranca solo
      * con artículos en la venta en curso y después del «sí» al carrito; mientras espera una respuesta, la atiende aquí. Vacío = este
      * mensaje no es de la identidad (o el cliente se fue a otra cosa) y sigue el flujo normal.
