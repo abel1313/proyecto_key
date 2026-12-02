@@ -496,3 +496,14 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - **Correo/ticket y pedido:** el borrador lleva `AvanceEnCampana` (ya pagado, meta, lo que le falta y si con este pedido ya cumple). El ticket al cliente muestra «Llevas $X pagado de la meta de $Y (te faltan $Z). Con este pedido ya cumples / todavía no cumples»
   y las observaciones del pedido (que ve el administrador, también en su correo) llevan «Campaña: lleva… (le faltan…); con este pedido…». Con Ir pagando no hay bloque de campaña. El mensaje final del chat sigue sin montos.
 - «Pagado» = contado y abonos entre las fechas de la campaña (un Apartado suma hasta que se paga), igual que el servicio de ventas.
+
+### R41 — Búsqueda por nombre con errores de dedo, «quiero hablar con una persona» y catálogo que no falla abierto (Fase E, 2026-12-02)
+- **Nombre con errores de dedo:** «quiero 2 hotweels» / «dame un hot weels» / «tote bagg» los resuelve el SISTEMA (`BusquedaDeArticulos`, Java puro; `CatalogoParaPedidoPort.buscarPorNombre`, adaptador con un listado de lo que se
+  ofrece guardado 2 min y cada resultado revalidado contra la base). Quita «quiero/dame/busco…» y la cantidad; compara por palabras, palabras pegadas («hotwheels») y parecido (distancia de edición 1–2 según el largo).
+  **Un solo artículo** → «¿Es este?» (con la cantidad que dijo); **de 2 a 3** → lista numerada (`cualOpcionPorNombre`); **ninguno o más de 3** (una categoría, como «bolsas») → sigue la IA con su catálogo. «Quiero ver…», «muéstrame…», «qué tienes» no
+  se resuelven por aquí (es navegar). Solo se ofrece lo que se ve en la tienda (stock, habilitado, foto).
+- **Pedir una persona lo decide el sistema** (`LecturaDeCompra.pidePersona`: «quiero hablar con una persona / un administrador / un asesor», «pásame con el dueño», «hay alguien real?»), antes de cualquier otra cosa y sin depender de que la IA escriba
+  `##HUMANO##`; negado («no quiero hablar con una persona») o «lo recibe otra persona» no cuenta. Usa el mismo flujo de escalada (horario, correo, pausa del bot).
+- **Pedido ya confirmado:** el mensaje final dice que ya no se modifica por aquí y que, si quiere cambiar algo, pida hablar con una persona; si escribe «quiero cambiar mi pedido» sin estar armando otro, el bot repite eso (`alQuererCambiarUnPedidoConfirmado`).
+- **Fail-closed (H14):** si no se puede comprobar que los artículos del catálogo de la IA tienen foto, no se le manda ninguno; si no se puede comprobar un juguete de la lista de la campaña, no se muestra; y la lista de la campaña revisa el
+  artículo concreto por su código de barras (no basta con que otro artículo del mismo producto se ofrezca).

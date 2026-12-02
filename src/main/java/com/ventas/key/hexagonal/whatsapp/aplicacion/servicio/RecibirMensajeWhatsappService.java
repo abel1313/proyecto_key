@@ -303,6 +303,13 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return;
         }
 
+        // Fase E: pedir una persona («quiero hablar con un administrador») lo decide el SISTEMA, en cualquier momento de la conversación.
+        if (LecturaDeCompra.pidePersona(mensaje.texto())) {
+            escalar(cliente, MotivoDeEscalada.PIDIO_UNA_PERSONA, esPrimeraVez, textoParaLista(mensaje),
+                    PoliticaDeRespuestaWhatsapp.saludoEscalado(esPrimeraVez));
+            return;
+        }
+
         if (pedidos != null) {
             // R16: si hay un resumen esperando el «sí» del cliente, eso se resuelve aquí con reglas fijas, sin la IA.
             Optional<RespuestaDePedido> alConfirmar = pedidoAlResponder(cliente, mensaje);
@@ -368,9 +375,26 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 // Pidió por NOMBRE un artículo que el bot acaba de mostrar («quiero 1 bolsa tote bag»): se resuelve con su código de barras.
                 porCodigo = alNombrarUnArticuloMostrado(cliente, mensaje, List.of());
             }
+            if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
+                // Fase E: pidió un artículo por NOMBRE (aunque lo escriba mal: «hotweels») sin que se le haya mostrado: el sistema lo busca.
+                try {
+                    porCodigo = pedidos.alBuscarArticuloPorNombre(cliente.id(), mensaje.texto());
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la búsqueda por nombre ({}); sigue la IA", cliente.id(), e.toString());
+                }
+            }
             if (porCodigo.isPresent()) {
                 enviarRespuestaDePedido(cliente, porCodigo.get());
                 return;
+            }
+            try {
+                Optional<RespuestaDePedido> cambiarConfirmado = pedidos.alQuererCambiarUnPedidoConfirmado(cliente.id(), cliente.telefono(), mensaje.texto());
+                if (cambiarConfirmado.isPresent()) {
+                    enviarRespuestaDePedido(cliente, cambiarConfirmado.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló la revisión de «cambiar un pedido confirmado» ({})", cliente.id(), e.toString());
             }
         }
 

@@ -462,8 +462,12 @@ public class ChatbotWhatsappService extends ChatbotBase {
      */
     @Override
     protected List<Variantes> filtrarCatalogoDelCanal(List<Variantes> variantes) {
-        if (variantes == null || variantes.isEmpty() || varianteImagenRepository == null) {
+        if (variantes == null || variantes.isEmpty()) {
             return variantes;
+        }
+        if (varianteImagenRepository == null) {
+            // Fase E: si no se puede comprobar que tienen foto, no se ofrece nada (antes se mandaba el catálogo sin filtrar).
+            return List.of();
         }
         List<Integer> ids = variantes.stream().map(Variantes::getId).toList();
         java.util.Set<Integer> conImagen = new java.util.HashSet<>(varianteImagenRepository.idsConImagen(ids));

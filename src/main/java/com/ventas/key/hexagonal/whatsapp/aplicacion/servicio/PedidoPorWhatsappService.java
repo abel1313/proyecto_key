@@ -899,6 +899,59 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
     }
 
+    @Override
+    public Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
+        if (texto == null || !LecturaDeCompra.quiereComprar(texto) || LecturaDeCompra.estaNavegando(texto)) {
+            return Optional.empty();
+        }
+        try {
+            var termino = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(texto);
+            if (termino.texto().length() < 3) {
+                return Optional.empty();
+            }
+            // no se pisa lo que el sistema ya está preguntando (confirmación, elección, cantidad)
+            if (confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                    || articuloEsperandoCantidad.containsKey(clienteId) || hayResumenEsperando(clienteId)) {
+                return Optional.empty();
+            }
+            List<ArticuloParaPedido> encontrados = catalogo.buscarPorNombre(termino.texto(), 4).stream().filter(ArticuloParaPedido::seOfrece).toList();
+            if (encontrados.isEmpty() || encontrados.size() > 3) {
+                return Optional.empty();   // nada claro, o es una categoría («bolsas»): sigue la IA con su catálogo
+            }
+            log.info("WhatsApp cliente {}: «{}» se resolvió por nombre ({} coincidencia(s))", clienteId, termino.texto(), encontrados.size());
+            if (encontrados.size() == 1) {
+                return Optional.of(conArticuloElegido(clienteId, encontrados.get(0), termino.cantidad()));
+            }
+            Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+            List<String> renglones = encontrados.stream()
+                    .map(o -> limpiar(o.nombre(), MAX_NOMBRE) + " — " + precioTexto(pc, o)).toList();
+            eleccionPendiente.put(clienteId, new EleccionPendiente(encontrados, termino.cantidad()));
+            return Optional.of(new RespuestaDePedido(TextosDePedido.cualOpcionPorNombre(renglones), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la búsqueda por nombre ({}); sigue la IA", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    private static final java.util.regex.Pattern CAMBIAR_PEDIDO = java.util.regex.Pattern.compile(
+            "\\b(cambi\\w*|modific\\w*|corrig\\w*|agreg\\w*|quit\\w*)\\b.*\\b(mi pedido|el pedido|mi apartado|mi compra)\\b");
+
+    @Override
+    public Optional<RespuestaDePedido> alQuererCambiarUnPedidoConfirmado(long clienteId, String telefonoWhatsapp, String texto) {
+        if (texto == null || !CAMBIAR_PEDIDO.matcher(TextosDePedido.clave(texto)).find()) {
+            return Optional.empty();
+        }
+        try {
+            // solo si NO está armando uno nuevo y ya tiene un pedido confirmado: ese ya no se cambia por aquí
+            if (hayVentaEnProgreso(clienteId) || contarAbiertos(telefonoWhatsapp) == 0) {
+                return Optional.empty();
+            }
+            return Optional.of(new RespuestaDePedido(TextosDePedido.pedidoYaConfirmado(), false));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
     private static final java.util.regex.Pattern QUITAR = java.util.regex.Pattern.compile("\\b(quita|quitar|quitale|quitalo|quitala|elimina|eliminar|borra|borrar|saca|sacar)\\b");
 
     @Override

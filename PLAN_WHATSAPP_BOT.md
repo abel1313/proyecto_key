@@ -327,3 +327,6 @@ Lugar numerado, forma de pago 1/2, teléfono, correo con confirmación, nota y p
 
 ## Avance 2026-12-02 — Fase D (meta sí/no y avance en correo/ticket) construida, sin subir
 «¿Ya cumplí?» lo contesta el sistema solo sí/no y calcula la meta en ese momento; la IA ya no ve ni da el avance; el ticket al cliente y las observaciones del pedido llevan lo pagado, la meta y lo que falta. Ver R40.
+
+## Avance 2026-12-02 — Fase E (búsqueda difusa, pedir persona, fail-closed) construida, sin subir
+Ver R41. Falta: Fase F (menores) y probar todo en QA.
