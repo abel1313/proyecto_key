@@ -92,6 +92,25 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /** Igual que {@link #alDarSuIdentidad(long, String)} pero con el número de WhatsApp (para armar el resumen si ya estaban todos los datos). */
+    default java.util.Optional<RespuestaDePedido> alDarSuIdentidad(long clienteId, String telefonoWhatsapp, String texto) {
+        return alDarSuIdentidad(clienteId, texto);
+    }
+
+    /**
+     * Fase C: lugar de entrega, forma de pago, teléfono, correo, nota y aviso de privacidad los pregunta el SISTEMA con pasos fijos,
+     * después de la identidad y del «sí» al carrito; cambiar un dato en cualquier momento regresa al resumen. Vacío = este mensaje
+     * no es de los datos (o el cliente se fue a otra cosa) y sigue el flujo normal.
+     */
+    default java.util.Optional<RespuestaDePedido> alDarSusDatos(long clienteId, String telefonoWhatsapp, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /** Fase C, candado: quita de lo que redactó la IA las preguntas de lugar, forma de pago, teléfono, correo, nota o privacidad. */
+    default String sinPreguntasDeDatos(long clienteId, String texto) {
+        return texto;
+    }
+
     /** R35, candado: si la identidad ya la lleva el sistema, quita de lo que redactó la IA las preguntas de nombre, apellidos o quién recibe. */
     default String sinPreguntasDeIdentidad(long clienteId, String texto) {
         return texto;
@@ -103,6 +122,11 @@ public interface PedidoPorWhatsappCasoUso {
     /** B2/B3: ¿ya se calculó la meta de este cliente con su carrito (lo aceptó) y la cumplió? Antes de eso todo es precio de venta. */
     default boolean cumplioLaMetaConSuCarrito(long clienteId) {
         return false;
+    }
+
+    /** «Quita la bolsa roja» (o su código de barras): el sistema lo quita si reconoce UN solo artículo del carrito; vacío si no está claro cuál. */
+    default java.util.Optional<RespuestaDePedido> alQuitarArticulo(long clienteId, String texto) {
+        return java.util.Optional.empty();
     }
 
     /** El cliente confirmó quitar ese artículo de su venta en curso. */

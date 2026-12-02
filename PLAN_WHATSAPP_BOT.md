@@ -321,3 +321,6 @@ Decisiones del dueño del 2026-12-02: la meta se evalúa al aceptar el carrito o
 
 ## Avance 2026-12-02 — Fase B (precio y meta) construida, sin subir
 Meta calculada al aceptar el carrito (lo pagado + el carrito), todo precio de venta mientras arma, sin avisos de campaña, Ir pagando real (FIADO, sin campaña, con aviso al elegirlo), un solo formateador de precio. Ver R38 y R19 del README. Falta: «¿ya cumplí?» sí/no (Fase D) y probar en QA.
+
+## Avance 2026-12-02 — Fase C (pasos fijos de datos) construida, sin subir
+Lugar numerado, forma de pago 1/2, teléfono, correo con confirmación, nota y privacidad los pregunta el sistema; el resumen lo arma el sistema y guarda su borrador; cambiar cualquier dato regresa al resumen; un «no» o una pregunta ya no borran el resumen; la IA ya no puede pedir datos ni escribir resúmenes. Ver R39. Falta probar en QA.

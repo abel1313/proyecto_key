@@ -331,10 +331,26 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 }
                 return;
             }
+            // Quitar un artículo del carrito desde cualquier paso: lo hace el sistema si sabe cuál es.
+            try {
+                Optional<RespuestaDePedido> quitado = pedidos.alQuitarArticulo(cliente.id(), mensaje.texto());
+                if (quitado.isPresent()) {
+                    enviarRespuestaDePedido(cliente, quitado.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló el quitar un artículo ({}); sigue el flujo normal", cliente.id(), e.toString());
+            }
             // R35: quién hace el pedido y quién lo recibe lo pregunta el SISTEMA con pasos fijos (después del «sí» al carrito), no la IA.
             Optional<RespuestaDePedido> identidad = alDarSuIdentidad(cliente, mensaje);
             if (identidad.isPresent()) {
                 enviarRespuestaDePedido(cliente, identidad.get());
+                return;
+            }
+            // Fase C: lugar, forma de pago, teléfono, correo, nota y privacidad también los pregunta el sistema; cambiar uno regresa al resumen.
+            Optional<RespuestaDePedido> datosDelPedido = alDarSusDatos(cliente, mensaje);
+            if (datosDelPedido.isPresent()) {
+                enviarRespuestaDePedido(cliente, datosDelPedido.get());
                 return;
             }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
@@ -404,6 +420,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 try {
                     // R35: la IA no vuelve a pedir nombre, apellidos ni quién recibe: esas preguntas se quitan.
                     textoBot = pedidos.sinPreguntasDeIdentidad(cliente.id(), textoBot);
+                    textoBot = pedidos.sinPreguntasDeDatos(cliente.id(), textoBot);
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: no se pudo revisar si la IA repetía la identidad ({})", cliente.id(), e.toString());
                 }
@@ -685,9 +702,18 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     private Optional<RespuestaDePedido> alDarSuIdentidad(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
         try {
-            return pedidos.alDarSuIdentidad(cliente.id(), mensaje.texto());
+            return pedidos.alDarSuIdentidad(cliente.id(), cliente.telefono(), mensaje.texto());
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la pregunta de identidad ({}); sigue el flujo normal", cliente.id(), e.toString());
+            return Optional.empty();
+        }
+    }
+
+    private Optional<RespuestaDePedido> alDarSusDatos(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+        try {
+            return pedidos.alDarSusDatos(cliente.id(), cliente.telefono(), mensaje.texto());
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la pregunta de datos ({}); sigue el flujo normal", cliente.id(), e.toString());
             return Optional.empty();
         }
     }
