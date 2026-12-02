@@ -438,9 +438,13 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     PoliticaDeRespuestaWhatsapp.saludoEscalado(esPrimeraVez));
             return;
         }
-        // En WhatsApp un «no entendí» de la IA (##FAREWELL##) ya NO acumula bloqueo ni cooldown (antes, a la tercera, el número quedaba 30 h
-        // sin respuesta y sin aviso): el bot siempre contesta, aunque sea pidiendo que lo repita.
-        abuso.registrarEntendido(clave);
+        // Decisión del dueño (2026-12-02): el bloqueo por mensajes que el bot no entiende SE QUEDA como estaba (cooldown de 45 s y, a la
+        // tercera, 30 h): protege contra quien manda cosas sin sentido.
+        if (cruda != null && cruda.contains("##FAREWELL##")) {
+            abuso.registrarNoEntendido(clave);
+        } else {
+            abuso.registrarEntendido(clave);
+        }
 
         if (pedidos != null && atenderMarcasDePedido(cliente, cruda)) {
             return;
