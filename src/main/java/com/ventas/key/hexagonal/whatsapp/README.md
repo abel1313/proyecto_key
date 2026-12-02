@@ -441,3 +441,10 @@ Todas las fechas se guardan **en UTC**; la API las entrega en ISO-8601 con «Z»
 - Mostrar en la pantalla las fotos y audios que manda el cliente.
 - Aviso por correo al administrador cuando una conversación necesita a una persona (hoy solo la marca).
 - «BAJA»: que un cliente pida no recibir más plantillas de promoción (requisito de las plantillas de marketing).
+
+### R36 — El stock del carrito se revisa en cada paso (2026-12-02)
+`PedidoPorWhatsappService.depurarCarrito`: antes de mostrar el carrito, de aceptar el «sí» al carrito (identidad), de armar el resumen
+(`proponer`), de preguntar «¿algo más?» y de crear el Apartado (`crear`), cada línea de la venta en curso se compara con la base.
+Sin stock, deshabilitado o inexistente → se quita del carrito; con menos piezas que las pedidas → se ajusta a las que hay. Se avisa
+al cliente (`TextosDePedido.carritoSinStock`), el carrito deja de estar «mostrado» y el resumen pendiente se descarta: debe ver su
+carrito y aceptarlo de nuevo. Si pasa entre el resumen y el «sí», NO se crea el pedido ("Todavía no hice tu pedido").
