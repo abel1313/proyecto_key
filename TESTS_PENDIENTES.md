@@ -1657,3 +1657,7 @@ Debe comprobar:
 - Resumen vigente y carrito igual (mismas piezas) + «sí» → se crea el pedido normal (una sola vez).
 - Pedido creado → no queda borrador en `whatsapp_estado_compra` (clave `borrador`).
 - Pedido creado → no queda NINGUNA fila de `whatsapp_estado_compra` de ese cliente (confirmaciones, cantidad, elección, identidad, datos, meta).
+
+## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en todo lo que arma el sistema
+Dónde: `TextosDePedido.producto` (aplicado en `bloqueDeArticulo`, confirmación, «Encontré», «Todavía NO agregué», avisos de stock, `FotoDeArticulo.pie`) y en `PedidoPorWhatsappService` (confirmación, opciones numeradas, carrito, «Llevas», agregado/quitado, reescritura de renglones).
+Debe comprobar: confirmación, opciones 1/2/3, «Llevas», carrito, resumen, mensaje final y pie de foto dicen «HOT WHEELS AZUL»; el código de barras y los precios no cambian; la búsqueda y la elección por nombre siguen funcionando con minúsculas (el cambio es solo de pantalla). Lo que escribe la IA por su cuenta (listas) NO se convierte.
