@@ -164,9 +164,8 @@ public final class ContextoDeCampana {
         }
         int desde = Math.min(Math.max(0, pagina) * tamano, Math.max(0, todos.size() - 1));
         int hasta = Math.min(todos.size(), desde + tamano);
-        StringBuilder sb = new StringBuilder(cumplio
-                ? "¡Ya cumpliste tu meta! 🎉 Estos son los juguetes de la campaña con tu precio de campaña:\n"
-                : "Estos son los juguetes de la campaña:\n");
+        // Nunca se dice «ya cumpliste» aquí: eso solo lo contesta el sistema cuando el cliente pregunta por su meta.
+        StringBuilder sb = new StringBuilder("Estos son los juguetes de la campaña:\n");
         for (int i = desde; i < hasta; i++) {
             InfoDeCampana.JugueteDeCampana j = todos.get(i);
             sb.append("• *").append(limpio(j.nombre())).append("*");

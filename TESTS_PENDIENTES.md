@@ -1682,3 +1682,13 @@ Debe comprobar:
 ## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en todo lo que arma el sistema
 Dónde: `TextosDePedido.producto` (aplicado en `bloqueDeArticulo`, confirmación, «Encontré», «Todavía NO agregué», avisos de stock, `FotoDeArticulo.pie`) y en `PedidoPorWhatsappService` (confirmación, opciones numeradas, carrito, «Llevas», agregado/quitado, reescritura de renglones).
 Debe comprobar: confirmación, opciones 1/2/3, «Llevas», carrito, resumen, mensaje final y pie de foto dicen «HOT WHEELS AZUL»; el código de barras y los precios no cambian; la búsqueda y la elección por nombre siguen funcionando con minúsculas (el cambio es solo de pantalla). Lo que escribe la IA por su cuenta (listas) NO se convierte.
+
+## 2026-12-02 — Fase 3: guardián de lo que escribe la IA (WhatsApp)
+Dónde: `GuardianDeRespuestaIa` (reglas puras), `RecibirMensajeWhatsappService` (rama Contestar, `atenderMarcasDePedido`, `historialPara`), `PedidoPorWhatsappService.confirmarArticuloDeLaIa`, `ContextoDeCampana.listaParaCliente`.
+Debe comprobar:
+- La IA escribe «Listo, agregaré el termo NEGRO» (o «agregué», «quedó agregado», «tu carrito queda…») sin que el sistema haya hecho nada → el cliente recibe SU carrito real (o «Todavía no agregué nada…») y el log dice `guardian=AFIRMA_ACCION`. «¿Te lo agrego?» (pregunta) NO se toca.
+- La IA escribe «ya cumpliste la meta», «te faltan $…», «tu avance», «acumulado» → esa oración se quita (`guardian=META_DE_LA_IA`); si no queda texto, «repítelo». «¿Ya cumplí?» sigue contestándolo el sistema (sí/no).
+- La lista de campaña del sistema ya no abre con «¡Ya cumpliste tu meta!».
+- La IA escribe `##ARTICULO{...}##` → NO entra al carrito: el sistema pregunta «¿Es este?» (con cantidad si la dio) y solo el «sí» lo agrega; con ref que no coincide con el nombre → «artículo confundido»; varias marcas → solo se propone la primera.
+- `##ARTICULO##` junto con `##PEDIDO##`, quitar o «es todo» → el artículo NO se agrega (`guardian=ARTICULO_IA_IGNORADO`).
+- El historial que ve la IA reemplaza los turnos del bot con renglones de artículo/precio por «(el sistema le mostró artículos o su carrito…)».
