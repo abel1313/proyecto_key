@@ -92,6 +92,48 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         return java.util.List.of();
     }
 
+    /** Un artículo que se ofrece, con su nombre tal como lo ve el cliente. */
+    private record Entrada(int id, String nombre) {
+    }
+
+    /** El listado de lo que se ofrece se guarda 2 minutos: la búsqueda no lee toda la tienda en cada mensaje. Cada resultado se vuelve a validar contra la base. */
+    private static final long VIGENCIA_DEL_LISTADO_MS = 120_000;
+    private volatile java.util.List<Entrada> listado = java.util.List.of();
+    private volatile long listadoCargadoEn = 0;
+
+    private java.util.List<Entrada> ofrecidas() {
+        long ahora = System.currentTimeMillis();
+        if (listadoCargadoEn == 0 || ahora - listadoCargadoEn > VIGENCIA_DEL_LISTADO_MS) {
+            listado = variantes.ofrecidasParaBuscarPorNombre().stream()
+                    .map(v -> new Entrada(v.getId(), ArticuloAVender.nombreVisible(v.getProducto() == null ? null : v.getProducto().getNombre(),
+                            v.getTalla(), v.getColor())))
+                    .toList();
+            listadoCargadoEn = ahora;
+        }
+        return listado;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<ArticuloParaPedido> buscarPorNombre(String termino, int max) {
+        if (termino == null || termino.isBlank() || termino.length() > 80) {
+            return java.util.List.of();
+        }
+        record Puntuado(Entrada e, double p) {
+        }
+        java.util.List<Puntuado> coinciden = ofrecidas().stream()
+                .map(e -> new Puntuado(e, com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(termino, e.nombre())))
+                .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
+                .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.e().id()))
+                .toList();
+        if (coinciden.isEmpty()) {
+            return java.util.List.of();
+        }
+        double mejor = coinciden.get(0).p();
+        return coinciden.stream().filter(x -> x.p() >= mejor - 0.05).limit(Math.max(1, max))
+                .map(x -> articulo(x.e().id())).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public boolean productoSeOfrece(int productoId) {

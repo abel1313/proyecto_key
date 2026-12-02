@@ -126,6 +126,38 @@ public final class LecturaDeCompra {
     public record Mostrado(String nombre, String codigo) {
     }
 
+    private static final Pattern VERBO_HABLAR = Pattern.compile(
+            "\\b(hablar|habla|hablarle|hablarles|comunic\\w*|pasa\\w*|pase\\w*|contact\\w*|atienda\\w*|atender\\w*|platicar|conversar|escrib\\w*|chatear|"
+                    + "quiero|necesito|ocupo|prefiero|puedo|pueden|podria|podrian|hay|existe)\\b");
+    private static final Pattern PERSONA = Pattern.compile(
+            "\\b(persona|personas|humano|humana|admin|administrador|administradora|asesor|asesora|encargado|encargada|dueno|duena|vendedor|vendedora|"
+                    + "agente|representante|gerente|alguien real|alguien de verdad|alguien del negocio|alguien de la tienda)\\b");
+    private static final Pattern NEGADO = Pattern.compile("\\b(no|nunca|tampoco)\\s+(quiero|necesito|ocupo|hace falta|es necesario|gracias|hables|pases|me pases)\\b");
+    /** Pregunta o pide VER productos (no es una compra concreta): «quiero ver carritos», «qué tienes», «muéstrame». */
+    private static final Pattern NAVEGANDO = Pattern.compile(
+            "\\b(ver|veo|muestra|muestrame|mostrar|ensena|ensename|fotos?|imagenes|catalogo|opciones|que tienes|que tienen|cuales|cuanto cuesta|precio|precios)\\b");
+
+    /**
+     * ¿Pide hablar con una persona («quiero hablar con una persona», «pásame con un administrador», «necesito un asesor», «hay alguien real?»)?
+     * Decide el SISTEMA (no depende de que la IA escriba la marca). Negado («no quiero hablar con una persona») no cuenta.
+     */
+    public static boolean pidePersona(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return false;
+        }
+        String n = normalizar(texto);
+        if (NEGADO.matcher(n).find() || !PERSONA.matcher(n).find()) {
+            return false;
+        }
+        // «una persona» sola puede ser «lo recibe otra persona»: hace falta pedirla (hablar, pasar, comunicar, quiero un asesor…)
+        return VERBO_HABLAR.matcher(n).find() && !n.contains("recibe") && !n.contains("recibo") && !n.contains("recoge") && !n.contains("recoja");
+    }
+
+    /** ¿Solo está viendo o preguntando (no pidiendo llevarse algo concreto)? */
+    public static boolean estaNavegando(String texto) {
+        return texto != null && NAVEGANDO.matcher(normalizar(texto)).find();
+    }
+
     /** ¿El cliente está pidiendo llevarse algo («quiero…», «dame…», «me llevo…»)? Preguntar el precio de algo NO cuenta. */
     public static boolean quiereComprar(String texto) {
         return texto != null && QUIERE_COMPRAR.matcher(normalizar(texto)).find();

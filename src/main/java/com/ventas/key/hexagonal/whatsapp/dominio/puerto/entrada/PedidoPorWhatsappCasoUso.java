@@ -133,6 +133,19 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /**
+     * Fase E: «quiero 2 hotweels» (con errores de dedo): el SISTEMA busca el artículo por nombre entre lo que se ofrece. Uno solo → «¿es este?»;
+     * de 2 a 3 → lista numerada; ninguno o muchos (es una categoría, como «bolsas») → vacío y sigue la IA.
+     */
+    default java.util.Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /** Fase E: quiere cambiar un pedido que ya se confirmó (ya no se modifica por aquí; se le ofrece pasar con un administrador). */
+    default java.util.Optional<RespuestaDePedido> alQuererCambiarUnPedidoConfirmado(long clienteId, String telefonoWhatsapp, String texto) {
+        return java.util.Optional.empty();
+    }
+
     /** «Quita la bolsa roja» (o su código de barras): el sistema lo quita si reconoce UN solo artículo del carrito; vacío si no está claro cuál. */
     default java.util.Optional<RespuestaDePedido> alQuitarArticulo(long clienteId, String texto) {
         return java.util.Optional.empty();
