@@ -1679,3 +1679,6 @@ Debe comprobar:
 - Tope (20 mensajes) en ventana de 12 h: el mensaje 21 sin compra → un solo aviso y marca «Límite del día»; pasadas 12 h desde el primer mensaje de la ventana, el bot vuelve a contestar.
 - Con compra en curso (resumen, «¿Es este?» pendiente, cantidad, carrito visto, identidad o datos) el mensaje 21 SÍ se contesta.
 - Excepción forzada dentro de `atenderConElBot` → el cliente recibe «repítelo» y el log dice `SIN_RESPUESTA motivo=EXCEPCION`.
+## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en todo lo que arma el sistema
+Dónde: `TextosDePedido.producto` (aplicado en `bloqueDeArticulo`, confirmación, «Encontré», «Todavía NO agregué», avisos de stock, `FotoDeArticulo.pie`) y en `PedidoPorWhatsappService` (confirmación, opciones numeradas, carrito, «Llevas», agregado/quitado, reescritura de renglones).
+Debe comprobar: confirmación, opciones 1/2/3, «Llevas», carrito, resumen, mensaje final y pie de foto dicen «HOT WHEELS AZUL»; el código de barras y los precios no cambian; la búsqueda y la elección por nombre siguen funcionando con minúsculas (el cambio es solo de pantalla). Lo que escribe la IA por su cuenta (listas) NO se convierte.

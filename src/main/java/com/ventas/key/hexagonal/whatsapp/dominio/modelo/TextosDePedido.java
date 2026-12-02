@@ -81,7 +81,7 @@ public final class TextosDePedido {
     public static String bloqueDeArticulo(int cantidad, String nombre, double precioBase, Double precioFinal, String codigoBarras) {
         boolean rebaja = precioFinal != null && precioFinal < precioBase - 0.005;
         double cobra = rebaja ? precioFinal : precioBase;
-        StringBuilder sb = new StringBuilder("• ").append(cantidad).append(" × *").append(corto(nombre, 80)).append("*\n  Precio: ")
+        StringBuilder sb = new StringBuilder("• ").append(cantidad).append(" × *").append(producto(corto(nombre, 80))).append("*\n  Precio: ")
                 .append(rebaja ? "~" + dinero(precioBase) + "~ → *" + dinero(precioFinal) + "*" : dinero(precioBase)).append(" c/u");
         if (cantidad > 1) {
             sb.append(" · Subtotal: ").append(dinero(cobra * cantidad));
@@ -130,7 +130,7 @@ public final class TextosDePedido {
     }
 
     public static String articuloQuitado(String nombre, String codigoBarras, String resumen) {
-        String quien = corto(nombre, 80) + (codigoBarras == null || codigoBarras.isBlank() ? "" : " (código de barras: " + codigoBarras + ")");
+        String quien = producto(corto(nombre, 80)) + (codigoBarras == null || codigoBarras.isBlank() ? "" : " (código de barras: " + codigoBarras + ")");
         return resumen == null || resumen.isBlank()
                 ? "Listo, quité " + quien + " de tu pedido 💖 Tu pedido quedó vacío: dime qué artículo quieres."
                 : "Listo, quité " + quien + " de tu pedido 💖\nAhora llevas: " + resumen + ".\n¿Quieres algo más? Si ya es todo, dime «es todo».";
@@ -152,7 +152,7 @@ public final class TextosDePedido {
 
     /** {@code precioTexto}: el precio ya armado con {@link #precioMostrado}. */
     public static String cuantasPiezas(String nombre, String precioTexto, String codigoBarras) {
-        return "Encontré: *" + corto(nombre, 80) + "* — " + precioTexto
+        return "Encontré: *" + producto(corto(nombre, 80)) + "* — " + precioTexto
                 + (codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras)
                 + " 💖\n¿Cuántas piezas quieres?";
     }
@@ -189,7 +189,7 @@ public final class TextosDePedido {
      * @param cobra             lo que de verdad paga (descuento propio o campaña ya cumplida)
      */
     public static String confirmaArticulo(String nombre, double base, double cobra, String codigoBarras, Integer cantidad) {
-        StringBuilder sb = new StringBuilder("¿Es este el que quieres? 💖\n• *").append(corto(nombre, 80)).append("* — ")
+        StringBuilder sb = new StringBuilder("¿Es este el que quieres? 💖\n• *").append(producto(corto(nombre, 80))).append("* — ")
                 .append(precioMostrado(base, cobra))
                 .append(codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
         if (cantidad != null) {
@@ -234,13 +234,13 @@ public final class TextosDePedido {
 
     /** No se entendió la respuesta a «¿es este?»: se pregunta de nuevo, con las salidas a la vista. */
     public static String noEntendiLaConfirmacion(String nombre) {
-        return "Todavía NO agregué *" + corto(nombre, 80) + "* porque no entendí si lo quieres 😅\nEscribe *sí* para agregarlo, *no* si es otro, "
+        return "Todavía NO agregué *" + producto(corto(nombre, 80)) + "* porque no entendí si lo quieres 😅\nEscribe *sí* para agregarlo, *no* si es otro, "
                 + "o dime «mi carrito» para ver lo que llevas.";
     }
 
     /** Tras no entenderlo dos veces: se deja de insistir y se avisa que NO se agregó. */
     public static String noSeAgregoPorNoEntender(String nombre) {
-        return "No pude entender tu respuesta, así que *no agregué* " + corto(nombre, 80) + " 😕 Si lo quieres, mándame de nuevo su nombre o código "
+        return "No pude entender tu respuesta, así que *no agregué* " + producto(corto(nombre, 80)) + " 😕 Si lo quieres, mándame de nuevo su nombre o código "
                 + "de barras y lo agrego. También puedes decirme «quiero hablar con una persona».";
     }
 
@@ -618,6 +618,11 @@ public final class TextosDePedido {
     /** La IA preguntó un dato que ya dio (nombre, apellidos, quién recibe) y esa pregunta se quitó: no quedó nada más que decir. */
     public static String seguimosConLoQueFalta() {
         return "Tu nombre y quién lo recibe ya quedaron anotados 💖 ¿Seguimos con lo que falta de tu pedido?";
+    }
+
+    /** Los nombres de producto siempre se muestran en MAYÚSCULAS (decisión del dueño), en todo el bot y en el ticket. */
+    public static String producto(String nombre) {
+        return nombre == null ? "" : nombre.toUpperCase(new java.util.Locale("es", "MX"));
     }
 
     static String corto(String t, int max) {
