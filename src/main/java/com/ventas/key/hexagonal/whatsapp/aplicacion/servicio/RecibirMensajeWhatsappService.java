@@ -410,7 +410,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 try {
                     String sinLoQueNoSeOfrece = pedidos.quitarLoQueNoSeOfrece(textoBot);
                     textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA
-                            : LecturaDeCompra.limitarArticulos(sinLoQueNoSeOfrece, MAX_ARTICULOS_POR_RESPUESTA, java.util.concurrent.ThreadLocalRandom.current());
+                            : pedidos.unificarPrecios(cliente.id(),
+                                    LecturaDeCompra.limitarArticulos(sinLoQueNoSeOfrece, MAX_ARTICULOS_POR_RESPUESTA, java.util.concurrent.ThreadLocalRandom.current()));
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: no se pudo revisar lo que ofrece el bot ({}); se manda tal cual", cliente.id(), e.toString());
                 }
@@ -499,7 +500,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.info("WhatsApp cliente {}: no hay foto que mandar del artículo {}", cliente.id(), ref);
                     continue;
                 }
-                MensajeWhatsapp m = envio.enviarImagen(cliente.id(), OrigenMensaje.BOT, foto.get().urlImagen(), foto.get().pie());
+                FotoDeArticulo laFoto = foto.get();
+                if (pedidos != null) {
+                    // el precio de la foto es el mismo que ve en el carrito: con campaña tachada si ya cumplió la meta
+                    laFoto = laFoto.conPrecioDeCampana(pedidos.precioDeCampanaVisible(cliente.id(), ref));
+                }
+                MensajeWhatsapp m = envio.enviarImagen(cliente.id(), OrigenMensaje.BOT, laFoto.urlImagen(), laFoto.pie());
                 if (m != null && m.estado() != null && m.estado().salioAlCliente()) {
                     enviadas++;
                 }
