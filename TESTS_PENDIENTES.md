@@ -1622,3 +1622,12 @@ Debe comprobar:
 - Resumen: Entrega, Dirección (si hay), Recibe, Contacto, Teléfono, Correo, Nota y Forma de pago, cada uno en su línea.
 - Ticket por correo: tabla con columnas Producto · Cant. · Precio c/u · Subtotal; con rebaja el precio de antes tachado → el que se paga; el importe de la fila aparece solo en Subtotal; Total al final. Datos de entrega con Entrega / Dirección / Recibe en líneas separadas.
 - Con el carrito mostrado, pedir «quiero 1 termo» sigue encontrando el artículo por nombre (LecturaDeCompra lee el nombre hacia arriba del código).
+
+## WhatsApp · el bot no se confunde con el carrito, la meta ni el «agrégalo» (2026-12-02)
+Dónde vive: `PedidoPorWhatsappService.reemplazarCarritoDeLaIa` (+`mencionaAlgoDelCarrito`), `alPreguntarPorSuMeta` (+`PIDE_SU_CARRITO`, `PREGUNTA_META`), `alRecibirCodigoDeBarras` (re-pregunta), `LecturaDeCompra.esConfirmacion` (`EMPIEZA_AFIRMANDO`), `pideVerCampanaOCarrito`, `TextosDePedido.noEntendiLaConfirmacion`.
+Debe comprobar (con 1 artículo ya en el carrito):
+- «tienes juguetes?» → contesta la IA con juguetes; NO se reemplaza por «Llevas: …» (la respuesta no nombra nada del carrito).
+- «¿Es este?» pendiente y el cliente escribe «agrégalo», «me lo llevo», «lo quiero», «ese es» → se agrega.
+- «¿Es este?» pendiente y escribe otra cosa que no se entiende (hasta 12 palabras, p. ej. «mmm», «cual», «pues no sé») → «Todavía NO agregué X porque no entendí si lo quieres… escribe sí / no / mi carrito»; la confirmación sigue esperando. A la 3.ª vez seguida se suelta: «No pude entender tu respuesta, así que no agregué X… mándame de nuevo su nombre o código». Con «mi carrito», «es todo», un código o «quiero hablar con una persona» NO se re-pregunta. Un «sí» entre medio reinicia la cuenta.
+- «cuánto llevo en total?» / «cuántos productos llevo?» / «qué llevo» → muestra su carrito (nunca «ya cumpliste la meta»).
+- «¿ya cumplí la meta?» → sigue contestando solo sí / todavía no.
