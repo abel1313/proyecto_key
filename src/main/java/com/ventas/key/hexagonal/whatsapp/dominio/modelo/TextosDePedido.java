@@ -131,19 +131,22 @@ public final class TextosDePedido {
     }
 
     /** R34: antes de agregar, el sistema confirma cuál es (nombre, precio, código de barras e ID) y, si ya dijo cuántas, el cálculo. */
-    public static String confirmaArticulo(String nombre, double precio, String codigoBarras, Integer cantidad,
-                                          Double precioCampana, boolean cumplioMeta, java.math.BigDecimal meta) {
-        boolean cobraCampana = precioCampana != null && cumplioMeta;
-        double cobra = cobraCampana ? precioCampana : precio;
+    /**
+     * @param base              el precio «de antes» (tachado si cobra menos): normal si tiene descuento propio, o el de venta
+     * @param cobra             lo que de verdad paga (descuento propio o campaña ya cumplida)
+     * @param campanaAlCumplir  si aún NO cumple la meta y el artículo es de la campaña: su precio de campaña, solo para avisar (null = nada)
+     */
+    public static String confirmaArticulo(String nombre, double base, double cobra, String codigoBarras, Integer cantidad,
+                                          Double campanaAlCumplir, java.math.BigDecimal meta) {
         StringBuilder sb = new StringBuilder("¿Es este el que quieres? 💖\n• *").append(corto(nombre, 80)).append("* — ")
-                .append(cobraCampana ? "~" + dinero(precio) + "~ *" + dinero(precioCampana) + "*" : dinero(precio))
+                .append(precioMostrado(base, cobra))
                 .append(codigoBarras == null || codigoBarras.isBlank() ? "" : " — código de barras: " + codigoBarras);
         if (cantidad != null) {
             sb.append("\n").append(cantidad).append(" × ").append(dinero(cobra)).append(" = *").append(dinero(cobra * cantidad)).append("*");
         }
-        if (precioCampana != null && !cumplioMeta) {
+        if (campanaAlCumplir != null) {
             sb.append("\n🎁 Al cumplir tu meta").append(meta != null && meta.signum() > 0 ? " de " + dinero(meta.doubleValue()) : "")
-                    .append(" de la campaña, este artículo te sale en ").append(dinero(precioCampana));
+                    .append(" de la campaña, este artículo te sale en ").append(dinero(campanaAlCumplir));
         }
         return sb.append("\nResponde *sí* para agregarlo o *no* si es otro 😊").toString();
     }
@@ -250,7 +253,7 @@ public final class TextosDePedido {
         StringBuilder sb = new StringBuilder("Este es el resumen de tu pedido 💖\n");
         for (LineaDePedido l : b.lineas()) {
             sb.append("• ").append(l.cantidad()).append(" × ").append(corto(l.nombre(), 80)).append(" — ")
-                    .append(l.precioCampana() != null ? "~" + dinero(l.precioUnitario()) + "~ *" + dinero(l.precioCampana()) + "*" : dinero(l.precioUnitario()))
+                    .append(precioMostrado(l.precioBase(), l.precioFinal()))
                     .append(" c/u = ").append(dinero(l.subtotalMostrado()))
                     .append(l.codigoBarras() == null || l.codigoBarras().isBlank() ? "" : " — código de barras: " + l.codigoBarras()).append('\n');
         }
@@ -287,6 +290,20 @@ public final class TextosDePedido {
         return creado(pedidoId, total, b, ticketSalio, lineas, "");
     }
 
+    /** El precio «de antes» que ya se le mostró en el resumen para esa línea (incluye el descuento propio del artículo); 0 si no se encuentra. */
+    private static double baseDeLaLinea(BorradorDePedido b, String nombre) {
+        if (b == null || nombre == null) {
+            return 0;
+        }
+        String n = nombre.trim().toLowerCase(java.util.Locale.ROOT);
+        for (LineaDePedido x : b.lineas()) {
+            if (x.nombre() != null && x.nombre().trim().toLowerCase(java.util.Locale.ROOT).equals(n)) {
+                return x.precioBase();
+            }
+        }
+        return 0;
+    }
+
     private static String codigoDeLaLinea(BorradorDePedido b, String nombre) {
         if (b == null || nombre == null) {
             return "";
@@ -308,8 +325,7 @@ public final class TextosDePedido {
         if (!lineas.isEmpty()) {
             for (ResultadoDeCreacion.LineaCobrada l : lineas) {
                 sb.append("• ").append(l.cantidad()).append(" × ").append(corto(l.nombre(), 80)).append(" — ")
-                        .append(l.precioCobrado() < l.precioNormal() - 0.005
-                                ? "~" + dinero(l.precioNormal()) + "~ *" + dinero(l.precioCobrado()) + "*" : dinero(l.precioCobrado()))
+                        .append(precioMostrado(Math.max(l.precioNormal(), baseDeLaLinea(b, l.nombre())), l.precioCobrado()))
                         .append(" c/u").append(codigoDeLaLinea(b, l.nombre())).append('\n');
             }
         }
