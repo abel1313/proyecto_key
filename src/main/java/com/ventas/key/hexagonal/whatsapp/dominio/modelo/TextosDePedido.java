@@ -449,6 +449,18 @@ public final class TextosDePedido {
         return "¡Gracias! 💖 Anoté:\n• Pedido a nombre de: " + corto(aNombreDe, 120) + "\n• Lo recibe: " + corto(recibe, 120) + "\n\n";
     }
 
+    /** Fase D: respuesta a «¿ya cumplí la meta?»: solo sí / no, nunca montos (datos sensibles: van en el correo y el ticket). */
+    public static String metaCumplida(boolean irPagando) {
+        return "¡Sí, ya cumpliste la meta de la campaña! 🎉 Los juguetes de la campaña te salen a su precio de campaña con *Apartado*."
+                + (irPagando ? " Ojo: con *Ir pagando* no aplican esos descuentos." : "")
+                + "\nPor seguridad no doy montos por aquí; el detalle de tu avance te llega a tu correo con el ticket de tu pedido 💖";
+    }
+
+    public static String metaNoCumplida() {
+        return "Todavía no has cumplido la meta de la campaña 😊 Cuando la cumplas, los juguetes de la campaña te salen a su precio de campaña."
+                + "\nPor seguridad no doy montos por aquí; el detalle de tu avance te llega a tu correo con el ticket de tu pedido 💖";
+    }
+
     /** Dijo «no» al resumen: no se descarta, se le pregunta qué quiere cambiar. */
     public static String queQuiereCambiar() {
         return "Sin problema 😊 ¿Qué quieres cambiar? Puedo cambiar el *lugar de entrega*, la *forma de pago* (Apartado o Ir pagando), "
