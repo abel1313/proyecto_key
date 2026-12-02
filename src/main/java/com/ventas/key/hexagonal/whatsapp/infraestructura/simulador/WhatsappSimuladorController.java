@@ -5,6 +5,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ClienteWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DireccionMensaje;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeEntrante;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeWhatsapp;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TrazaDeTurno;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada.RecibirMensajeWhatsappCasoUso;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CatalogoParaPedidoPort;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.ClientesWhatsappPort;
@@ -70,8 +71,16 @@ public class WhatsappSimuladorController {
                     .body(Map.of("error", "El teléfono debe ser ficticio: 5215500000NNN (10 dígitos que empiezan con 5500000)"));
         }
         String waId = "sim-in-" + UUID.randomUUID();
-        recibir.recibir(new MensajeEntrante(waId, cuerpo.telefono().replaceAll("\\D", ""), cuerpo.nombre() == null ? "Cliente de prueba" : cuerpo.nombre(),
-                "text", cuerpo.texto(), Instant.now()));
+        // La traza dice quién escribió la respuesta (el SISTEMA con reglas fijas o la IA) y qué filtros la tocaron. Solo vive en este turno.
+        TrazaDeTurno.iniciar();
+        List<String> traza;
+        try {
+            recibir.recibir(new MensajeEntrante(waId, cuerpo.telefono().replaceAll("\\D", ""), cuerpo.nombre() == null ? "Cliente de prueba" : cuerpo.nombre(),
+                    "text", cuerpo.texto(), Instant.now()));
+        } finally {
+            traza = TrazaDeTurno.terminar();
+        }
+        String quien = TrazaDeTurno.quien(traza);
         ClienteWhatsapp cliente = clientes.porTelefono(cuerpo.telefono().replaceAll("\\D", "")).orElse(null);
         if (cliente == null) {
             return ResponseEntity.ok(Map.of("respuestas", List.of(), "aviso", "No se creó la conversación"));
@@ -88,6 +97,7 @@ public class WhatsappSimuladorController {
             if (m.direccion() == DireccionMensaje.SALIENTE) {
                 Map<String, Object> r = new java.util.LinkedHashMap<>();
                 r.put("origen", m.origen());
+                r.put("quien", quien);
                 r.put("tipo", m.tipo());
                 r.put("texto", m.contenido());
                 r.put("estado", m.estado());
@@ -99,6 +109,8 @@ public class WhatsappSimuladorController {
         Map<String, Object> salida = new java.util.LinkedHashMap<>();
         salida.put("telefono", actual.telefono());
         salida.put("respuestas", respuestas);
+        salida.put("quien", quien);
+        salida.put("traza", traza);
         salida.put("requiereAtencion", actual.requiereAtencion());
         salida.put("atencionMotivo", actual.atencionMotivo());
         salida.put("botPausado", actual.botFijoHumano() || actual.pausaBotDesde() != null);

@@ -1761,3 +1761,13 @@ Dónde vive: `SimuladorClaveFilter` (armado dentro de `SecurityConfig.filterChai
 - Clave correcta en OTRA ruta (ej. `/v1/pedidos/buscar`, `/v1/whatsapp/conversaciones`) → 401/403: la clave solo vale para `/v1/whatsapp/simulador/**`.
 - Variable `WHATSAPP_SIMULADOR_CLAVE` vacía o simulador apagado → el header se ignora (401).
 - Con token de admin sin header sigue funcionando.
+
+### 2026-12-02 (adenda) — El simulador dice quién contestó: `quien` y `traza`
+Dónde vive: `TrazaDeTurno` (dominio), marcas en `RecibirMensajeWhatsappService.recibir…` y `enviarRespuestaDePedido`, y el campo nuevo en `WhatsappSimuladorController.mensaje`. En el flujo real (webhook de Meta) la traza no se inicia y `marcar` no hace nada.
+**Debe comprobar:**
+- «Hola» → `quien` = `IA` (o `IA (retocada por el sistema)` si el sistema le quitó o agregó algo) y `traza` incluye `IA` y, si toca, `SISTEMA_ANEXO:campana`.
+- «Quiero la Bolsa cerezas Blanca» (nombre claro) → `quien` = `SISTEMA` y `traza` = `[SISTEMA:pedido]`, sin `IA`.
+- «¿Tienes bolsas?» (pregunta general) → `quien` = `IA`.
+- Que la IA diga «ya agregué…» sin que el sistema lo haya hecho → `quien` = `SISTEMA (descartó a la IA)` y la traza trae `IA_DESCARTADA:guardian_afirma_accion`.
+- Dos clientes al mismo tiempo no se mezclan la traza (vive en el hilo del turno).
+- Un mensaje real de WhatsApp (no del simulador) no deja nada en el `ThreadLocal`.
