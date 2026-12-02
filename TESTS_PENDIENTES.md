@@ -1433,3 +1433,7 @@ Debe comprobar: al preguntar quién recibe pide «nombre y apellidos»; si el cl
 Dónde: `ImageneController.getImagenByImagenIdV2` (`GET /v1/imagenes/file/{id}`) y `tipoPorBytes`.
 Causa: Meta descarga la imagen desde la liga y exige `image/jpeg` o `image/png`; el endpoint la entregaba como `application/octet-stream`, así que el envío «salía» pero la foto no llegaba al cliente.
 Debe comprobar: una imagen JPEG responde `Content-Type: image/jpeg`; PNG → `image/png`; GIF → `image/gif`; WEBP → `image/webp`; bytes no reconocidos con contentType nulo → `application/octet-stream` como antes; id inexistente → 204 como antes; la tienda y el resto del front siguen mostrando las imágenes igual; desde WhatsApp «quiero ver la foto de este artículo» → la foto llega.
+
+## 2026-12-02 — HEAD público para la liga de la imagen (WhatsApp)
+Dónde: `SecurityConfig` (regla `HttpMethod.HEAD` sobre `/v1/imagenes/file/*` y `/v1/imagenes/thumbnail/*`).
+Debe comprobar: `curl -I …/v1/imagenes/file/<id>` → 200 con `Content-Type: image/jpeg` (antes 401); `curl -I …/v1/imagenes/cache/limpiar` → sigue 401/403 sin sesión de ADMIN (HEAD NO abre las rutas de caché); GET público de la imagen sigue igual.

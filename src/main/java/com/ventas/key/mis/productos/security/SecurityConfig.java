@@ -420,6 +420,8 @@ public class SecurityConfig {
 
                         // ── Imágenes (GETs públicos excepto caché; escritura solo ADMIN) ────
                         .requestMatchers(HttpMethod.GET, "/v1/imagenes/cache/**", "/v1/imagenes/v3/cache/**").hasRole("ADMIN")
+                        // HEAD solo del archivo y la miniatura (nunca de /cache/**): Meta puede revisar la liga de una foto de WhatsApp con HEAD antes de bajarla.
+                        .requestMatchers(HttpMethod.HEAD, "/v1/imagenes/file/*", "/v1/imagenes/thumbnail/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/imagenes/**").permitAll()
                         .requestMatchers("/v1/imagenes/**").hasRole("ADMIN")
 
