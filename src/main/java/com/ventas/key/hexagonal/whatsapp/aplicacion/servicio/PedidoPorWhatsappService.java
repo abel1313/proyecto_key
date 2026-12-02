@@ -242,14 +242,24 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private static final java.util.regex.Pattern PREGUNTA_META = java.util.regex.Pattern.compile(
             "(\\b" + VERBO_META + "\\b.*\\b(meta|campana|descuento|promocion)\\b|\\b(meta|campana|descuento|promocion)\\b.*\\b" + VERBO_META + "\\b"
                     + "|ya tengo (el )?(descuento|precio de campana)|ya me toca (el )?descuento|me toca (el )?descuento"
-                    + "|cuanto (llevo|me falta|he acumulado|acumule|tengo acumulado))");
+                    + "|cuanto (he acumulado|acumule|tengo acumulado) .*(meta|campana|descuento))");
+    // «¿cuánto llevo en total?», «¿cuántos productos llevo?», «¿qué llevo?»: pide su CARRITO (no su avance en la campaña, que va solo con la palabra meta/campaña).
+    private static final java.util.regex.Pattern PIDE_SU_CARRITO = java.util.regex.Pattern.compile(
+            "\\b(cuanto|cuantos|cuantas|que|cual|dime|muestra\\w*|ensena\\w*|ver)\\b.*\\b(llevo|carrito|pedido|total)\\b|\\b(mi carrito|mi pedido|lo que llevo)\\b");
 
     @Override
     public Optional<RespuestaDePedido> alPreguntarPorSuMeta(long clienteId, String texto) {
-        if (texto == null || preciosDeCampana == null) {
+        if (texto == null) {
             return Optional.empty();
         }
         String n = TextosDePedido.clave(texto);
+        // Primero lo que de verdad pidió: ver su carrito. Con la venta vacía lo atiende la conversación normal.
+        if (PIDE_SU_CARRITO.matcher(n).find() && !PREGUNTA_META.matcher(n).find() && !ventasEnCurso.lineas(clienteId).isEmpty()) {
+            return preguntarSiQuiereAlgoMas(clienteId);
+        }
+        if (preciosDeCampana == null) {
+            return Optional.empty();
+        }
         if (!PREGUNTA_META.matcher(n).find() || n.contains("cumpleanos")) {
             return Optional.empty();
         }
@@ -416,6 +426,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (!hayRenglones || !esResumen || ventasEnCurso.lineas(clienteId).isEmpty()) {
                 return texto;
             }
+            // Solo se reemplaza lo que de verdad es un resumen DEL CARRITO: si los renglones con precio no mencionan nada de lo que el cliente
+            // lleva (es una lista de artículos del catálogo, p. ej. «¿tienes juguetes?»), se deja la respuesta de la IA tal cual.
+            if (!mencionaAlgoDelCarrito(clienteId, texto)) {
+                return texto;
+            }
             if (carritoMostrado.containsKey(clienteId)) {
                 // Ya vio su carrito y el sistema lleva sus datos: la IA no escribe resúmenes; sale el carrito del sistema (piezas, precios y total reales).
                 log.info("WhatsApp cliente {}: la IA redactó un resumen en la fase de datos; se reemplaza por el carrito del sistema", clienteId);
@@ -432,6 +447,26 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         } catch (RuntimeException e) {
             return texto;
         }
+    }
+
+    /** ¿Algún renglón con precio del texto nombra (por código de barras o por nombre) un artículo que el cliente lleva en su venta en curso? */
+    private boolean mencionaAlgoDelCarrito(long clienteId, String texto) {
+        String t = TextosDePedido.clave(texto);
+        for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
+            Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
+            if (a.isEmpty()) {
+                continue;
+            }
+            String codigo = a.get().codigoBarras();
+            if (codigo != null && !codigo.isBlank() && texto.toLowerCase(java.util.Locale.ROOT).contains(codigo.toLowerCase(java.util.Locale.ROOT))) {
+                return true;
+            }
+            String nombre = TextosDePedido.clave(a.get().nombre());
+            if (!nombre.isBlank() && t.contains(nombre)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -844,6 +879,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return Optional.of(new RespuestaDePedido(TextosDePedido.datosParaPagar(datosDeTransferencia), false));
     }
 
+    /** Cuántas veces seguidas no se entendió la respuesta a «¿es este?» de cada cliente (a la tercera se suelta la confirmación). */
+    private final java.util.concurrent.ConcurrentHashMap<Long, Integer> reintentosDeConfirmacion = new java.util.concurrent.ConcurrentHashMap<>();
+
     @Override
     public Optional<RespuestaDePedido> alRecibirCodigoDeBarras(long clienteId, String texto) {
         if (texto == null || texto.isBlank()) {
@@ -853,6 +891,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         ConfirmacionPendiente porConfirmar = confirmacionPendiente.get(clienteId);
         if (porConfirmar != null) {
             if (LecturaDeCompra.esConfirmacion(texto)) {
+                reintentosDeConfirmacion.remove(clienteId);
                 confirmacionPendiente.remove(clienteId);
                 ArticuloParaPedido a = porConfirmar.articulo();
                 if (porConfirmar.cantidad() != null) {
@@ -866,6 +905,23 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 confirmacionPendiente.remove(clienteId);
                 return Optional.of(new RespuestaDePedido(TextosDePedido.entoncesCual(), false));
             }
+            // Mensaje corto que no es sí ni no ni un código ni «es todo»: no se entendió. NO se adivina: se vuelve a preguntar lo mismo, con las
+            // dos salidas claras, y la confirmación sigue esperando.
+            String claro = TextosDePedido.clave(texto);
+            if (!claro.isBlank() && claro.split(" ").length <= 12 && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
+                    && !LecturaDeCompra.esFinDeCompra(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto)) {
+                String nombre = limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE);
+                int intentos = reintentosDeConfirmacion.merge(clienteId, 1, Integer::sum);
+                if (intentos <= 2) {
+                    // Se le dice claro que NO se agregó y cómo hacerlo.
+                    return Optional.of(new RespuestaDePedido(TextosDePedido.noEntendiLaConfirmacion(nombre), false));
+                }
+                // A la tercera no se insiste (no se queda atorado en esa pregunta): se suelta, se avisa que NO se agregó y se sigue normal.
+                reintentosDeConfirmacion.remove(clienteId);
+                confirmacionPendiente.remove(clienteId);
+                return Optional.of(new RespuestaDePedido(TextosDePedido.noSeAgregoPorNoEntender(nombre), false));
+            }
+            reintentosDeConfirmacion.remove(clienteId);
             confirmacionPendiente.remove(clienteId);   // dijo otra cosa: se suelta la confirmación y sigue la lectura normal
         }
         // «Es todo»: si ya lleva algo y todavía no ha visto su carrito, el sistema se lo muestra (nunca se da por hecho sin preguntar).
