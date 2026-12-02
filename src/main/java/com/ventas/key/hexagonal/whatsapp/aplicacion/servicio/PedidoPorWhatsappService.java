@@ -77,6 +77,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final NotificacionesDePedidoPort notificaciones;
     private final Clock reloj;
     private final Duration vigenciaDelResumen;
+    private final EstadoDeCompraPort estadoDeCompra;
     private final HorarioDeAtencionPort horario;
     private final int maxApartadosAbiertos;
     /** Texto con los datos bancarios para transferir (banco, titular, CLABE, cuenta), de variables de entorno; vacío = no se muestran. */
@@ -106,6 +107,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.eleccionPendiente = new EstadoPorCliente<>(estado, "eleccionPendiente", EleccionPendiente.class, reloj);
         this.confirmacionPendiente = new EstadoPorCliente<>(estado, "confirmacionPendiente", ConfirmacionPendiente.class, reloj);
         this.datosDeTransferencia = datosDeTransferencia == null ? "" : datosDeTransferencia;
+        this.estadoDeCompra = estado;
         this.catalogo = catalogo;
         this.lugares = lugares;
         this.borradores = borradores;
@@ -1347,6 +1349,14 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return Optional.empty();
         }
         BorradorDePedido borrador = pendiente.get();
+        // Un resumen viejo NUNCA se confirma con un «sí» que contesta otra pregunta: si el cliente está eligiendo o confirmando un artículo
+        // («¿Es este?», «¿cuántas piezas?») o lo que lleva ya no es lo del resumen, ese resumen quedó atrás: se descarta y sigue el flujo normal.
+        if (confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                || articuloEsperandoCantidad.containsKey(clienteId) || elCarritoYaNoEsElDelResumen(clienteId, borrador)) {
+            log.info("WhatsApp cliente {}: había un resumen viejo y el cliente está en otra cosa; se descarta, no se confirma", clienteId);
+            borradores.descartar(clienteId);
+            return Optional.empty();
+        }
         Confirmacion.Resultado dijo = Confirmacion.evaluar(mensajeDelCliente);
         Instant cuando = enviadoEn != null ? enviadoEn : reloj.instant();
         Instant desde = borrador.resumenEnviadoEn() != null ? borrador.resumenEnviadoEn() : borrador.creadoEn();
@@ -1378,6 +1388,22 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         // Un «sí» usa el resumen UNA sola vez: se descarta aquí. Así un reintento o un mensaje repetido nunca puede crear dos pedidos.
         borradores.descartar(clienteId);
         return Optional.of(crear(clienteId, borrador));
+    }
+
+    /** El carrito guardado tiene artículos y no son los mismos (ni las mismas piezas) que los del resumen: el resumen ya no vale. */
+    private boolean elCarritoYaNoEsElDelResumen(long clienteId, BorradorDePedido borrador) {
+        try {
+            java.util.Map<Integer, Integer> carrito = new java.util.HashMap<>();
+            ventasEnCurso.lineas(clienteId).forEach(l -> carrito.merge(l.articuloId(), l.cantidad(), Integer::sum));
+            if (carrito.isEmpty()) {
+                return false;
+            }
+            java.util.Map<Integer, Integer> resumen = new java.util.HashMap<>();
+            borrador.lineas().forEach(l -> resumen.merge(l.articuloId(), l.cantidad(), Integer::sum));
+            return !carrito.equals(resumen);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     @Override
@@ -1702,6 +1728,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 log.warn("WhatsApp cliente {}: el correo de la venta {} no salió ({})", clienteId, creado.pedidoId(), e.toString());
             }
             log.info("WhatsApp cliente {}: pedido {} creado por el bot (Apartado)", clienteId, creado.pedidoId());
+            borradores.descartar(clienteId);   // el resumen de este pedido no puede quedar vivo para un «sí» posterior
+            reintentosDeConfirmacion.remove(clienteId);
+            try {
+                estadoDeCompra.borrarTodo(clienteId);   // pedido hecho: se limpia TODO lo guardado de esa compra (confirmaciones, cantidad, elección, meta…)
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: no se pudo limpiar su estado de compra ({})", clienteId, e.toString());
+            }
             try {
                 ventasEnCurso.vaciar(clienteId);   // R24: el pedido ya existe; lo guardado en la venta en curso ya no hace falta
                 soltarCarritoMostrado(clienteId);
