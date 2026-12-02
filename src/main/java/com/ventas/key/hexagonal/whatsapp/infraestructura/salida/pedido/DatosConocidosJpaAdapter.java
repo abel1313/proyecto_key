@@ -31,11 +31,11 @@ public class DatosConocidosJpaAdapter implements DatosConocidosPort {
         }
         String base = PedidosApartadoVentaAdapter.PREFIJO_OBSERVACIONES + numeroDeWhatsapp;
         List<DatosConocidos> l = jdbc.query("""
-                SELECT c.nombre_persona, c.correo_electronico, p.direccion_entrega
+                SELECT c.nombre_persona, c.correo_electronico, p.direccion_entrega, c.segundo_nombre, c.apeido_paterno, c.apeido_materno
                 FROM pedidos p JOIN clientes_sin_registro c ON c.id = p.cliente_sin_registro_id
                 WHERE (p.observaciones = ? OR p.observaciones LIKE ?)
                 ORDER BY p.id DESC LIMIT 1
-                """, (rs, n) -> new DatosConocidos(rs.getString(1), rs.getString(2), rs.getString(3)),
+                """, (rs, n) -> new DatosConocidos(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6)),
                 base, base + " |%");
         return l.stream()
                 .filter(c -> c.nombre() != null && !c.nombre().isBlank() && c.correo() != null && !c.correo().isBlank())

@@ -7,9 +7,23 @@ package com.ventas.key.hexagonal.whatsapp.dominio.modelo;
  * @param precioCampana  solo para MOSTRAR: el precio de campaña que le toca a quien ya cumplió la meta (null = no aplica)
  * @param codigoBarras   solo para MOSTRAR en el resumen (null si el artículo no tiene)
  * @param precioNormal   solo para MOSTRAR: el precio normal si el artículo se vende con descuento propio (null = no tiene)
+ * @param origenRebaja   solo para EXPLICAR: de dónde viene el precio rebajado que se muestra, «GRUPO» (precio por cantidad) o «CAMPANA»; null = sin rebaja
  */
 public record LineaDePedido(int articuloId, String nombre, int cantidad, double precioUnitario, Double precioCampana, String codigoBarras,
-                            Double precioNormal) {
+                            Double precioNormal, String origenRebaja) {
+
+    public static final String GRUPO = "GRUPO";
+    public static final String CAMPANA = "CAMPANA";
+
+    public LineaDePedido(int articuloId, String nombre, int cantidad, double precioUnitario, Double precioCampana, String codigoBarras,
+                         Double precioNormal) {
+        this(articuloId, nombre, cantidad, precioUnitario, precioCampana, codigoBarras, precioNormal, null);
+    }
+
+    /** ¿Esta línea se muestra con precio por cantidad? */
+    public boolean conPrecioDeGrupo() {
+        return GRUPO.equals(origenRebaja) && precioCampana != null;
+    }
 
     public LineaDePedido(int articuloId, String nombre, int cantidad, double precioUnitario) {
         this(articuloId, nombre, cantidad, precioUnitario, null, null, null);

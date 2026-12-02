@@ -330,3 +330,12 @@ Lugar numerado, forma de pago 1/2, teléfono, correo con confirmación, nota y p
 
 ## Avance 2026-12-02 — Fase E (búsqueda difusa, pedir persona, fail-closed) construida, sin subir
 Ver R41. Falta: Fase F (menores) y probar todo en QA.
+
+## Avance 2026-12-02 — Fase F (pendientes menores) construida, sin subir
+##SALUDO##, datos del pedido anterior sin enseñar nada sensible, apellidos de cliente reutilizado, precio por cantidad en carrito/resumen y endpoint de ventas en curso. Ver R42. Pendiente: pantalla Angular de ventas en curso, promociones antes del mensaje final, H15 (categoría de la lista de campaña) y H16 (miniaturas de QA).
+
+## Corrección 2026-12-02 (dueño): el bot de WhatsApp no determina ni inventa descuentos
+Se quitó el precio de grupo por cantidad y el tachado del descuento propio del bot: solo precio de venta establecido, y precio de campaña únicamente con campaña activa + meta. Los descuentos se aplican en el front/página web. No se tocó ningún otro bot.
+
+### Corrección 2026-12-02 (2): el precio por cantidad SÍ se muestra
+El dueño aclaró que el precio de grupo ya viene de su configuración y el bot lo debe mostrar tachado (`~venta~ *grupo*`), solo en artículos de un grupo y cuando el carrito junta el mínimo; aplica también en Ir pagando; con campaña gana el más bajo. Sigue sin mostrarse el 💲 descuento propio. Ver README R42 / TESTS_PENDIENTES.

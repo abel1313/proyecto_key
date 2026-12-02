@@ -117,6 +117,20 @@ public record IdentidadDelPedido(Boolean mismoQueRecibe, String recibe, String n
         return t != null && t.trim().contains(" ");
     }
 
+    /**
+     * Fase F: la identidad ya completa con los nombres de un pedido anterior desde este mismo número (el cliente confirmó que son los mismos).
+     * Conserva lo que ya contestó de quién recibe.
+     */
+    public static IdentidadDelPedido desdeDatosPrevios(IdentidadDelPedido base, DatosConocidos prev, Instant ahora) {
+        String nombre = prev.nombre() == null ? "" : prev.nombre().trim();
+        boolean tieneSegundo = prev.segundoNombre() != null && !prev.segundoNombre().isBlank();
+        String paterno = prev.apellidoPaterno() == null ? "" : prev.apellidoPaterno().trim();
+        String materno = prev.apellidoMaterno() == null ? "" : prev.apellidoMaterno().trim();
+        return new IdentidadDelPedido(base.mismoQueRecibe, base.recibe, nombre, variasPalabras(nombre) ? Boolean.FALSE : base.nombreTraeApellidos,
+                tieneSegundo, tieneSegundo ? prev.segundoNombre().trim() : null, !paterno.isEmpty() || !materno.isEmpty(), paterno, materno,
+                null, ahora);
+    }
+
     // ---- «withers»: cada uno devuelve una identidad nueva -------------------------------------------------------------
 
     IdentidadDelPedido conMismoQueRecibe(boolean v, String recibeSiOtro, Instant ahora) {

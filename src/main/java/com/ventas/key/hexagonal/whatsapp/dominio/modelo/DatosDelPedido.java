@@ -65,6 +65,12 @@ public record DatosDelPedido(String lugar, Boolean recogerEnLocal, Boolean irPag
         return siguientePaso() == null;
     }
 
+    /** Fase F: el correo del pedido anterior (el cliente confirmó que usa los mismos datos): ya no se le pregunta. */
+    public DatosDelPedido conCorreoDeAntes(String correoAnterior, Instant ahora) {
+        return new DatosDelPedido(lugar, recogerEnLocal, irPagando, usarTelefonoDeWhatsapp, telefono, correoAnterior, null,
+                tieneNota, nota, aceptaPrivacidad, esperando, volverAlResumen, ahora);
+    }
+
     // ---- «withers» ----------------------------------------------------------------------------------------------------
 
     public DatosDelPedido esperandoA(PasoDeDatos paso, Instant ahora) {
