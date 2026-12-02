@@ -547,6 +547,26 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     @Override
+    public RespuestaDePedido confirmarArticuloDeLaIa(long clienteId, LineaSolicitada pedida) {
+        if (pedida == null || pedida.articuloId() == null) {
+            return new RespuestaDePedido(TextosDePedido.articuloNoEncontrado(), false);
+        }
+        Optional<ArticuloParaPedido> articulo = leerArticulo(pedida.articuloId());
+        if (articulo.isEmpty() || articulo.get().esCatalogoInterno() || articulo.get().precioACobrar() <= 0) {
+            return new RespuestaDePedido(TextosDePedido.articuloNoEncontrado(), false);
+        }
+        if (!pedida.coincideCon(articulo.get().nombre())) {
+            log.warn("WhatsApp cliente {}: la ref {} no coincide con el nombre que dijo el modelo; no se propone", clienteId, articulo.get().id());
+            return new RespuestaDePedido(TextosDePedido.articuloConfundido(), false);
+        }
+        borradores.descartar(clienteId);   // se está eligiendo un artículo: un resumen viejo ya no vale
+        Integer cantidad = pedida.cantidad() != null && pedida.cantidad() >= 1 && pedida.cantidad() <= ValidadorDeSolicitud.MAX_CANTIDAD
+                ? pedida.cantidad() : null;
+        log.info("WhatsApp cliente {}: guardian=ARTICULO_DE_LA_IA el artículo {} pasa por «¿Es este?» antes de entrar al carrito", clienteId, articulo.get().id());
+        return conArticuloElegido(clienteId, articulo.get(), cantidad);
+    }
+
+    @Override
     public RespuestaDePedido vaciarVenta(long clienteId) {
         ventasEnCurso.vaciar(clienteId);
         soltarCarritoMostrado(clienteId);

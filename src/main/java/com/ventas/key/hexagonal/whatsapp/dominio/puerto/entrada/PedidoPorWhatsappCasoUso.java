@@ -74,6 +74,14 @@ public interface PedidoPorWhatsappCasoUso {
     /** El cliente confirmó un artículo: se valida contra la base y se guarda en su venta en curso (R24). NO descuenta stock. */
     RespuestaDePedido agregarArticulo(long clienteId, LineaSolicitada articulo);
 
+    /**
+     * La IA escribió {@code ##ARTICULO##}: NO se agrega directo. El sistema valida el artículo contra la base y le pregunta al cliente «¿Es este?»
+     * (decisión del dueño 2026-12-02: todo artículo pasa por la confirmación del sistema antes de entrar al carrito).
+     */
+    default RespuestaDePedido confirmarArticuloDeLaIa(long clienteId, LineaSolicitada articulo) {
+        return agregarArticulo(clienteId, articulo);
+    }
+
     /** El cliente quiere empezar de nuevo: se borra su venta en curso (R24). */
     RespuestaDePedido vaciarVenta(long clienteId);
 

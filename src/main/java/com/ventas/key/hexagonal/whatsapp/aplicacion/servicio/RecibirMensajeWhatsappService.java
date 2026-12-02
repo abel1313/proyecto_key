@@ -467,6 +467,23 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     enviarRespuestaDePedido(cliente, enLugarDeLaIa.get());
                     return;
                 }
+                // Guardián: la IA no afirma que agregó algo ni habla de meta/campaña: eso lo dice solo el sistema.
+                try {
+                    if (GuardianDeRespuestaIa.afirmaUnaAccionSobreElCarrito(textoBot)) {
+                        log.info("WhatsApp cliente {}: guardian=AFIRMA_ACCION la IA dijo que agregó algo; contesta el sistema con su carrito real", cliente.id());
+                        Optional<RespuestaDePedido> real = pedidos.preguntarSiQuiereAlgoMas(cliente.id());
+                        enviarRespuestaDePedido(cliente, real.orElseGet(() -> new RespuestaDePedido(
+                                "Todavía no agregué nada 😊 Dime el código de barras o el nombre del artículo que quieres y te confirmo cuál es.", false)));
+                        return;
+                    }
+                    String sinMeta = GuardianDeRespuestaIa.sinAfirmacionesDeMeta(textoBot);
+                    if (sinMeta != null && !sinMeta.equals(textoBot)) {
+                        log.info("WhatsApp cliente {}: guardian=META_DE_LA_IA se quitó lo que la IA dijo de meta/campaña", cliente.id());
+                        textoBot = sinMeta.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA : sinMeta;
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló el guardián de la IA ({}); sigue el resto de filtros", cliente.id(), e.toString());
+                }
                 try {
                     // R35: la IA no vuelve a pedir nombre, apellidos ni quién recibe: esas preguntas se quitan.
                     textoBot = pedidos.sinPreguntasDeIdentidad(cliente.id(), textoBot);
@@ -906,9 +923,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 // sistema contesta una sola vez con cómo queda su pedido.
                 respuesta = null;
                 if (confirmaArticulo) {
-                    for (LineaSolicitada linea : InterpreteDeMarcas.leerArticulos(cruda)) {
-                        pedidos.agregarArticulo(cliente.id(), linea);
-                    }
+                    log.warn("WhatsApp cliente {}: guardian=ARTICULO_IA_IGNORADO la IA mezcló un artículo con quitar/«es todo»; no se agrega sin confirmación", cliente.id());
                 }
                 if (pideQuitar) {
                     for (Integer ref : InterpreteDeMarcas.leerQuitar(cruda)) {
@@ -921,9 +936,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             } else if (confirmaArticulo && !pidePedido) {
                 // R24: el cliente confirmó artículos: se guardan en su venta en curso (sin descontar stock). Si el modelo escribió
                 // varias marcas, el sistema contesta una sola vez con lo que lleva.
+                // Decisión del dueño: ningún artículo entra al carrito sin el «¿Es este?» del sistema. Se propone uno a la vez (el primero).
                 respuesta = null;
                 for (LineaSolicitada linea : InterpreteDeMarcas.leerArticulos(cruda)) {
-                    respuesta = pedidos.agregarArticulo(cliente.id(), linea);
+                    respuesta = pedidos.confirmarArticuloDeLaIa(cliente.id(), linea);
+                    break;
                 }
                 if (respuesta == null) {
                     log.warn("WhatsApp cliente {}: la marca ##ARTICULO## no se pudo leer; respuesta cruda del modelo: {}", cliente.id(), recortarParaLog(cruda));
@@ -931,10 +948,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 }
             } else if (pidePedido) {
                 if (confirmaArticulo) {
-                    // Marca de artículo y de pedido juntas: primero se guarda lo confirmado y luego se arma el pedido.
-                    for (LineaSolicitada linea : InterpreteDeMarcas.leerArticulos(cruda)) {
-                        pedidos.agregarArticulo(cliente.id(), linea);
-                    }
+                    log.warn("WhatsApp cliente {}: guardian=ARTICULO_IA_IGNORADO la IA mezcló un artículo con el pedido; no se agrega sin confirmación", cliente.id());
                 }
                 SolicitudDePedido solicitud;
                 try {
@@ -1107,11 +1121,22 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (m.direccion() == DireccionMensaje.ENTRANTE) {
                 turnos.add(new TurnoDeConversacion(TurnoDeConversacion.Rol.CLIENTE, m.contenido()));
             } else if (m.estado().salioAlCliente()) {
+                String contenido = m.contenido();
+                if (m.origen() != OrigenMensaje.PERSONA && tieneRenglonesDeArticulo(contenido)) {
+                    // Los carritos, resúmenes y listas con precios los arma el sistema: la IA no los ve (los copiaba y los repetía).
+                    contenido = "(el sistema le mostró artículos o su carrito con precios; no los repitas)";
+                }
                 turnos.add(new TurnoDeConversacion(m.origen() == OrigenMensaje.PERSONA
-                        ? TurnoDeConversacion.Rol.PERSONA : TurnoDeConversacion.Rol.BOT, m.contenido()));
+                        ? TurnoDeConversacion.Rol.PERSONA : TurnoDeConversacion.Rol.BOT, contenido));
             }
         }
         return turnos;
+    }
+
+    private static boolean tieneRenglonesDeArticulo(String texto) {
+        return texto != null && java.util.Arrays.stream(texto.split("\\n")).anyMatch(l -> l.contains("$")
+                && (l.toLowerCase().contains("barras") || l.contains("×") || l.trim().startsWith("•") || l.trim().startsWith("-")
+                || l.trim().startsWith("*")));
     }
 
     private static String textoParaLista(MensajeEntrante m) {
