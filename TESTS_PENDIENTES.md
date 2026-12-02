@@ -1661,3 +1661,33 @@ Debe comprobar:
 ## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en todo lo que arma el sistema
 Dónde: `TextosDePedido.producto` (aplicado en `bloqueDeArticulo`, confirmación, «Encontré», «Todavía NO agregué», avisos de stock, `FotoDeArticulo.pie`) y en `PedidoPorWhatsappService` (confirmación, opciones numeradas, carrito, «Llevas», agregado/quitado, reescritura de renglones).
 Debe comprobar: confirmación, opciones 1/2/3, «Llevas», carrito, resumen, mensaje final y pie de foto dicen «HOT WHEELS AZUL»; el código de barras y los precios no cambian; la búsqueda y la elección por nombre siguen funcionando con minúsculas (el cambio es solo de pantalla). Lo que escribe la IA por su cuenta (listas) NO se convierte.
+## 2026-12-02 — WhatsApp: nombres de producto en MAYÚSCULAS en el ticket del correo
+Dónde: `NotificacionesDePedidoCorreoAdapter.tabla` (ticket al cliente y correo al administrador).
+Debe comprobar: «termo ANARANJADO» y «hot wheels Amarillo» salen «TERMO ANARANJADO» y «HOT WHEELS AMARILLO»; nombre con acentos/ñ («piñata») conserva la letra («PIÑATA»); nombre nulo no truena.
+
+## 2026-12-02 — La IA no puede inventar un carrito (WhatsApp)
+Dónde: `PedidoPorWhatsappService.reemplazarCarritoDeLaIa` (venta en curso vacía), `alPreguntarPorSuMeta` (carrito vacío), `LecturaDeCompra.EMPIEZA_AFIRMANDO` / `pideVerCampanaOCarrito`.
+Pasó: con la venta vacía (tras un pedido hecho) la IA escribió «aquí está tu carrito» y «agregaré el termo NEGRO» con artículos del pedido anterior; el sistema no había agregado nada.
+Debe comprobar:
+- Venta en curso vacía + la IA escribe un carrito con renglones («tu carrito», «llevas», «queda así», «agregaré») → sale «Todavía no llevas ningún artículo».
+- «¿qué tengo al momento?» / «qué tengo en mi carrito» con carrito vacío → «Todavía no llevas…» (sistema, no IA); con artículos → el carrito real.
+- Con «¿Es este?» pendiente: «lo podrías agregar», «puedes agregarlo», «me lo agregas» cuentan como sí y se agrega.
+- Una lista de catálogo («¿tienes juguetes?») con renglones y precios NO se reemplaza.
+
+## 2026-12-02 — Fase 1 del plan de estabilización: nunca un pedido viejo o duplicado (WhatsApp)
+Dónde: `RecibirMensajeWhatsappService.pedidoAlResponder` (+ `ultimoMensajeDelBotEsElResumen`), `PedidoPorWhatsappService.proponer`, `alBuscarArticuloPorNombre`, `crear` (`ultimoPedido`, `huellaDe`).
+Debe comprobar:
+- Resumen enviado, luego el bot dice otra cosa (p. ej. «¿Es este?») y el cliente escribe «sí» → el resumen se descarta, NO se crea pedido, el «sí» agrega el artículo.
+- Resumen enviado y «sí» directo → se crea una sola vez; también con «ok?» → «responde solo SÍ» y luego «sí» (el último mensaje del bot es el aviso) → se crea.
+- Pedir un artículo por nombre con un resumen esperando → el resumen se descarta y se busca el artículo.
+- La IA escribe `##PEDIDO##` con artículos que no están en la venta en curso → el resumen solo trae lo de la venta (log `guardian=PEDIDO_IA_IGNORADO`).
+- Mismo pedido (mismos artículos y piezas) a los < 30 min → «Tu pedido #N ya quedó registrado», no se crea otro (log `guardian=PEDIDO_DUPLICADO`); pasados 30 min o con otros artículos → se crea normal.
+
+## 2026-12-02 — Después de crear el pedido, conversación nueva (WhatsApp)
+Dónde: `RecibirMensajeWhatsappService.historialPara` / `ultimoPedidoCreado` / `contextoDePedido`.
+Debe comprobar:
+- Tras «Tu pedido #N quedó apartado», la IA no recibe ningún mensaje anterior a ese (ni artículos ni resumen) en su historial.
+- «¿ya compré?» / «¿qué pedí?» → dice que sí y que revise su correo (número de pedido y detalle); no lista artículos ni total.
+- «quiero cambiar mi pedido» → se ofrece pasar con un administrador (no se modifica nada).
+- «quiero otra cosa» → pedido NUEVO desde cero: carrito vacío, «¿Es este?», sin mencionar lo del pedido anterior.
+- Antes de crear el pedido, el historial sigue completo (12 mensajes).
