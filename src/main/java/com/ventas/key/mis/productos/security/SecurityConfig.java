@@ -216,9 +216,8 @@ public class SecurityConfig {
                         // Términos, Aviso de privacidad); los cambia quien escribe en Configuración del negocio.
                         .requestMatchers(HttpMethod.GET, "/v1/datos-legales").permitAll()
                         .requestMatchers("/v1/datos-legales/**", "/v1/datos-legales").hasAnyAuthority(pantallaEscribir("admin/negocio"))
-                        // Categoría por defecto de los buscadores: la lee cualquier sesión (el personal que abre tienda/buscar o productos/buscar
-                        // no tiene la pantalla de configuración); cambiarla pide escribir en «Filtros por defecto».
-                        .requestMatchers(HttpMethod.GET, "/v1/negocio/filtros-por-defecto").authenticated()
+                        // Categoría por defecto de los buscadores: la lee cualquiera, también un visitante sin sesión (tienda/buscar aplica los filtros a todos; no es información sensible); cambiarla pide escribir en «Filtros por defecto».
+                        .requestMatchers(HttpMethod.GET, "/v1/negocio/filtros-por-defecto").permitAll()
                         .requestMatchers("/v1/negocio/filtros-por-defecto").hasAnyAuthority(pantallaEscribir("admin/filtros-defecto"))
                         .requestMatchers(HttpMethod.GET, "/v1/negocio/**").hasAnyAuthority(pantalla("admin/negocio"))
                         .requestMatchers("/v1/negocio/**").hasAnyAuthority(pantallaEscribir("admin/negocio"))

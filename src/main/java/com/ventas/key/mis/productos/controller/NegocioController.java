@@ -125,7 +125,7 @@ public class NegocioController {
         return ResponseEntity.ok(new ResponseGeneric<>(negocioService.actualizarUmbralStockBajo(dto)));
     }
 
-    /** Cualquier sesión — filtros que vienen puestos al abrir tienda/buscar y productos/buscar. */
+    /** Público — filtros que vienen puestos al abrir tienda/buscar y productos/buscar. */
     @GetMapping("/filtros-por-defecto")
     public ResponseEntity<ResponseGeneric<FiltrosPorDefectoDto>> getFiltrosPorDefecto() {
         return ResponseEntity.ok(new ResponseGeneric<>(negocioService.getFiltrosPorDefecto()));
