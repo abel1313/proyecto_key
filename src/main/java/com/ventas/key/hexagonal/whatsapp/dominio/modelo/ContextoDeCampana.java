@@ -88,6 +88,8 @@ public final class ContextoDeCampana {
         sb.append('\n');
         // Fase D (2026-12-02): el avance de cada cliente es dato sensible. La IA NO lo ve ni da montos: si el cliente pregunta si ya cumplió, el
         // SISTEMA contesta solo sí / no (calculando lo ya pagado + su carrito), y los montos van únicamente en su correo y ticket.
+        sb.append("- NUNCA enumeres los juguetes de la campaña: el sistema los muestra de 10 en 10. Si el cliente los pide, contéstale en una línea que "
+                + "le muestras la lista y que escriba «ver juguetes de la campaña». Cuando muestres artículos, UNA línea por artículo y máximo 10.\n");
         sb.append("- PRECIOS: muestra SIEMPRE solo el precio de venta (también el de los juguetes de la campaña). El precio de campaña y el tachado "
                 + "los pone el SISTEMA cuando el cliente ya aceptó su carrito y cumplió la meta; tú nunca lo calcules ni lo escribas.\n");
         sb.append("- AVANCE DEL CLIENTE: NUNCA digas cuánto lleva, cuánto le falta ni el QR de nadie. Si pregunta si ya cumplió la meta, el sistema le "
@@ -204,6 +206,10 @@ public final class ContextoDeCampana {
             return false;
         }
         String n = sinAcentosMin(texto);
+        // «los juguetes de la campaña día de reyes», «qué juguetes hay en la campaña»: también los arma el sistema (10 por página).
+        if (n.contains("juguete") && (n.contains("campana") || n.contains("campa a"))) {
+            return true;
+        }
         return PIDE_DESCUENTOS.matcher(n).find() && (n.contains("juguete") || PIDE_VER.matcher(n).find());
     }
 

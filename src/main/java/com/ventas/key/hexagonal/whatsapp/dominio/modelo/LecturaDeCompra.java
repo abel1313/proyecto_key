@@ -470,6 +470,12 @@ public final class LecturaDeCompra {
 
     private static final Pattern RENGLON_DE_ARTICULO = Pattern.compile("^\\s*[\u2022\\-\\*\u2043]?\\s*.*c[o\u00f3]d(igo|\\.)?\\s*(de\\s+)?barras.*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    /** Renglón que abre un artículo: viñeta + nombre en negritas («• *MOCHILA NACIONAL* …»). */
+    private static final Pattern INICIO_DE_ARTICULO = Pattern.compile("^\\s*[•\\-\\*⁃]\\s*\\*[^*\\n]{2,80}\\*");
+    /** Línea que continúa al artículo de arriba («- Precio: $250», «- Código de barras: X», o con sangría). */
+    private static final Pattern CONTINUA_ARTICULO = Pattern.compile(
+            "(?iu)^\\s*[•\\-\\*⁃]?\\s*(precio|c[oó]d|stock|color|talla|marca|disponible|\\$)|^\\s{2,}\\S");
+
     /**
      * Tope de artículos por respuesta (decisión del dueño: máximo 10 y variados). Si la respuesta trae más de {@code max} renglones de artículo
      * (los que llevan «código de barras»), se queda con {@code max} AL AZAR (sin cambiar su orden) para que no salgan siempre los mismos, y
@@ -480,18 +486,40 @@ public final class LecturaDeCompra {
             return texto;
         }
         String[] lineas = limpiarInvisibles(texto).split("\\n", -1);
-        List<Integer> posiciones = new ArrayList<>();
+        // Un artículo es un BLOQUE: su renglón («• *Nombre* …») y las líneas que lo continúan («- Precio: $250», «- Código de barras: X»).
+        // Se cuentan los bloques con o sin código de barras (antes solo las líneas con código y la lista multilínea se pasaba del tope).
+        int[] bloqueDe = new int[lineas.length];
+        java.util.Arrays.fill(bloqueDe, -1);
+        int bloques = 0;
+        boolean abierto = false;
         for (int i = 0; i < lineas.length; i++) {
-            if (RENGLON_DE_ARTICULO.matcher(lineas[i]).matches() && CODIGO_EN_RENGLON.matcher(lineas[i]).find()) {
-                posiciones.add(i);
+            String l = lineas[i];
+            boolean inicio = INICIO_DE_ARTICULO.matcher(l).find()
+                    || (!abierto && RENGLON_DE_ARTICULO.matcher(l).matches() && CODIGO_EN_RENGLON.matcher(l).find());
+            if (inicio) {
+                abierto = true;
+                bloqueDe[i] = bloques++;
+            } else if (abierto && !l.isBlank() && CONTINUA_ARTICULO.matcher(l).find()) {
+                bloqueDe[i] = bloques - 1;
+            } else {
+                abierto = false;
             }
         }
-        if (posiciones.size() <= max) {
+        if (bloques <= max) {
             return texto;
         }
-        List<Integer> quitar = new ArrayList<>(posiciones);
+        List<Integer> quitar = new ArrayList<>();
+        for (int b = 0; b < bloques; b++) {
+            quitar.add(b);
+        }
         java.util.Collections.shuffle(quitar, azar);
-        java.util.Set<Integer> fuera = new java.util.HashSet<>(quitar.subList(0, posiciones.size() - max));
+        java.util.Set<Integer> fueraBloques = new java.util.HashSet<>(quitar.subList(0, bloques - max));
+        java.util.Set<Integer> fuera = new java.util.HashSet<>();
+        for (int i = 0; i < lineas.length; i++) {
+            if (bloqueDe[i] >= 0 && fueraBloques.contains(bloqueDe[i])) {
+                fuera.add(i);
+            }
+        }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < lineas.length; i++) {
             if (!fuera.contains(i)) {
