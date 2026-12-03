@@ -1167,6 +1167,14 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                         .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pcFin, o) + codigoEnOpcion(o)).toList();
                 return Optional.of(new RespuestaDePedido(TextosDePedido.repiteOpciones(renglonesFin), false));
             }
+            // Escribió el nombre de OTRO artículo («camioneta friccion» con la LANCHA CARROS esperando): se busca ese, no se repiten las opciones.
+            if (!LecturaDeCompra.esFinDeCompra(texto) && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
+                    && !LecturaDeCompra.pideVerCampanaOCarrito(texto) && !LecturaDeCompra.pidePersona(texto)) {
+                Optional<RespuestaDePedido> otro = otroArticuloPorNombre(clienteId, texto, pendiente);
+                if (otro.isPresent()) {
+                    return otro;
+                }
+            }
             // No eligió con un número ni con el color o la talla («sí», «ese», «cualquiera», «la bonita»…). Si es un mensaje corto que no pide
             // otra cosa, NO se suelta la espera ni se deja a la IA (que elegía sola la opción 1): se le repiten las opciones, máximo 2 veces.
             String claro = TextosDePedido.clave(texto);
@@ -1540,21 +1548,60 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             // Pide un artículo nuevo con un resumen esperando: ese resumen ya no vale (el «sí» de abajo es del artículo, no del resumen).
             borradores.descartar(clienteId);
-            List<ArticuloParaPedido> encontrados = catalogo.buscarPorNombre(termino.texto(), 4).stream().filter(ArticuloParaPedido::seOfrece).toList();
-            if (encontrados.isEmpty() || encontrados.size() > 3) {
-                return Optional.empty();   // nada claro, o es una categoría («bolsas»): sigue la IA con su catálogo
-            }
-            log.info("WhatsApp cliente {}: «{}» se resolvió por nombre ({} coincidencia(s))", clienteId, termino.texto(), encontrados.size());
-            if (encontrados.size() == 1) {
-                return Optional.of(conArticuloElegido(clienteId, encontrados.get(0), termino.cantidad()));
-            }
-            Optional<PreciosDeCampana> pc = preciosDe(clienteId);
-            List<String> renglones = encontrados.stream()
-                    .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o) + codigoEnOpcion(o)).toList();
-            eleccionPendiente.put(clienteId, new EleccionPendiente(encontrados, termino.cantidad()));
-            return Optional.of(new RespuestaDePedido(TextosDePedido.cualOpcionPorNombre(renglones), false));
+            return resolverPorNombre(clienteId, termino, buscarPorNombreQueSeOfrece(termino.texto()));
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la búsqueda por nombre ({}); sigue la IA", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    private List<ArticuloParaPedido> buscarPorNombreQueSeOfrece(String termino) {
+        return catalogo.buscarPorNombre(termino, 4).stream().filter(ArticuloParaPedido::seOfrece).toList();
+    }
+
+    /** Un artículo → «¿Es este?»; 2 o 3 → pregunta cuál (queda como elección pendiente); ninguno o más de 3 (es una categoría) → sigue la IA. */
+    private Optional<RespuestaDePedido> resolverPorNombre(long clienteId,
+            com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.Termino termino, List<ArticuloParaPedido> encontrados) {
+        if (encontrados.isEmpty() || encontrados.size() > 3) {
+            return Optional.empty();   // nada claro, o es una categoría («bolsas»): sigue la IA con su catálogo
+        }
+        log.info("WhatsApp cliente {}: «{}» se resolvió por nombre ({} coincidencia(s))", clienteId, termino.texto(), encontrados.size());
+        if (encontrados.size() == 1) {
+            return Optional.of(conArticuloElegido(clienteId, encontrados.get(0), termino.cantidad()));
+        }
+        Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+        List<String> renglones = encontrados.stream()
+                .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o) + codigoEnOpcion(o)).toList();
+        eleccionPendiente.put(clienteId, new EleccionPendiente(encontrados, termino.cantidad()));
+        return Optional.of(new RespuestaDePedido(TextosDePedido.cualOpcionPorNombre(renglones), false));
+    }
+
+    /**
+     * Había una elección esperando y el cliente escribió el NOMBRE DE OTRO artículo («camioneta friccion» con la LANCHA CARROS esperando):
+     * no se le repiten las opciones, se busca el artículo nuevo. Si lo que escribió no es un nombre claro («sí», «ese», «cualquiera») o es
+     * de una de las opciones, devuelve vacío y sigue lo de siempre.
+     */
+    private Optional<RespuestaDePedido> otroArticuloPorNombre(long clienteId, String texto, EleccionPendiente pendiente) {
+        try {
+            var termino = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(texto);
+            if (termino.texto().length() < 3) {
+                return Optional.empty();
+            }
+            List<ArticuloParaPedido> encontrados = buscarPorNombreQueSeOfrece(termino.texto());
+            if (encontrados.isEmpty() || encontrados.size() > 3) {
+                return Optional.empty();
+            }
+            java.util.Set<Long> deLaEleccion = new java.util.HashSet<>();
+            pendiente.opciones().forEach(o -> deLaEleccion.add((long) o.id()));
+            if (encontrados.stream().anyMatch(e -> deLaEleccion.contains((long) e.id()))) {
+                return Optional.empty();   // se parece a una de las opciones: sigue la elección normal
+            }
+            log.info("WhatsApp cliente {}: «{}» no era de la elección pendiente; se buscó por nombre", clienteId, termino.texto());
+            borradores.descartar(clienteId);
+            reintentosDeEleccion.remove(clienteId);
+            return resolverPorNombre(clienteId, termino, encontrados);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la búsqueda del artículo nuevo ({}); se repiten las opciones", clienteId, e.toString());
             return Optional.empty();
         }
     }
