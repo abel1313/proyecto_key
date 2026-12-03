@@ -37,9 +37,14 @@ public final class BusquedaDeArticulos {
 
     public static Termino extraer(String mensaje) {
         Integer cantidad = null;
+        boolean dijoUn = false;   // «una bolsa» = 1 pieza (si no dijo otro número): así no se le vuelve a preguntar cuántas
         List<String> palabras = new ArrayList<>();
         for (String w : normalizar(mensaje).split(" ")) {
             if (w.isEmpty()) {
+                continue;
+            }
+            if (w.equals("un") || w.equals("una") || w.equals("uno")) {
+                dijoUn = true;
                 continue;
             }
             if (w.matches("\\d{1,3}")) {
@@ -55,6 +60,9 @@ public final class BusquedaDeArticulos {
             if (!SIN_VALOR.contains(w)) {
                 palabras.add(w);
             }
+        }
+        if (cantidad == null && dijoUn) {
+            cantidad = 1;
         }
         return new Termino(String.join(" ", palabras), cantidad == null || cantidad < 1 ? null : cantidad);
     }
