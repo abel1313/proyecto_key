@@ -110,6 +110,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.reintentosDeEleccion = new EstadoPorCliente<>(estado, "reintentosEleccion", Integer.class, reloj);
         this.confirmacionPendiente = new EstadoPorCliente<>(estado, "confirmacionPendiente", ConfirmacionPendiente.class, reloj);
         this.colaPorNombre = new EstadoPorCliente<>(estado, "colaPorNombre", ColaPorNombre.class, reloj);
+        this.ultimaBusqueda = new EstadoPorCliente<>(estado, "ultimaBusqueda", UltimaBusqueda.class, reloj);
         this.datosDeTransferencia = datosDeTransferencia == null ? "" : datosDeTransferencia;
         this.estadoDeCompra = estado;
         this.ultimoMovimiento = new EstadoPorCliente<>(estado, "ultimoMovimiento", String.class, reloj);
@@ -654,6 +655,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 eleccionPendiente.remove(clienteId);
                 articuloEsperandoCantidad.remove(clienteId);
                 colaPorNombre.remove(clienteId);
+                ultimaBusqueda.remove(clienteId);
                 reintentosDeConfirmacion.remove(clienteId);
                 reintentosDeEleccion.remove(clienteId);
                 if (habiaEspera) {
@@ -1295,6 +1297,99 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     private final EstadoPorCliente<EleccionPendiente> eleccionPendiente;
+
+    /** La última lista que armó el sistema para «ver»: por dónde seguir si pide «ver más». */
+    record UltimaBusqueda(String categoria, String palabra, int siguiente) {
+    }
+
+    private final EstadoPorCliente<UltimaBusqueda> ultimaBusqueda;
+    private static final int TAMANO_DE_LISTA = 5;
+
+    @Override
+    public java.util.List<String> categoriasParaLaIa() {
+        try {
+            return catalogo.categoriasDisponibles();
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    /** La categoría que dijo la IA solo vale si existe de verdad en el catálogo (sin importar mayúsculas ni acentos). */
+    private String categoriaReal(String dicha) {
+        if (dicha == null) {
+            return null;
+        }
+        String buscada = TextosDePedido.clave(dicha);
+        for (String c : categoriasParaLaIa()) {
+            if (TextosDePedido.clave(c).equals(buscada)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public RespuestaDePedido alQuererVer(long clienteId, com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaPedida busqueda) {
+        String categoria = categoriaReal(busqueda.categoria());
+        String palabra = busqueda.palabra();
+        if (categoria == null && busqueda.categoria() != null && (palabra == null || palabra.isBlank())) {
+            palabra = busqueda.categoria();   // dijo una «categoría» que no existe: se busca como palabra, no se inventa
+        }
+        log.info("WhatsApp cliente {}: guardian=LISTA_DEL_SISTEMA la IA entendió categoría={} palabra={}; el sistema arma la lista", clienteId, categoria, palabra);
+        return paginaParaVer(clienteId, categoria, palabra, 0);
+    }
+
+    private RespuestaDePedido paginaParaVer(long clienteId, String categoria, String palabra, int desde) {
+        try {
+            boolean sinLoExacto = false;
+            List<ArticuloParaPedido> encontrados = catalogo.buscarParaVer(categoria, palabra, desde, TAMANO_DE_LISTA + 1);
+            if (encontrados.isEmpty() && desde == 0 && categoria != null && palabra != null && !palabra.isBlank()) {
+                // Nada con esa palabra dentro de la categoría: se le enseña lo que sí hay de esa categoría, diciéndole que no es justo eso.
+                encontrados = catalogo.buscarParaVer(categoria, null, 0, TAMANO_DE_LISTA + 1);
+                sinLoExacto = true;
+                palabra = null;
+            }
+            if (encontrados.isEmpty()) {
+                ultimaBusqueda.remove(clienteId);
+                return new RespuestaDePedido(TextosDePedido.nadaParaVer(), false);
+            }
+            boolean hayMas = encontrados.size() > TAMANO_DE_LISTA;
+            List<ArticuloParaPedido> pagina = hayMas ? encontrados.subList(0, TAMANO_DE_LISTA) : encontrados;
+            borradores.descartar(clienteId);
+            articuloEsperandoCantidad.remove(clienteId);
+            confirmacionPendiente.remove(clienteId);
+            reintentosDeEleccion.remove(clienteId);
+            eleccionPendiente.put(clienteId, new EleccionPendiente(new java.util.ArrayList<>(pagina), null));
+            if (hayMas) {
+                ultimaBusqueda.put(clienteId, new UltimaBusqueda(categoria, palabra, desde + pagina.size()));
+            } else {
+                ultimaBusqueda.remove(clienteId);
+            }
+            Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+            List<String> renglones = pagina.stream()
+                    .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o) + codigoEnOpcion(o)).toList();
+            return new RespuestaDePedido(TextosDePedido.listaParaVer(renglones, hayMas, sinLoExacto), false);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la lista para ver ({}); se le pide que lo intente de nuevo", clienteId, e.toString());
+            return new RespuestaDePedido(TextosDePedido.nadaParaVer(), false);
+        }
+    }
+
+    private static final java.util.regex.Pattern VER_MAS = java.util.regex.Pattern.compile(
+            "^(?:(?:quiero |puedes |me puedes |podrias |me podrias )?(?:ver|mostrar|muestrame|ensename|dame|manda|mandame|pasame)\\s+)?"
+                    + "(?:(?:mas|otros|otras|siguientes)(?: opciones| articulos| productos| cosas)?|algo mas)$");
+
+    @Override
+    public Optional<RespuestaDePedido> alPedirVerMas(long clienteId, String texto) {
+        if (texto == null || !VER_MAS.matcher(TextosDePedido.clave(texto)).matches()) {
+            return Optional.empty();
+        }
+        UltimaBusqueda ultima = ultimaBusqueda.get(clienteId);
+        if (ultima == null) {
+            return Optional.empty();   // no hay lista reciente: sigue lo de siempre
+        }
+        return Optional.of(paginaParaVer(clienteId, ultima.categoria(), ultima.palabra(), ultima.siguiente()));
+    }
     /** Cuántas veces se le repitieron las opciones porque no eligió ninguna (máximo 2; luego se suelta y sigue la conversación). */
     private final EstadoPorCliente<Integer> reintentosDeEleccion;
 
@@ -1376,6 +1471,21 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             return false;
         });
+        // Candado de «nombre ajeno»: la IA a veces junta el nombre de un artículo con el código (y precio) de OTRO. Si el código es de UN solo
+        // artículo y el nombre escrito no comparte ni una palabra con el nombre real, la línea se quita (el cliente la pide otra vez y el sistema
+        // la arma con los datos reales). Un nombre abreviado pasa; los códigos con varias opciones no se juzgan.
+        if (limpio != null) {
+            String sinAjenos = LecturaDeCompra.sinLineasConNombreAjeno(limpio, (codigo, nombre) -> {
+                List<ArticuloParaPedido> opciones = opcionesPorCodigo(codigo);
+                if (opciones.size() == 1 && !LineaSolicitada.mencionaAlgoDe(nombre, opciones.get(0).nombre())) {
+                    log.info("WhatsApp: guardian=NOMBRE_AJENO se quitó de la respuesta del bot la línea «{}» con el código {}: ese código es de «{}»",
+                            nombre, codigo, opciones.get(0).nombre());
+                    return true;
+                }
+                return false;
+            });
+            limpio = sinAjenos;
+        }
         if (limpio == null || limpio.equals(texto)) {
             return limpio;
         }

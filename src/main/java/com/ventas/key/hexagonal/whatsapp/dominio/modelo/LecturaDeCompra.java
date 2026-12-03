@@ -70,6 +70,78 @@ public final class LecturaDeCompra {
         return quito ? String.join("\n", quedan).replaceAll("\\n{3,}", "\n\n").trim() : texto;
     }
 
+    private static final java.util.Set<String> PALABRAS_DE_ETIQUETA = java.util.Set.of(
+            "codigo", "barras", "precio", "mxn", "pesos", "cuesta", "stock", "disponible", "piezas", "pieza", "campana", "normal");
+
+    /** El texto de una línea sin el código, los precios ni las etiquetas («Precio:», «código de barras:»): lo que queda es el nombre que escribió la IA. */
+    private static String soloElNombre(String linea, String codigo) {
+        String t = linea == null ? "" : (codigo == null || codigo.isEmpty() ? linea : linea.replace(codigo, " "));
+        t = t.replaceAll("\\$\\s?[\\d.,]+", " ").replaceAll("[\\d]+", " ");
+        StringBuilder sb = new StringBuilder();
+        for (String w : sinAcentos(t).split("[^a-z]+")) {
+            if (w.length() >= 3 && !PALABRAS_DE_ETIQUETA.contains(w)) {
+                sb.append(w).append(' ');
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    /**
+     * Candado de «nombre ajeno»: quita lo que redactó la IA cuando junta el nombre de un artículo con el código de OTRO («Camioneta
+     * fricción — código 8151010001609» cuando ese código es de «Lancha carros»). Solo juzga si hay un nombre escrito en la línea, o en la línea
+     * de arriba si la línea del código no trae nombre (formato «nombre / Precio / Código»); si no hay nombre, no hay con qué comparar y la deja.
+     * Al quitar, se quita desde la línea del nombre hasta la del código.
+     *
+     * @param nombreAjeno recibe (código, nombre escrito) y dice si ese nombre NO corresponde al artículo de ese código
+     */
+    public static String sinLineasConNombreAjeno(String texto, java.util.function.BiPredicate<String, String> nombreAjeno) {
+        if (texto == null || texto.isBlank()) {
+            return texto;
+        }
+        String[] lineas = texto.split("\\n", -1);
+        boolean[] quitar = new boolean[lineas.length];
+        boolean quito = false;
+        for (int i = 0; i < lineas.length; i++) {
+            for (String codigo : candidatosDeCodigo(lineas[i])) {
+                String nombre = soloElNombre(lineas[i], codigo);
+                int desde = i;
+                if (nombre.isEmpty()) {
+                    // La línea del código no trae nombre: se busca arriba (máx. 3 líneas), saltando blancos y líneas de solo «Precio: $X».
+                    for (int j = i - 1; j >= 0 && i - j <= 3; j--) {
+                        if (lineas[j].isBlank()) {
+                            continue;
+                        }
+                        if (!candidatosDeCodigo(lineas[j]).isEmpty()) {
+                            break;
+                        }
+                        String arriba = soloElNombre(lineas[j], "");
+                        if (!arriba.isEmpty()) {
+                            nombre = arriba;
+                            desde = j;
+                            break;
+                        }
+                    }
+                }
+                if (!nombre.isEmpty() && nombreAjeno.test(codigo, nombre)) {
+                    for (int k = desde; k <= i; k++) {
+                        quitar[k] = true;
+                    }
+                    quito = true;
+                }
+            }
+        }
+        if (!quito) {
+            return texto;
+        }
+        List<String> quedan = new ArrayList<>();
+        for (int i = 0; i < lineas.length; i++) {
+            if (!quitar[i]) {
+                quedan.add(lineas[i]);
+            }
+        }
+        return String.join("\n", quedan).replaceAll("\\n{3,}", "\n\n").trim();
+    }
+
     /** Las piezas que pidió (número o palabra), sin contar el código; null si no dijo cuántas. */
     public static Integer cantidad(String texto, String codigoUsado) {
         if (texto == null) {

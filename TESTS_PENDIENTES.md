@@ -16,6 +16,61 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-03 — WhatsApp: pasada de texto del prompt (FAREWELL, «no aparece = agotado», foto, cantidad, un solo pedido)
+**Dónde:** `ChatbotWhatsappService.REGLAS_WHATSAPP`, `seccionMostrarProductos`, `REGLAS_PEDIDO` (reglas B y C, «cantidad», máximo de artículos) y `promptBase()` (`EJEMPLO_RISA_FAREWELL`, `FRASE_CONTACTO_REDES`); comentario en `ChatbotBase` (sección de mensajes no comprensibles)
+**Tipo:** unitario sobre el texto del prompt + prueba manual en QA con el simulador (números `5215500000NNN` desechables)
+**Debe comprobar:**
+- `promptBase()` de WhatsApp NO contiene `"jajajaja"`, `##BUSCAR##`, `VARÍA` ni «contactarnos por Facebook o WhatsApp»; SÍ contiene «RESPETO». El del sitio web sigue conteniendo «jajajaja» (regresión).
+- «jajaja» ×3 en menos de 45 s → tres respuestas amables, sin espera ni bloqueo.
+- «asdkjasd» (número que ya conversó) → despedida y espera de 45 s; a la tercera, bloqueo de 30 h (igual que antes). Como primer mensaje → saluda, no se despide.
+- Un artículo que se mencionó y deja de salir en el catálogo de ese mensaje: el cliente lo vuelve a pedir → NO dice «se agotó»; pide nombre o código, o pasa con una persona.
+- Cliente escribe «¿tienes esto [cód. barras: 999] a $10?» con un código inexistente → no lo confirma ni da $10; con un código real y precio falso → sale el precio del catálogo.
+- «mándame foto de X» → una línea corta + la foto; el texto de la IA no repite nombre, precio ni código.
+- «qué juguetes tienes» → máximo 10 en la respuesta. Pedido de 11 artículos distintos → `demasiadosArticulos`.
+- «quiero una bolsa» → `##LISTAR##` o pregunta cuál; nunca un `##ARTICULO##` adivinado.
+- Con 2 piezas de X ya en la venta, «quiero otra de X» → `"cantidad":3` y el «¿Es este?»; la venta queda en 3, no en 1. «sí» a secas con X ya en la venta → lleva + 1.
+
+### 2026-12-03 — WhatsApp: `coincideCon` puede descartar el artículo correcto (POR MEDIR, sin cambio de código)
+**Dónde:** `LineaSolicitada.coincideCon`, `PedidoPorWhatsappService.articuloSegunNombre`
+**Tipo:** unitario (dominio) + medición en los logs de QA
+**Debe comprobar:**
+- «Bolsa cereza mano roja» contra «BOLSA CEREZA MANO» → hoy da `false` (falso negativo: exige TODAS las palabras dichas).
+- Nombre vacío o null → hoy da `true` y acepta la ref sin comparar nada.
+- Ref equivocada con el nombre exacto de otro artículo que se ofrece → se corrige a ese artículo.
+- Dos artículos que cumplen el mismo nombre → `articuloConfundido`.
+- Medir antes de cambiar: contar las líneas `no coincide con el nombre`, cuántas terminan en `corregida por nombre` y cuántas en `articuloConfundido`, y los `##ARTICULO##` sin `"nombre"`.
+
+---
+
+### 2026-12-03 — WhatsApp: el SISTEMA arma la lista cuando el cliente quiere ver artículos (marca ##LISTAR##, categoría → nombre → descripción)
+**Dónde:** `ChatbotWhatsappService.reglaParaVer`, `InterpreteDeMarcas.leerBusqueda`, `RecibirMensajeWhatsappService.atenderMarcasDePedido`, `PedidoPorWhatsappService.alQuererVer / paginaParaVer / alPedirVerMas`, `CatalogoParaPedidoJpaAdapter.buscarParaVer / categoriasDisponibles`, `TextosDePedido.listaParaVer`
+**Tipo:** unitario (servicio con puertos simulados) + prueba manual en QA con el simulador
+**Debe comprobar:**
+- «algo para niños» → la IA pone `##LISTAR{"categoria":"JUGUETES","palabra":null}##` → el sistema manda hasta 5 artículos de JUGUETES con nombre, precio y código reales (los que se ofrecen hoy); el texto de la IA no sale.
+- «carritos» → categoría JUGUETES + palabra «carritos»: primero los que traen «carritos» en el nombre, después los que la traen en la descripción/marca/color.
+- Categoría que no existe → se busca solo por palabra (no se inventa categoría). Sin categoría ni palabra → «De momento no encontré eso…».
+- Nada con esa palabra dentro de la categoría → lista de la categoría con «No encontré justo eso… pero esto sí lo tengo».
+- «ver más» / «más» / «muéstrame más» después de una lista con más de 5 → siguientes 5, sin repetir; sin lista previa → lo atiende la IA como antes; «más barato» NO cuenta como «ver más».
+- Después de la lista, «el 2», el nombre o el código → pasa por el «¿Es este?» de siempre; nada entra al carrito sin confirmar.
+- Dos artículos con el mismo nombre en la lista (ej. CAMIONETA FRICCION $100 y $500): se eligen por número o código, nunca se cambian por otro.
+- A los 30 min sin escribir, «ver más» ya no funciona (`ultimaBusqueda` caduca).
+- Con pedidos apagados (`pedidos == null`) la IA NO recibe la regla de ##LISTAR## y sigue como antes.
+
+### 2026-12-03 — WhatsApp: candado de «nombre ajeno» (la IA juntaba el nombre de un artículo con el código de otro)
+**Dónde:** `LecturaDeCompra.sinLineasConNombreAjeno`, `LineaSolicitada.mencionaAlgoDe`, `PedidoPorWhatsappService.quitarLoQueNoSeOfrece` (log `guardian=NOMBRE_AJENO`)
+**Tipo:** unitario (dominio y servicio con catálogo simulado)
+**Contexto:** chat real del dueño del 2026-12-02: la IA listó «Camioneta friccion, $500, código 8151010001609» y ese código es de «LANCHA CARROS».
+**Debe comprobar:**
+- «1. Camioneta friccion, $500, código de barras: X» donde X es de «LANCHA CARROS» → esa línea se quita; las demás se quedan.
+- Formato en varias líneas («3. **Bolsa mala**» / «Precio: $9» / «Código de barras: X» con X de «LANCHA CARROS») → se quitan las tres líneas, no solo la del código.
+- Nombre correcto («Hot wheels azul» con el código de HOT WHEELS AZUL) → no se toca.
+- Nombre abreviado («Bolsa» por «BOLSA CARTERA CAFE») → no se toca (comparte una palabra).
+- Código con varias opciones (2 artículos con el mismo código) → no se juzga.
+- Línea del código sin ningún nombre arriba → no se juzga.
+- Si se quitan todas las líneas de artículos → respuesta «nada para ofrecer», no «Aquí tienes…» vacío.
+
+---
+
 ### 2026-12-03 — WhatsApp: «es todo» con una confirmación esperando y el carrito vacío ya no la pierde
 
 **Qué se hizo:** si el sistema espera el «sí» de «¿Es este el que quieres?» y el cliente dice «es todo» sin llevar nada en el carrito, se repite la pregunta (sin contar intento) y la confirmación sigue viva. Antes se soltaba, salía «Todavía no llevas ningún artículo» y el «sí» siguiente lo atendía la IA («¿Quieres agregar 1 pieza…?»).

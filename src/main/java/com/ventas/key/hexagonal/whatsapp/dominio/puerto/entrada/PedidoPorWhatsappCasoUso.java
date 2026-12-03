@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.whatsapp.dominio.puerto.entrada;
 
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaPedida;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BorradorDePedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LineaSolicitada;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.RespuestaDePedido;
@@ -162,6 +163,20 @@ public interface PedidoPorWhatsappCasoUso {
      * Fase E: «quiero 2 hotweels» (con errores de dedo): el SISTEMA busca el artículo por nombre entre lo que se ofrece. Uno solo → «¿es este?»;
      * de 2 a 3 → lista numerada; ninguno o muchos (es una categoría, como «bolsas») → vacío y sigue la IA.
      */
+    default RespuestaDePedido alQuererVer(long clienteId, BusquedaPedida busqueda) {
+        return null;
+    }
+
+    /** «Ver más» / «otros» después de una lista que armó el sistema: la página siguiente. Vacío si no hay una búsqueda reciente. */
+    default java.util.Optional<RespuestaDePedido> alPedirVerMas(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /** Las categorías reales del catálogo, para que la IA traduzca «algo para niños» a «JUGUETES». */
+    default java.util.List<String> categoriasParaLaIa() {
+        return java.util.List.of();
+    }
+
     default java.util.Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
         return java.util.Optional.empty();
     }
