@@ -358,6 +358,21 @@ public final class LecturaDeCompra {
     private static final Pattern ELIGE_NUMERO = Pattern.compile(
             "(?:(?:quiero|dame|me llevo|la|el|opcion|numero|la opcion|el numero|la del|el del|la de|el de)\\s+)*(\\d{1,2}|[a-z]+)");
 
+    private static final Pattern QUIERE_UN_NUMERO = Pattern.compile("(?:quiero|dame|me llevo|ponme|mandame)\\s+(\\d{1,2})");
+
+    /**
+     * «quiero 2» justo después de una lista numerada puede ser la opción 2 o 2 piezas: no es lenguaje, es ambiguo. Devuelve ese número
+     * cuando el mensaje es solo «verbo de querer + número» (para preguntar); «2», «la 2» u «opción 2» siguen siendo la opción, y
+     * «quiero 2 piezas» es cantidad. Null si no es el caso ambiguo.
+     */
+    public static Integer numeroAmbiguoEnEleccion(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher m = QUIERE_UN_NUMERO.matcher(normalizar(texto));
+        return m.matches() ? Integer.valueOf(m.group(1)) : null;
+    }
+
     /**
      * El cliente contesta cuál de varias opciones quiere (mismo código, varias tallas o colores): «2», «la 2», «la segunda», «la rosa».
      * Devuelve la posición (desde 0) o -1 si no se entiende o sirve para más de una.

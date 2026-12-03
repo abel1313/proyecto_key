@@ -362,8 +362,17 @@ public class ChatbotWhatsappService extends ChatbotBase {
 
         log.info("WhatsApp: prompt armado (categoría={}, {} mensajes al modelo), llamando a la IA",
                 categoria, mensajes.size());
-        return llamarOpenAIConversacion(mensajes);
+        // Cuando el sistema está esperando una respuesta concreta (confirmar, elegir una opción, la cantidad) el modelo DECIDE, no conversa:
+        // temperatura baja para que la misma frase dé siempre la misma marca. Y más margen de palabras para que una respuesta con varias
+        // marcas ##ARTICULO## más texto no se corte a media marca (una marca rota se ignora en silencio).
+        boolean decide = contextoDePedido != null && contextoDePedido.contains(MARCA_DEL_SISTEMA_ESPERANDO);
+        return llamarOpenAIConversacion(mensajes, decide ? TEMPERATURA_DE_DECISION : TEMPERATURA_NORMAL, MAX_TOKENS_WHATSAPP);
     }
+
+    /** Encabezado que {@code PedidoPorWhatsappService.loQueEsperaElSistema} pone en el contexto cuando hay algo esperando. */
+    static final String MARCA_DEL_SISTEMA_ESPERANDO = "LO QUE EL SISTEMA ESTÁ ESPERANDO AHORA";
+    static final double TEMPERATURA_DE_DECISION = 0.1;
+    static final int MAX_TOKENS_WHATSAPP = 800;
 
     /**
      * Sección «DATOS DEL NEGOCIO» (regla R22): lo que el negocio capturó en Sistema → Negocio y contactos, con sus valores

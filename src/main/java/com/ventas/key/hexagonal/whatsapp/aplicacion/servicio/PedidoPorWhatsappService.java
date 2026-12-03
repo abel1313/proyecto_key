@@ -526,13 +526,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         if (articulo.isEmpty() || articulo.get().esCatalogoInterno() || articulo.get().precioACobrar() <= 0) {
             return new RespuestaDePedido(TextosDePedido.articuloNoEncontrado(), false);
         }
-        ArticuloParaPedido a = articulo.get();
-        if (!pedida.coincideCon(a.nombre())) {
-            // La «ref» que escribió el modelo no es el artículo del que hablaban: no se agrega nada que el cliente no pidió.
-            log.warn("WhatsApp cliente {}: la ref {} ({}) no coincide con el nombre que dijo el modelo ({}); no se agrega", clienteId, a.id(),
-                    limpiar(a.nombre(), MAX_NOMBRE), limpiar(pedida.nombre(), MAX_NOMBRE));
+        Optional<ArticuloParaPedido> segunNombre = articuloSegunNombre(clienteId, pedida, articulo.get());
+        if (segunNombre.isEmpty()) {
+            // La «ref» no es el artículo del que hablaban y el nombre tampoco lo aclara: no se agrega nada que el cliente no pidió.
             return new RespuestaDePedido(TextosDePedido.articuloConfundido(), false);
         }
+        ArticuloParaPedido a = segunNombre.get();
         if (!a.habilitado() || !a.tieneImagen() || a.stock() < pedida.cantidad()) {
             return new RespuestaDePedido(TextosDePedido.noDisponible(a.nombre(), a.seOfrece()), false);
         }
@@ -548,6 +547,31 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         log.info("WhatsApp cliente {}: artículo {} x{} guardado en su venta en curso (sin descontar stock)", clienteId, a.id(), pedida.cantidad());
         return new RespuestaDePedido(TextosDePedido.articuloAgregado(TextosDePedido.producto(limpiar(a.nombre(), MAX_NOMBRE)), pedida.cantidad(),
                 resumenConTotal(clienteId)), false);
+    }
+
+    /**
+     * El nombre gana al número: si el nombre que dijo el modelo es el de la «ref», esa es. Si no (se confundió de renglón, p. ej. con una
+     * hermana: «Bolsa cereza mano» vs «Bolsa cereza crossbody»), se busca ese NOMBRE en el catálogo: si lo que dijo lo cumple UN solo
+     * artículo que se ofrece, es ese; si no hay ninguno o hay varios, se descarta (vacío) y el bot pide aclarar. Nunca se cobra el vecino.
+     */
+    private Optional<ArticuloParaPedido> articuloSegunNombre(long clienteId, LineaSolicitada pedida, ArticuloParaPedido porRef) {
+        if (pedida.coincideCon(porRef.nombre())) {
+            return Optional.of(porRef);
+        }
+        log.warn("WhatsApp cliente {}: la ref {} ({}) no coincide con el nombre que dijo el modelo ({}); se busca por nombre", clienteId, porRef.id(),
+                limpiar(porRef.nombre(), MAX_NOMBRE), limpiar(pedida.nombre(), MAX_NOMBRE));
+        try {
+            List<ArticuloParaPedido> cumplen = catalogo.buscarPorNombre(pedida.nombre(), 6).stream()
+                    .filter(o -> o.seOfrece() && !o.esCatalogoInterno() && o.precioACobrar() > 0 && pedida.coincideCon(o.nombre())).toList();
+            if (cumplen.size() == 1) {
+                log.info("WhatsApp cliente {}: ref {} corregida por nombre a la {} ({})", clienteId, porRef.id(), cumplen.get(0).id(),
+                        limpiar(cumplen.get(0).nombre(), MAX_NOMBRE));
+                return Optional.of(cumplen.get(0));
+            }
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la búsqueda por nombre para corregir la ref ({})", clienteId, e.toString());
+        }
+        return Optional.empty();
     }
 
     /** La compra vive 12 h sin movimiento; después de eso empieza de cero. */
@@ -576,6 +600,20 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return Optional.empty();
             }
             ultimoMovimiento.put(clienteId, String.valueOf(ahora.toEpochMilli()));
+            if (inactivo >= RATO_PARA_REVALIDAR.toMillis()) {
+                // Lo que el sistema estaba esperando (confirmar, elegir una opción, la cantidad) caduca con el mismo rato: un «sí» o un «2»
+                // 40 minutos después ya no contesta aquello. El carrito NO se toca aquí: se conserva hasta las 12 h.
+                boolean habiaEspera = confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                        || articuloEsperandoCantidad.containsKey(clienteId);
+                confirmacionPendiente.remove(clienteId);
+                eleccionPendiente.remove(clienteId);
+                articuloEsperandoCantidad.remove(clienteId);
+                reintentosDeConfirmacion.remove(clienteId);
+                reintentosDeEleccion.remove(clienteId);
+                if (habiaEspera) {
+                    log.info("WhatsApp cliente {}: regresó tras más de 30 min; lo que el sistema esperaba (confirmación/elección/cantidad) caducó", clienteId);
+                }
+            }
             if (inactivo >= RATO_PARA_REVALIDAR.toMillis() && !ventasEnCurso.lineas(clienteId).isEmpty()) {
                 // Regresó: la campaña pudo haber terminado y el stock cambiar. Los precios se vuelven a calcular con lo de HOY.
                 preciosCalculados.remove(clienteId);
@@ -603,15 +641,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         if (articulo.isEmpty() || articulo.get().esCatalogoInterno() || articulo.get().precioACobrar() <= 0) {
             return new RespuestaDePedido(TextosDePedido.articuloNoEncontrado(), false);
         }
-        if (!pedida.coincideCon(articulo.get().nombre())) {
-            log.warn("WhatsApp cliente {}: la ref {} no coincide con el nombre que dijo el modelo; no se propone", clienteId, articulo.get().id());
+        Optional<ArticuloParaPedido> segunNombre = articuloSegunNombre(clienteId, pedida, articulo.get());
+        if (segunNombre.isEmpty()) {
             return new RespuestaDePedido(TextosDePedido.articuloConfundido(), false);
         }
         borradores.descartar(clienteId);   // se está eligiendo un artículo: un resumen viejo ya no vale
         Integer cantidad = pedida.cantidad() != null && pedida.cantidad() >= 1 && pedida.cantidad() <= ValidadorDeSolicitud.MAX_CANTIDAD
                 ? pedida.cantidad() : null;
-        log.info("WhatsApp cliente {}: guardian=ARTICULO_DE_LA_IA el artículo {} pasa por «¿Es este?» antes de entrar al carrito", clienteId, articulo.get().id());
-        return conArticuloElegido(clienteId, articulo.get(), cantidad);
+        log.info("WhatsApp cliente {}: guardian=ARTICULO_DE_LA_IA el artículo {} pasa por «¿Es este?» antes de entrar al carrito", clienteId, segunNombre.get().id());
+        return conArticuloElegido(clienteId, segunNombre.get(), cantidad);
     }
 
     @Override
@@ -1049,6 +1087,14 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         // R34: el cliente está contestando cuál de varias opciones (tallas o colores del mismo código) quiere.
         EleccionPendiente pendiente = eleccionPendiente.remove(clienteId);
         if (pendiente != null) {
+            // «quiero 1» ¿es la opción 1 o 1 pieza? No se adivina: se pregunta una cosa a la vez (máximo 2 veces, como las demás repeticiones).
+            Integer ambiguo = LecturaDeCompra.numeroAmbiguoEnEleccion(texto);
+            Integer vecesAmbiguo = reintentosDeEleccion.get(clienteId);
+            if (ambiguo != null && ambiguo >= 1 && ambiguo <= pendiente.opciones().size() && (vecesAmbiguo == null || vecesAmbiguo < 2)) {
+                reintentosDeEleccion.put(clienteId, (vecesAmbiguo == null ? 0 : vecesAmbiguo) + 1);
+                eleccionPendiente.put(clienteId, pendiente);
+                return Optional.of(new RespuestaDePedido(TextosDePedido.opcionOCantidad(ambiguo, pendiente.opciones().size()), false));
+            }
             // el cliente elige por su número en la lista (1, 2, 3…); el ID real del artículo solo lo conoce el sistema
             int i = LecturaDeCompra.eleccion(texto, pendiente.opciones().stream().map(ArticuloParaPedido::nombre).toList());
             if (i >= 0) {
