@@ -1015,6 +1015,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()) {
                 return Optional.empty();
             }
+            // «Es todo» con la confirmación esperando y el carrito VACÍO: todavía no hay nada que cerrar. No se suelta la confirmación (antes se
+            // perdía y el «sí» siguiente lo atendía la IA): se vuelve a preguntar si es ese artículo. No cuenta como intento fallido.
+            if (LecturaDeCompra.esFinDeCompra(texto) && ventasEnCurso.lineas(clienteId).isEmpty()) {
+                return Optional.of(new RespuestaDePedido(TextosDePedido.noEntendiLaConfirmacion(limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE)), false));
+            }
             // Mensaje corto que no es sí ni no ni un código ni «es todo»: no se entendió. NO se adivina: se vuelve a preguntar lo mismo, con las
             // dos salidas claras, y la confirmación sigue esperando.
             String claro = TextosDePedido.clave(texto);
