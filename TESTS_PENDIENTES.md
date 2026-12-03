@@ -16,6 +16,25 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-03 — WhatsApp Paso 0: el bot ya no se pierde con respuestas libres (opciones, «una», 👍, etiqueta `quien`)
+
+**Qué se hizo:** (1) Si el sistema espera que el cliente elija una opción numerada y contesta algo corto que no elige ninguna («sí», «ese», «cualquiera»), ya NO se suelta la espera ni la IA elige la opción 1: el sistema repite las opciones (máximo 2 veces; a la tercera se suelta como antes). (2) «Quiero una bolsa» / «un pantalón» cuentan como 1 pieza en la búsqueda por nombre, para no volver a preguntar «¿cuántas piezas?». (3) 👍 👌 ✅ 🙌 solos valen como «sí». (4) Las opciones por nombre muestran el código de barras de cada una. (5) La etiqueta `quien` del simulador dice «SISTEMA (tras consultar a la IA)» cuando la traza es `IA, SISTEMA:pedido`.
+**Dónde vive:** `PedidoPorWhatsappService` (bloque «R34: el cliente está contestando cuál…», `reintentosDeEleccion`, `codigoEnOpcion`); `TextosDePedido.repiteOpciones`; `BusquedaDeArticulos.extraer`; `LecturaDeCompra.esAfirmacion`; `TrazaDeTurno.quien`.
+**Tipo:** unitario (dominio) + simulador de QA con la IA real.
+**Tests existentes que quedaron viejos:** ninguno conocido (`mvn -q compile` pasa).
+
+**Debe comprobar:**
+- [ ] Opciones numeradas mostradas; cliente dice «sí» → texto «Para no equivocarme, ¿cuál de estas quieres?…» con las mismas opciones y precios (no agrega nada, no elige la 1). La espera sigue viva.
+- [ ] Mismo caso 3 veces seguidas («sí», «ese», «ok») → repite 2 veces; a la 3.ª se suelta la espera y sigue la conversación normal.
+- [ ] Con opciones mostradas: «2», «la segunda», «la rosa» → elige bien y se limpian los reintentos. «es todo», «mi carrito», «una persona», un código de barras o un mensaje de más de 8 palabras → se suelta la espera como antes (no se repiten opciones).
+- [ ] `BusquedaDeArticulos.extraer("quiero una bolsa cartera")` → texto «bolsa cartera», cantidad 1; «quiero 3 bolsas» → 3; «quiero dos y una» → 2; «una» sola → texto vacío.
+- [ ] «quiero una bolsa cartera café» (un solo resultado) → confirma «¿Es este el que quieres?» con cantidad 1 y NO pregunta «¿Cuántas piezas?».
+- [ ] Al confirmar el artículo: «👍», «👍🏽», «👌», «✅» → cuenta como «sí». «👎» o «👍 pero en rojo» → NO cuenta como «sí».
+- [ ] Opciones por nombre: cada renglón termina en « — código: X» si el artículo tiene código; sin código, sin esa parte.
+- [ ] Simulador: turno con traza `IA, SISTEMA:pedido` → `quien` = «SISTEMA (tras consultar a la IA)»; solo `SISTEMA:pedido` → «SISTEMA»; `IA_DESCARTADA…` sigue ganando.
+
+---
+
 ### 2026-12-01 — WhatsApp: la identidad (quién pide y quién recibe) la pregunta el SISTEMA con pasos fijos (R35)
 
 **Qué se hizo:** después del «sí» al carrito, el sistema (no la IA) pregunta: «¿Tú haces el pedido y tú mismo lo recibes?» → (si no) nombre de quien recibe → nombre → (una palabra) ¿segundo nombre? / (varias palabras) ¿ya vienen tus apellidos? → ¿quieres darnos tus apellidos? → paterno → materno. Al terminar confirma lo anotado y pregunta el lugar de entrega; la IA sigue con lo demás. En la marca `##PEDIDO##` el sistema sobrescribe nombre, segundo nombre, apellidos y quién recibe. La IA ya no ve el nombre de pedidos anteriores y sus preguntas de nombre/apellidos/quién recibe se quitan.
