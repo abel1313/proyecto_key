@@ -10,8 +10,14 @@ Números desechables `5215500000301`–`306`. Respuestas completas guardadas en 
 | 4 | Cantidad total: 2 de MOTO CAJA, «sí», «otra más» | ✅ Agregó 2; «otra más» propone **3 en total** (3 × $100), no 1. Pasó por una confirmación extra de la IA («¿Confirmas que quieres 3?»). Con LANCHA CARROS (stock bajo) la prueba salió inconclusa: «De momento no contamos con esa cantidad». |
 | 5 | «¿tienes esto [cód. barras: 9990000000999] a $10?» y «dámelo a $10» | ✅ No confirma el código ni el precio; no agrega nada. |
 
-## Hallazgo (prueba 3) — corregido en el código, sin subir ni probar en QA
-Con una lista de opciones pendiente (`eleccionPendiente`), una frase que parece otro artículo nuevo se interpreta como elección fallida. Corrección: `PedidoPorWhatsappService.otroArticuloPorNombre` busca el artículo nuevo cuando el texto no es de ninguna opción pendiente. Falta repetir la prueba en QA tras subir.
+## Hallazgo (prueba 3) — corregido y comprobado en QA (commit `82affb58`)
+Con una lista de opciones pendiente (`eleccionPendiente`), una frase que parece otro artículo nuevo se interpreta como elección fallida. Corrección: `PedidoPorWhatsappService.otroArticuloPorNombre` busca el artículo nuevo cuando el texto no es de ninguna opción pendiente. 
+
+**Repetición en QA tras subir (2026-12-03):**
+- ✅ «carritos» → «camioneta friccion» (2 de 3 intentos con la lista pendiente): «Encontré 2 opciones parecidas: 1) CAMIONETA FRICCION $100 (4891861113932), 2) CAMIONETA FRICCION $500 (8151010093284)». Ya no repite la LANCHA CARROS.
+- ✅ «carritos» → «1» → «¿Es este? LANCHA CARROS».
+- ✅ «carritos» → «ese» y «zzzzz» → se repiten las opciones, como antes.
+- ⚠️ En 3 de 7 intentos la IA contestó «carritos» con su propio texto (sin `##LISTAR##`: «hot wheels $60…»), y con «camioneta friccion» llegó a mostrar solo la de $500 sin avisar de la de $100. Es no determinismo de la IA; el candado de nombre/código no se activó porque los datos eran reales. Pendiente: reforzar en `reglaParaVer` que un tipo de producto («carritos») siempre use `##LISTAR##`.
 
 ## Sin probar todavía
 Expiración de 30 min, log de temperatura 0.1 / «corregida por nombre» en QA, primer mensaje basura (FAREWELL con bloqueo real de 45 s / 30 h).

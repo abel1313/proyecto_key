@@ -16,6 +16,14 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-03 — WhatsApp: `reglaParaVer` refuerza que un tipo de producto SIEMPRE usa ##LISTAR## (la IA a veces escribía la lista sola)
+**Dónde:** `ChatbotWhatsappService.reglaParaVer`
+**Tipo:** prueba manual con el simulador (la IA no es determinista: repetir cada caso ≥ 5 veces con números nuevos)
+**Debe comprobar:**
+- «carritos», «bolsas», «qué juguetes tienes», «algo para niños» → en todas las repeticiones contesta el sistema («Esto tengo para ti…»), nunca la IA con una lista escrita por ella (antes ~3 de 7 veces la IA escribía «hot wheels $60…»).
+- Con la lista del sistema, «camioneta friccion» → pregunta entre las dos CAMIONETA FRICCION ($100 y $500).
+- Con pedidos apagados la regla no se manda (sin cambio).
+
 ### 2026-12-03 — WhatsApp: un nombre nuevo con una elección esperando ya no repite las opciones (hallazgo de la prueba 3 del simulador)
 **Dónde:** `PedidoPorWhatsappService.otroArticuloPorNombre` (llamado desde el bloque de la elección pendiente), `resolverPorNombre`, `buscarPorNombreQueSeOfrece` (extraídos de `alBuscarArticuloPorNombre`)
 **Tipo:** unitario (servicio con catálogo simulado) + prueba manual con el simulador
