@@ -16,6 +16,23 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-03 — WhatsApp Paso 2: la IA ve lo que el sistema espera (foco de compra)
+
+**Qué se hizo:** a lo que la IA recibe en cada turno se le agrega «LO QUE EL SISTEMA ESTÁ ESPERANDO AHORA»: artículo por confirmar (con su ref y las piezas ya dichas), opciones numeradas mostradas (con su ref) o piezas esperadas. Se arma al vuelo con los datos que ya se guardan en `whatsapp_estado_compra`: sin clave ni migración nueva. Le dice que no repregunte piezas ya dichas y que no elija opción por el cliente.
+**Dónde vive:** `PedidoPorWhatsappService.loQueEsperaElSistema` (llamado desde `contextoParaElModelo(long, String)`).
+**Tipo:** unitario (servicio con puertos simulados) + simulador de QA con la IA real.
+**Límite conocido:** el estado pendiente no tiene caducidad por hora (se suelta al contestar otra cosa o por el barrido de días); falta decidir un vencimiento de horas.
+
+**Debe comprobar:**
+- [ ] Artículo por confirmar con cantidad dicha (2) → el contexto trae «Le mostró este artículo… [ref N]. Ya dijo 2 pieza(s): NO se las vuelvas a preguntar».
+- [ ] Sin cantidad dicha → «Todavía NO dijo cuántas piezas».
+- [ ] Opciones numeradas pendientes → trae «1) … [ref a] 2) … [ref b]» y «NO elijas tú una opción».
+- [ ] Esperando piezas → «Espera cuántas piezas quiere de X».
+- [ ] Sin nada pendiente → no aparece la sección. Si falla la lectura del estado → el contexto sale igual, sin la sección.
+- [ ] Simulador: tras mostrar opciones, «¿cuál me recomiendas?» → la IA no elige la 1 por su cuenta ni agrega nada; tras «quiero 2 de la cerezas» → nunca pregunta «¿cuántas piezas?».
+
+---
+
 ### 2026-12-03 — WhatsApp Paso 0: el bot ya no se pierde con respuestas libres (opciones, «una», 👍, etiqueta `quien`)
 
 **Qué se hizo:** (1) Si el sistema espera que el cliente elija una opción numerada y contesta algo corto que no elige ninguna («sí», «ese», «cualquiera»), ya NO se suelta la espera ni la IA elige la opción 1: el sistema repite las opciones (máximo 2 veces; a la tercera se suelta como antes). (2) «Quiero una bolsa» / «un pantalón» cuentan como 1 pieza en la búsqueda por nombre, para no volver a preguntar «¿cuántas piezas?». (3) 👍 👌 ✅ 🙌 solos valen como «sí». (4) Las opciones por nombre muestran el código de barras de cada una. (5) La etiqueta `quien` del simulador dice «SISTEMA (tras consultar a la IA)» cuando la traza es `IA, SISTEMA:pedido`.

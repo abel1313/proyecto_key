@@ -1734,6 +1734,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public String contextoParaElModelo(long clienteId, String telefonoWhatsapp) {
         StringBuilder sb = new StringBuilder(contextoParaElModelo(telefonoWhatsapp));
+        sb.append(loQueEsperaElSistema(clienteId));
         List<LineaEnCurso> lineas;
         try {
             lineas = ventasEnCurso.lineas(clienteId);
@@ -1774,6 +1775,43 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     + "algo más; cuando diga que es todo escribe SOLO ##CARRITO## (el sistema le muestra sus productos y pregunta si está seguro).\n");
         }
         return sb.toString();
+    }
+
+    /**
+     * Foco de compra: lo que el SISTEMA le acaba de mostrar al cliente y está esperando que conteste (artículo por confirmar, opciones
+     * numeradas, piezas). La IA no ve los renglones con precio del historial, así que sin esto no sabía de qué hablaba el «sí» o el «1».
+     * Se arma al vuelo con los datos que ya se guardan (sin tabla ni clave nueva). Vacío si no hay nada esperando.
+     */
+    private String loQueEsperaElSistema(long clienteId) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            ConfirmacionPendiente confirmacion = confirmacionPendiente.get(clienteId);
+            EleccionPendiente eleccion = eleccionPendiente.get(clienteId);
+            Integer esperandoPiezas = articuloEsperandoCantidad.get(clienteId);
+            if (confirmacion != null) {
+                sb.append("  · Le mostró este artículo y espera su «sí» o «no»: ").append(limpiar(confirmacion.articulo().nombre(), MAX_NOMBRE))
+                        .append(" [ref ").append(confirmacion.articulo().id()).append("]. ")
+                        .append(confirmacion.cantidad() == null ? "Todavía NO dijo cuántas piezas."
+                                : "Ya dijo " + confirmacion.cantidad() + " pieza(s): NO se las vuelvas a preguntar.").append("\n");
+            }
+            if (eleccion != null) {
+                sb.append("  · Le mostró estas opciones numeradas y espera que elija una: ");
+                for (int i = 0; i < eleccion.opciones().size(); i++) {
+                    ArticuloParaPedido o = eleccion.opciones().get(i);
+                    sb.append(i + 1).append(") ").append(limpiar(o.nombre(), MAX_NOMBRE)).append(" [ref ").append(o.id()).append("] ");
+                }
+                sb.append(eleccion.cantidad() == null ? "Todavía NO dijo cuántas piezas. " : "Ya dijo " + eleccion.cantidad() + " pieza(s): NO se las vuelvas a preguntar. ")
+                        .append("NO elijas tú una opción: si contesta algo que no aclara cuál, pídele el número.\n");
+            }
+            if (esperandoPiezas != null) {
+                Optional<ArticuloParaPedido> a = leerArticulo(esperandoPiezas);
+                sb.append("  · Espera cuántas piezas quiere de ").append(a.map(x -> limpiar(x.nombre(), MAX_NOMBRE)).orElse("el artículo"))
+                        .append(" [ref ").append(esperandoPiezas).append("].\n");
+            }
+            return sb.length() == 0 ? "" : "- LO QUE EL SISTEMA ESTÁ ESPERANDO AHORA (no lo adivines; el sistema es quien lo agrega al carrito):\n" + sb;
+        } catch (RuntimeException e) {
+            return "";
+        }
     }
 
     /** R35: lo que el sistema ya preguntó de la identidad, para que la IA NO lo vuelva a pedir. */
