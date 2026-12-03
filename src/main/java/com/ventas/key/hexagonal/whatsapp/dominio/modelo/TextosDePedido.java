@@ -170,6 +170,15 @@ public final class TextosDePedido {
         return sb.append("¿Cuál te gusta? Dime el número 😊").toString();
     }
 
+    /** El cliente no eligió ninguna opción (dijo «sí», «ese»…): se le repiten, sin adivinar cuál quería. */
+    public static String repiteOpciones(java.util.List<String> renglones) {
+        StringBuilder sb = new StringBuilder("Para no equivocarme, ¿cuál de estas quieres? 💖\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("Dime el número 😊 (o el color o la talla).").toString();
+    }
+
     public static String cualOpcion(java.util.List<String> renglones, String codigoBarras) {
         int mostrar = Math.min(3, renglones.size());
         StringBuilder sb = new StringBuilder("Tengo ").append(renglones.size())

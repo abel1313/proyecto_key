@@ -45,6 +45,9 @@ public final class TrazaDeTurno {
         if (pasos.stream().anyMatch(p -> p.startsWith("IA_DESCARTADA"))) {
             return "SISTEMA (descartó a la IA)";
         }
+        if (pasos.contains("SISTEMA:pedido")) {
+            return "SISTEMA (tras consultar a la IA)";   // la IA se consultó, pero el texto que salió es el del pedido del sistema
+        }
         if (pasos.stream().anyMatch(p -> p.startsWith("IA_RETOCADA"))) {
             return "IA (retocada por el sistema)";
         }

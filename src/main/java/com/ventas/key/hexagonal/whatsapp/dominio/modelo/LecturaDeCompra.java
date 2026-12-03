@@ -118,6 +118,11 @@ public final class LecturaDeCompra {
         if (texto == null) {
             return false;
         }
+        // 👍 👌 ✅ solos (con o sin tono de piel) valen como «sí»
+        String soloEmojis = texto.replaceAll("[\\s\\uFE0F\\u200D]|\\uD83C[\\uDFFB-\\uDFFF]", "");
+        if (soloEmojis.matches("(\\uD83D\\uDC4D|\\uD83D\\uDC4C|\\u2705|\\uD83D\\uDE4C)+")) {
+            return true;
+        }
         String t = sinAcentos(texto).replaceAll("[^a-z ]", " ").trim().replaceAll("\\s+", " ");
         return AFIRMACION.matcher(t).matches();
     }

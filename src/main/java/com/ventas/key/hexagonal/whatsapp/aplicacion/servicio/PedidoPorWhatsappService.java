@@ -107,6 +107,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.ofertaAnterior = new EstadoPorCliente<>(estado, "datosAnteriores", String.class, reloj);
         this.articuloEsperandoCantidad = new EstadoPorCliente<>(estado, "esperandoCantidad", Integer.class, reloj);
         this.eleccionPendiente = new EstadoPorCliente<>(estado, "eleccionPendiente", EleccionPendiente.class, reloj);
+        this.reintentosDeEleccion = new EstadoPorCliente<>(estado, "reintentosEleccion", Integer.class, reloj);
         this.confirmacionPendiente = new EstadoPorCliente<>(estado, "confirmacionPendiente", ConfirmacionPendiente.class, reloj);
         this.datosDeTransferencia = datosDeTransferencia == null ? "" : datosDeTransferencia;
         this.estadoDeCompra = estado;
@@ -1046,8 +1047,28 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // el cliente elige por su número en la lista (1, 2, 3…); el ID real del artículo solo lo conoce el sistema
             int i = LecturaDeCompra.eleccion(texto, pendiente.opciones().stream().map(ArticuloParaPedido::nombre).toList());
             if (i >= 0) {
+                reintentosDeEleccion.remove(clienteId);
                 return Optional.of(conArticuloElegido(clienteId, pendiente.opciones().get(i), pendiente.cantidad()));
             }
+            // No eligió con un número ni con el color o la talla («sí», «ese», «cualquiera», «la bonita»…). Si es un mensaje corto que no pide
+            // otra cosa, NO se suelta la espera ni se deja a la IA (que elegía sola la opción 1): se le repiten las opciones, máximo 2 veces.
+            String claro = TextosDePedido.clave(texto);
+            if (!claro.isBlank() && claro.split(" ").length <= 8 && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
+                    && !LecturaDeCompra.esFinDeCompra(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto)
+                    && !LecturaDeCompra.pidePersona(texto)) {
+                Integer previos = reintentosDeEleccion.get(clienteId);
+                int intentos = (previos == null ? 0 : previos) + 1;
+                if (intentos <= 2) {
+                    reintentosDeEleccion.put(clienteId, intentos);
+                    eleccionPendiente.put(clienteId, pendiente);
+                    Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+                    List<String> renglones = pendiente.opciones().stream()
+                            .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o)
+                                    + codigoEnOpcion(o)).toList();
+                    return Optional.of(new RespuestaDePedido(TextosDePedido.repiteOpciones(renglones), false));
+                }
+            }
+            reintentosDeEleccion.remove(clienteId);
             // contestó otra cosa: se suelta la espera y sigue la lectura normal
         }
         Optional<RespuestaDePedido> variosCodigos = variosCodigosEnUnMensaje(clienteId, texto);
@@ -1159,6 +1180,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     private final EstadoPorCliente<EleccionPendiente> eleccionPendiente;
+    /** Cuántas veces se le repitieron las opciones porque no eligió ninguna (máximo 2; luego se suelta y sigue la conversación). */
+    private final EstadoPorCliente<Integer> reintentosDeEleccion;
+
+    /** « — código: X» para distinguir opciones en la lista numerada (cadena vacía si el artículo no tiene código). */
+    private static String codigoEnOpcion(ArticuloParaPedido o) {
+        return o.codigoBarras() == null || o.codigoBarras().isBlank() ? "" : " — código: " + o.codigoBarras();
+    }
 
     /** Artículo que se le confirmó al cliente («¿Es este?») y la cantidad que ya dijo (o null). */
     record ConfirmacionPendiente(ArticuloParaPedido articulo, Integer cantidad) {
@@ -1277,7 +1305,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             Optional<PreciosDeCampana> pc = preciosDe(clienteId);
             List<String> renglones = encontrados.stream()
-                    .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o)).toList();
+                    .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o) + codigoEnOpcion(o)).toList();
             eleccionPendiente.put(clienteId, new EleccionPendiente(encontrados, termino.cantidad()));
             return Optional.of(new RespuestaDePedido(TextosDePedido.cualOpcionPorNombre(renglones), false));
         } catch (RuntimeException e) {
