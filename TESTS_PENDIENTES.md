@@ -16,6 +16,23 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-03 — WhatsApp Paso 4: «¿Tienes X?» lo contesta el buscador del sistema, no la IA
+
+**Qué se hizo:** «¿Tienes la bolsa cartera café?», «¿hay pantalón negro?», «¿manejan carteras coach?» (tienes/tienen/hay/manejas/manejan/venden/vendes/trabajas, hasta 12 palabras) pasan por la misma búsqueda por nombre que «quiero X»: un resultado → «¿Es este el que quieres?»; varios (hasta 3) → opciones numeradas con precio y código; nada claro → sigue la IA. Una sola palabra («¿tienes bolsas?») se deja a la IA (es explorar). El sistema escribe las listas, así que ya no salen códigos inventados ni artículos repetidos.
+**Dónde vive:** `LecturaDeCompra.preguntaSiHay`; `PedidoPorWhatsappService.alBuscarArticuloPorNombre`; `RecibirMensajeWhatsappService` (condición de la búsqueda por nombre); `BusquedaDeArticulos` (palabras sin valor: manejas, venden…).
+**Tipo:** unitario (dominio) + simulador de QA con la IA real.
+
+**Debe comprobar:**
+- [ ] `preguntaSiHay`: «Tienes la Bolsa cartera Cafe?» → true; «hay pantalón negro» → true; «manejan carteras coach» → true; «quiero una bolsa» → false; texto de más de 12 palabras → false; null → false.
+- [ ] «Tienes la Bolsa cartera Cafe?» (2 coincidencias) → «Encontré 2 opciones parecidas… 1) … 2) …» con código; «1» → «¿Es este el que quieres?»; «sí» → pide piezas.
+- [ ] «Tienes la Bolsa cerezas Blanca?» (1 coincidencia) → «¿Es este el que quieres? 💖» (sin que la IA escriba nada).
+- [ ] «¿Tienes bolsas?» → no entra el sistema, contesta la IA (una palabra). «¿Qué tienes?» / «¿tienes catálogo?» → IA (estaNavegando).
+- [ ] «¿Tienes envíos a Puebla?» → sin coincidencia en el catálogo → IA. Más de 3 coincidencias → IA.
+- [ ] Con una confirmación, elección o cantidad pendiente, «¿tienes X?» no las pisa (sigue pendiente lo anterior).
+- [ ] Un artículo sin stock o que no se ofrece no aparece en las opciones (`seOfrece`).
+
+---
+
 ### 2026-12-03 — WhatsApp Paso 2: la IA ve lo que el sistema espera (foco de compra)
 
 **Qué se hizo:** a lo que la IA recibe en cada turno se le agrega «LO QUE EL SISTEMA ESTÁ ESPERANDO AHORA»: artículo por confirmar (con su ref y las piezas ya dichas), opciones numeradas mostradas (con su ref) o piezas esperadas. Se arma al vuelo con los datos que ya se guardan en `whatsapp_estado_compra`: sin clave ni migración nueva. Le dice que no repregunte piezas ya dichas y que no elija opción por el cliente.

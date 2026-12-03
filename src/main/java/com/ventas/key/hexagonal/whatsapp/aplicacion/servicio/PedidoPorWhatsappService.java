@@ -1280,12 +1280,17 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     @Override
     public Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
-        if (texto == null || !LecturaDeCompra.quiereComprar(texto) || LecturaDeCompra.estaNavegando(texto)) {
+        boolean pregunta = LecturaDeCompra.preguntaSiHay(texto);   // «¿tienes la bolsa cartera café?»: la contesta el sistema, no la IA
+        if (texto == null || !(LecturaDeCompra.quiereComprar(texto) || pregunta) || LecturaDeCompra.estaNavegando(texto)) {
             return Optional.empty();
         }
         try {
             var termino = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(texto);
             if (termino.texto().length() < 3) {
+                return Optional.empty();
+            }
+            // Preguntar «¿tienes bolsas?» (una sola palabra) es explorar, no pedir un artículo: sigue la IA con su catálogo.
+            if (pregunta && !LecturaDeCompra.quiereComprar(texto) && termino.texto().split(" ").length < 2) {
                 return Optional.empty();
             }
             // no se pisa lo que el sistema ya está preguntando (confirmación, elección, cantidad)
