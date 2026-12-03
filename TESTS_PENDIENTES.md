@@ -1817,3 +1817,43 @@ Dónde vive: `TrazaDeTurno` (dominio), marcas en `RecibirMensajeWhatsappService.
 - Que la IA diga «ya agregué…» sin que el sistema lo haya hecho → `quien` = `SISTEMA (descartó a la IA)` y la traza trae `IA_DESCARTADA:guardian_afirma_accion`.
 - Dos clientes al mismo tiempo no se mezclan la traza (vive en el hilo del turno).
 - Un mensaje real de WhatsApp (no del simulador) no deja nada en el `ThreadLocal`.
+
+## 2026-12-03 — Paso 3 (punto 1): el nombre gana al número cuando la IA se confunde de «ref»
+Dónde: `LineaSolicitada.coincideCon` (dominio) y `PedidoPorWhatsappService.articuloSegunNombre` (lo usan `agregarArticulo` y `confirmarArticuloDeLaIa`). Diagnóstico: `DIAGNOSTICO_PASO3_WHATSAPP.md`, hueco A.
+Antes bastaba compartir UNA palabra; ahora TODAS las palabras con valor (sin acentos, plural ni género; sin «con/tipo/para…») que dijo el modelo deben estar en el nombre real. Si no coincide, se busca ese nombre en el catálogo: un solo artículo que se ofrece y lo cumple → se usa ese; ninguno o varios → «articuloConfundido», no se agrega nada.
+**Debe comprobar:**
+- `LineaSolicitada(5,1,"Bolsa cereza mano").coincideCon("Bolsa cereza crossbody")` → false; con «Bolsa de cereza tipo mano 25cm» → true.
+- «bolsas cerezas» vs «Bolsa Cereza» → true; «Tote bag rosa» vs «Tote Bag Negra» → false.
+- Sin nombre (null) → true (el camino de la IA pasa por «¿Es este?»; los del sistema no traen nombre).
+- IA manda ref de «Bolsa cereza crossbody» con nombre «Bolsa cereza mano» y existe el artículo «mano» que se ofrece → se guarda/propone el «mano» (log «ref corregida por nombre»), nunca el crossbody.
+- Misma confusión pero el nombre dicho no existe en el catálogo, o lo cumplen dos artículos → `articuloConfundido`, el carrito no cambia.
+- Si el artículo hallado por nombre no se ofrece, es interno o cuesta 0 → no se usa.
+- Un nombre del modelo con una palabra extra que el real no tiene («Cereza bolsa mano chica») y un único artículo que lo cumpla por búsqueda → se corrige; si no, se pide aclarar (más estricto que antes a propósito).
+
+## 2026-12-03 — Paso 3 (puntos 2 y 3): temperatura de decisión y más margen de palabras en WhatsApp
+Dónde: `ChatbotBase.llamarOpenAI(mensajes, temperatura, maxTokens)` y `llamarOpenAIConversacion(mensajes, temperatura, maxTokens)` (los demás canales siguen con 0.7 y 500 sin tocar); `ChatbotWhatsappService.responder` (constantes `TEMPERATURA_DE_DECISION` = 0.1, `MAX_TOKENS_WHATSAPP` = 800, `MARCA_DEL_SISTEMA_ESPERANDO`).
+**Debe comprobar:**
+- Turno de WhatsApp con el sistema esperando algo (el contexto trae «LO QUE EL SISTEMA ESTÁ ESPERANDO AHORA»): la petición al modelo sale con `temperature` 0.1; sin nada esperando, 0.7. Siempre `max_tokens` 800 en WhatsApp.
+- Chat del sitio, chat en vivo, Instagram y Facebook siguen mandando 0.7 y 500.
+- La misma frase de elección/confirmación repetida varias veces produce la misma marca (no varía entre corridas).
+- Una respuesta con varias marcas `##ARTICULO##` más texto ya no se corta a media marca.
+- El respaldo (DeepSeek) recibe los mismos valores de temperatura y tope cuando OpenAI falla.
+
+## 2026-12-03 — Paso 3 (punto 4): «quiero 1» después de una lista numerada se pregunta, no se adivina
+Dónde: `LecturaDeCompra.numeroAmbiguoEnEleccion`, `TextosDePedido.opcionOCantidad` y el bloque de elección pendiente en `PedidoPorWhatsappService` (comparte el contador `reintentosEleccion`, máximo 2 veces).
+**Debe comprobar:**
+- Con 2 opciones numeradas, «quiero 1» / «dame 2» / «me llevo 1» → el bot pregunta «¿opción 1 o 1 pieza?» y conserva las opciones; no agrega nada.
+- «1», «la 2», «opción 2», «la segunda», «la rosa» siguen eligiendo esa opción.
+- «quiero 5» con 3 opciones → no es ambiguo (no cabe como opción): sigue el flujo de repetir opciones.
+- «quiero 1 pieza» o «quiero 2 de la rosa» no se tratan como ambiguos.
+- Tras la pregunta, «la 1» elige la opción y después pregunta/usa la cantidad; después de 2 preguntas seguidas ya no insiste.
+
+## 2026-12-03 — Paso 3 (punto 5): lo que el sistema esperaba caduca a los 30 minutos
+Dónde: `PedidoPorWhatsappService.alRetomar` (mismo `RATO_PARA_REVALIDAR` de 30 min; el carrito sigue viviendo 12 h).
+**Debe comprobar:**
+- Opciones numeradas pendientes, el cliente vuelve 40 min después y dice «2» → ya no se toma como la opción 2 (la IA/lectura normal decide); no se agrega nada por un «2» viejo.
+- Confirmación «¿Es este?» pendiente, vuelve 40 min después y dice «sí» → no confirma el artículo viejo.
+- Esperando cantidad, vuelve a los 40 min y dice «3» → no se toma como la cantidad de aquel artículo.
+- Con 10 minutos de pausa todo sigue vivo (elección, confirmación y cantidad).
+- El carrito con artículos se conserva tras los 30 min (se revalida stock como antes) y solo se vacía a las 12 h.
+- Se anota en el log «caducó» solo si había algo esperando.

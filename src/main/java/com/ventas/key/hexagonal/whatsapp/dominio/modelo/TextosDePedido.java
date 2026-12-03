@@ -170,6 +170,12 @@ public final class TextosDePedido {
         return sb.append("¿Cuál te gusta? Dime el número 😊").toString();
     }
 
+    /** «quiero 1» tras una lista numerada: ¿opción 1 o 1 pieza? Se pide una cosa a la vez para no adivinar. */
+    public static String opcionOCantidad(int numero, int cuantasOpciones) {
+        return "Para no equivocarme 💖 «" + numero + "» puede ser la opción " + numero + " o " + numero + (numero == 1 ? " pieza" : " piezas")
+                + ". Primero dime cuál opción quieres (del 1 al " + cuantasOpciones + ", o el color o la talla) y luego cuántas piezas 😊";
+    }
+
     /** El cliente no eligió ninguna opción (dijo «sí», «ese»…): se le repiten, sin adivinar cuál quería. */
     public static String repiteOpciones(java.util.List<String> renglones) {
         StringBuilder sb = new StringBuilder("Para no equivocarme, ¿cuál de estas quieres? 💖\n");
