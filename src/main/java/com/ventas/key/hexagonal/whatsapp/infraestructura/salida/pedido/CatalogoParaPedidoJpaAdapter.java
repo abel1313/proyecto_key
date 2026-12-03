@@ -145,6 +145,58 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.List<String> categoriasDisponibles() {
+        try {
+            return variantes.findCategoriasDisponiblesPublico().stream().filter(c -> c != null && !c.isBlank()).map(String::toUpperCase).distinct().toList();
+        } catch (RuntimeException e) {
+            return java.util.List.of();
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<ArticuloParaPedido> buscarParaVer(String categoria, String palabra, int desde, int max) {
+        boolean hayPalabra = palabra != null && palabra.trim().length() >= 3 && palabra.length() <= 80;
+        if (categoria == null && !hayPalabra) {
+            return java.util.List.of();
+        }
+        java.util.List<Entrada> ofrecidas = ofrecidas();
+        java.util.Set<Integer> seOfrecen = new java.util.HashSet<>();
+        ofrecidas.forEach(e -> seOfrecen.add(e.id()));
+        java.util.Set<Integer> enCategoria = null;
+        if (categoria != null) {
+            enCategoria = new java.util.HashSet<>();
+            for (Variantes v : variantes.buscarParaChatbotPorCategoria(0, '1', categoria, org.springframework.data.domain.PageRequest.of(0, 1000))) {
+                enCategoria.add(v.getId());
+            }
+        }
+        java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
+        if (hayPalabra) {
+            record Puntuado(int id, double p) {
+            }
+            final java.util.Set<Integer> cat = enCategoria;
+            // 1) por NOMBRE (tolerante a errores de dedo)
+            ofrecidas.stream()
+                    .filter(e -> cat == null || cat.contains(e.id()))
+                    .map(e -> new Puntuado(e.id(), com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(palabra, e.nombre())))
+                    .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
+                    .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.id()))
+                    .forEach(x -> ids.add(x.id()));
+            // 2) por DESCRIPCIÓN, marca, color o presentación
+            for (Variantes v : variantes.buscarCoincidenciasParaChatbot(palabra.trim(), false, org.springframework.data.domain.PageRequest.of(0, 200))) {
+                if ((cat == null || cat.contains(v.getId())) && seOfrecen.contains(v.getId())) {
+                    ids.add(v.getId());
+                }
+            }
+        } else {
+            enCategoria.stream().filter(seOfrecen::contains).sorted(java.util.Comparator.reverseOrder()).forEach(ids::add);
+        }
+        return ids.stream().skip(Math.max(0, desde)).limit(Math.max(1, max))
+                .map(this::articulo).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean productoSeOfrece(int productoId) {
         return variantes.findByProductoId(productoId).stream().map(this::aArticulo).anyMatch(ArticuloParaPedido::seOfrece);
     }

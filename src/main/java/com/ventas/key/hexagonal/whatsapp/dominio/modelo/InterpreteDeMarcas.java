@@ -21,6 +21,8 @@ public final class InterpreteDeMarcas {
     static final String INICIO_ARTICULO = "##ARTICULO";
     /** R27: {@code ##FOTO{"ref":123}##} — el cliente quiere ver ese artículo; el sistema manda su foto con nombre, precio y código de barras. */
     static final String INICIO_FOTO = "##FOTO";
+    /** {@code ##LISTAR{"categoria":"JUGUETES","palabra":"carritos"}##} — el cliente quiere VER artículos de un tipo; el sistema arma la lista con la base. */
+    static final String INICIO_LISTAR = "##LISTAR";
     /** El cliente confirmó quitar un artículo: {@code ##QUITAR{"ref":123}##}. */
     static final String INICIO_QUITAR = "##QUITAR";
     private static final Pattern VACIAR = Pattern.compile("##VACIAR##");
@@ -65,6 +67,34 @@ public final class InterpreteDeMarcas {
             ini = cruda.indexOf(INICIO_FOTO, ini + INICIO_FOTO.length());
         }
         return refs;
+    }
+
+    public static boolean contieneMarcaDeListar(String cruda) {
+        return cruda != null && cruda.contains(INICIO_LISTAR);
+    }
+
+    /** Lo que la IA entendió que el cliente quiere ver (la primera marca legible); vacío si la marca está rota o no trae nada que buscar. */
+    public static java.util.Optional<BusquedaPedida> leerBusqueda(String cruda) {
+        int ini = cruda == null ? -1 : cruda.indexOf(INICIO_LISTAR);
+        while (ini >= 0) {
+            int llave = llaveDespuesDeLaMarca(cruda, ini, INICIO_LISTAR);
+            if (llave >= 0) {
+                try {
+                    JsonPlano.Leido leido = JsonPlano.leerDesde(cruda, llave);
+                    if (leido.valor() instanceof Map<?, ?> m) {
+                        String cat = m.get("categoria") instanceof String c && !c.isBlank() && !"null".equalsIgnoreCase(c.trim()) ? c.trim() : null;
+                        String pal = m.get("palabra") instanceof String w && !w.isBlank() && !"null".equalsIgnoreCase(w.trim()) ? w.trim() : null;
+                        if (cat != null || pal != null) {
+                            return java.util.Optional.of(new BusquedaPedida(cat, pal));
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    // marca rota: se ignora
+                }
+            }
+            ini = cruda.indexOf(INICIO_LISTAR, ini + INICIO_LISTAR.length());
+        }
+        return java.util.Optional.empty();
     }
 
     public static boolean contieneMarcaDeQuitar(String cruda) {
@@ -199,7 +229,7 @@ public final class InterpreteDeMarcas {
             return "";
         }
         String t = texto;
-        for (String inicio : new String[]{INICIO_PEDIDO, INICIO_ARTICULO, INICIO_FOTO, INICIO_QUITAR}) {
+        for (String inicio : new String[]{INICIO_PEDIDO, INICIO_ARTICULO, INICIO_FOTO, INICIO_LISTAR, INICIO_QUITAR}) {
             int ini = t.indexOf(inicio);
             while (ini >= 0) {
                 int fin = finDeLaMarca(t, ini, inicio);
