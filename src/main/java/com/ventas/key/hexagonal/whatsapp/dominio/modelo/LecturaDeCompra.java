@@ -358,6 +358,18 @@ public final class LecturaDeCompra {
     private static final Pattern ELIGE_NUMERO = Pattern.compile(
             "(?:(?:quiero|dame|me llevo|la|el|opcion|numero|la opcion|el numero|la del|el del|la de|el de)\\s+)*(\\d{1,2}|[a-z]+)");
 
+    private static final Pattern CANTIDAD_SOLA = Pattern.compile(
+            "(?:(?:quiero|dame|me llevo|ponme|mandame|son|serian|seran)\\s+)?(\\d{1,2})(?:\\s+(?:pieza|piezas|pza|pzas|unidad|unidades))?");
+
+    /** El mensaje es solo una cantidad («2», «quiero 3», «2 piezas»): la cantidad, o null. Para cuando se espera un sí/no sobre un artículo. */
+    public static Integer cantidadSola(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher m = CANTIDAD_SOLA.matcher(normalizar(texto));
+        return m.matches() ? Integer.valueOf(m.group(1)) : null;
+    }
+
     private static final Pattern QUIERE_UN_NUMERO = Pattern.compile("(?:quiero|dame|me llevo|ponme|mandame)\\s+(\\d{1,2})");
 
     /**

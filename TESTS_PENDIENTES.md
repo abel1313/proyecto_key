@@ -1857,3 +1857,18 @@ Dónde: `PedidoPorWhatsappService.alRetomar` (mismo `RATO_PARA_REVALIDAR` de 30 
 - Con 10 minutos de pausa todo sigue vivo (elección, confirmación y cantidad).
 - El carrito con artículos se conserva tras los 30 min (se revalida stock como antes) y solo se vacía a las 12 h.
 - Se anota en el log «caducó» solo si había algo esperando.
+
+## 2026-12-03 — Huecos 1, 2 y 3 encontrados en las pruebas del Paso 3 (`CONVERSACIONES_SIMULADOR_2026-12-03_PASO3.md`)
+Dónde: `PedidoPorWhatsappService` (bloque de confirmación pendiente, bloque de elección pendiente, `alBuscarArticuloPorNombre`, `variosPorNombre`, `conSiguienteDeLaCola`, estado `colaPorNombre`), `LecturaDeCompra.cantidadSola`, `BusquedaDeArticulos.variosTerminos`.
+**Hueco 1 — «es todo» con la ELECCIÓN pendiente y el carrito vacío.** Debe comprobar:
+- Con opciones numeradas esperando y carrito vacío, «es todo» → el sistema repite las opciones (no contesta la IA, no se elige ninguna sola) y la elección sigue viva; no cuenta como intento fallido.
+- Con carrito con algo, «es todo» sigue mostrando el carrito como antes.
+**Hueco 2 — cantidad dicha mientras se pregunta «¿Es este?».** Debe comprobar:
+- Con la confirmación pendiente, «2» / «quiero 3» / «2 piezas» / «dame 1» → se actualiza la cantidad de ESE artículo y se vuelve a preguntar «¿Es este? 2 × $X»; no se agrega hasta el «sí».
+- «sí» / «no» / «la 2» / «quiero 2 de la rosa» / «3 bolsas» no cuentan como cantidad sola (siguen su camino).
+- Cantidad fuera de rango (0, o mayor al tope) → no se toma como cantidad.
+**Hueco 3 — varios artículos por nombre en un mensaje.** Debe comprobar:
+- «quiero 2 de la Bolsa cerezas blanca y 1 de la Bolsa cartera café» (cada parte = un solo artículo que se ofrece) → «Veo que pides 2 artículos…» y «¿Es este? 2 × …» del primero; tras el «sí» se agrega y sigue «Sigamos con el otro…» con su cantidad 1; al confirmar el segundo ambos están en el carrito.
+- Si alguna parte da 0 o varias coincidencias, o las dos partes son el mismo artículo → no se usa la cola; sigue la lectura normal (IA/una sola búsqueda).
+- Con más de 4 partes no se usa la cola. «No» al primero borra la cola; vaciar la venta y la caducidad de 30 min también.
+- «quiero una bolsa roja» (una sola petición) y «¿tienes pantalón negro?» no se parten.
