@@ -67,6 +67,24 @@ public final class BusquedaDeArticulos {
         return new Termino(String.join(" ", palabras), cantidad == null || cantidad < 1 ? null : cantidad);
     }
 
+    /**
+     * «2 de la bolsa cerezas blanca y 1 de la cartera café» → dos términos, cada uno con su cantidad. Parte por «y», «e», coma o punto y coma.
+     * Solo devuelve algo si salen DOS O MÁS términos de al menos 3 letras; si no, lista vacía (es una sola petición).
+     */
+    public static List<Termino> variosTerminos(String mensaje) {
+        List<Termino> r = new ArrayList<>();
+        if (mensaje == null) {
+            return r;
+        }
+        for (String tramo : mensaje.split("(?i)\\s*[,;]\\s*|\\s+(?:y|e)\\s+")) {
+            Termino t = extraer(tramo);
+            if (t.texto().length() >= 3) {
+                r.add(t);
+            }
+        }
+        return r.size() >= 2 ? r : new ArrayList<>();
+    }
+
     /** Puntaje de 0 a 1 de qué tanto el nombre coincide con lo que escribió (0 = no coincide; ≥ {@link #MINIMO} = sí). */
     public static double puntaje(String termino, String nombre) {
         List<String> q = palabras(normalizar(termino));
