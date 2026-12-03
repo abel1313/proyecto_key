@@ -21,3 +21,13 @@ Con una lista de opciones pendiente (`eleccionPendiente`), una frase que parece 
 
 ## Sin probar todavía
 Expiración de 30 min, log de temperatura 0.1 / «corregida por nombre» en QA, primer mensaje basura (FAREWELL con bloqueo real de 45 s / 30 h).
+
+## Refuerzo de `##LISTAR##` (commit `df8e730a` / qa `f2a96e5e`) — 5 intentos por frase, números nuevos
+| Frase | Respondió el SISTEMA |
+|---|---|
+| «carritos» | 5 de 5 (LANCHA CARROS, código 8151010001609) |
+| «bolsas» | 5 de 5 (CROSS BODY ROJO, código 827) |
+| «algo para niños» | 5 de 5 (PORTAFOLIO ARTE, MOTO CAJA…) |
+| «qué juguetes tienes» | 3 de 5. En 2, la IA no listó artículos: ofreció la campaña («escribe "ver juguetes de la campaña"»), que es el flujo de la campaña, no una lista inventada. |
+
+Antes del refuerzo, «carritos» caía en la IA ~3 de 7 veces; ahora 0 de 5. Ninguna lista escrita por la IA con artículos sueltos.
