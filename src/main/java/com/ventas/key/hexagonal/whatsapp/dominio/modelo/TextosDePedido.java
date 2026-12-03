@@ -545,6 +545,20 @@ public final class TextosDePedido {
                 + "\nPor seguridad no doy montos por aquí; el detalle de tu avance te llega a tu correo con el ticket de tu pedido 💖";
     }
 
+    /**
+     * «¿Por qué dice $500 tachado y $400?»: lo que de verdad aplicó el sistema en su carrito (precio de campaña y/o por cantidad). Sin montos ni
+     * cuentas de la meta; si no aplicó ningún precio especial, no promete ninguno.
+     */
+    public static String explicacionPrecioTachado(boolean campana, boolean porCantidad) {
+        if (!campana && !porCantidad) {
+            return "En tu carrito no llevas ningún precio especial; los precios que ves son los de venta 😊 ¿Quieres seguir con tu pedido?";
+        }
+        String motivo = campana && porCantidad ? "precio de campaña y precio por cantidad"
+                : campana ? "precio de campaña, porque ya cumpliste la meta" : "precio por cantidad, porque juntaste varias piezas del mismo grupo";
+        return "El precio tachado es el precio regular y el que va en negrita es el " + motivo + ", que ya se te aplica 😊 "
+                + "Si un artículo tiene los dos, se te cobra el más bajo. ¿Quieres seguir con tu pedido?";
+    }
+
     public static String metaNoCumplida() {
         return "Todavía no has cumplido la meta de la campaña 😊 Cuando la cumplas, los juguetes de la campaña te salen a su precio de campaña."
                 + "\nPor seguridad no doy montos por aquí; el detalle de tu avance te llega a tu correo con el ticket de tu pedido 💖";
