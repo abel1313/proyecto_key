@@ -537,6 +537,11 @@ public abstract class ChatbotBase {
         return llamarOpenAI(mensajes).map(ChatbotBase::sinSaludoSeco);
     }
 
+    /** Lo mismo, con otra temperatura y otro tope de palabras (hoy solo lo usa WhatsApp; los demás canales siguen con 0.7 y 500). */
+    protected Mono<String> llamarOpenAIConversacion(List<Map<String, String>> mensajes, double temperatura, int maxTokens) {
+        return llamarOpenAI(mensajes, temperatura, maxTokens).map(ChatbotBase::sinSaludoSeco);
+    }
+
     static String sinSaludoSeco(String respuesta) {
         if (respuesta == null || !PoliticaDeRespuesta.soloSaluda(respuesta)) {
             return respuesta;
@@ -544,11 +549,18 @@ public abstract class ChatbotBase {
         return respuesta.trim() + " ¿En qué te puedo ayudar? 😊";
     }
 
+    protected static final double TEMPERATURA_NORMAL = 0.7;
+    protected static final int MAX_TOKENS_NORMAL = 500;
+
     protected Mono<String> llamarOpenAI(List<Map<String, String>> mensajes) {
+        return llamarOpenAI(mensajes, TEMPERATURA_NORMAL, MAX_TOKENS_NORMAL);
+    }
+
+    protected Mono<String> llamarOpenAI(List<Map<String, String>> mensajes, double temperatura, int maxTokens) {
         ProveedorIa principal = new ProveedorIa("openai",
                 openaiUrl == null ? "https://api.openai.com/v1" : openaiUrl, openaiApiKey, model);
         ProveedorIa respaldo = new ProveedorIa("deepseek", respaldoUrl, respaldoApiKey, respaldoModelo);
-        return probarProveedor(PoliticaDeRespaldoIa.ordenDePrueba(principal, respaldo), 0, mensajes, null);
+        return probarProveedor(PoliticaDeRespaldoIa.ordenDePrueba(principal, respaldo), 0, mensajes, null, temperatura, maxTokens);
     }
 
     /**
@@ -557,7 +569,7 @@ public abstract class ChatbotBase {
      * un pedazo de la llave.
      */
     private Mono<String> probarProveedor(List<ProveedorIa> orden, int i, List<Map<String, String>> mensajes,
-                                         Throwable ultimoError) {
+                                         Throwable ultimoError, double temperatura, int maxTokens) {
         if (i >= orden.size()) {
             return Mono.error(ultimoError != null ? ultimoError
                     : new IllegalStateException("Ningún modelo de IA disponible"));
@@ -567,9 +579,9 @@ public abstract class ChatbotBase {
         boolean esElUltimo = i == orden.size() - 1;
         // Un modelo que acaba de fallar descansa para no esperarlo en cada mensaje; el último siempre se prueba.
         if (hayRespaldo && !esElUltimo && !CIRCUITO.disponible(p, java.time.Instant.now())) {
-            return probarProveedor(orden, i + 1, mensajes, ultimoError);
+            return probarProveedor(orden, i + 1, mensajes, ultimoError, temperatura, maxTokens);
         }
-        return llamarProveedor(p, mensajes)
+        return llamarProveedor(p, mensajes, temperatura, maxTokens)
                 .doOnNext(r -> {
                     if (hayRespaldo) {
                         CIRCUITO.registrarExito(p);
@@ -598,16 +610,16 @@ public abstract class ChatbotBase {
                     } else {
                         log.warn("IA: {} sigue fallando ({}, HTTP {})", p.nombre(), fallo, status);
                     }
-                    return probarProveedor(orden, i + 1, mensajes, e);
+                    return probarProveedor(orden, i + 1, mensajes, e, temperatura, maxTokens);
                 });
     }
 
-    private Mono<String> llamarProveedor(ProveedorIa p, List<Map<String, String>> mensajes) {
+    private Mono<String> llamarProveedor(ProveedorIa p, List<Map<String, String>> mensajes, double temperatura, int maxTokens) {
         Map<String, Object> body = Map.of(
                 "model", p.modelo(),
                 "messages", mensajes,
-                "max_tokens", 500,
-                "temperature", 0.7
+                "max_tokens", maxTokens,
+                "temperature", temperatura
         );
         WebClient cliente = clientesIa.computeIfAbsent(p.urlBase(), u -> WebClient.builder().baseUrl(u).build());
 
