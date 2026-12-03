@@ -16,6 +16,17 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-03 — WhatsApp: «¿por qué dice 500 tachado y 400?» lo contesta el SISTEMA (la IA decía «aún no cumples la meta» con el precio de campaña ya aplicado)
+**Dónde:** `PedidoPorWhatsappService.alPreguntarPorSuMeta` (patrón `PREGUNTA_PRECIO_TACHADO`) y `TextosDePedido.explicacionPrecioTachado`
+**Tipo:** unitario (servicio con puertos simulados) + prueba manual con el simulador / teléfono real
+**Debe comprobar:**
+- Carrito con un juguete de campaña y meta cumplida (precio «~$500~ → *$400*»), cliente: «¿por qué dice 500 tachado y 400 cada uno?» → contesta el sistema: precio regular tachado, el de negrita es el de campaña porque ya cumplió; sin montos de la meta; no contesta la IA.
+- Carrito con precio por cantidad (grupo) y sin campaña → dice «precio por cantidad».
+- Con los dos precios → dice «precio de campaña y precio por cantidad» y que se cobra el más bajo.
+- Carrito sin ningún precio especial (o Ir pagando, que nunca lleva campaña) → «no llevas ningún precio especial»; nunca promete un descuento.
+- Carrito vacío o texto sin «tachado» / «por qué … cada uno» → no interviene (sigue la IA o el flujo normal).
+- «¿ya cumplí la meta?» sigue contestando metaCumplida / metaNoCumplida como antes.
+
 ### 2026-12-03 — WhatsApp: `reglaParaVer` refuerza que un tipo de producto SIEMPRE usa ##LISTAR## (la IA a veces escribía la lista sola)
 **Dónde:** `ChatbotWhatsappService.reglaParaVer`
 **Tipo:** prueba manual con el simulador (la IA no es determinista: repetir cada caso ≥ 5 veces con números nuevos)

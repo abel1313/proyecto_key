@@ -261,12 +261,30 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             "\\b(cuanto|cuantos|cuantas|que|cual|dime|muestra\\w*|ensena\\w*|ver)\\b.*\\b(llevo|carrito|pedido|total)\\b|\\b(mi carrito|mi pedido|lo que llevo)\\b"
                     + "|\\b(que|cuanto|cuantos|cual|cuales)\\b.*\\btengo\\b.*\\b(momento|carrito|pedido|ahorita|ahora|agregado)\\b");
 
+    // «¿por qué dice 500 tachado y 400 cada uno?»: pregunta por el precio tachado de su carrito. Lo contesta el SISTEMA con lo que de verdad aplicó
+    // (la IA llegó a decir «aún no cumples la meta» cuando el sistema ya mostraba el precio de campaña).
+    private static final java.util.regex.Pattern PREGUNTA_PRECIO_TACHADO = java.util.regex.Pattern.compile(
+            "\\btachad\\w*|\\b(por ?que|porque|que significa|a que se debe)\\b.*\\b(cada uno|c ?/ ?u|dos precios|precio regular|precio especial)\\b");
+
     @Override
     public Optional<RespuestaDePedido> alPreguntarPorSuMeta(long clienteId, String texto) {
         if (texto == null) {
             return Optional.empty();
         }
         String n = TextosDePedido.clave(texto);
+        if (PREGUNTA_PRECIO_TACHADO.matcher(n).find() && !ventasEnCurso.lineas(clienteId).isEmpty()) {
+            try {
+                Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+                boolean irPagando = Boolean.TRUE.equals(irPagandoElegido.get(clienteId));
+                boolean campana = pc.map(PreciosDeCampana::cumplio).orElse(false) && !irPagando;
+                boolean porCantidad = pc.map(p -> !p.precioDeGrupoPorArticulo().isEmpty()).orElse(false);
+                log.info("WhatsApp cliente {}: preguntó por el precio tachado (campaña={}, porCantidad={})", clienteId, campana, porCantidad);
+                return Optional.of(new RespuestaDePedido(TextosDePedido.explicacionPrecioTachado(campana, porCantidad), false));
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: no se pudo explicar el precio tachado ({}); contesta la IA", clienteId, e.toString());
+                return Optional.empty();
+            }
+        }
         // Primero lo que de verdad pidió: ver su carrito. Con la venta vacía lo atiende la conversación normal.
         if (PIDE_SU_CARRITO.matcher(n).find() && !PREGUNTA_META.matcher(n).find()) {
             if (!ventasEnCurso.lineas(clienteId).isEmpty()) {
