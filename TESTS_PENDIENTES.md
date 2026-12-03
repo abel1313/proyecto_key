@@ -16,6 +16,17 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-03 — WhatsApp: un nombre nuevo con una elección esperando ya no repite las opciones (hallazgo de la prueba 3 del simulador)
+**Dónde:** `PedidoPorWhatsappService.otroArticuloPorNombre` (llamado desde el bloque de la elección pendiente), `resolverPorNombre`, `buscarPorNombreQueSeOfrece` (extraídos de `alBuscarArticuloPorNombre`)
+**Tipo:** unitario (servicio con catálogo simulado) + prueba manual con el simulador
+**Debe comprobar:**
+- Elección pendiente [LANCHA CARROS] + «camioneta friccion» → el sistema busca CAMIONETA FRICCION (un artículo → «¿Es este?»; dos → pregunta cuál). Antes repetía «¿cuál de estas quieres? 1) LANCHA CARROS».
+- Elección pendiente + «1», «el segundo», «la lancha» → sigue eligiendo de la lista.
+- Elección pendiente + «sí», «ese», «cualquiera» → se repiten las opciones (máx. 2 veces), como antes.
+- Texto que coincide con un artículo que YA es una opción → no se suelta la elección.
+- Nombre sin coincidencia («zzzzz») o categoría con más de 3 artículos («bolsas») → se repiten las opciones / sigue la IA.
+- «es todo», un código de barras, «campaña», «carrito» o «quiero una persona» con elección pendiente → no pasan por esta búsqueda.
+
 ### 2026-12-03 — WhatsApp: pasada de texto del prompt (FAREWELL, «no aparece = agotado», foto, cantidad, un solo pedido)
 **Dónde:** `ChatbotWhatsappService.REGLAS_WHATSAPP`, `seccionMostrarProductos`, `REGLAS_PEDIDO` (reglas B y C, «cantidad», máximo de artículos) y `promptBase()` (`EJEMPLO_RISA_FAREWELL`, `FRASE_CONTACTO_REDES`); comentario en `ChatbotBase` (sección de mensajes no comprensibles)
 **Tipo:** unitario sobre el texto del prompt + prueba manual en QA con el simulador (números `5215500000NNN` desechables)
