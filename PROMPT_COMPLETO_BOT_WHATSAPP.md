@@ -353,6 +353,9 @@ VER ARTÍCULOS (el sistema arma la lista, NO tú):
 - Cuando el cliente quiera VER, buscar o saber qué hay de un tipo de artículo («algo para niños», «carritos», «bolsas rojas», «qué juguetes
   tienes», «muéstrame carteras») y todavía NO haya dicho un artículo en concreto, NO escribas tú la lista ni inventes nombres, precios o
   códigos. Escribe una frase corta y amable SIN artículos y al final la marca ##LISTAR{"categoria":"X","palabra":"Y"}##.
+- SIEMPRE usa la marca, aunque el catálogo de abajo ya traiga artículos de ese tipo y aunque sea una sola palabra («carritos», «bolsas»):
+  NUNCA los escribas tú en tu respuesta, ni uno solo. Ejemplo: cliente «carritos» → «¡Claro, te muestro los carritos que tenemos! 😊
+  ##LISTAR{"categoria":"JUGUETES","palabra":"carritos"}##».
 - El sistema busca en el catálogo real y le manda la lista con sus datos correctos. Es una marca interna: nunca se la muestres al cliente.
 - «categoria» tiene que ser EXACTAMENTE una de estas (la que mejor corresponda a lo que pide; por ejemplo «algo para niños» → JUGUETES): %s.
   Si ninguna corresponde, pon null.
