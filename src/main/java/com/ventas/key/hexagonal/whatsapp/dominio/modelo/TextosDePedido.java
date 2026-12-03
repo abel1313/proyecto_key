@@ -170,6 +170,23 @@ public final class TextosDePedido {
         return sb.append("¿Cuál te gusta? Dime el número 😊").toString();
     }
 
+    /** Lista que arma el SISTEMA cuando el cliente quiere ver artículos de un tipo; cada renglón ya trae nombre, precio y código reales. */
+    public static String listaParaVer(java.util.List<String> renglones, boolean hayMas, boolean sinLoExacto) {
+        StringBuilder sb = new StringBuilder(sinLoExacto ? "No encontré justo eso 😅 pero esto sí lo tengo 💖\n" : "Esto tengo para ti 💖\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        sb.append("Dime el número del que te guste 😊");
+        if (hayMas) {
+            sb.append(" O escribe «ver más» para ver otros.");
+        }
+        return sb.toString();
+    }
+
+    public static String nadaParaVer() {
+        return "De momento no encontré eso entre lo que tengo disponible 😅 ¿Quieres que te muestre otra cosa? 💖";
+    }
+
     /** «quiero 1» tras una lista numerada: ¿opción 1 o 1 pieza? Se pide una cosa a la vez para no adivinar. */
     public static String opcionOCantidad(int numero, int cuantasOpciones) {
         return "Para no equivocarme 💖 «" + numero + "» puede ser la opción " + numero + " o " + numero + (numero == 1 ? " pieza" : " piezas")

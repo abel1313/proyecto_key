@@ -409,6 +409,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 enviarRespuestaDePedido(cliente, datosDelPedido.get());
                 return;
             }
+            // «Ver más» después de una lista que armó el sistema: la página siguiente, sin pasar por la IA.
+            try {
+                Optional<RespuestaDePedido> verMas = pedidos.alPedirVerMas(cliente.id(), mensaje.texto());
+                if (verMas.isPresent()) {
+                    enviarRespuestaDePedido(cliente, verMas.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló «ver más» ({}); sigue la IA", cliente.id(), e.toString());
+            }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
@@ -954,7 +964,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         boolean pideVaciar = InterpreteDeMarcas.contieneMarcaDeVaciar(cruda);
         boolean pideQuitar = InterpreteDeMarcas.contieneMarcaDeQuitar(cruda);
         boolean pideCarrito = InterpreteDeMarcas.contieneMarcaDeCarrito(cruda);
-        if (!pidePedido && !pideCancelar && !confirmaArticulo && !pideVaciar && !pideQuitar && !pideCarrito) {
+        boolean pideListar = InterpreteDeMarcas.contieneMarcaDeListar(cruda);
+        if (!pidePedido && !pideCancelar && !confirmaArticulo && !pideVaciar && !pideQuitar && !pideCarrito && !pideListar) {
             return false;
         }
         RespuestaDePedido respuesta;
@@ -962,6 +973,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (pideVaciar) {
                 // R24: empezar de nuevo.
                 respuesta = pedidos.vaciarVenta(cliente.id());
+            } else if (pideListar && !pidePedido && !confirmaArticulo && !pideQuitar && !pideCarrito && !pideCancelar) {
+                // El cliente quiere VER artículos de un tipo: la IA solo tradujo lo que pidió (categoría y palabra); la lista la arma el sistema con la
+                // base (nombre, precio y código reales). El texto que escribió la IA no se manda.
+                var busqueda = InterpreteDeMarcas.leerBusqueda(cruda);
+                respuesta = busqueda.isPresent() ? pedidos.alQuererVer(cliente.id(), busqueda.get()) : null;
+                if (respuesta == null) {
+                    log.warn("WhatsApp cliente {}: la marca ##LISTAR## no se pudo leer; respuesta cruda del modelo: {}", cliente.id(), recortarParaLog(cruda));
+                    respuesta = pedidos.marcaIlegible();
+                }
             } else if ((pideQuitar || pideCarrito) && !pidePedido) {
                 // El cliente quitó un artículo o dijo «es todo»: primero se guarda lo que confirmó en este mismo mensaje, luego se quita, y el
                 // sistema contesta una sola vez con cómo queda su pedido.

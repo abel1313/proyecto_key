@@ -129,6 +129,8 @@ public abstract class ChatbotBase {
 
                 """
                 + seccionMostrarProductos()
+                // OJO: WhatsApp quita «"jajajaja", » y cambia «contactarnos por Facebook o WhatsApp» con .replace
+                // (ChatbotWhatsappService.EJEMPLO_RISA_FAREWELL / FRASE_CONTACTO_REDES). Si editas estas líneas, revisa allá.
                 + """
                 MANEJO DE MENSAJES NO COMPRENSIBLES O FUERA DE CONTEXTO:
                 - USA ##FAREWELL## ÚNICAMENTE si el mensaje es basura, incomprensible,

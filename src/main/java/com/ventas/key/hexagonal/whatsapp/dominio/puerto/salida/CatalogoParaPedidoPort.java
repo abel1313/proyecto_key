@@ -32,6 +32,20 @@ public interface CatalogoParaPedidoPort {
         return java.util.List.of();
     }
 
+    /** Las categorías (palabra clave) del catálogo que se ofrece hoy, en mayúsculas y sin repetir. Es lo que se le da a la IA para que traduzca lo que pide el cliente. */
+    default java.util.List<String> categoriasDisponibles() {
+        return java.util.List.of();
+    }
+
+    /**
+     * Artículos que SE OFRECEN hoy para mostrarle al cliente una lista: dentro de la {@code categoria} (si viene) y, si viene {@code palabra},
+     * primero los que la traen en el NOMBRE (con tolerancia a errores de dedo) y después los que la traen en la descripción, marca, color o presentación.
+     * Sin palabra: toda la categoría. Se salta los primeros {@code desde} y devuelve hasta {@code max}.
+     */
+    default java.util.List<ArticuloParaPedido> buscarParaVer(String categoria, String palabra, int desde, int max) {
+        return java.util.List.of();
+    }
+
     /** ¿Algún artículo de ese producto se ofrece hoy (habilitado, con stock, con imagen y no interno)? El mismo filtro de la tienda. */
     boolean productoSeOfrece(int productoId);
 }
