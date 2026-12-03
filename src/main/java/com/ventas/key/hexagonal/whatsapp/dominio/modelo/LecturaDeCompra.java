@@ -184,6 +184,20 @@ public final class LecturaDeCompra {
         return texto != null && NAVEGANDO.matcher(normalizar(texto)).find();
     }
 
+    private static final Pattern PREGUNTA_SI_HAY = Pattern.compile("\\b(tienes|tienen|tendras|tendran|hay|manejas|manejan|venden|vendes|trabajas|trabajan)\\b");
+
+    /**
+     * «¿Tienes la bolsa cartera café?», «¿hay pantalón negro?», «¿manejan carteras coach?»: pregunta si existe un artículo. La contesta el
+     * buscador del SISTEMA (con el catálogo real), no la IA, que ofrecía otros artículos o inventaba códigos. Mensajes largos no cuentan.
+     */
+    public static boolean preguntaSiHay(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String n = normalizar(texto);
+        return !n.isEmpty() && n.split(" ").length <= 12 && PREGUNTA_SI_HAY.matcher(n).find();
+    }
+
     /** ¿El cliente está pidiendo llevarse algo («quiero…», «dame…», «me llevo…»)? Preguntar el precio de algo NO cuenta. */
     public static boolean quiereComprar(String texto) {
         return texto != null && QUIERE_COMPRAR.matcher(normalizar(texto)).find();
