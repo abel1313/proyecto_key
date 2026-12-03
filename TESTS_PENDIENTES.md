@@ -16,6 +16,19 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-03 — WhatsApp: «es todo» con una confirmación esperando y el carrito vacío ya no la pierde
+
+**Qué se hizo:** si el sistema espera el «sí» de «¿Es este el que quieres?» y el cliente dice «es todo» sin llevar nada en el carrito, se repite la pregunta (sin contar intento) y la confirmación sigue viva. Antes se soltaba, salía «Todavía no llevas ningún artículo» y el «sí» siguiente lo atendía la IA («¿Quieres agregar 1 pieza…?»).
+**Dónde vive:** `PedidoPorWhatsappService.alRecibirCodigoDeBarras` (bloque de `porConfirmar`).
+**Tipo:** unitario (servicio con puertos simulados) + simulador.
+
+**Debe comprobar:**
+- [ ] Confirmación pendiente, carrito vacío, «es todo» → repite «¿Es este…? sí / no» y la confirmación sigue; «sí» después → pide piezas o agrega (lo hace el sistema, `quien` = SISTEMA).
+- [ ] Confirmación pendiente con artículos ya en el carrito, «es todo» → como antes (se suelta y se muestra el carrito).
+- [ ] «no» sigue siendo negación («Entonces, ¿cuál…?»), no «es todo».
+
+---
+
 ### 2026-12-03 — WhatsApp Paso 4: «¿Tienes X?» lo contesta el buscador del sistema, no la IA
 
 **Qué se hizo:** «¿Tienes la bolsa cartera café?», «¿hay pantalón negro?», «¿manejan carteras coach?» (tienes/tienen/hay/manejas/manejan/venden/vendes/trabajas, hasta 12 palabras) pasan por la misma búsqueda por nombre que «quiero X»: un resultado → «¿Es este el que quieres?»; varios (hasta 3) → opciones numeradas con precio y código; nada claro → sigue la IA. Una sola palabra («¿tienes bolsas?») se deja a la IA (es explorar). El sistema escribe las listas, así que ya no salen códigos inventados ni artículos repetidos.
