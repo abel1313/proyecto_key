@@ -476,6 +476,27 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     @Override
+    public String sinAnotacionesFalsasDeLaIa(long clienteId, String texto) {
+        DatosDelPedido d = datosVigentes(clienteId);
+        if (texto == null || d == null) {
+            return texto;
+        }
+        String limpio = PreguntasDeDatos.sinAnotacionesFalsas(texto);
+        if (limpio.equals(texto.trim())) {
+            return texto;
+        }
+        PasoDeDatos paso = d.esperando() != null ? d.esperando() : d.siguientePaso();
+        log.info("WhatsApp cliente {}: guardian=ANOTACION_FALSA_DE_LA_IA la IA dijo que anotó un dato que el sistema no guardó; se quitó y se retoma el paso {}",
+                clienteId, paso);
+        if (paso == null) {
+            return limpio.isBlank() ? TextosDePedido.seguimosConLoQueFalta() : limpio;
+        }
+        datos.put(clienteId, d.esperandoA(paso, reloj.instant()));
+        String pregunta = PreguntasDeDatos.pregunta(paso, d, lugaresParaElegir());
+        return limpio.isBlank() ? pregunta : limpio + "\n\n" + pregunta;
+    }
+
+    @Override
     public String sinCantidadesOfrecidasPorLaIa(long clienteId, String texto) {
         ConfirmacionPendiente c = confirmacionPendiente.get(clienteId);
         if (texto == null || c == null || c.cantidad() == null) {
@@ -1258,6 +1279,14 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         // La forma de pago elegida se guarda aparte porque de ella dependen los precios de campaña (B4).
         String aviso = null;
         Boolean ir = r.datos().irPagando();
+        // Tope de Apartados: se avisa en cuanto elige «Apartado», no hasta el final después de pedirle todos los datos (caso del dueño).
+        if (Boolean.FALSE.equals(ir) && (antes == null || !Boolean.FALSE.equals(antes.irPagando())) && telefonoWhatsapp != null && maxApartadosAbiertos > 0) {
+            int abiertos = contarAbiertos(telefonoWhatsapp);
+            if (abiertos >= maxApartadosAbiertos) {
+                datos.put(clienteId, r.datos().enPausa(reloj.instant()));
+                return topeAlcanzado(telefonoWhatsapp, abiertos, id == null ? null : id.nombre());
+            }
+        }
         if (ir != null && !ir.equals(irPagandoElegido.get(clienteId))) {
             boolean primeraVez = irPagandoElegido.get(clienteId) == null && Boolean.FALSE.equals(ir);
             irPagandoElegido.put(clienteId, ir);

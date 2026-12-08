@@ -638,3 +638,10 @@ Teléfono `5215500000542` · **Tokens de la conversación: 59679** (entrada 5960
    - **Bot:** Perdón, eso no parece un nombre 🙈 Necesito el nombre de la persona, por ejemplo: *Ana* o *José Ángel*. ⏎ ¿Cuál es tu nombre? Solo tu primer nombre, por favor; los apellidos te los pregunto después 😊
    - _quién: SISTEMA · tokens: 0_
 
+
+## Resumen de la ronda 6 (repetición completa E01–E14 + E17)
+- 15 conversaciones, 0 errores, 0 silencios. Corrió contra el código de qa `d447067c` (antes del arreglo del teléfono).
+- ✅ Sin afectaciones nuevas: stock («solo tengo 7»), cantidades raras, sí/no cruzados (E04), resumen con muletillas (E05, salvo t8), regateo (E10), vaciar/cancelar (E11), pedir persona y «mejor no, sigo contigo» (E12), campaña, anti-invención y preguntas técnicas (E06, E09).
+- 🟠 E05 t8 «pues sí pero no sé» sigue yendo a la IA (reasonable answer). 🟠 E13: «carritos» repetido alterna textos pero no ofrece una persona. 🟠 E17 con nombre inválido repetido: el bot repite el mismo mensaje sin salida.
+- 🔴→✅ E17 (caso real del dueño: teléfono de 11 dígitos): con el código anterior la máquina de datos se soltaba y la IA decía «Anoté tu correo» / «el correo ya está registrado» sin guardar nada. Tras el arreglo (dev `a947b1f1`, qa `66eb75db`), repetido en QA con el teléfono `…571`: «Ese número tiene 11 dígitos…» ×2, `5509876543` → pide correo → confirma → nota → privacidad → resumen, todo por el sistema (0 tokens).
+- Tokens: con 3 conversaciones en paralelo el simulador suma los tokens de las tres en cada una (el «Hola» sale igual, 59,679, en todas). Un «Hola» solo cuesta ≈ 20,000 tokens (E17 corrida sola: 19,893).

@@ -691,6 +691,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: no se pudo revisar si la IA ofrecía otra cantidad ({})", cliente.id(), e.toString());
                 }
                 try {
+                    String antesDeAnotar = textoBot;
+                    textoBot = pedidos.sinAnotacionesFalsasDeLaIa(cliente.id(), textoBot);
+                    if (!java.util.Objects.equals(antesDeAnotar, textoBot)) {
+                        TrazaDeTurno.marcar("IA_RETOCADA:sin_anotacion_falsa");
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: no se pudo revisar si la IA decía que anotó un dato ({})", cliente.id(), e.toString());
+                }
+                try {
                     // R35: la IA no vuelve a pedir nombre, apellidos ni quién recibe: esas preguntas se quitan.
                     String antesDeIdentidad = textoBot;
                     textoBot = pedidos.sinPreguntasDeIdentidad(cliente.id(), textoBot);

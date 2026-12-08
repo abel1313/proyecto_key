@@ -326,4 +326,30 @@ public final class PreguntasDeDatos {
         }
         return sb.toString().replaceAll("\\n{3,}", "\n\n").trim();
     }
+
+    /** «Anoté tu correo», «ya está registrado»: la IA no guarda nada; lo que guarda lo dice el sistema. */
+    private static final Pattern ANOTACION_FALSA = Pattern.compile(
+            "\\b(anote|anotado|anotada|anotados|registre|registrado|registrada|guarde|guardado|guardada|ya tengo)\\b.*\\b(numero|telefono|correo|email|nombre|apellidos?|direccion|lugar|nota|contacto|dato|datos)\\b"
+                    + "|\\b(numero|telefono|correo|email)\\b.*\\b(ya esta|ya se encuentra) (registrad|en uso)");
+
+    /** Quita de lo que redactó la IA las oraciones que dicen que anotó o registró un dato de contacto (no guardó nada). Puede quedar vacío. */
+    public static String sinAnotacionesFalsas(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return texto;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String linea : texto.split("\n", -1)) {
+            StringBuilder l = new StringBuilder();
+            for (String oracion : linea.split("(?<=[.!?])\\s+")) {
+                if (!ANOTACION_FALSA.matcher(PreguntasDeIdentidad.normalizar(oracion)).find()) {
+                    if (l.length() > 0) {
+                        l.append(' ');
+                    }
+                    l.append(oracion);
+                }
+            }
+            sb.append(l).append('\n');
+        }
+        return sb.toString().replaceAll("\\n{3,}", "\n\n").trim();
+    }
 }

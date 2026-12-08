@@ -2229,3 +2229,12 @@ Dónde: `PreguntasDeDatos.responder` (antes de `esOtraCosa`) y `TextosDePedido.t
 ## 2026-12-08 — `admin/filtrar` con `stockPrimero`
 **Dónde vive:** `ProductosControllerImpl.filtrarProductosAdmin`, `ProductosServiceImpl.filtrarProductosAdmin` (la llave de caché ya incluye el parámetro), `IProductosRepository.buscarProductosAdminOrdenado` (el método viejo `buscarProductosAdmin` quedó como `default` y manda `null`).
 **Debe comprobar:** con 3 juguetes (stock 5, 0, 2) `stockPrimero=true` → los de 5 y 2 antes que el de 0, en la misma página y entre páginas; sin el parámetro → orden anterior (`id DESC`); con `nombreOCodigo` exacto y agotado, el agotado queda después de los que tienen stock. Dos peticiones iguales salvo `stockPrimero` no comparten caché.
+
+## 2026-12-08 — La IA no dice «anoté…» si no guardó nada, y el tope de apartados se avisa al elegir «Apartado»
+Dónde: `PreguntasDeDatos.sinAnotacionesFalsas`; `PedidoPorWhatsappService.sinAnotacionesFalsasDeLaIa` (llamado desde `RecibirMensajeWhatsappService` junto a los otros retoques de la IA, traza `IA_RETOCADA:sin_anotacion_falsa`, log `guardian=ANOTACION_FALSA_DE_LA_IA`); `PedidoPorWhatsappService.aplicarDatos` (aviso del tope tras elegir Apartado).
+**Debe comprobar:**
+- `sinAnotacionesFalsas`: «¡Perfecto! Anoté tu número de contacto.», «Gracias, anoté tu correo: x@y.com.», «El correo que diste ya está registrado.», «Ya tengo tu teléfono guardado» → se quita esa oración; «La moto caja cuesta $100. ¿Te gustaría apartar alguna?» y «Anoté tu pedido de 2 moto caja.» → quedan igual.
+- Con datos del pedido en curso (máquina de datos en pausa o esperando) y la IA contestando «Anoté tu correo…» → el cliente recibe la pregunta del dato que falta (texto fijo) y la máquina vuelve a esperar ese paso; si sin datos en curso, el texto de la IA no se toca.
+- Cliente con 3 apartados abiertos (`maxApartadosAbiertos`=3) que en la forma de pago responde «apartado» / «1» → de inmediato «Ya tienes 3 pedidos apartados esperando…» (`topeDeApartados`), `requiereAtencion`=true, aviso al administrador (`topeAlAdministrador`), y no se le piden teléfono, correo, nota ni privacidad. Los datos ya dados quedan guardados y en pausa.
+- El mismo cliente con «Ir pagando» → no se bloquea y sigue pidiendo los datos. Cliente con menos del tope → «Apartado» sigue normal. `maxApartadosAbiertos`=0 → sin tope. Cambiar de «Ir pagando» a «Apartado» después (con el tope alcanzado) también avisa.
+- Siguen igual los chequeos de `proponer` y `crear` (red de seguridad).
