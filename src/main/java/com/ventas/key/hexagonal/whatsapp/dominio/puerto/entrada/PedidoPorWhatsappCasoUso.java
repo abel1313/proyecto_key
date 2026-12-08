@@ -75,6 +75,14 @@ public interface PedidoPorWhatsappCasoUso {
         return texto;
     }
 
+    /**
+     * La IA escribió «anoté tu correo / tu número…» pero el sistema no guardó nada (los datos del pedido los guarda solo la máquina de datos):
+     * se quita esa oración y se retoma la pregunta del dato que falta. Sin datos del pedido en curso, devuelve el mismo texto.
+     */
+    default String sinAnotacionesFalsasDeLaIa(long clienteId, String texto) {
+        return texto;
+    }
+
     /** El precio de campaña que se le muestra a ESTE cliente en ese artículo (solo si ya cumplió la meta y es más bajo); null si no aplica. */
     Double precioDeCampanaVisible(long clienteId, int articuloId);
 
