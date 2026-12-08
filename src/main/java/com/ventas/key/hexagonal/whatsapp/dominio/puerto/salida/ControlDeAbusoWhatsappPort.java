@@ -9,6 +9,14 @@ public interface ControlDeAbusoWhatsappPort {
 
     boolean bloqueado(String clave);
 
+    /**
+     * Por qué {@link #bloqueado} dio true, para el log y la traza del simulador (el bot se queda callado y debe quedar el motivo):
+     * {@code bloqueo_30h} (3 mensajes sin sentido seguidos) o {@code cooldown_45s} (después de uno), con lo que falta.
+     */
+    default String motivoDelBloqueo(String clave) {
+        return "bloqueo_o_cooldown";
+    }
+
     /** ¿Ya gastó los mensajes de HOY (día de México)? El contador arranca en cero cada día a las 00:00. */
     boolean limiteExcedido(String clave);
 
