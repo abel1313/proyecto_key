@@ -24093,3 +24093,7 @@ El texto puede llevar `#META_MONTO` (o `#MONTO`), `#FECHA_INICIO`, `#FECHA_FIN` 
 **Request:** `GET /v1/whatsapp/ventas-en-curso` (mismo permiso que el resto de `GET /v1/whatsapp/**`: pantalla `admin/whatsapp`). Sin parámetros.
 **Response:** `ResponseGeneric` con la lista en el campo `lista`; cada elemento: `clienteId`, `telefono` (dígitos tal como llegó de Meta), `nombre` (el del perfil de WhatsApp; puede ser null), `piezas` (suma de piezas), `actualizadoEn` (ISO-8601 UTC, «Z»), `lineas: [{articuloId, nombre, cantidad}]`. La más reciente primero; solo clientes con al menos un artículo guardado.
 **Qué es:** lo que el cliente ya confirmó por WhatsApp pero todavía no se convirtió en pedido (no descuenta stock; se borra a los 7 días sin moverse). 200 con lista vacía si no hay; 403 sin permiso. La pantalla Angular queda pendiente.
+## 2026-12-08 — `GET /v1/productos/admin/filtrar`: parámetro `stockPrimero`
+- **Request:** nuevo parámetro opcional `stockPrimero` (boolean). `true` = los productos con stock > 0 primero y los agotados al final; el resto del orden (relevancia del texto, luego id descendente) se conserva dentro de cada grupo.
+- **Response:** igual que antes.
+- **Diferencia clave:** sin el parámetro (o `false`) el orden es el de siempre, así que las demás pantallas no cambian. Lo usa Campañas → catálogo de juguetes.

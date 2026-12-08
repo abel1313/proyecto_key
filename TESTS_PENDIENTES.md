@@ -2226,3 +2226,6 @@ Dónde: `PreguntasDeDatos.responder` (antes de `esOtraCosa`) y `TextosDePedido.t
 - Paso TELEFONO + código de barras de 12–13 dígitos → sigue soltando (es otro artículo). Paso TELEFONO + `52 55 0987 6543` o `+52 1 55…` → válido.
 - Texto con letras en el paso del teléfono no entra a este camino (sigue el flujo anterior).
 - Pendiente aparte: cuando la máquina está en pausa y el cliente manda un teléfono o correo válido, la IA no debe decir «Anoté…» (no guarda nada).
+## 2026-12-08 — `admin/filtrar` con `stockPrimero`
+**Dónde vive:** `ProductosControllerImpl.filtrarProductosAdmin`, `ProductosServiceImpl.filtrarProductosAdmin` (la llave de caché ya incluye el parámetro), `IProductosRepository.buscarProductosAdminOrdenado` (el método viejo `buscarProductosAdmin` quedó como `default` y manda `null`).
+**Debe comprobar:** con 3 juguetes (stock 5, 0, 2) `stockPrimero=true` → los de 5 y 2 antes que el de 0, en la misma página y entre páginas; sin el parámetro → orden anterior (`id DESC`); con `nombreOCodigo` exacto y agotado, el agotado queda después de los que tienen stock. Dos peticiones iguales salvo `stockPrimero` no comparten caché.

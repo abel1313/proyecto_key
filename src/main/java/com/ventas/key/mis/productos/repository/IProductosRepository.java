@@ -118,6 +118,7 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
                    AND (:categoria IS NULL OR (pk IS NOT NULL AND UPPER(pk.nombre) = UPPER(:categoria)))))
           AND p.esCatalogoInterno = false
         ORDER BY
+          CASE WHEN :stockPrimero = TRUE AND p.stock <= 0 THEN 1 ELSE 0 END,
           CASE
             WHEN :nombreOCodigo IS NULL THEN 5
             WHEN cb IS NOT NULL AND LOWER(cb.codigoBarras) = LOWER(:nombreOCodigo) THEN 0
@@ -154,7 +155,7 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
                    AND (:categoria IS NULL OR (pk IS NOT NULL AND UPPER(pk.nombre) = UPPER(:categoria)))))
           AND p.esCatalogoInterno = false
         """)
-    Page<Producto> buscarProductosAdmin(@Param("nombreOCodigo") String nombreOCodigo,
+    Page<Producto> buscarProductosAdminOrdenado(@Param("nombreOCodigo") String nombreOCodigo,
                                          @Param("conStock") Boolean conStock,
                                          @Param("conImagenes") Boolean conImagenes,
                                          @Param("habilitado") Boolean habilitado,
@@ -163,7 +164,16 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
                                          @Param("fechaHasta") java.time.LocalDateTime fechaHasta,
                                          @Param("categoria") String categoria,
                                          @Param("sinCategoria") Boolean sinCategoria,
+                                         @Param("stockPrimero") Boolean stockPrimero,
                                          Pageable pageable);
+
+    /** Mismo filtro de admin sin cambiar el orden (stockPrimero = null). Los llamadores de siempre no se tocan. */
+    default Page<Producto> buscarProductosAdmin(String nombreOCodigo, Boolean conStock, Boolean conImagenes, Boolean habilitado,
+                                                Boolean codigoGenerado, java.time.LocalDateTime fechaDesde, java.time.LocalDateTime fechaHasta,
+                                                String categoria, Boolean sinCategoria, Pageable pageable) {
+        return buscarProductosAdminOrdenado(nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta,
+                categoria, sinCategoria, null, pageable);
+    }
 
     // --- guardado ---
     Optional<Producto> findByCodigoBarras_CodigoBarrasAndNombre(String codigoBarras, String nombre);
