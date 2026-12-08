@@ -935,12 +935,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return Optional.empty();
         }
         try {
-            if (confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
-                    || articuloEsperandoCantidad.containsKey(clienteId) || precioOPiezas.containsKey(clienteId)
-                    || ofertaDeStock.containsKey(clienteId) || quitarPendiente.containsKey(clienteId)
-                    || colaPorNombre.containsKey(clienteId) || ofertaAnterior.containsKey(clienteId)
-                    || carritoMostrado.containsKey(clienteId) || identidades.containsKey(clienteId) || datos.containsKey(clienteId)
-                    || hayResumenEsperando(clienteId)) {
+            if (hayAlgoPendiente(clienteId)) {
                 return Optional.empty();
             }
             log.info("WhatsApp cliente {}: guardian=SI_SIN_NADA_PENDIENTE escribió «sí» sin nada que confirmar; se le pregunta qué quiere", clienteId);
@@ -949,6 +944,37 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             log.warn("WhatsApp cliente {}: no se pudo revisar su «sí» sin nada pendiente ({}); sigue la IA", clienteId, e.toString());
             return Optional.empty();
         }
+    }
+
+    /**
+     * E04 t8, t10, t16 (2026-12-08): «no», «nel», «claro que no», «mmm», «ajá»… suelto sin nada pendiente. Antes lo contestaba la IA con una
+     * despedida («¡Que tengas un buen día!»). Con algo esperando respuesta o artículos en la venta en curso no se toca («no» puede ser «es todo»).
+     */
+    @Override
+    public Optional<RespuestaDePedido> alNegarSinNadaPendiente(long clienteId, String texto, String ultimoDelBot) {
+        if (!LecturaDeCompra.esNoSinPreguntaQueLoAcepte(texto, ultimoDelBot)) {
+            return Optional.empty();
+        }
+        try {
+            if (hayAlgoPendiente(clienteId) || !ventasEnCurso.lineas(clienteId).isEmpty()) {
+                return Optional.empty();
+            }
+            log.info("WhatsApp cliente {}: guardian=NO_SIN_NADA_PENDIENTE escribió «no»/muletilla sin nada pendiente; texto fijo, sin despedida", clienteId);
+            return Optional.of(new RespuestaDePedido(TextosDePedido.estaBienDimeQueBuscas(), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo revisar su «no» sin nada pendiente ({}); sigue la IA", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /** Criterio de «nada pendiente» del E04: cualquier cosa esperando respuesta en el estado de la compra. */
+    private boolean hayAlgoPendiente(long clienteId) {
+        return confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                || articuloEsperandoCantidad.containsKey(clienteId) || precioOPiezas.containsKey(clienteId)
+                || ofertaDeStock.containsKey(clienteId) || quitarPendiente.containsKey(clienteId)
+                || colaPorNombre.containsKey(clienteId) || ofertaAnterior.containsKey(clienteId)
+                || carritoMostrado.containsKey(clienteId) || identidades.containsKey(clienteId) || datos.containsKey(clienteId)
+                || hayResumenEsperando(clienteId);
     }
 
     // ---- R35: identidad preguntada por el sistema ------------------------------------------------------------------------
@@ -1070,6 +1096,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         // Arranca (o retoma, si se había ido a otra cosa) SOLO con el «sí» al carrito: carrito mostrado, nada esperando respuesta y sin resumen.
         boolean esperandoOtraCosa = confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
                 || articuloEsperandoCantidad.containsKey(clienteId) || hayResumenEsperando(clienteId);
+        // E05 (ronda 4, 2026-12-08): al resumen del carrito («¿Estás seguro de que es todo?») una muletilla («ok», «va», «órale»…) no es un
+        // «sí»: se repite la pregunta con texto fijo, sin IA. Solo antes de empezar la identidad (con la identidad en pausa sigue como antes).
+        if (carritoMostrado.containsKey(clienteId) && !esperandoOtraCosa && (id == null || id.mismoQueRecibe() == null)
+                && LecturaDeCompra.esMuletillaDeConfirmacion(texto)) {
+            log.info("WhatsApp cliente {}: muletilla al resumen del carrito; no cuenta como «sí», se repite la pregunta", clienteId);
+            return Optional.of(new RespuestaDePedido(TextosDePedido.confirmaConSiONo() + TextosDePedido.preguntaEsTodo(), false));
+        }
         if (carritoMostrado.containsKey(clienteId) && !esperandoOtraCosa && (id == null || !id.completa())
                 && LecturaDeCompra.esConfirmacion(texto)) {
             return Optional.ofNullable(aplicarIdentidad(clienteId, telefonoWhatsapp, PreguntasDeIdentidad.empezar(id, ahora)));
@@ -1097,6 +1130,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     private RespuestaDePedido responderOfertaAnterior(long clienteId, String telefonoWhatsapp, IdentidadDelPedido id, String texto, Instant ahora) {
+        if (LecturaDeCompra.esMuletillaDeConfirmacion(texto)) {
+            // E05 (ronda 4): «¿uso los mismos datos?» es de sí/no; una muletilla no la contesta.
+            return new RespuestaDePedido(TextosDePedido.confirmaConSiONo() + TextosDePedido.preguntaUsarDatosAnteriores(), false);
+        }
         if (LecturaDeCompra.esConfirmacion(texto)) {
             Optional<DatosConocidos> previo = leerConocidos(telefonoWhatsapp);
             if (previo.isPresent()) {

@@ -78,6 +78,12 @@ public final class PreguntasDeIdentidad {
             // E05: «Hola» no es un nombre ni un intento fallido: se saluda y se repite la misma pregunta.
             return new Preguntar(id.esperandoA(paso, ahora), TextosDePedido.saludoYSeguimos() + pregunta(paso, id));
         }
+        boolean esPasoSiNo = paso == PasoDeIdentidad.MISMO_QUE_RECIBE || paso == PasoDeIdentidad.NOMBRE_TRAE_APELLIDOS
+                || paso == PasoDeIdentidad.TIENE_SEGUNDO_NOMBRE || paso == PasoDeIdentidad.QUIERE_APELLIDOS;
+        if (esPasoSiNo && LecturaDeCompra.esMuletillaDeConfirmacion(t)) {
+            // E05 (ronda 4): «ok», «va», «órale», «dale», «ajá», «mmm»… no contestan una pregunta de sí/no: se repite la misma, sin IA.
+            return new Preguntar(id.esperandoA(paso, ahora), TextosDePedido.confirmaConSiONo() + pregunta(paso, id));
+        }
         if (esOtraCosa(t, n)) {
             return new Soltar(id.enPausa(ahora));
         }

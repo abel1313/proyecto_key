@@ -220,6 +220,121 @@ public final class LecturaDeCompra {
         return b.contains("nombre o") && b.contains("codigo");
     }
 
+    /** E04 t6-t10, t16 (2026-12-08): «no», «nel», «claro que no», «para nada», «mmm», «ajá», «sí pero no»… solos (sin más). */
+    private static final Pattern NO_O_MULETILLA = Pattern.compile(
+            "(no|no no|nel|nop|nope|nones|nel pastel|claro que no|pues no|mejor no|ahorita no|por ahora no|no por ahora|para nada|de ninguna manera"
+                    + "|si pero no|si no|m+|hm+|mh+|e+h+|a+h+|aja+|aha+|aja si|aja no|ajam|mmm no|mmm si)");
+
+    public static boolean esNoOMuletillaSuelta(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String t = sinAcentos(texto).replaceAll("[^a-z ]", " ").trim().replaceAll("\\s+", " ");
+        return !t.isEmpty() && NO_O_MULETILLA.matcher(t).matches();
+    }
+
+    /** E05 (ronda 4, 2026-12-08): muletillas que NO son un «sí» claro al resumen del carrito ni a las preguntas de sí/no de identidad. */
+    private static final Pattern MULETILLA_DE_CONFIRMACION = Pattern.compile(
+            "(o+k+|o+k+e+y+|o+k+a+y+|o+k+i+s?|va+|o+ra+le+|ora|a+nda+le+|da+le+|a+ja+|ajam|a+ha+|u+h*u+m+|m{2,}|h+m+|simo+n|sa+le+|bueno+|vale+"
+                    + "|a+h+|e+h+)");
+    /** Relleno que puede acompañar a la muletilla («va que va», «ok gracias», «sale pues») sin volverla un «sí». */
+    private static final java.util.Set<String> RELLENO_DE_MULETILLA = java.util.Set.of("pues", "que", "gracias", "entonces", "y", "ps");
+
+    /**
+     * E05 (ronda 4, 2026-12-08): true si TODO lo que escribió son muletillas («ok», «okey», «va», «órale», «dale», «ajá», «mmm», «simón»,
+     * «sale», «bueno»), solas o con relleno («va que va», «ok gracias»). En el resumen del carrito («¿Estás seguro de que es todo?») y en
+     * las preguntas de sí/no de identidad NO cuentan como «sí»: ahí solo valen «sí», «sí, es todo», «correcto», «confirmo», «así es»,
+     * «claro» (y «no»). Basta una palabra que no sea muletilla para que sea false: «ok sí» o «bueno, es todo» confirman.
+     */
+    public static boolean esMuletillaDeConfirmacion(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String t = sinAcentos(texto).replaceAll("[^a-z ]", " ").trim().replaceAll("\\s+", " ");
+        if (t.isEmpty()) {
+            return false;
+        }
+        boolean alguna = false;
+        for (String p : t.split(" ")) {
+            if (MULETILLA_DE_CONFIRMACION.matcher(p).matches()) {
+                alguna = true;
+            } else if (!RELLENO_DE_MULETILLA.contains(p)) {
+                return false;
+            }
+        }
+        return alguna;
+    }
+
+    /**
+     * E04 (2026-12-08): un «no»/«nel»/«mmm»/«ajá» suelto que no contesta nada. Mismo criterio que {@link #esSiSinPreguntaQueLoAcepte}: lo
+     * ÚLTIMO del bot no trae «?», o es la pregunta abierta de nombre/código. Si el bot preguntó algo de sí/no devuelve false (sigue su flujo).
+     */
+    public static boolean esNoSinPreguntaQueLoAcepte(String texto, String ultimoDelBot) {
+        if (!esNoOMuletillaSuelta(texto) || ultimoDelBot == null || ultimoDelBot.isBlank()) {
+            return false;
+        }
+        String b = sinAcentos(ultimoDelBot);
+        return !b.contains("?") || (b.contains("nombre o") && b.contains("codigo"));
+    }
+
+    private static final Pattern CLIENTE_SE_DESPIDE = Pattern.compile(
+            "\\b(gracias|adios|hasta luego|hasta pronto|hasta manana|nos vemos|bye|bai|chao|chau|ya no quiero nada|no quiero nada|ya me voy"
+                    + "|buenas noches|cuidate|saludos)\\b");
+
+    /** El cliente se despidió («gracias», «adiós», «hasta luego», «bye», «ya no quiero nada»…): ahí la despedida del bot sí va. */
+    public static boolean clienteSeDespide(String texto) {
+        return texto != null && CLIENTE_SE_DESPIDE.matcher(normalizar(texto)).find();
+    }
+
+    private static final Pattern GROSERIA = Pattern.compile(
+            "\\b(pendej\\w*|idiota\\w*|estupid\\w*|imbecil\\w*|chinga\\w*|ching\\w*|verga\\w*|mierda\\w*|cabron\\w*|put[oa]s?|pinche\\w*|culer\\w*"
+                    + "|mamon\\w*|joto|naco|zorra|perra|baboso\\w*|tarad[oa]\\w*|inutil)\\b");
+
+    /**
+     * Señal de abuso real en lo que escribió el cliente: groserías, letras sin sentido («asdjklasdjl», palabras largas sin vocales) o un mensaje
+     * largo (ahí puede ser spam o algo sin relación con la tienda y se respeta el ##FAREWELL## de la IA). Las muletillas («mmm», «ajá») no cuentan.
+     */
+    public static boolean pareceAbuso(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return false;
+        }
+        String n = normalizar(texto);
+        if (GROSERIA.matcher(n).find()) {
+            return true;
+        }
+        String[] palabras = n.isEmpty() ? new String[0] : n.split(" ");
+        if (palabras.length > 6) {
+            return true;
+        }
+        for (String p : palabras) {
+            if (p.matches("(.)\\1*") || p.matches("[jsahexq]+")) {
+                continue;   // «mmm», «aaa» (muletilla) o «jsjs», «jaja», «xd» (risa): no es basura
+            }
+            if (p.length() >= 4 && !p.matches(".*[aeiou].*")) {
+                return true;   // «sdfg», «qwrt»
+            }
+            if (p.length() >= 9 && p.replaceAll("[aeiou]", "").length() * 10 >= p.length() * 8) {
+                return true;   // «asdjklasdjl»: casi pura consonante
+            }
+            if (p.length() >= 7 && (p.contains("asd") || p.contains("qwe") || p.contains("jkl") || p.contains("sdf"))) {
+                return true;   // tecleo al azar
+            }
+        }
+        return false;
+    }
+
+    private static final Pattern TEXTO_DE_DESPEDIDA = Pattern.compile(
+            "(que tengas? (un )?(buen|bonito|lindo|excelente|feliz) (dia|tarde|noche)|que tenga (un )?(buen|bonito|lindo|excelente) (dia|tarde|noche)"
+                    + "|aqui estare|hasta luego|hasta pronto|nos vemos|que estes bien|fue un gusto|vuelve pronto|hasta la proxima|cuidate)");
+
+    /** La IA se despidió: trae ##FAREWELL## o una frase de despedida («¡Que tengas un buen día!», «aquí estaré», «hasta luego»). */
+    public static boolean esDespedidaDelBot(String cruda) {
+        if (cruda == null || cruda.isBlank()) {
+            return false;
+        }
+        return cruda.contains("##FAREWELL##") || TEXTO_DE_DESPEDIDA.matcher(normalizar(cruda)).find();
+    }
+
     private static final Pattern FIN_DE_COMPRA = Pattern.compile(
             "(no|no gracias|nada|nada mas|no nada mas|ya nada mas|es todo|eso es todo|ya es todo|es todo gracias|eso es todo gracias|ya es todo gracias"
                     + "|solo eso|solo eso gracias|solo esos|solo es eso|eso seria todo|seria todo|eso es todo por ahora|por ahora es todo)");
