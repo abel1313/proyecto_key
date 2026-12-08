@@ -118,6 +118,10 @@ public final class PreguntasDeDatos {
         if (otroCambio.isPresent()) {
             return paraCambiar(d, otroCambio.get(), ahora, lugares);
         }
+        if (ContextoDeCampana.esSaludoPuro(t)) {
+            // E05: un saludo no es la respuesta del dato: se saluda y se repite la misma pregunta (no cuenta como intento).
+            return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.saludoYSeguimos() + pregunta(paso, d, lugares));
+        }
         if (esOtraCosa(t, n, paso)) {
             return new Soltar(d.enPausa(ahora));
         }

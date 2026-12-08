@@ -67,6 +67,14 @@ public interface PedidoPorWhatsappCasoUso {
      */
     String reemplazarCarritoDeLaIa(long clienteId, String texto);
 
+    /**
+     * E10 t8-t9 (2026-12-08): con un «¿Es este?» de N piezas esperando, la IA no puede ofrecer OTRA cantidad («¿te aparto 5?»): el «sí»
+     * lo resuelve el sistema con N. Se quita esa oferta y se recuerda lo pendiente. Sin confirmación con cantidad, devuelve el mismo texto.
+     */
+    default String sinCantidadesOfrecidasPorLaIa(long clienteId, String texto) {
+        return texto;
+    }
+
     /** El precio de campaña que se le muestra a ESTE cliente en ese artículo (solo si ya cumplió la meta y es más bajo); null si no aplica. */
     Double precioDeCampanaVisible(long clienteId, int articuloId);
 
@@ -117,6 +125,15 @@ public interface PedidoPorWhatsappCasoUso {
      * no se toma como «es todo». Vacío si no aplica.
      */
     default java.util.Optional<RespuestaDePedido> alQuererAlgoMas(long clienteId, String texto, boolean seLePregunto) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * E04 (2026-12-08): «sí»/«ok»/«dale» suelto que no contesta nada ({@code ultimoDelBot} no pregunta algo de sí/no) y sin NADA pendiente en
+     * la compra (confirmación, elección, piezas, oferta de stock, quitar, resumen, identidad, datos): texto fijo «¿Qué te gustaría llevar?»,
+     * sin la IA (que inventaba «¿cuántas piezas deseas apartar?»). Vacío si no aplica.
+     */
+    default java.util.Optional<RespuestaDePedido> alAfirmarSinNadaPendiente(long clienteId, String texto, String ultimoDelBot) {
         return java.util.Optional.empty();
     }
 

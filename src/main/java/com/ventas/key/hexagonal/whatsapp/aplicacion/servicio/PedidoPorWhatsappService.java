@@ -476,6 +476,22 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     @Override
+    public String sinCantidadesOfrecidasPorLaIa(long clienteId, String texto) {
+        ConfirmacionPendiente c = confirmacionPendiente.get(clienteId);
+        if (texto == null || c == null || c.cantidad() == null) {
+            return texto;
+        }
+        String limpio = LecturaDeCompra.sinOfertasDeOtraCantidad(texto, c.cantidad());
+        if (limpio.equals(texto)) {
+            return texto;
+        }
+        log.info("WhatsApp cliente {}: guardian=CANTIDAD_OFRECIDA_POR_LA_IA la IA ofreció otra cantidad del artículo {} con {} pendiente; se quitó "
+                + "su oferta y se recuerda la cantidad pendiente", clienteId, c.articulo().id(), c.cantidad());
+        String recordatorio = TextosDePedido.pendienteConCantidad(limpiar(c.articulo().nombre(), MAX_NOMBRE), c.cantidad());
+        return limpio.isBlank() ? recordatorio : limpio + "\n" + recordatorio;
+    }
+
+    @Override
     public String reemplazarCarritoDeLaIa(long clienteId, String texto) {
         if (texto == null) {
             return null;
@@ -905,6 +921,32 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return Optional.of(new RespuestaDePedido(TextosDePedido.queMasQuieres(), false));
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: no se pudo revisar su «sí» a «¿algo más?» ({}); sigue la IA", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * E04 (2026-12-08): «sí» suelto sin nada pendiente (dijo «no» a «¿Es este?» y luego «sí»). Antes lo contestaba la IA e inventaba
+     * «¿cuántas piezas deseas apartar?». Con CUALQUIER cosa esperando respuesta en el estado de la compra no se toca (sigue su flujo).
+     */
+    @Override
+    public Optional<RespuestaDePedido> alAfirmarSinNadaPendiente(long clienteId, String texto, String ultimoDelBot) {
+        if (!LecturaDeCompra.esSiSinPreguntaQueLoAcepte(texto, ultimoDelBot)) {
+            return Optional.empty();
+        }
+        try {
+            if (confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                    || articuloEsperandoCantidad.containsKey(clienteId) || precioOPiezas.containsKey(clienteId)
+                    || ofertaDeStock.containsKey(clienteId) || quitarPendiente.containsKey(clienteId)
+                    || colaPorNombre.containsKey(clienteId) || ofertaAnterior.containsKey(clienteId)
+                    || carritoMostrado.containsKey(clienteId) || identidades.containsKey(clienteId) || datos.containsKey(clienteId)
+                    || hayResumenEsperando(clienteId)) {
+                return Optional.empty();
+            }
+            log.info("WhatsApp cliente {}: guardian=SI_SIN_NADA_PENDIENTE escribió «sí» sin nada que confirmar; se le pregunta qué quiere", clienteId);
+            return Optional.of(new RespuestaDePedido(TextosDePedido.queTeGustariaLlevar(), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo revisar su «sí» sin nada pendiente ({}); sigue la IA", clienteId, e.toString());
             return Optional.empty();
         }
     }

@@ -130,6 +130,33 @@ public final class ContextoDeCampana {
         return (primera.equals("que") || primera.equals("q")) && p.length > 1 && p[1].equals("tal");
     }
 
+    /** Palabras que caben en un saludo PURO («hola», «buenas tardes», «buen día», «qué tal», «hola buenas noches»). */
+    private static final java.util.Set<String> PALABRAS_DE_SALUDO = java.util.Set.of(
+            "hola", "holaa", "holaaa", "holis", "holi", "ola", "olas", "hol", "hla", "buenas", "buenos", "buena", "buen", "dia", "dias",
+            "tarde", "tardes", "noche", "noches", "hey", "ey", "saludos", "que", "q", "tal", "onda", "como", "estas", "esta", "estan");
+
+    /**
+     * E05 (2026-12-08): ¿el mensaje es SOLO un saludo («Hola», «buenas tardes», «buen día», «hola, ¿qué tal?»), sin pedir nada más?
+     * A diferencia de {@link #esSaludo}, «hola, ¿tienes bolsas?» NO es saludo puro (trae una pregunta que hay que contestar).
+     */
+    public static boolean esSaludoPuro(String texto) {
+        if (!esSaludo(texto)) {
+            return false;
+        }
+        String n = java.text.Normalizer.normalize(texto.toLowerCase(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");
+        String[] p = n.split(" ");
+        if (p.length > 5) {
+            return false;
+        }
+        for (String w : p) {
+            if (!PALABRAS_DE_SALUDO.contains(w) && !w.matches("h?ola+|holi+s?")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * La descripción del dueño puede llevar marcadores que se llenan con los datos reales de la campaña, así el monto nunca queda
      * desactualizado: {@code #META_MONTO} (también {@code #MONTO}), {@code #FECHA_INICIO}, {@code #FECHA_FIN} y {@code #NOMBRE}.

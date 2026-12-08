@@ -74,6 +74,10 @@ public final class PreguntasDeIdentidad {
             // «me equivoqué de nombre»: se empieza la identidad desde cero (nunca se edita a medias)
             return empezar(IdentidadDelPedido.nueva(ahora), ahora);
         }
+        if (ContextoDeCampana.esSaludoPuro(t)) {
+            // E05: «Hola» no es un nombre ni un intento fallido: se saluda y se repite la misma pregunta.
+            return new Preguntar(id.esperandoA(paso, ahora), TextosDePedido.saludoYSeguimos() + pregunta(paso, id));
+        }
         if (esOtraCosa(t, n)) {
             return new Soltar(id.enPausa(ahora));
         }
@@ -89,7 +93,7 @@ public final class PreguntasDeIdentidad {
             boolean esSiNo = paso == PasoDeIdentidad.MISMO_QUE_RECIBE || paso == PasoDeIdentidad.NOMBRE_TRAE_APELLIDOS
                     || paso == PasoDeIdentidad.TIENE_SEGUNDO_NOMBRE || paso == PasoDeIdentidad.QUIERE_APELLIDOS;
             String porQue = esSiNo ? TextosDePedido.identidadNoEntendi()
-                    : esSoloRelleno(t) ? TextosDePedido.identidadNoEsUnNombre() : porQueNoSirveElNombre(t);
+                    : esSoloRelleno(t) ? TextosDePedido.identidadNoEsUnNombre() : porQueNoSirveElNombre(t, paso);
             return new Preguntar(id.esperandoA(paso, ahora), porQue + pregunta(paso, id));
         }
         PasoDeIdentidad siguiente = nueva.siguientePaso();
@@ -248,10 +252,11 @@ public final class PreguntasDeIdentidad {
     /**
      * O4c (2026-12-08): por qué no se pudo anotar un nombre/apellido, para no decir «sin números ni símbolos» cuando el problema
      * es otro. Con números o símbolos → {@link TextosDePedido#identidadNombreConSimbolos()}; solo letras pero menos de
-     * {@link #MIN_LETRAS_NOMBRE} → {@link TextosDePedido#identidadNombreMuyCorto()}; cualquier otra razón (palabras que no son de un
-     * nombre, demasiado largo) → el texto general {@link TextosDePedido#identidadNombreInvalido()}.
+     * {@link #MIN_LETRAS_NOMBRE} → {@link TextosDePedido#identidadNombreMuyCorto()}; parece una frase o una duda («pues sí pero no
+     * sé», más de 3 palabras) → {@link TextosDePedido#identidadPareceFrase(PasoDeIdentidad)} (E05 turno 8); cualquier otra razón
+     * (palabras que no son de un nombre, demasiado largo) → el texto general {@link TextosDePedido#identidadNombreInvalido()}.
      */
-    static String porQueNoSirveElNombre(String t) {
+    static String porQueNoSirveElNombre(String t, PasoDeIdentidad paso) {
         String s = t == null ? "" : limpiarAdornos(sinPrefijos(t)).replaceAll("\\s+", " ").trim();
         if (!s.isEmpty() && !NOMBRE.matcher(s).matches()) {
             return TextosDePedido.identidadNombreConSimbolos();
@@ -260,7 +265,24 @@ public final class PreguntasDeIdentidad {
         if (letras < MIN_LETRAS_NOMBRE) {
             return TextosDePedido.identidadNombreMuyCorto();
         }
+        if (pareceFrase(s)) {
+            return TextosDePedido.identidadPareceFrase(paso);
+        }
         return TextosDePedido.identidadNombreInvalido();
+    }
+
+    /** Muletillas de duda o de frase: si vienen en una respuesta que no sirvió como nombre, el cliente escribió una frase, no un nombre. */
+    private static final Pattern DUDA = Pattern.compile(
+            "\\b(no se|no lo se|ni idea|pues|pero|no tengo|creo|creo que|tal vez|quizas|quiza|a lo mejor|igual|osea|o sea|mmm+|este|nose|"
+                    + "no recuerdo|no me acuerdo|la verdad)\\b");
+
+    /** E05 turno 8: la respuesta (ya rechazada como nombre) es una frase o una duda: más de 3 palabras o trae una muletilla. */
+    static boolean pareceFrase(String s) {
+        String n = normalizar(s == null ? "" : s);
+        if (n.isEmpty()) {
+            return false;
+        }
+        return n.split(" ").length > 3 || DUDA.matcher(n).find();
     }
 
     /** Partículas que sí pueden ir dentro de un nombre o apellido («De la Cruz», «Del Valle», «San Juan», «María y José»). */

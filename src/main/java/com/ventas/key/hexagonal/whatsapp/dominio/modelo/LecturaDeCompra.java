@@ -202,6 +202,24 @@ public final class LecturaDeCompra {
         return AFIRMACION.matcher(t).matches();
     }
 
+    /**
+     * E04 (2026-12-08): un «sí» suelto que no contesta nada. Es afirmación sola (no «es todo») y lo ÚLTIMO que dijo el bot no le pregunta nada
+     * que se conteste con «sí» (no trae «?»), o es una pregunta abierta de nombre/código («¿qué otro te gustaría? Dime su nombre o su código»).
+     * Si el bot le hizo una pregunta de sí/no («¿Quieres que te la explique?») devuelve false y sigue la IA. Sin texto del bot: false.
+     * El servicio además revisa que no haya NADA pendiente en el estado de la compra.
+     */
+    public static boolean esSiSinPreguntaQueLoAcepte(String texto, String ultimoDelBot) {
+        if (!esAfirmacion(texto) || esFinDeCompra(texto) || ultimoDelBot == null || ultimoDelBot.isBlank()) {
+            return false;
+        }
+        String b = sinAcentos(ultimoDelBot);
+        if (!b.contains("?")) {
+            return true;
+        }
+        // Pregunta abierta: pide el nombre o el código (entoncesCual, queMasQuieres, teAyudoABuscar, queTeGustariaLlevar).
+        return b.contains("nombre o") && b.contains("codigo");
+    }
+
     private static final Pattern FIN_DE_COMPRA = Pattern.compile(
             "(no|no gracias|nada|nada mas|no nada mas|ya nada mas|es todo|eso es todo|ya es todo|es todo gracias|eso es todo gracias|ya es todo gracias"
                     + "|solo eso|solo eso gracias|solo esos|solo es eso|eso seria todo|seria todo|eso es todo por ahora|por ahora es todo)");
@@ -1484,5 +1502,65 @@ public final class LecturaDeCompra {
 
     private static String sinAcentos(String s) {
         return Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+    }
+
+    // ---- E10 t8-t9 (2026-12-08): la IA no ofrece cantidades distintas de la que el sistema tiene pendiente ----------------------------
+
+    /** Verbo de ofrecer piezas: «apartar», «te aparto», «reservar», «separar», «agregar(te)», «te agrego», «llevar(te)», «te llevo», «quieres/deseas/gustaría». */
+    private static final Pattern VERBO_DE_OFERTA = Pattern.compile(
+            "\\b(apart\\w*|reserv\\w*|separ\\w*|agregar\\w*|agrego|agregue|agreguemos|llevar\\w*|te llevo|te lleves|quieres|deseas|gustaria)\\b");
+    /** Una cantidad de piezas: 1 a 3 dígitos sueltos (no un precio «$100», ni un código, ni «1.5»), o un número escrito seguido de pieza/unidad. */
+    private static final Pattern CANTIDAD_OFRECIDA = Pattern.compile(
+            "(?<![\\d$.,])(\\d{1,3})(?![\\d.,]|\\s*(pesos|mxn|%))"
+                    + "|\\b(una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\\s+(piezas?|unidades?|pzas?)\\b");
+
+    /**
+     * E10 t8-t9 (2026-12-08): quita de la respuesta de la IA las frases que OFRECEN una cantidad de piezas distinta de {@code pendiente}
+     * («Si deseas, puedo ayudarte a apartar 5 unidades. ¿Te gustaría hacerlo?» con «¿Es este?» de 2 esperando): el «sí» siguiente lo
+     * resuelve el sistema con SU cantidad, así que la IA no puede prometer otra. También se quita la pregunta que solo remata esa oferta
+     * («¿Te gustaría hacerlo?»). Devuelve el mismo texto si no ofrece ninguna cantidad distinta. Nunca null (null entra → null sale).
+     */
+    public static String sinOfertasDeOtraCantidad(String texto, int pendiente) {
+        if (texto == null || texto.isBlank()) {
+            return texto;
+        }
+        String[] frases = texto.split("(?<=[.!?])\\s+|\\n");
+        StringBuilder r = new StringBuilder();
+        boolean quitada = false;
+        boolean quitarRemate = false;
+        for (String frase : frases) {
+            String t = sinAcentos(frase);
+            Integer ofrecida = cantidadOfrecida(t);
+            boolean remate = quitarRemate && t.matches(".*\\b(hacerlo|eso|apartarl[oa]s?|agregarl[oa]s?)\\b.*\\?.*") && cantidadOfrecida(t) == null;
+            quitarRemate = false;
+            if ((ofrecida != null && ofrecida != pendiente) || remate) {
+                quitada = true;
+                quitarRemate = ofrecida != null;
+                continue;
+            }
+            if (r.length() > 0) {
+                r.append(frase.isBlank() ? "\n" : " ");
+            }
+            r.append(frase.trim());
+        }
+        return quitada ? r.toString().replaceAll(" *\n *", "\n").trim() : texto;
+    }
+
+    /** La cantidad de piezas que ofrece la frase (ya en minúsculas y sin acentos), o null si no ofrece ninguna. */
+    private static Integer cantidadOfrecida(String t) {
+        Matcher verbo = VERBO_DE_OFERTA.matcher(t);
+        if (!verbo.find()) {
+            return null;
+        }
+        Matcher m = CANTIDAD_OFRECIDA.matcher(t);
+        while (m.find()) {
+            if (m.group(1) != null) {
+                return Integer.valueOf(m.group(1));
+            }
+            if (m.group(3) != null) {
+                return PALABRAS.get(m.group(3));
+            }
+        }
+        return null;
     }
 }

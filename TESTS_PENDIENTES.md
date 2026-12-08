@@ -29,6 +29,42 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-08 — WhatsApp: con un «¿Es este?» de N piezas esperando, la IA ya no ofrece otra cantidad (E10 t8-t9, ronda 2)
+**Dónde:** `LecturaDeCompra.sinOfertasDeOtraCantidad(texto, pendiente)` (patrones `VERBO_DE_OFERTA` y `CANTIDAD_OFRECIDA`); `PedidoPorWhatsappService.sinCantidadesOfrecidasPorLaIa(clienteId, texto)` (log `guardian=CANTIDAD_OFRECIDA_POR_LA_IA`); llamado en `RecibirMensajeWhatsappService` justo después del guardián de la IA (traza `IA_RETOCADA:sin_cantidad_ofrecida_por_la_ia`); texto `TextosDePedido.pendienteConCantidad(nombre, cantidad)`
+**Tipo:** unitario (dominio puro) + integración del servicio
+**Debe comprobar:**
+- [ ] E10: «quiero 2 del código 201701000249» (queda «¿Es este?» de 2) → «y si compro 5 me la dejas más barata» → la IA contesta «…Si deseas, puedo ayudarte a apartar 5 unidades. ¿Te gustaría hacerlo?» → sale SIN «5 unidades» ni «¿Te gustaría hacerlo?» y con «Lo que tengo pendiente es 2 × *MOTO CAJA*: responde *sí* para agregar 2 piezas, o escríbeme cuántas quieres y reviso si las tengo 😊»; el «sí» siguiente agrega 2 (lo que el bot dijo)
+- [ ] Con la misma confirmación, «5» → pasa por la revisión de stock normal (si hay menos de 5, «solo tengo N»); nunca se agregan 5 sin revisar
+- [ ] La IA ofrece la MISMA cantidad pendiente («¿Te gustaría apartar 2 piezas?» con 2 esperando) → el texto sale igual
+- [ ] Precio y código no son cantidad: «cuesta $100 MXN», «código de barras: 201701000249», «¿Quieres apartarla?» → sin cambio
+- [ ] Número escrito con pieza/unidad («Puedo reservarte cinco piezas») con 2 pendientes → se quita; «¿Te aparto 3?» con 1 pendiente → se quita
+- [ ] Si la respuesta de la IA era solo la oferta → sale solo el recordatorio del sistema
+- [ ] Sin confirmación pendiente, o confirmación sin cantidad (el «sí» pregunta «¿cuántas piezas?») → el texto de la IA sale igual
+- [ ] Sin cambio: candados de precio/stock, «sí» suelto sin nada pendiente (`alAfirmarSinNadaPendiente`), saludo puro y preguntas de nombre
+
+### 2026-12-08 — WhatsApp: una frase o duda en el nombre/apellido ya no recibe «sin números ni símbolos» (E05 t8, ronda 2)
+**Dónde:** `PreguntasDeIdentidad.porQueNoSirveElNombre(t, paso)` y `pareceFrase()` (patrón `DUDA`); `TextosDePedido.identidadPareceFrase(paso)`; `TextosDePedido.identidadNombreInvalido()` ya no menciona números ni símbolos
+**Tipo:** unitario (dominio puro)
+**Debe comprobar:**
+- [ ] E05 t8: esperando SEGUNDO_NOMBRE, «pues sí pero no sé» → «Necesito solo tu segundo nombre (una palabra, como *Luis*). Si no tienes, escribe *ninguno* 😊» + la misma pregunta; NUNCA «números ni símbolos»
+- [ ] APELLIDO_PATERNO / APELLIDO_MATERNO con «pues no sé la verdad» → «Necesito solo tu apellido (una palabra, como *Pérez*). Si no tienes, escribe *ninguno* 😊»
+- [ ] NOMBRE / NOMBRE_DE_QUIEN_RECIBE con «pues sí pero no sé» → «Necesito solo el nombre de la persona, por ejemplo: *Ana* o *José Ángel* 😊» (sin ofrecer «ninguno»)
+- [ ] «ninguno» en SEGUNDO_NOMBRE → sin segundo nombre, pasa a QUIERE_APELLIDOS; en APELLIDO_PATERNO → paterno vacío, pasa a APELLIDO_MATERNO (soporte ya existente, `NO_TENGO`)
+- [ ] Frase = más de 3 palabras o trae «no sé», «pues», «pero», «no tengo», «creo», «tal vez», «a lo mejor», «la verdad»…, solo si la respuesta YA fue rechazada como nombre: «María de los Ángeles» (4 palabras) se sigue aceptando
+- [ ] Sin cambio: «Lu1s» → «Tiene números o símbolos»; «A» en NOMBRE → «muy corto»; «órale» → «eso no parece un nombre» (O4a); «Hola» → `saludoYSeguimos()`; «J» en SEGUNDO_NOMBRE se acepta
+
+### 2026-12-08 — WhatsApp: «sí» suelto sin nada pendiente lo contesta el SISTEMA con texto fijo (E04 t4-5, ronda 2)
+**Dónde:** `LecturaDeCompra.esSiSinPreguntaQueLoAcepte()`; `PedidoPorWhatsappService.alAfirmarSinNadaPendiente()` (default vacío en `PedidoPorWhatsappCasoUso`); `RecibirMensajeWhatsappService` (justo antes de la lista de campaña / la IA); `TextosDePedido.queTeGustariaLlevar()`
+**Tipo:** unitario (dominio + servicio con puertos simulados) + prueba manual con el simulador
+**Debe comprobar:**
+- [ ] E04: «quiero una moto caja» → «¿Es este?»; «no» → `entoncesCual()`; «sí» → «¿Qué te gustaría llevar? 😊 Dime el nombre o el código de barras del producto 💖» (traza `SISTEMA:si_sin_nada_pendiente`, 0 tokens); NUNCA «¿cuántas piezas deseas apartar?»; otro «sí» → el mismo texto
+- [ ] «ok», «dale», «👍» tras un mensaje del bot sin «?» → el texto fijo; «sí pero no», «es todo», «quiero la moto caja» → no aplica
+- [ ] «sí» a una pregunta de sí/no del bot («¿Quieres que te la explique?» de la campaña) → sigue la IA (no el texto fijo)
+- [ ] «sí» a `teAyudoABuscar()` / `queMasQuieres()` / `entoncesCual()` (piden nombre o código) → texto fijo
+- [ ] Con algo pendiente NO cambia nada: `confirmacionPendiente` («¿Es este?» → agrega), `ofertaDeStock` («¿Te llevo las 7?» → agrega 7), `quitarPendiente`, `eleccionPendiente`, `esperandoCantidad`, `precioOPiezas`, `colaPorNombre`, `datosAnteriores`, `carritoMostrado`, identidad, datos o resumen vigente → `alAfirmarSinNadaPendiente` vacío
+- [ ] `ultimoTextoDelBot` null (lo último no salió o fue de una persona) → vacío, sigue la IA
+- [ ] Si el estado falla al leerse (excepción) → vacío y sigue la IA
+
 ### 2026-12-08 — WhatsApp: ##LISTAR## sin coincidencias ya no rellena con otros de la categoría; lista repetida varía y ofrece una persona (O6c)
 **Dónde:** `PedidoPorWhatsappService.paginaParaVer()` (rama «palabra sin coincidencias en la categoría»); `RecibirMensajeWhatsappService` (rama `pideListar`) + `mismoTexto()`; `TextosDePedido.sinEsoEnLaCategoria()`, `respuestaRepetida()`
 **Tipo:** unitario (servicio con puertos simulados) + prueba manual con el simulador
@@ -2126,3 +2162,25 @@ Dónde: `PedidoPorWhatsappService` (bloque de confirmación pendiente, bloque de
 - Si alguna parte da 0 o varias coincidencias, o las dos partes son el mismo artículo → no se usa la cola; sigue la lectura normal (IA/una sola búsqueda).
 - Con más de 4 partes no se usa la cola. «No» al primero borra la cola; vaciar la venta y la caducidad de 30 min también.
 - «quiero una bolsa roja» (una sola petición) y «¿tienes pantalón negro?» no se parten.
+
+## 2026-12-08 — E05: un «Hola» ya no trae «¿Cuál es tu segundo nombre?» de una conversación vieja (WhatsApp)
+Causa: el mismo teléfono había dejado, días antes, la captura en «¿Cuál es tu segundo nombre?». La captura ya había vencido (12 h), pero la IA
+recibía en su historial los últimos 12 mensajes sin importar su fecha y repetía esa pregunta al primer «Hola»; el candado de identidad solo
+quitaba la pregunta si había captura vigente.
+Dónde: `RecibirMensajeWhatsappService.historialPara` (corte `HISTORIAL_VIGENTE` = 12 h) y el filtro de la respuesta de la IA a un saludo puro
+(`TEXTO_SALUDO_SIN_PREGUNTAS`); `ContextoDeCampana.esSaludoPuro`; `PreguntasDeIdentidad.responder` y `PreguntasDeDatos.responder` (saludo con captura
+vigente); `TextosDePedido.saludoYSeguimos`.
+**Debe comprobar:**
+- `esSaludoPuro`: «Hola», «hola!», «Buenas», «buenas tardes», «Buen día», «buenos dias», «hola buenas noches», «¿Qué tal?», «Holaaa» → true;
+  «hola, ¿tienes bolsas?», «hola quiero una cecy», «Ana», «sí», «órale», «es todo» → false.
+- Captura de identidad vigente esperando SEGUNDO_NOMBRE + «Hola» → «¡Hola! 😊 Seguimos con tu pedido.⏎¿Cuál es tu segundo nombre? 😊»; sigue
+  esperando el mismo paso, no se anota «Hola» como segundo nombre y no cuenta como intento fallido.
+- Esperando NOMBRE + «buenas tardes» → no se anota como nombre; se repite «¿Cuál es tu nombre?…» con el saludo. «Ana» después sí se anota.
+- Captura de datos vigente (lugar, forma de pago, teléfono, correo, nota) + «Hola» → saludo + la misma pregunta del dato; el dato no cambia.
+- Mensajes del cliente de hace más de 12 h no llegan a la IA en el historial; los de hace menos sí (y los que no traen fecha se conservan).
+- Mismo teléfono con la última pregunta «¿Cuál es tu segundo nombre?» de hace 5 días, carrito vacío, escribe «Hola» → saludo normal (con el
+  anuncio de campaña si toca), sin preguntar nombres.
+- Si la IA, a un saludo puro, escribe «… ¿Cuál es tu segundo nombre?» / «¿Cuál es tu correo?» → esa oración se quita; si no queda nada, se manda
+  «¡Hola! 😊 ¿En qué te puedo ayudar?». A un saludo con pregunta («hola, ¿tienes bolsas?») no se aplica este filtro extra.
+- No cambia: el «sí» suelto sin nada pendiente (`alAfirmarSinNadaPendiente`), los candados de precio/stock/Apartado ni el saludo con «¿Es este?»
+  o cantidad pendiente (`saludoConPendiente`, `saludoConCantidadPendiente`).
