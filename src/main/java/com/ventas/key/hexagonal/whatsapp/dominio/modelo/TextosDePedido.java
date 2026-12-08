@@ -432,6 +432,11 @@ public final class TextosDePedido {
         return "¿Te ayudo a buscar algo? Dime el nombre o el código de barras de lo que quieres, o qué tipo de producto buscas 💖";
     }
 
+    /** E04 (2026-12-08): un «sí» suelto sin nada pendiente de confirmar: no se inventan piezas ni artículo, se le pregunta qué quiere. */
+    public static String queTeGustariaLlevar() {
+        return "¿Qué te gustaría llevar? 😊 Dime el nombre o el código de barras del producto 💖";
+    }
+
     /** «Sí» a «¿Quieres algo más?»: quiere seguir comprando (no es «es todo»). */
     public static String queMasQuieres() {
         return "¡Claro! 💖 ¿Qué más quieres agregar? Dime su nombre o su código de barras, o qué tipo de producto buscas. Si ya es todo, dime «es todo» 😊";
@@ -480,6 +485,15 @@ public final class TextosDePedido {
 
     public static String sigoEsperandoSiEsEste(String nombre) {
         return "Sigo esperando tu respuesta sobre *" + producto(corto(nombre, 80)) + "*: escribe *sí* para agregarlo o *no* si es otro 😊";
+    }
+
+    /**
+     * E10 t8-t9 (2026-12-08): la IA ofreció otra cantidad con el «¿Es este?» de {@code cantidad} piezas esperando; el sistema recuerda cuál
+     * es la que agrega un «sí» (y que puede decir otro número, que se revisa contra el stock antes de agregarlo).
+     */
+    public static String pendienteConCantidad(String nombre, int cantidad) {
+        return "Lo que tengo pendiente es " + cantidad + " × *" + producto(corto(nombre, 80)) + "*: responde *sí* para agregar " + piezas(cantidad)
+                + ", o escríbeme cuántas quieres y reviso si las tengo 😊";
     }
 
     // ---- O3 (2026-12-04): stock antes del «sí», soltar un artículo sin despedirse, la espera de la cantidad y quitar piezas ----------
@@ -900,7 +914,21 @@ public final class TextosDePedido {
     }
 
     public static String identidadNombreInvalido() {
-        return "Perdón, no pude anotarlo así 🙈 Escríbelo solo con letras (sin números ni símbolos), por favor.\n";
+        return "Perdón, no pude anotarlo así 🙈 Escríbelo solo con letras, por favor.\n";
+    }
+
+    /**
+     * E05 turno 8 (2026-12-08): escribió una frase o una duda («pues sí pero no sé») donde iba un nombre o apellido. En los pasos que
+     * aceptan «ninguno» (segundo nombre y apellidos, ver {@code NO_TENGO} de {@link PreguntasDeIdentidad}) se le ofrece; en el nombre no.
+     */
+    public static String identidadPareceFrase(PasoDeIdentidad paso) {
+        if (paso == PasoDeIdentidad.SEGUNDO_NOMBRE || paso == PasoDeIdentidad.TIENE_SEGUNDO_NOMBRE) {
+            return "Necesito solo tu segundo nombre (una palabra, como *Luis*). Si no tienes, escribe *ninguno* 😊\n";
+        }
+        if (paso == PasoDeIdentidad.APELLIDO_PATERNO || paso == PasoDeIdentidad.APELLIDO_MATERNO) {
+            return "Necesito solo tu apellido (una palabra, como *Pérez*). Si no tienes, escribe *ninguno* 😊\n";
+        }
+        return "Necesito solo el nombre de la persona, por ejemplo: *Ana* o *José Ángel* 😊\n";
     }
 
     /** O4c: el nombre/apellido trae números o símbolos («Ana2», «J@vier»). */
@@ -920,6 +948,11 @@ public final class TextosDePedido {
 
     public static String identidadNoEntendi() {
         return "Perdón, no te entendí 🙈 ";
+    }
+
+    /** E05 (2026-12-08): saludo puro con un dato de su pedido pendiente: se saluda y se retoma la misma pregunta (no cuenta como intento). */
+    public static String saludoYSeguimos() {
+        return "¡Hola! 😊 Seguimos con tu pedido.\n";
     }
 
     public static String identidadTeEspero() {

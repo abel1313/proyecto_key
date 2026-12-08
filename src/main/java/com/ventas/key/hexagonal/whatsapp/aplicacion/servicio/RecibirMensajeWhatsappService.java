@@ -10,6 +10,8 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.Confirmacion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InfoDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.AvanceDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ContextoDeCampana;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreguntasDeDatos;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreguntasDeIdentidad;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.FotoDeArticulo;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TextosDePedido;
@@ -62,6 +64,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     /** Cuántos mensajes del hilo se le pasan al chatbot. */
     private static final int MAX_HISTORIAL = 12;
+    /** E05: la IA solo ve la conversación de las últimas 12 h (igual que la vigencia de la identidad y los datos del pedido). */
+    static final Duration HISTORIAL_VIGENTE = com.ventas.key.hexagonal.whatsapp.dominio.modelo.IdentidadDelPedido.VIGENCIA;
 
     static final String MOTIVO_PENDIENTE =
             "Respuesta pendiente: ya pasaron 24 h desde el último mensaje del cliente. Hace falta una plantilla aprobada o atención de una persona";
@@ -548,6 +552,19 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: falló la revisión de «cambiar un pedido confirmado» ({})", cliente.id(), e.toString());
             }
+            // E04 (2026-12-08): «sí» suelto sin nada pendiente (ni pregunta de sí/no del bot): texto fijo, sin la IA (inventaba piezas).
+            try {
+                Optional<RespuestaDePedido> siSuelto = LecturaDeCompra.esAfirmacion(mensaje.texto())
+                        ? pedidos.alAfirmarSinNadaPendiente(cliente.id(), mensaje.texto(), ultimoTextoDelBot(cliente.id()))
+                        : Optional.empty();
+                if (siSuelto.isPresent()) {
+                    TrazaDeTurno.marcar("SISTEMA:si_sin_nada_pendiente");
+                    enviarRespuestaDePedido(cliente, siSuelto.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló la revisión del «sí» sin nada pendiente ({}); sigue la IA", cliente.id(), e.toString());
+            }
         }
 
         // Lista de juguetes de la campaña: la arma el SISTEMA con todos (la IA mostraba solo unos cuantos) y de 10 en 10.
@@ -640,10 +657,29 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: falló el guardián de la IA ({}); sigue el resto de filtros", cliente.id(), e.toString());
                 }
                 try {
+                    // E10 t8-t9 (2026-12-08): con un «¿Es este?» de N piezas esperando, la IA no ofrece otra cantidad («¿te aparto 5?»):
+                    // el «sí» siguiente agrega N (lo resuelve el sistema). Se quita su oferta y se recuerda la cantidad pendiente.
+                    String antesDeCantidad = textoBot;
+                    textoBot = pedidos.sinCantidadesOfrecidasPorLaIa(cliente.id(), textoBot);
+                    if (!java.util.Objects.equals(antesDeCantidad, textoBot)) {
+                        TrazaDeTurno.marcar("IA_RETOCADA:sin_cantidad_ofrecida_por_la_ia");
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: no se pudo revisar si la IA ofrecía otra cantidad ({})", cliente.id(), e.toString());
+                }
+                try {
                     // R35: la IA no vuelve a pedir nombre, apellidos ni quién recibe: esas preguntas se quitan.
                     String antesDeIdentidad = textoBot;
                     textoBot = pedidos.sinPreguntasDeIdentidad(cliente.id(), textoBot);
                     textoBot = pedidos.sinPreguntasDeDatos(cliente.id(), textoBot);
+                    if (ContextoDeCampana.esSaludoPuro(mensaje.texto())) {
+                        // E05: a un saludo puro la IA nunca le pregunta nombre, apellidos ni datos (si hubiera captura vigente ya contestó el
+                        // sistema arriba retomando la pregunta); si solo quedaba esa pregunta, se contesta con un saludo normal.
+                        String sinNada = PreguntasDeDatos.sinPreguntasDeDatos(PreguntasDeIdentidad.sinPreguntasDeIdentidad(textoBot));
+                        if (!java.util.Objects.equals(sinNada, textoBot == null ? null : textoBot.trim())) {
+                            textoBot = sinNada == null || sinNada.isBlank() ? TEXTO_SALUDO_SIN_PREGUNTAS : sinNada;
+                        }
+                    }
                     if (!java.util.Objects.equals(antesDeIdentidad, textoBot)) {
                         TrazaDeTurno.marcar("IA_RETOCADA:sin_preguntas_de_identidad_o_datos");
                     }
@@ -689,6 +725,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      */
     /** La IA la escribe cuando el cliente saluda (aunque lo escriba mal); el sistema la quita y con ella anuncia la campaña. */
     static final String MARCA_SALUDO = "##SALUDO##";
+    /** E05: saludo normal cuando la IA solo había preguntado un dato de identidad o del pedido. */
+    static final String TEXTO_SALUDO_SIN_PREGUNTAS = "¡Hola! 😊 ¿En qué te puedo ayudar?";
 
     private String anuncioDeCampana(ClienteWhatsapp cliente, MensajeEntrante mensaje, boolean esPrimeraVez, String respuesta, boolean saludoMarcado) {
         if (campana == null) {
@@ -1458,6 +1496,10 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             long corte = hecho.id();
             recientes.removeIf(r -> r.id() <= corte);
         }
+        // E05 (2026-12-08): lo de una conversación vieja (más de 12 h, lo mismo que dura la captura de nombre y datos) no se le da a la IA:
+        // si no, arrastraba la última pregunta de entonces («¿Cuál es tu segundo nombre?») y la repetía al primer «Hola» de días después.
+        Instant desde = reloj.instant().minus(HISTORIAL_VIGENTE);
+        recientes.removeIf(r -> r.enviadoEn() != null && r.enviadoEn().isBefore(desde));
         for (MensajeWhatsapp m : recientes) {
             if (m.contenido() == null || m.contenido().isBlank() || !"text".equals(m.tipo())) {
                 continue;
