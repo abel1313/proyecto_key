@@ -122,6 +122,14 @@ public final class PreguntasDeDatos {
             // E05: un saludo no es la respuesta del dato: se saluda y se repite la misma pregunta (no cuenta como intento).
             return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.saludoYSeguimos() + pregunta(paso, d, lugares));
         }
+        if (paso == PasoDeDatos.TELEFONO && Telefonos.diezDigitos(t) == null && !n.matches(".*[a-z].*")) {
+            // Un número de 8 a 11 dígitos en el paso del teléfono es un teléfono mal escrito, no un código de barras: se corrige aquí
+            // y NO se suelta la máquina (si se soltara, el siguiente teléfono o correo caería en la IA y se perdería).
+            int digitos = t.replaceAll("\\D", "").length();
+            if (digitos >= 8 && digitos <= 11) {
+                return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.telefonoConOtraCantidadDeDigitos(digitos) + pregunta(paso, d, lugares));
+            }
+        }
         if (esOtraCosa(t, n, paso)) {
             return new Soltar(d.enPausa(ahora));
         }
