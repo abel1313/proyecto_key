@@ -2213,3 +2213,16 @@ vigente); `TextosDePedido.saludoYSeguimos`.
   «¡Hola! 😊 ¿En qué te puedo ayudar?». A un saludo con pregunta («hola, ¿tienes bolsas?») no se aplica este filtro extra.
 - No cambia: el «sí» suelto sin nada pendiente (`alAfirmarSinNadaPendiente`), los candados de precio/stock/Apartado ni el saludo con «¿Es este?»
   o cantidad pendiente (`saludoConPendiente`, `saludoConCantidadPendiente`).
+
+## 2026-12-08 — Teléfono con 8 a 11 dígitos en el paso de datos ya no suelta la máquina (caso real del dueño: el correo se pedía varias veces)
+Qué pasó: en el paso «¿A qué número te contactamos?» el dueño escribió `55098765432` (11 dígitos). `esOtraCosa` lo tomó por un código de barras (8 o más
+dígitos), soltó la máquina de datos y respondió la IA. Con la máquina en pausa, el siguiente teléfono válido y el correo también cayeron en la IA, que
+escribió «Anoté tu número / Anoté tu correo» sin guardar nada; hasta un «perfecto» el sistema volvió a pedir el teléfono y luego el correo.
+Dónde: `PreguntasDeDatos.responder` (antes de `esOtraCosa`) y `TextosDePedido.telefonoConOtraCantidadDeDigitos`.
+**Debe comprobar:**
+- Paso TELEFONO + `55098765432` (11), `55098765432}` y `550987654` (9) → «Ese número tiene N dígitos 🙈 Necesito exactamente 10…» + la misma pregunta; la
+  máquina sigue esperando el teléfono (no se suelta) y sin llamar a la IA.
+- Después `5509876543` → se anota el teléfono y la siguiente pregunta es el correo (texto fijo); el correo se confirma con «¿está bien?».
+- Paso TELEFONO + código de barras de 12–13 dígitos → sigue soltando (es otro artículo). Paso TELEFONO + `52 55 0987 6543` o `+52 1 55…` → válido.
+- Texto con letras en el paso del teléfono no entra a este camino (sigue el flujo anterior).
+- Pendiente aparte: cuando la máquina está en pausa y el cliente manda un teléfono o correo válido, la IA no debe decir «Anoté…» (no guarda nada).

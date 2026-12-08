@@ -771,6 +771,11 @@ public final class TextosDePedido {
         return "Con gusto te ayudo con eso en cuanto terminemos con los datos de tu pedido 😊\n";
     }
 
+    /** El cliente escribió un teléfono con más o menos de 10 dígitos: se le dice cuántos llevaba y se repite la pregunta. */
+    public static String telefonoConOtraCantidadDeDigitos(int digitos) {
+        return "Ese número tiene " + digitos + " dígitos 🙈 Necesito exactamente 10 (sin el +52 ni espacios).\n";
+    }
+
     public static String datosNoEntendi(PasoDeDatos paso) {
         return switch (paso) {
             case LUGAR -> "No encontré ese lugar en la lista 🙈 Respóndeme con el número de la opción.\n";
