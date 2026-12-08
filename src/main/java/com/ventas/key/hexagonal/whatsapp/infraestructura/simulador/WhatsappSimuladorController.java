@@ -73,6 +73,9 @@ public class WhatsappSimuladorController {
         String waId = "sim-in-" + UUID.randomUUID();
         // La traza dice quién escribió la respuesta (el SISTEMA con reglas fijas o la IA) y qué filtros la tocaron. Solo vive en este turno.
         TrazaDeTurno.iniciar();
+        long entradaAntes = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_ENTRADA.sum();
+        long salidaAntes = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_SALIDA.sum();
+        long llamadasAntes = com.ventas.key.mis.productos.chatbot.ChatbotBase.LLAMADAS_IA.sum();
         List<String> traza;
         try {
             recibir.recibir(new MensajeEntrante(waId, cuerpo.telefono().replaceAll("\\D", ""), cuerpo.nombre() == null ? "Cliente de prueba" : cuerpo.nombre(),
@@ -114,6 +117,11 @@ public class WhatsappSimuladorController {
         salida.put("requiereAtencion", actual.requiereAtencion());
         salida.put("atencionMotivo", actual.atencionMotivo());
         salida.put("botPausado", actual.botFijoHumano() || actual.pausaBotDesde() != null);
+        // Lo que costó ESTE turno en la IA (diferencia de los contadores del pod; en QA solo escribe el simulador, así que sale exacto).
+        long entrada = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_ENTRADA.sum() - entradaAntes;
+        long salidaIa = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_SALIDA.sum() - salidaAntes;
+        salida.put("tokens", Map.of("entrada", entrada, "salida", salidaIa, "total", entrada + salidaIa,
+                "llamadasIa", com.ventas.key.mis.productos.chatbot.ChatbotBase.LLAMADAS_IA.sum() - llamadasAntes));
         return ResponseEntity.ok(salida);
     }
 

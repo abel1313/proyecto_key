@@ -23,7 +23,10 @@ public final class BusquedaDeArticulos {
             "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "de", "del", "la", "el", "los", "las", "lo", "por",
             "favor", "porfa", "porfavor", "y", "para", "mi", "mis", "pieza", "piezas", "unidad", "unidades", "gracias", "tienes", "tienen",
             "hay", "manejas", "manejan", "venden", "vendes", "trabajas", "trabajan", "tendras", "tendran", "algun", "alguna", "ese", "esa", "este", "esta", "que", "con", "en", "al", "si", "ahorita", "ya", "pues", "ok", "okay",
-            "busco", "buscando", "buscar", "busca", "hola", "buenas", "tardes", "dias", "noches", "necesitaria", "podrias", "puedes", "tambien", "ademas", "otro", "otra", "otros", "otras");
+            "busco", "buscando", "buscar", "busca", "hola", "buenas", "tardes", "dias", "noches", "necesitaria", "podrias", "puedes", "tambien", "ademas", "otro", "otra", "otros", "otras",
+            // cantidades que no sirven («un montón de…», «todas las que tengas»): no son parte del nombre
+            "cero", "monton", "montones", "chorro", "chorros", "muchas", "muchos", "varias", "varios", "bastantes", "cuantas", "cuantos", "todas",
+            "todos", "tengas", "tengan", "haya", "docena", "docenas");
     private static final Map<String, Integer> NUMEROS = Map.ofEntries(
             Map.entry("dos", 2), Map.entry("tres", 3), Map.entry("cuatro", 4), Map.entry("cinco", 5), Map.entry("seis", 6),
             Map.entry("siete", 7), Map.entry("ocho", 8), Map.entry("nueve", 9), Map.entry("diez", 10));
@@ -39,7 +42,8 @@ public final class BusquedaDeArticulos {
         Integer cantidad = null;
         boolean dijoUn = false;   // «una bolsa» = 1 pieza (si no dijo otro número): así no se le vuelve a preguntar cuántas
         List<String> palabras = new ArrayList<>();
-        for (String w : normalizar(mensaje).split(" ")) {
+        // «dame la moto caja a $10»: el precio se borra antes de leer (ni es la cantidad ni es parte del nombre)
+        for (String w : normalizar(LecturaDeCompra.sinPrecios(mensaje)).split(" ")) {
             if (w.isEmpty()) {
                 continue;
             }
@@ -64,6 +68,9 @@ public final class BusquedaDeArticulos {
         if (cantidad == null && dijoUn) {
             cantidad = 1;
         }
+        if (LecturaDeCompra.cantidadNoValida(mensaje)) {
+            cantidad = null;   // «quiero 0», «-3», «1.5», «un montón»: no se supone ninguna; se le pregunta
+        }
         return new Termino(String.join(" ", palabras), cantidad == null || cantidad < 1 ? null : cantidad);
     }
 
@@ -76,7 +83,8 @@ public final class BusquedaDeArticulos {
         if (mensaje == null) {
             return r;
         }
-        for (String tramo : mensaje.split("(?i)\\s*[,;]\\s*|\\s+(?:y|e)\\s+")) {
+        // Sin los precios antes de partir: la coma de «$1,500» no separa artículos
+        for (String tramo : LecturaDeCompra.sinPrecios(mensaje).split("(?i)\\s*[,;]\\s*|\\s+(?:y|e)\\s+")) {
             Termino t = extraer(tramo);
             if (t.texto().length() >= 3) {
                 r.add(t);
@@ -96,8 +104,9 @@ public final class BusquedaDeArticulos {
             return 1.0;
         }
         String qc = String.join("", q);
-        String nc = String.join("", n);
-        if (qc.length() >= 4 && nc.contains(qc)) {
+        // Pegado («hotwheels» = «hot wheels»): solo si empieza donde empieza una palabra del nombre y acaba donde acaba una
+        // (o le sobra solo una «s»/«es» de plural). Así «lancha» ya NO coincide dentro de «miniplancha» (O6b, 2026-12-08).
+        if (qc.length() >= 4 && pegadoEnLimites(qc, n)) {
             return 0.95;
         }
         if (qc.length() >= 5) {
@@ -106,19 +115,89 @@ public final class BusquedaDeArticulos {
                 StringBuilder ventana = new StringBuilder();
                 for (int w = 0; w < 4 && i + w < n.size(); w++) {
                     ventana.append(n.get(i + w));
-                    if (Math.abs(ventana.length() - qc.length()) <= tol && distancia(ventana.toString(), qc, tol) <= tol) {
+                    // misma primera letra: un error de dedo casi nunca cae en la primera («lancha» ≠ «plancha»)
+                    if (ventana.charAt(0) == qc.charAt(0) && Math.abs(ventana.length() - qc.length()) <= tol
+                            && distancia(ventana.toString(), qc, tol) <= tol) {
                         return 0.85;
                     }
                 }
             }
         }
-        boolean todas = q.stream().allMatch(w -> n.stream().anyMatch(x -> mismaPalabra(w, x)
-                || (w.length() >= 4 && distancia(w, x, w.length() >= 8 ? 2 : 1) <= (w.length() >= 8 ? 2 : 1))));
+        boolean todas = q.stream().allMatch(w -> n.stream().anyMatch(x -> mismaPalabra(w, x) || errorDeDedo(w, x)));
         return todas ? 0.8 : 0;
     }
 
+    /**
+     * Error de dedo en UNA palabra: solo en palabras de 6+ letras (1 letra; 2 si tiene 8+) y con la misma primera letra.
+     * «carito» = «carrito» sí; «lancha» = «plancha» no (palabras distintas que solo comparten el final).
+     */
+    private static boolean errorDeDedo(String w, String x) {
+        if (w.length() < 6 || x.isEmpty() || w.charAt(0) != x.charAt(0)) {
+            return false;
+        }
+        int tol = w.length() >= 8 ? 2 : 1;
+        return distancia(w, x, tol) <= tol;
+    }
+
+    /** {@code qc} (palabras pegadas) aparece en el nombre empezando en el inicio de una palabra y acabando al final de una (± plural). */
+    private static boolean pegadoEnLimites(String qc, List<String> n) {
+        for (int i = 0; i < n.size(); i++) {
+            StringBuilder ventana = new StringBuilder();
+            for (int w = i; w < n.size() && ventana.length() < qc.length() + 2; w++) {
+                ventana.append(n.get(w));
+                if (ventana.length() >= qc.length() && ventana.indexOf(qc) == 0) {
+                    String sobra = ventana.substring(qc.length());
+                    if (sobra.isEmpty() || sobra.equals("s") || sobra.equals("es")) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Misma palabra: igual, plural/singular, o la misma raíz (carro = carros = carrito = carritos; bolsa = bolsita; niño = niña). */
     private static boolean mismaPalabra(String a, String b) {
-        return a.equals(b) || a.equals(b + "s") || b.equals(a + "s") || a.equals(b + "es") || b.equals(a + "es");
+        if (a.equals(b) || a.equals(b + "s") || b.equals(a + "s") || a.equals(b + "es") || b.equals(a + "es")) {
+            return true;
+        }
+        if (a.matches("\\d+") || b.matches("\\d+")) {
+            return false;
+        }
+        Set<String> ra = raices(a);
+        for (String r : raices(b)) {
+            if (ra.contains(r)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final String[] DIMINUTIVOS = {"citos", "citas", "cito", "cita", "itos", "itas", "ito", "ita", "illos", "illas", "illo", "illa"};
+
+    /** Raíces posibles de una palabra (sin plural, sin diminutivo, sin la vocal final). Solo raíces de 2+ letras (oso = osito). */
+    private static Set<String> raices(String w) {
+        Set<String> r = new java.util.HashSet<>();
+        List<String> bases = new ArrayList<>();
+        bases.add(w);
+        if (w.endsWith("es") && w.length() > 4) {
+            bases.add(w.substring(0, w.length() - 2));
+        }
+        if (w.endsWith("s") && w.length() > 3) {
+            bases.add(w.substring(0, w.length() - 1));
+        }
+        for (String d : DIMINUTIVOS) {
+            if (w.endsWith(d) && w.length() - d.length() >= 2) {
+                bases.add(w.substring(0, w.length() - d.length()));
+            }
+        }
+        for (String b : bases) {
+            String sinVocal = b.replaceAll("[aeiou]$", "");
+            if (sinVocal.length() >= 2) {
+                r.add(sinVocal);
+            }
+        }
+        return r;
     }
 
     private static List<String> palabras(String normalizado) {

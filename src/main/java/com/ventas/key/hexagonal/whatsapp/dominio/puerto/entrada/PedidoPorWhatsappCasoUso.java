@@ -93,8 +93,32 @@ public interface PedidoPorWhatsappCasoUso {
         return agregarArticulo(clienteId, articulo);
     }
 
+    /**
+     * O2 (2026-12-03): igual que {@link #confirmarArticuloDeLaIa(long, LineaSolicitada)}, pero revisando lo que escribió el cliente: la
+     * cantidad que puso la IA no vale si el cliente dijo un precio («a $10»), «ya» o una cantidad que no sirve («0», «-3», «un montón»).
+     */
+    default RespuestaDePedido confirmarArticuloDeLaIa(long clienteId, LineaSolicitada articulo, String textoDelCliente) {
+        return confirmarArticuloDeLaIa(clienteId, articulo);
+    }
+
     /** El cliente quiere empezar de nuevo: se borra su venta en curso (R24). */
     RespuestaDePedido vaciarVenta(long clienteId);
+
+    /**
+     * O2 (2026-12-03): «cancela todo», «ya no quiero comprar». Con una compra en curso se vacía (nunca se pide número de pedido); sin compra en
+     * curso ni pedido hecho, se dice que no hay nada que cancelar. Vacío si el mensaje no es eso o habla de un pedido ya hecho (lo atiende la IA).
+     */
+    default java.util.Optional<RespuestaDePedido> alCancelarLaCompra(long clienteId, String telefonoWhatsapp, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * O2 (2026-12-03): «sí», «me falta algo» como respuesta a «¿Quieres algo más?» ({@code seLePregunto}): se le pregunta qué más quiere,
+     * no se toma como «es todo». Vacío si no aplica.
+     */
+    default java.util.Optional<RespuestaDePedido> alQuererAlgoMas(long clienteId, String texto, boolean seLePregunto) {
+        return java.util.Optional.empty();
+    }
 
     /**
      * El cliente escribió un código de barras (o contesta cuántas piezas de uno que ya dio): lo resuelve el SISTEMA con reglas fijas, sin la IA.
@@ -108,6 +132,14 @@ public interface PedidoPorWhatsappCasoUso {
      * Vacío si el mensaje no lo pide o no hay datos configurados.
      */
     java.util.Optional<RespuestaDePedido> alPedirDatosParaPagar(long clienteId, String texto);
+
+    /**
+     * O2 (2026-12-03): igual, pero los datos bancarios solo salen si el cliente YA tiene un pedido hecho por aquí; sin pedido se le explica cómo
+     * es el pago (Apartado / Ir pagando) sin mandar los datos.
+     */
+    default java.util.Optional<RespuestaDePedido> alPedirDatosParaPagar(long clienteId, String telefonoWhatsapp, String texto) {
+        return alPedirDatosParaPagar(clienteId, texto);
+    }
 
     /**
      * R35: la identidad (quién hace el pedido y quién lo recibe) la pregunta el SISTEMA con pasos fijos, antes que la IA. Arranca solo
@@ -191,8 +223,26 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /**
+     * O3 (2026-12-04): igual, y además «quita 2» (unas piezas), la respuesta a «¿De cuál quieres quitar 2?» y el «sí» a «¿Quitamos 2 de…?».
+     * {@code ultimoTextoDelBot}: lo último que le escribió el bot (o null si no se leyó).
+     */
+    default java.util.Optional<RespuestaDePedido> alQuitarArticulo(long clienteId, String texto, String ultimoTextoDelBot) {
+        return alQuitarArticulo(clienteId, texto);
+    }
+
     /** El cliente confirmó quitar ese artículo de su venta en curso. */
     RespuestaDePedido quitarArticulo(long clienteId, int articuloId);
+
+    /** O3: quita SOLO {@code piezas} de ese artículo (si son todas o más, el artículo completo, y se le dice). */
+    default RespuestaDePedido quitarPiezas(long clienteId, int articuloId, int piezas) {
+        return quitarArticulo(clienteId, articuloId);
+    }
+
+    /** O3: ¿el sistema ya está esperando el «sí» o las piezas de ESE artículo? (para no volver a proponerlo). */
+    default boolean yaEsperaRespuestaDe(long clienteId, int articuloId) {
+        return false;
+    }
 
     /** «Es todo»: sus productos con nombre, precio y código de barras, para que confirme que están bien. */
     RespuestaDePedido resumenDelCarrito(long clienteId);
@@ -207,6 +257,14 @@ public interface PedidoPorWhatsappCasoUso {
 
     /** El cliente quiere cancelar un pedido: se anota el número y se avisa; el bot no cancela. */
     RespuestaDePedido solicitarCancelacion(String telefonoWhatsapp, String nombrePerfil, Integer numeroDePedido);
+
+    /**
+     * O2 (2026-12-03): igual, pero si no dio número y no tiene ningún pedido hecho por aquí, NO se le pide el número: se vacía su compra en
+     * curso (o se le dice que no hay nada que cancelar).
+     */
+    default RespuestaDePedido solicitarCancelacion(long clienteId, String telefonoWhatsapp, String nombrePerfil, Integer numeroDePedido) {
+        return solicitarCancelacion(telefonoWhatsapp, nombrePerfil, numeroDePedido);
+    }
 
     /** El pedido llegó mal escrito en la marca: se le pide al cliente que repita los datos. */
     RespuestaDePedido marcaIlegible();

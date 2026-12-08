@@ -88,8 +88,9 @@ public final class PreguntasDeIdentidad {
             // no se pudo usar la respuesta: se explica y se repite la MISMA pregunta
             boolean esSiNo = paso == PasoDeIdentidad.MISMO_QUE_RECIBE || paso == PasoDeIdentidad.NOMBRE_TRAE_APELLIDOS
                     || paso == PasoDeIdentidad.TIENE_SEGUNDO_NOMBRE || paso == PasoDeIdentidad.QUIERE_APELLIDOS;
-            return new Preguntar(id.esperandoA(paso, ahora),
-                    (esSiNo ? TextosDePedido.identidadNoEntendi() : TextosDePedido.identidadNombreInvalido()) + pregunta(paso, id));
+            String porQue = esSiNo ? TextosDePedido.identidadNoEntendi()
+                    : esSoloRelleno(t) ? TextosDePedido.identidadNoEsUnNombre() : porQueNoSirveElNombre(t);
+            return new Preguntar(id.esperandoA(paso, ahora), porQue + pregunta(paso, id));
         }
         PasoDeIdentidad siguiente = nueva.siguientePaso();
         if (siguiente == null) {
@@ -217,6 +218,51 @@ public final class PreguntasDeIdentidad {
             "amiga", "amigo", "novia", "novio", "tia", "tio", "abuela", "abuelo", "prima", "primo", "jefe", "jefa", "nombre",
             "apellido", "apellidos", "llamo", "llama", "recibe", "recibo", "si", "no", "claro", "otra", "otro", "persona",
             "yo", "el", "ella", "lo", "le", "que", "con", "sin", "por", "es", "soy", "son", "tengo", "tiene");
+    /**
+     * O4a (2026-12-08): respuestas de relleno («órale», «va», «dale», «ok», «sí», «listo», «ajá», «simón»…). Si TODA la respuesta son
+     * estas palabras, no es un nombre: se rechaza y se vuelve a pedir con {@link TextosDePedido#identidadNoEsUnNombre()}. Solo cuenta
+     * cuando vienen solas: «Simón Pérez» sí se acepta.
+     */
+    private static final Set<String> RELLENO = Set.of(
+            "orale", "ora", "va", "vaa", "vale", "dale", "ok", "okay", "oki", "okey", "si", "sii", "sip", "simon", "no", "nop", "nel",
+            "claro", "gracias", "grax", "listo", "lista", "aja", "ajam", "sale", "bueno", "perfecto", "ya", "pues", "que", "cool",
+            "de", "acuerdo", "esta", "bien", "muy", "mil");
+
+    /** True si lo que escribió son solo palabras de relleno («órale», «va», «ok gracias», «¡Sí!»): no es un nombre. */
+    public static boolean esSoloRelleno(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String n = normalizar(texto);
+        if (n.isEmpty()) {
+            return false;
+        }
+        for (String p : n.split(" ")) {
+            if (!RELLENO.contains(p)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * O4c (2026-12-08): por qué no se pudo anotar un nombre/apellido, para no decir «sin números ni símbolos» cuando el problema
+     * es otro. Con números o símbolos → {@link TextosDePedido#identidadNombreConSimbolos()}; solo letras pero menos de
+     * {@link #MIN_LETRAS_NOMBRE} → {@link TextosDePedido#identidadNombreMuyCorto()}; cualquier otra razón (palabras que no son de un
+     * nombre, demasiado largo) → el texto general {@link TextosDePedido#identidadNombreInvalido()}.
+     */
+    static String porQueNoSirveElNombre(String t) {
+        String s = t == null ? "" : limpiarAdornos(sinPrefijos(t)).replaceAll("\\s+", " ").trim();
+        if (!s.isEmpty() && !NOMBRE.matcher(s).matches()) {
+            return TextosDePedido.identidadNombreConSimbolos();
+        }
+        long letras = s.codePoints().filter(Character::isLetter).count();
+        if (letras < MIN_LETRAS_NOMBRE) {
+            return TextosDePedido.identidadNombreMuyCorto();
+        }
+        return TextosDePedido.identidadNombreInvalido();
+    }
+
     /** Partículas que sí pueden ir dentro de un nombre o apellido («De la Cruz», «Del Valle», «San Juan», «María y José»). */
     private static final Set<String> PARTICULAS = Set.of("de", "del", "la", "las", "los", "y", "san", "santa", "da", "di", "van", "von", "mc");
 
@@ -311,7 +357,7 @@ public final class PreguntasDeIdentidad {
             return null;
         }
         String s = limpiarAdornos(t).replaceAll("\\s+", " ").trim();
-        if (s.isEmpty() || s.length() > MAX_LARGO || !NOMBRE.matcher(s).matches()) {
+        if (s.isEmpty() || s.length() > MAX_LARGO || !NOMBRE.matcher(s).matches() || esSoloRelleno(s)) {
             return null;
         }
         long letras = s.codePoints().filter(Character::isLetter).count();

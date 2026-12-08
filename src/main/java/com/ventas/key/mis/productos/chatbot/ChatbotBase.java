@@ -644,8 +644,25 @@ public abstract class ChatbotBase {
                     if (contenido == null || contenido.isBlank()) {
                         throw new IllegalStateException("Respuesta vacía de " + p.nombre());
                     }
+                    LLAMADAS_IA.increment();
+                    if (response.get("usage") instanceof Map<?, ?> uso) {
+                        TOKENS_ENTRADA.add(comoLargo(uso.get("prompt_tokens")));
+                        TOKENS_SALIDA.add(comoLargo(uso.get("completion_tokens")));
+                    }
                     return contenido;
                 });
+    }
+
+    /**
+     * Contadores de lo que gastan las llamadas a la IA desde que arrancó el pod (los que el proveedor reporta en {@code usage}). Solo se leen: el simulador
+     * de WhatsApp (QA) saca la diferencia antes y después de cada turno para decir cuántos tokens costó. No cambian ninguna respuesta.
+     */
+    public static final java.util.concurrent.atomic.LongAdder TOKENS_ENTRADA = new java.util.concurrent.atomic.LongAdder();
+    public static final java.util.concurrent.atomic.LongAdder TOKENS_SALIDA = new java.util.concurrent.atomic.LongAdder();
+    public static final java.util.concurrent.atomic.LongAdder LLAMADAS_IA = new java.util.concurrent.atomic.LongAdder();
+
+    private static long comoLargo(Object n) {
+        return n instanceof Number num ? num.longValue() : 0L;
     }
 
     private static final int CHATBOT_PAGE_SIZE = 2;

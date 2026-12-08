@@ -51,6 +51,19 @@ public class ControlDeAbusoWhatsappAdapter implements ControlDeAbusoWhatsappPort
     }
 
     @Override
+    public String motivoDelBloqueo(String clave) {
+        // Primero cuál de los dos: estaBloqueado() limpia un bloqueo vencido y segundosRestantes() le da prioridad al bloqueo.
+        if (bloqueos.estaBloqueado(clave)) {
+            long faltan = bloqueos.segundosRestantes(clave);
+            return "bloqueo_30h(faltan " + (faltan / 3600) + " h " + (faltan % 3600 / 60) + " min)";
+        }
+        if (bloqueos.estaCooldown(clave)) {
+            return "cooldown_45s(faltan " + bloqueos.segundosRestantes(clave) + " s)";
+        }
+        return "sin_bloqueo";
+    }
+
+    @Override
     public boolean limiteExcedido(String clave) {
         DiaDeUnNumero d = hoy.get(clave);
         return d != null && vigente(d) && d.mensajes >= maxMensajesPorDia;

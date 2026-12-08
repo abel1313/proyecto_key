@@ -105,4 +105,34 @@ public final class PoliticaDeRespuestaWhatsapp {
                 + "lo que necesitas te ayudo con gusto; ya le avisé al equipo y una persona lo "
                 + "revisa y te responde (se atiende de " + horario.aTexto() + ") 💖";
     }
+
+    /** Lo comparten los avisos de «eso te lo confirma una persona»: así el segundo aviso seguido sale corto. */
+    public static final String MARCA_LO_REVISA_UNA_PERSONA = "lo revisa y te lo confirma una persona del equipo";
+
+    /**
+     * La IA no supo algo (costo de envío, una política, su clave de rastreo…) y el cliente NO pidió una persona (hallazgo #3 del
+     * 2026-12-03): se le avisa que una persona se lo confirma y el bot NO se aparta, sigue contestando lo demás. Texto fijo del
+     * sistema, no el de la IA (la IA a veces ofrecía «¿te gustaría que te atendieran?» o prometía «en un momento te atendemos»).
+     */
+    public static String loRevisaUnaPersona(boolean esPrimeraVez, boolean yaSeLeDijo) {
+        if (yaSeLeDijo) {
+            return "Eso también " + MARCA_LO_REVISA_UNA_PERSONA + ", ya le avisé 💖 ¿Te ayudo con algo más? 😊";
+        }
+        return saludo(esPrimeraVez) + "Eso " + MARCA_LO_REVISA_UNA_PERSONA + ": ya le avisé y te responde por aquí en cuanto "
+                + "lo vea 💖 Mientras tanto sigo contigo, pregúntame lo que necesites 😊";
+    }
+
+    /** Lo mismo fuera del horario: no se promete que «en cuanto lo vea» sea ahorita; se dice el horario una vez (R12). */
+    public static String loRevisaUnaPersonaFueraDeHorario(boolean esPrimeraVez, HorarioDeAtencion horario, boolean yaSeLeDijoElHorario) {
+        if (yaSeLeDijoElHorario) {
+            return "Eso también " + MARCA_LO_REVISA_UNA_PERSONA + " 💖 " + INICIO_AVISO_REPETIDO + ": te responde por aquí en cuanto "
+                    + "lo vea (se atiende de " + horario.aTexto() + "). Mientras tanto sigo contigo 😊";
+        }
+        return saludo(esPrimeraVez) + "Eso " + MARCA_LO_REVISA_UNA_PERSONA + ". " + INICIO_AVISO_FUERA_DE_HORARIO
+                + " (nuestro horario de atención es de " + horario.aTexto() + "), pero ya le avisé y te responde por aquí en cuanto "
+                + "lo vea 💖 Mientras tanto sigo contigo, pregúntame lo que necesites 😊";
+    }
+
+    /** El cliente pidió una persona y se arrepintió («mejor no, sigo contigo») antes de que alguien le contestara: el bot vuelve. */
+    public static final String SEGUIMOS_CONTIGO = "¡Claro! 😊 Aquí sigo contigo. ¿En qué te ayudo? 💖";
 }
