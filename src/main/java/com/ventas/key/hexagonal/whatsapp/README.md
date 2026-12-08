@@ -62,7 +62,7 @@ se editan en `REGLAS_WHATSAPP` y `seccionMostrarProductos()` de esa clase.
 **R10 — Quién atiende (2026-11-28: ventana de 5 min).** Cuando una persona contesta desde la pantalla, el bot se aparta una
 **ventana de `whatsapp.bot.pausa-minutos` (5 por defecto)** contada desde esa respuesta; cada respuesta nueva de la persona
 la **renueva** otros 5 min. Si el bot escaló a una persona (`##HUMANO##`) y nadie contesta, la ventana cuenta 5 min desde que
-escaló. Mientras el bot está apartado, los mensajes del cliente solo se guardan y marcan la conversación. Pasada la ventana el
+escaló (desde 2026-12-03 solo se aparta si el CLIENTE pidió una persona; una pregunta que la IA no sabe ya no lo aparta: R43). Mientras el bot está apartado, los mensajes del cliente solo se guardan y marcan la conversación. Pasada la ventana el
 bot **retoma** solo (R23). «Tomar» apaga el bot de forma permanente (`bot_fijo_humano`) hasta que alguien pulse «Devolver al bot»:
 esa no vence nunca. Fuera del horario de atención el bot ya no se aparta al escalar (R12).
 
@@ -135,7 +135,7 @@ El bot dice los días tal cual; «¿abierto ahora?» (`HorarioDeAtencion.abierto
 **Ubicación (2026-11-27):** el bot dice SOLO dónde es (la dirección), nunca manda liga de mapa; si quiere ver la ubicación o
 cómo llegar, lo manda a `{tienda}/login` (la aplicación la muestra).
 **No inventa (2026-11-27):** si no sabe un dato (precio, existencia, medida, fecha, política, promoción) no lo supone:
-dice que una persona se lo confirma y escribe `##HUMANO##`, dentro o fuera del horario.
+dice que una persona se lo confirma y escribe `##HUMANO##`, dentro o fuera del horario (desde 2026-12-03 eso marca la conversación pero ya no aparta al bot: R43).
 Si el negocio no tiene horario, se trata como abierto y el bot no da ninguna hora. El bot solo puede decir ese horario.
 Fuera del horario, el modelo recibe «ahorita no hay nadie» y no debe escribir `##HUMANO##`; si aun así lo escribe y el cliente
 insiste, el aviso del horario **no se repite**: se le confirma que lo atienden desde la apertura. Si el asistente falló (no
@@ -519,3 +519,47 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
   (artículos cargados en la pestaña Campañas); sin campaña activa solo hay precio de venta. El **precio por cantidad (grupos)** SÍ se muestra, porque ya viene de su configuración (pantalla «Grupos de precio por cantidad»): `PreciosPorCantidadParaPedidoPort` lo lee (solo lectura, dominio `preciocantidad`) y aplica solo a los artículos que pertenecen a un grupo y cuando el carrito junta el mínimo de piezas (con 1 sola pieza no aparece); también en «Ir pagando»; no espera al «es todo». Se muestra `~venta~ *grupo*` y una línea que lo explica (`TextosDePedido.AVISO_PRECIO_POR_CANTIDAD`, en el carrito y en el resumen). Si un artículo tiene grupo y campaña a la vez, gana el precio MÁS BAJO, igual que el servicio de ventas. El 💲 «Precio descuento» del artículo sigue sin mostrarse ni tacharse.
 - **Solo el bot de WhatsApp:** en A–F no se tocó ningún otro bot (`ChatbotBase`, chat de la tienda, chat en vivo, Facebook/Instagram). Lo compartido que se tocó: una consulta NUEVA en `IVarianteRepository` (`ofrecidasParaBuscarPorNombre`) y `ParticiparEnCampanaService` (el carrito cuenta para la meta en Apartado, acordado; afecta Venta directa del front).
 - **Ventas en curso del bot (endpoint):** `GET /v1/whatsapp/ventas-en-curso` → lista (campo `lista` del `ResponseGeneric`) de `{clienteId, telefono, nombre, piezas, actualizadoEn, lineas:[{articuloId, nombre, cantidad}]}`, la más reciente primero; protegido con la pantalla `admin/whatsapp` como el resto de `GET /v1/whatsapp/**`. La pantalla Angular queda pendiente.
+
+### R43 — El bot no se calla por error (2026-12-03, hallazgos #3, #4 y E09 de `PRUEBAS_RIGUROSAS_BOT_WHATSAPP_2026-12-03.md`)
+- **Una pregunta que el bot no sabe NO es pedir una persona.** Si la IA escribe `##HUMANO##`/`##ESCALAR##` y el cliente no nombró a una persona (`LecturaDeCompra.mencionaUnaPersona`),
+  contesta el SISTEMA con texto fijo (`PoliticaDeRespuestaWhatsapp.loRevisaUnaPersona` / `loRevisaUnaPersonaFueraDeHorario`: «Eso lo revisa y te lo confirma una persona del equipo… Mientras tanto sigo contigo»),
+  la conversación queda marcada (motivo `PREGUNTA_PARA_UNA_PERSONA`; no pisa un motivo anterior) y sale el correo solo si no estaba marcada. **El bot NO se aparta** ni descarta el resumen.
+  Si vuelve a pasar enseguida, el aviso es corto («Eso también…»).
+- **Pedir una persona sí lo aparta (R10/R12 sin cambio):** `LecturaDeCompra.pidePersona` (también «quiero hablar con alguien», «¿hay alguien ahí?», «que me atienda alguien», «no quiero hablar con un robot»;
+  se lee frase por frase: «no gracias, quiero hablar con una persona» sí cuenta); un «sí» a la última pregunta del bot que ofrece una persona (`ofreceUnaPersona`: sin « o » ni «horario», y el mensaje tuvo que salir);
+  o `##HUMANO##` cuando el cliente nombró a una persona («un asesor, por favor»). «Es para otra persona», «lo recibe/recoge alguien», «¿atiende alguien los domingos?» no cuentan.
+- **Salir de la pausa:** con la pausa por `PIDIO_UNA_PERSONA` y ANTES de que conteste una persona, «mejor no», «sigo contigo», «ya no», «contigo está bien», «no gracias, sigo con el bot»
+  (`LecturaDeCompra.quiereSeguirConElBot`) quitan la pausa y la marca: si no dijo más, sale `SEGUIMOS_CONTIGO`; si trae una pregunta («sigo contigo, ¿tienes moto caja?»), se contesta normal.
+  Nunca con «Tomar» (`bot_fijo_humano`), si ya contestó una persona, con pausa por adjunto o por falla, ni con el anti-abuso o el límite activos. «Mejor no, ¿tienes…?» no sale (ambiguo): lo contesta el retomado (R23).
+- **Ningún silencio sin motivo:** cuando el bot no contesta a propósito, la traza del simulador (`TrazaDeTurno`, paso `SIN_RESPUESTA:<motivo>`) y el log (`SIN_RESPUESTA motivo=…`) dicen por qué:
+  `bot_pausado(<motivo>, faltan N s)`, `conversacion_tomada_a_mano`, `cooldown_45s(faltan N s)`, `bloqueo_30h(faltan X h Y min)` (`ControlDeAbusoWhatsappPort.motivoDelBloqueo`), `limite_del_dia(…)`,
+  `mensaje_repetido`, `ventana_24h_cerrada`, `modo_de_prueba`, `pedido_sin_texto`, `excepcion_y_ventana_cerrada`.
+- **Anti-abuso sin cambios (decisión del dueño, R11):** «hola» o un emoji NO cuentan como «no entendido» (solo cuenta un `##FAREWELL##` de la IA, que el prompt prohíbe para saludos y emojis); lo que llega
+  dentro de los 45 s después de un `##FAREWELL##` no se contesta nunca (ni después).
+
+### R44 — Un precio no es una cantidad; «sí» a «¿algo más?», «es todo» y «cancela todo» sin nada, y el pago sin pedido (2026-12-03, #1, #7–#10 y E03 de `PRUEBAS_RIGUROSAS_BOT_WHATSAPP_2026-12-03.md`)
+- **Un precio nunca es la cantidad** («a $10», «a 10» al final, «en 50 pesos», «por 80», «te doy 70», «cien pesos»: `LecturaDeCompra.preciosMencionados`/`sinPrecios`; «cámbialo por 2», «déjalo en 2», «súbele a 3» sí son cantidad).
+  Si el precio que dijo **no es el del artículo** (ni el total de las piezas que dijo) es regateo: se le dice el precio real (`TextosDePedido.precioNoSeCambia`), **no se agrega nada ni se calcula un total con su precio**, y su «sí» agrega 1 pieza (o las que ya dijo) al precio real.
+  Si **es su precio** y no dijo cuántas, se pregunta «¿te refieres al precio de $N o quieres N piezas?» (`precioOPiezas`): «N piezas» confirma con N, «el precio» pregunta cuántas, «N» solo se vuelve a preguntar (a la tercera no se agrega nada).
+  Con varios códigos o varias opciones por nombre se listan los precios reales (`preciosNoSeCambian`, `preciosDeLaLista`). La cantidad que la IA pone en `##ARTICULO##` se revisa contra el texto del cliente (`confirmarArticuloDeLaIa(…, textoDelCliente)`).
+- **Cantidades que no sirven:** «0», «cero», «-3», «1.5», «un montón», «muchas», «todas las que tengas», «una docena» → «La cantidad debe ser un número entero de 1 o más» y se vuelve a preguntar (nunca se supone 1); «ya» no es 1 pieza.
+  Más de 999 («mil») → «De momento no contamos con esa cantidad» y se confirma sin cantidad. «dos», «una», «un» siguen igual. Un «sí» solo a «¿Cuántas piezas?» sigue siendo 1 pieza.
+- **«Sí» a «¿Quieres algo más?»** (la última pregunta que salió del bot; con artículos y nada esperando respuesta) → «¿Qué más quieres agregar?», no «es todo» (`alQuererAlgoMas`).
+- **«Es todo» sin artículos** (y sin pedido recién hecho) → «Todavía no llevas ningún artículo…» y se ofrece buscar; `##VACIAR##` sin nada ya no dice «quité todo» (`nadaQueVaciar`).
+- **«Cancela todo» / «ya no quiero comprar»** con compra en curso (carrito, «¿Es este?», cantidad o elección esperando, datos a medias o resumen) → se vacía y se confirma (`alCancelarLaCompra`), **sin pedir número de pedido**;
+  si además tiene un pedido hecho, se le dice que ese no se tocó. Sin compra ni pedido → «no hay nada que cancelar». Solo si habla de un pedido hecho y sí tiene uno, la IA pide el número (`##CANCELAR[n]##`); `##CANCELAR##` sin número y sin pedidos ya no pide un número que no existe.
+- **Datos bancarios solo con un pedido hecho** (abierto por este WhatsApp, o hecho en esta compra). Sin pedido, «¿cuánto de anticipo?», «¿cómo te pago?» → se explica cómo es el pago (Apartado e Ir pagando, como R30, sin montos ni plazos) y se sigue con lo que estaba pendiente o se ofrece buscar (`comoSePaga`).
+
+### R45 — Stock antes del «sí», preguntas con algo esperando, quitar solo unas piezas y la espera de la cantidad (2026-12-04, O3: E01, E02, E04 y E10 t8 de `PRUEBAS_RIGUROSAS_BOT_WHATSAPP_2026-12-03.md`)
+- **Más piezas de las que hay se dicen ANTES del «sí»** (`siNoAlcanza`, `TextosDePedido.soloTengo`): «Me pediste 20, pero de *X* solo tengo 7 piezas 😕 ¿Te llevo las 7?» con la cuenta de las 7, nunca un total imposible.
+  Es el único caso en que se dice cuántas hay (nunca «hay N disponibles», ni a «¿cuántas tienes?»). Cuenta lo que ya lleva (el carrito guarda el TOTAL): con 5 y «quiero 3 más» → «puedo agregarte 2 más (7 en total)»;
+  si ya lleva todas → «Ya llevas 7… no tengo más piezas» y no se agrega. A la oferta, «sí», «dame todas» o un número de 1 a 7 agregan directo; «no» la suelta. «Otra más» / «N más» con un solo artículo en el carrito
+  son piezas de más de ese (`piezasDeMasDelUnico`), y la cantidad de `##ARTICULO##` se corrige a lo que lleva + N.
+- **Con «¿Es este?» o «¿cuántas piezas?» esperando, otra pregunta** («dime cuántas hay», «¿hacen envíos?», «¿me la dejas más barata?») la contesta la IA y lo pendiente **sigue vivo** sin contar como intento
+  (`guardian=OTRA_PREGUNTA`). Si la IA vuelve a escribir `##ARTICULO##` del mismo artículo sin que el cliente diga otra cantidad, se manda solo su texto (`ARTICULO_YA_ESPERANDO`, `yaEsperaRespuestaDe`).
+- **«Quita N» quita SOLO esas piezas y dice cuántas lleva** («quita 2», «quítale 2 a la moto caja», «saca 2», «réstale 1»; sin número se quita el artículo completo, como antes). Con varios artículos y sin decir de cuál →
+  «¿De cuál quieres quitar 2 piezas?» (se repite una vez; luego «no quité nada»). Más de las que lleva → lo quita completo y lo dice. Si lo propuesto aún no está en el carrito, baja la propuesta («en lugar de 7 serían 5»).
+  «Sí» a «¿Quitamos 2 de NOMBRE…?» de la IA lo hace (`ultimoTextoDelBot`), y `##QUITAR##` después de «quita 2» quita 2, no todo. «No le quites…» y «sácame una foto…» no quitan. Nunca se cambia el carrito sin decirlo.
+- **Esperando la cantidad:** «no», «claro que no», «cancelar», «nada», «olvídalo» → «Va, no agrego *X* 😊» y se sigue (sin despedida ni `##FAREWELL##`); «es todo» con otros artículos → «dejo *X* sin agregar» + el carrito.
+  Lo que no se entiende («mmm», «ya», «es todo» sin nada): 1.ª vez se pregunta, 2.ª con la salida clara (`salidaDeCantidad`: un número o «cancelar»), 3.ª se suelta con «no agregué». Una cantidad inválida
+  («0», «-3») se explica siempre y no suelta; saludos y preguntas no cuentan. Estado nuevo: `ofertaStock`, `reintentosCantidad`, `quitarPendiente` (caducan con lo demás a los 30 min).

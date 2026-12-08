@@ -130,6 +130,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         // R7: Meta reenvía. El id es único en la base, así que solo el primero sigue adelante.
         if (!mensajes.guardarEntrante(cliente.id(), mensaje)) {
             log.info("WhatsApp: mensaje {} ya fue procesado, se ignora el reenvío", mensaje.waMessageId());
+            TrazaDeTurno.marcar("SIN_RESPUESTA:mensaje_repetido");
             return;
         }
 
@@ -143,30 +144,84 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             // de retomado no la tome después y conteste algo que ya se contestó.
             clientes.limpiarPausaVencida(actual.id(), ahora.minus(pausaDelBot));
         }
+        boolean volvioConElBot = false;
         if (actual.botPausado(ahora, pausaDelBot)) {
-            // I5: con una persona atendiendo no puede quedar un resumen vivo que luego cree un segundo Apartado.
-            descartarBorrador(actual.id());
-            clientes.marcarAtencion(actual.id(), true);
-            log.info("WhatsApp cliente {}: una persona atiende esta conversación, el bot no contesta", actual.id());
-            return;
+            if (salirDeLaPausaSiLoPide(actual, mensaje, ahora)) {
+                // Hallazgo #4 (2026-12-03): pidió una persona y se arrepintió antes de que alguien le contestara: el bot vuelve.
+                actual = clientes.porId(actual.id()).orElse(actual);
+                volvioConElBot = true;
+            } else {
+                // I5: con una persona atendiendo no puede quedar un resumen vivo que luego cree un segundo Apartado.
+                descartarBorrador(actual.id());
+                clientes.marcarAtencion(actual.id(), true);
+                String porQue = motivoDeLaPausa(actual, ahora);
+                TrazaDeTurno.marcar("SIN_RESPUESTA:" + porQue);
+                log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo={} (una persona atiende esta conversación, el bot no contesta)", actual.id(), porQue);
+                return;
+            }
         }
         if (!atiendeElBot(actual.telefono())) {
             soloSaludarYAvisar(actual, mensaje);
             return;
         }
         try {
-            atenderConElBot(actual, mensaje);
+            atenderConElBot(actual, mensaje, volvioConElBot);
         } catch (RuntimeException e) {
             // Red de seguridad: una excepción nunca deja al cliente en silencio. Se registra con su motivo y, si la ventana está abierta, se le pide repetirlo.
             log.error("WhatsApp cliente {}: SIN_RESPUESTA motivo=EXCEPCION ({})", actual.id(), e.toString(), e);
             try {
                 if (actual.ventanaAbierta(reloj.instant())) {
+                    TrazaDeTurno.marcar("SISTEMA:pedir_que_lo_repita(excepcion)");
                     envio.enviarTexto(actual.id(), OrigenMensaje.BOT, TEXTO_PEDIR_QUE_LO_REPITA);
+                } else {
+                    TrazaDeTurno.marcar("SIN_RESPUESTA:excepcion_y_ventana_cerrada");
                 }
             } catch (RuntimeException e2) {
                 log.warn("WhatsApp cliente {}: tampoco se pudo avisar del tropiezo ({})", actual.id(), e2.toString());
             }
         }
+    }
+
+    /** Al apagar la pausa para que el bot vuelva, el límite va un poco adelante: {@code pausa_bot_desde} (DATETIME) se guarda redondeado al segundo. */
+    private static final Duration MARGEN_AL_SALIR_DE_LA_PAUSA = Duration.ofSeconds(5);
+
+    /**
+     * Hallazgo #4 (2026-12-03): el cliente pidió una persona y, ANTES de que alguien le conteste, se arrepiente («mejor no», «sigo contigo»,
+     * «ya no», «contigo está bien», «no gracias, sigo con el bot»). Se le devuelve el bot: se quitan la pausa y la marca, y {@code true}.
+     * No se le devuelve (false: el bot sigue callado como antes) si la conversación se tomó a mano («Tomar»), si una persona ya le contestó
+     * (su respuesta borra el motivo), si la pausa es por otra cosa (foto, falla del asistente), si en el mismo mensaje vuelve a pedir una
+     * persona, o si el anti-abuso o el límite del día lo tienen frenado.
+     */
+    private boolean salirDeLaPausaSiLoPide(ClienteWhatsapp actual, MensajeEntrante mensaje, Instant ahora) {
+        if (actual.botFijoHumano() || !actual.requiereAtencion()
+                || !MotivoDeEscalada.PIDIO_UNA_PERSONA.name().equals(actual.atencionMotivo())
+                || !mensaje.esTexto() || !LecturaDeCompra.quiereSeguirConElBot(mensaje.texto())
+                || !atiendeElBot(actual.telefono())) {
+            return false;
+        }
+        String clave = "whatsapp:" + actual.telefono();
+        if (abuso.bloqueado(clave) || abuso.limiteExcedido(clave)) {
+            return false;
+        }
+        // Atómico, y la consulta vuelve a revisar que no esté tomada a mano.
+        if (!clientes.limpiarPausaVencida(actual.id(), ahora.plus(MARGEN_AL_SALIR_DE_LA_PAUSA))) {
+            return false;
+        }
+        clientes.marcarAtencion(actual.id(), false);
+        log.info("WhatsApp cliente {}: pidió una persona y ya no la quiere; se quitan la pausa y la marca, el bot vuelve", actual.id());
+        return true;
+    }
+
+    /** Para la traza y el log: por qué el bot no contesta con la conversación en pausa. */
+    private String motivoDeLaPausa(ClienteWhatsapp c, Instant ahora) {
+        if (c.botFijoHumano()) {
+            return "conversacion_tomada_a_mano";
+        }
+        long faltan = c.pausaBotDesde() == null ? 0
+                : Math.max(0, Duration.between(ahora, c.pausaBotDesde().plus(pausaDelBot)).getSeconds());
+        // Sin motivo: una persona contestó hace poco (su respuesta borra el motivo y renueva la pausa, R10).
+        String porQue = c.atencionMotivo() != null ? c.atencionMotivo() : "persona_atendiendo";
+        return "bot_pausado(" + porQue + ", faltan " + faltan + " s)";
     }
 
     /** Texto único que recibe un número que no es de prueba (R31). */
@@ -189,6 +244,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private void soloSaludarYAvisar(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
         log.info("WhatsApp cliente {}: modo de prueba, el bot no atiende este número; se avisa al administrador", cliente.id());
         boolean primeraVez = !mensajes.yaLeHabiamosEscrito(cliente.id());
+        TrazaDeTurno.marcar(primeraVez ? "SISTEMA:modo_de_prueba" : "SIN_RESPUESTA:modo_de_prueba");
         clientes.marcarAtencion(cliente.id(), TextoDeAtencion.MODO_DE_PRUEBA, reloj.instant());
         if (primeraVez) {
             try {
@@ -267,7 +323,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         boolean estabaMarcada = cliente.requiereAtencion();
         clientes.marcarAtencion(clienteId, false);
         atenderConElBot(cliente, new MensajeEntrante(m.waMessageId(), cliente.telefono(), cliente.nombre(), m.tipo(),
-                m.contenido(), m.enviadoEn()));
+                m.contenido(), m.enviadoEn()), false);
         List<MensajeWhatsapp> despues = mensajes.ultimos(clienteId, 1);
         boolean algoNuevo = !despues.isEmpty() && despues.get(despues.size() - 1).id() > ultimoAntes;
         if (!algoNuevo && estabaMarcada) {
@@ -279,10 +335,13 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     /** R11: el bot ya no contesta hoy a este número. Queda marcada en la pantalla y se avisa por correo una vez al día. */
     private void limiteDelDia(ClienteWhatsapp cliente, MensajeEntrante mensaje, String clave) {
         clientes.marcarAtencion(cliente.id(), TextoDeAtencion.LIMITE_DEL_DIA, reloj.instant());
-        log.info("WhatsApp cliente {}: llegó al límite de mensajes del día, el bot no contesta hasta mañana", cliente.id());
+        log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo=LIMITE_DEL_DIA (llegó a {} mensajes en 12 h), el bot no contesta hasta que pase la ventana",
+                cliente.id(), abuso.limiteDiario());
         if (!abuso.primerAvisoDeLimiteDelDia(clave)) {
+            TrazaDeTurno.marcar("SIN_RESPUESTA:limite_del_dia(" + abuso.limiteDiario() + " mensajes en 12 h, ya se le avisó)");
             return;
         }
+        TrazaDeTurno.marcar("SISTEMA:limite_del_dia");
         // Una sola vez al día: se le avisa al cliente que un administrador seguirá (así no se queda en silencio) y se avisa por correo.
         try {
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, PoliticaDeRespuestaWhatsapp.LIMITE_DEL_DIA);
@@ -296,10 +355,18 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
     }
 
-    private void atenderConElBot(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+    /**
+     * @param volvioConElBot el cliente pidió una persona y en ESTE mensaje dijo que mejor sigue con el bot (ya se quitaron la pausa y la
+     *                       marca): si no dijo nada más se le contesta {@link PoliticaDeRespuestaWhatsapp#SEGUIMOS_CONTIGO}; si trae algo más
+     *                       («sigo contigo, ¿tienes moto caja?») sigue el camino normal.
+     */
+    private void atenderConElBot(ClienteWhatsapp cliente, MensajeEntrante mensaje, boolean volvioConElBot) {
         String clave = "whatsapp:" + cliente.telefono();
         if (abuso.bloqueado(clave)) {
-            log.info("WhatsApp cliente {}: el bot no contesta (cooldown o bloqueo)", cliente.id());
+            // Decisión del dueño (2026-12-02): el anti-abuso se queda. Aquí no se cuenta el mensaje ni se llama a la IA; queda el motivo.
+            String porQue = abuso.motivoDelBloqueo(clave);
+            TrazaDeTurno.marcar("SIN_RESPUESTA:" + porQue);
+            log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo={} (anti-abuso, el bot no contesta)", cliente.id(), porQue);
             return;
         }
         if (abuso.limiteExcedido(clave)) {
@@ -327,8 +394,17 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return;
         }
 
+        if (volvioConElBot && LecturaDeCompra.soloQuiereSeguirConElBot(mensaje.texto())) {
+            TrazaDeTurno.marcar("SISTEMA:salida_de_la_pausa");
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, PoliticaDeRespuestaWhatsapp.SEGUIMOS_CONTIGO);
+            return;
+        }
+
         // Fase E: pedir una persona («quiero hablar con un administrador») lo decide el SISTEMA, en cualquier momento de la conversación.
-        if (LecturaDeCompra.pidePersona(mensaje.texto())) {
+        // También cuenta un «sí» a «¿quieres que te atienda una persona?». Solo así el bot se aparta (R10, hallazgo #3 del 2026-12-03).
+        boolean pidio = LecturaDeCompra.pidePersona(mensaje.texto());
+        if (pidio || aceptoQueLoAtiendaUnaPersona(cliente.id(), mensaje.texto())) {
+            TrazaDeTurno.marcar(pidio ? "SISTEMA:pidio_una_persona" : "SISTEMA:acepto_una_persona");
             escalar(cliente, MotivoDeEscalada.PIDIO_UNA_PERSONA, esPrimeraVez, textoParaLista(mensaje),
                     PoliticaDeRespuestaWhatsapp.saludoEscalado(esPrimeraVez));
             return;
@@ -344,6 +420,18 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 }
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: falló la revisión al retomar ({}); sigue el flujo normal", cliente.id(), e.toString());
+            }
+            // O2 (#9): «cancela todo» / «ya no quiero comprar» lo decide el SISTEMA: vacía la compra en curso (también un resumen esperando) y
+            // lo confirma, sin pedir un número de pedido que no existe. Si habla de un pedido ya hecho y sí tiene uno, sigue la IA.
+            try {
+                Optional<RespuestaDePedido> cancelo = pedidos.alCancelarLaCompra(cliente.id(), cliente.telefono(), mensaje.texto());
+                if (cancelo.isPresent()) {
+                    TrazaDeTurno.marcar("SISTEMA:cancelo_la_compra");
+                    enviarRespuestaDePedido(cliente, cancelo.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló la revisión de «cancela todo» ({}); sigue el flujo normal", cliente.id(), e.toString());
             }
             // R16: si hay un resumen esperando el «sí» del cliente, eso se resuelve aquí con reglas fijas, sin la IA.
             Optional<RespuestaDePedido> alConfirmar = pedidoAlResponder(cliente, mensaje);
@@ -383,7 +471,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 log.warn("WhatsApp cliente {}: falló la respuesta sobre su meta ({}); sigue el flujo normal", cliente.id(), e.toString());
             }
             try {
-                Optional<RespuestaDePedido> quitado = pedidos.alQuitarArticulo(cliente.id(), mensaje.texto());
+                // O3 (caso 3): con un «sí», lo último que dijo el bot dice si fue «¿Quitamos 2 de…?» (se quitan esas piezas, no el artículo).
+                String delBot = LecturaDeCompra.esConfirmacion(mensaje.texto()) ? ultimoTextoDelBot(cliente.id()) : null;
+                Optional<RespuestaDePedido> quitado = pedidos.alQuitarArticulo(cliente.id(), mensaje.texto(), delBot);
                 if (quitado.isPresent()) {
                     enviarRespuestaDePedido(cliente, quitado.get());
                     return;
@@ -398,7 +488,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 return;
             }
             // Los datos para transferir SOLO se dan cuando el cliente los pide (anticipo, abono, «cómo pago»); no van en el mensaje del pedido.
-            Optional<RespuestaDePedido> datosParaPagar = pedidos.alPedirDatosParaPagar(cliente.id(), mensaje.texto());
+            // O2 (#10): y solo si ya tiene un pedido hecho por aquí; sin pedido se le explica cómo es el pago, sin datos bancarios.
+            Optional<RespuestaDePedido> datosParaPagar = pedidos.alPedirDatosParaPagar(cliente.id(), cliente.telefono(), mensaje.texto());
             if (datosParaPagar.isPresent()) {
                 enviarRespuestaDePedido(cliente, datosParaPagar.get());
                 return;
@@ -436,6 +527,17 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (porCodigo.isPresent()) {
                 enviarRespuestaDePedido(cliente, porCodigo.get());
                 return;
+            }
+            // O2 (#7): «sí» a «¿Quieres agregar algo más?» quiere decir que sigue comprando (antes la IA lo tomaba como «es todo»).
+            try {
+                Optional<RespuestaDePedido> algoMas = pedidos.alQuererAlgoMas(cliente.id(), mensaje.texto(), seLePreguntoAlgoMas(cliente.id()));
+                if (algoMas.isPresent()) {
+                    TrazaDeTurno.marcar("SISTEMA:que_mas_quieres");
+                    enviarRespuestaDePedido(cliente, algoMas.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló la revisión del «sí» a «¿algo más?» ({}); sigue la IA", cliente.id(), e.toString());
             }
             try {
                 Optional<RespuestaDePedido> cambiarConfirmado = pedidos.alQuererCambiarUnPedidoConfirmado(cliente.id(), cliente.telefono(), mensaje.texto());
@@ -478,7 +580,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             abuso.registrarEntendido(clave);
         }
 
-        if (pedidos != null && atenderMarcasDePedido(cliente, cruda)) {
+        if (pedidos != null && atenderMarcasDePedido(cliente, cruda, mensaje.texto())) {
             return;
         }
 
@@ -487,10 +589,24 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (escalar.motivo() == MotivoDeEscalada.FALLO_EL_ASISTENTE && !yaFalloSeguido(cliente.id(), cruda)) {
                 // Decisión del dueño (2026-12-01): un tropiezo suelto del bot (su respuesta salió vacía o el filtro la frenó) NO pasa la
                 // conversación a una persona: se le pide al cliente que lo repita. Solo si falla seguido se pasa a una persona.
+                TrazaDeTurno.marcar("IA_DESCARTADA:tropiezo_pedir_que_lo_repita");
                 envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TEXTO_PEDIR_QUE_LO_REPITA);
                 return;
             }
             fallosSeguidos.remove(cliente.id());
+            if (escalar.motivo() == MotivoDeEscalada.PIDIO_UNA_PERSONA) {
+                // La IA escribió ##HUMANO## (o ##ESCALAR##) y el sistema NO vio que el cliente pidiera una persona (eso ya regresó arriba).
+                if (LecturaDeCompra.mencionaUnaPersona(mensaje.texto())) {
+                    // «Un asesor, por favor», «con alguien»…: la IA confirma que la quiere y el cliente la nombró: cuenta como pedirla.
+                    TrazaDeTurno.marcar("IA_DESCARTADA:pidio_una_persona");
+                    escalar(cliente, MotivoDeEscalada.PIDIO_UNA_PERSONA, esPrimeraVez, textoParaLista(mensaje),
+                            PoliticaDeRespuestaWhatsapp.saludoEscalado(esPrimeraVez));
+                } else {
+                    // Hallazgo #3: una pregunta que la IA no sabe («¿cuánto cuesta el envío?») ya NO aparta al bot.
+                    avisarQueLoRevisaUnaPersona(cliente, esPrimeraVez, textoParaLista(mensaje), cruda);
+                }
+                return;
+            }
             escalar(cliente, escalar.motivo(), esPrimeraVez, textoParaLista(mensaje), escalar.texto());
         } else if (respuesta instanceof RespuestaDelBot.Contestar contestar) {
             fallosSeguidos.remove(cliente.id());
@@ -951,9 +1067,10 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     /**
      * R16. Si el modelo dejó una marca de pedido o de cancelación, el sistema la atiende y el texto del modelo NO se
-     * manda (el resumen y los precios los arma el sistema). Devuelve true si ya contestó.
+     * manda (el resumen y los precios los arma el sistema). Devuelve true si ya contestó. O2: {@code textoDelCliente} es lo que escribió el
+     * cliente: la cantidad que la IA puso en ##ARTICULO## se revisa contra él (un precio no es la cantidad).
      */
-    private boolean atenderMarcasDePedido(ClienteWhatsapp cliente, String cruda) {
+    private boolean atenderMarcasDePedido(ClienteWhatsapp cliente, String cruda, String textoDelCliente) {
         if (cruda != null && (cruda.contains("##HUMANO##") || cruda.contains("##ESCALAR##"))) {
             // M5: si el modelo pide una persona, gana la persona: el pedido que haya escrito junto se descarta.
             return false;
@@ -981,6 +1098,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 if (respuesta == null) {
                     log.warn("WhatsApp cliente {}: la marca ##LISTAR## no se pudo leer; respuesta cruda del modelo: {}", cliente.id(), recortarParaLog(cruda));
                     respuesta = pedidos.marcaIlegible();
+                } else if (!respuesta.esIgnorar() && mismoTexto(respuesta.texto(), ultimoTextoDelBot(cliente.id()))) {
+                    // O6c (2026-12-08): pidió lo mismo otra vez («carritos» ×2) y la respuesta iba a salir idéntica: se varía el texto y se le
+                    // ofrece una persona SIN pausar el bot. La lista de arriba sigue viva (su número y «ver más» siguen valiendo).
+                    log.info("WhatsApp cliente {}: guardian=LISTA_REPETIDA la lista saldría igual a la anterior; se varía y se ofrece una persona", cliente.id());
+                    respuesta = new RespuestaDePedido(TextosDePedido.respuestaRepetida(respuesta.texto().contains("«ver más»")),
+                            respuesta.requiereAtencion(), respuesta.borradorPendiente());
                 }
             } else if ((pideQuitar || pideCarrito) && !pidePedido) {
                 // El cliente quitó un artículo o dijo «es todo»: primero se guarda lo que confirmó en este mismo mensaje, luego se quita, y el
@@ -990,8 +1113,14 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: guardian=ARTICULO_IA_IGNORADO la IA mezcló un artículo con quitar/«es todo»; no se agrega sin confirmación", cliente.id());
                 }
                 if (pideQuitar) {
+                    // O3 (caso 3): si el cliente pidió quitar SOLO unas piezas («quita 2») o dijo «sí» a «¿Quitamos 2 de…?», se quitan esas
+                    // piezas; ##QUITAR## de la IA ya no se lleva el artículo completo.
+                    Integer piezas = LecturaDeCompra.piezasAQuitar(textoDelCliente);
+                    if (piezas == null && LecturaDeCompra.esConfirmacion(textoDelCliente)) {
+                        piezas = LecturaDeCompra.piezasEnPreguntaDeQuitar(ultimoTextoDelBot(cliente.id()));
+                    }
                     for (Integer ref : InterpreteDeMarcas.leerQuitar(cruda)) {
-                        respuesta = pedidos.quitarArticulo(cliente.id(), ref);
+                        respuesta = piezas != null ? pedidos.quitarPiezas(cliente.id(), ref, piezas) : pedidos.quitarArticulo(cliente.id(), ref);
                     }
                 }
                 if (pideCarrito || respuesta == null) {
@@ -1002,8 +1131,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 // varias marcas, el sistema contesta una sola vez con lo que lleva.
                 // Decisión del dueño: ningún artículo entra al carrito sin el «¿Es este?» del sistema. Se propone uno a la vez (el primero).
                 respuesta = null;
-                for (LineaSolicitada linea : InterpreteDeMarcas.leerArticulos(cruda)) {
-                    respuesta = pedidos.confirmarArticuloDeLaIa(cliente.id(), linea);
+                List<LineaSolicitada> lineas = InterpreteDeMarcas.leerArticulos(cruda);
+                if (!lineas.isEmpty() && articuloYaEsperando(cliente.id(), lineas.get(0), cruda, textoDelCliente)) {
+                    // O3 (caso 2): el cliente preguntó OTRA cosa con el «¿Es este?» (o «¿cuántas piezas?») de ESE artículo esperando: se manda la
+                    // respuesta de la IA sin la marca y lo que espera el sistema sigue vivo (no se le vuelve a proponer el mismo artículo).
+                    log.info("WhatsApp cliente {}: guardian=ARTICULO_YA_ESPERANDO la IA volvió a proponer el artículo {} que el sistema ya está esperando; "
+                            + "se manda su respuesta sin la marca", cliente.id(), lineas.get(0).articuloId());
+                    return false;
+                }
+                for (LineaSolicitada linea : lineas) {
+                    respuesta = pedidos.confirmarArticuloDeLaIa(cliente.id(), linea, textoDelCliente);
                     break;
                 }
                 if (respuesta == null) {
@@ -1027,7 +1164,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 respuesta = pedidos.proponer(cliente.id(), cliente.telefono(), solicitud);
             } else {
                 var numero = InterpreteDeMarcas.numeroDeCancelacion(cruda);
-                respuesta = pedidos.solicitarCancelacion(cliente.telefono(), cliente.nombre(),
+                // O2 (#9): sin número y sin ningún pedido hecho, no se pide un número que no existe (se vacía la compra en curso).
+                respuesta = pedidos.solicitarCancelacion(cliente.id(), cliente.telefono(), cliente.nombre(),
                         numero.isPresent() ? numero.getAsInt() : null);
             }
         } catch (RuntimeException e) {
@@ -1048,6 +1186,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      */
     private void enviarRespuestaDePedido(ClienteWhatsapp cliente, RespuestaDePedido respuesta) {
         if (respuesta.esIgnorar()) {
+            TrazaDeTurno.marcar("SIN_RESPUESTA:pedido_sin_texto");
             return;
         }
         TrazaDeTurno.marcar("SISTEMA:pedido");
@@ -1077,6 +1216,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      */
     private void escalar(ClienteWhatsapp cliente, MotivoDeEscalada motivo, boolean esPrimeraVez,
                          String ultimoMensaje, String textoEnHorario) {
+        TrazaDeTurno.marcar("SISTEMA:escalado(" + motivo.name() + ")");
         Optional<HorarioDeAtencion> h = consultarHorario();
         if (h.isPresent() && !h.get().abiertoEn(reloj.instant())) {
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, textoFueraDeHorario(cliente, motivo, esPrimeraVez, h.get()));
@@ -1110,6 +1250,129 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         avisarPorCorreo(cliente, motivo, ultimoMensaje, false);
     }
 
+    /**
+     * Hallazgo #3 (2026-12-03): la IA escribió ##HUMANO## porque no sabe algo (el costo del envío, una política, su clave de rastreo…) y el
+     * cliente NO pidió una persona. Antes eso apartaba al bot 5 min y lo que el cliente preguntaba después se quedaba sin respuesta. Ahora:
+     * se le avisa con un texto fijo que una persona se lo confirma, la conversación queda marcada (motivo PREGUNTA_PARA_UNA_PERSONA, o se
+     * conserva el que ya tenía) y llega el correo solo si no estaba marcada (para no mandar uno por cada pregunta). El bot NO se aparta y no
+     * se descarta el resumen: sigue contestando lo demás.
+     */
+    private void avisarQueLoRevisaUnaPersona(ClienteWhatsapp cliente, boolean esPrimeraVez, String ultimoMensaje, String cruda) {
+        TrazaDeTurno.marcar("IA_DESCARTADA:lo_revisa_una_persona_sin_pausa");
+        log.info("WhatsApp cliente {}: la IA pidió una persona sin que el cliente la pidiera; se le avisa y el bot sigue. Respuesta cruda: {}",
+                cliente.id(), recortarParaLog(cruda));
+        Optional<HorarioDeAtencion> h = consultarHorario();
+        boolean fueraDeHorario = h.isPresent() && !h.get().abiertoEn(reloj.instant());
+        String texto = fueraDeHorario
+                ? PoliticaDeRespuestaWhatsapp.loRevisaUnaPersonaFueraDeHorario(esPrimeraVez, h.get(), yaSeLeDijoElHorario(cliente.id()))
+                : PoliticaDeRespuestaWhatsapp.loRevisaUnaPersona(esPrimeraVez,
+                        ultimoSalienteContiene(cliente.id(), PoliticaDeRespuestaWhatsapp.MARCA_LO_REVISA_UNA_PERSONA));
+        boolean yaEstabaMarcada = cliente.requiereAtencion();
+        envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, texto);
+        // Como en el escalado: la marca y el correo NO dependen de que el aviso haya salido al cliente.
+        clientes.marcarAtencion(cliente.id(), MotivoDeEscalada.PREGUNTA_PARA_UNA_PERSONA.name(), reloj.instant());
+        if (!yaEstabaMarcada) {
+            avisarPorCorreo(cliente, MotivoDeEscalada.PREGUNTA_PARA_UNA_PERSONA, ultimoMensaje, fueraDeHorario);
+        }
+    }
+
+    /**
+     * Un «sí» solo («sí», «claro», «sí, por favor») cuando lo ÚLTIMO que le escribió el bot fue una pregunta que le ofrece una persona
+     * («¿Te gustaría que te atienda una persona?»): es pedirla. Estricto a propósito, porque aparta al bot (ver {@link LecturaDeCompra#ofreceUnaPersona}).
+     */
+    private boolean aceptoQueLoAtiendaUnaPersona(long clienteId, String texto) {
+        if (!Confirmacion.esAfirmativa(texto)) {
+            return false;
+        }
+        try {
+            List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 6);
+            for (int i = recientes.size() - 1; i >= 0; i--) {
+                MensajeWhatsapp m = recientes.get(i);
+                if (m.direccion() == DireccionMensaje.SALIENTE) {
+                    return m.origen() == OrigenMensaje.BOT && m.estado() != null && m.estado().salioAlCliente()
+                            && LecturaDeCompra.ofreceUnaPersona(m.contenido());
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo leer el hilo para ver si se le ofreció una persona ({})", clienteId, e.toString());
+        }
+        return false;
+    }
+
+    /**
+     * O2 (#7): ¿lo ÚLTIMO que le escribió el bot (y sí le llegó) termina con «¿Quieres agregar algo más?»? Estricto a propósito (ver
+     * {@link LecturaDeCompra#preguntaSiQuiereAlgoMas}): una pregunta con opciones («… o es todo?») no cuenta.
+     */
+    private boolean seLePreguntoAlgoMas(long clienteId) {
+        try {
+            List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 6);
+            for (int i = recientes.size() - 1; i >= 0; i--) {
+                MensajeWhatsapp m = recientes.get(i);
+                if (m.direccion() == DireccionMensaje.SALIENTE) {
+                    return m.origen() == OrigenMensaje.BOT && m.estado() != null && m.estado().salioAlCliente()
+                            && LecturaDeCompra.preguntaSiQuiereAlgoMas(m.contenido());
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo leer el hilo para ver si se le preguntó «¿algo más?» ({})", clienteId, e.toString());
+        }
+        return false;
+    }
+
+    /**
+     * O3 (caso 3): lo ÚLTIMO que le escribió el bot, si sí le llegó (para saber si su «sí» contesta «¿Quitamos 2 de…?»). Null si lo último que
+     * salió no fue del bot o no se pudo leer.
+     */
+    /** O6c: dos textos del bot son el mismo (sin importar espacios ni saltos de línea). False si alguno es null. */
+    static boolean mismoTexto(String a, String b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        return a.trim().replaceAll("\\s+", " ").equals(b.trim().replaceAll("\\s+", " "));
+    }
+
+    private String ultimoTextoDelBot(long clienteId) {
+        try {
+            List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 6);
+            for (int i = recientes.size() - 1; i >= 0; i--) {
+                MensajeWhatsapp m = recientes.get(i);
+                if (m.direccion() == DireccionMensaje.SALIENTE) {
+                    return m.origen() == OrigenMensaje.BOT && m.estado() != null && m.estado().salioAlCliente() ? m.contenido() : null;
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo leer lo último que le dijo el bot ({})", clienteId, e.toString());
+        }
+        return null;
+    }
+
+    private static final java.util.regex.Pattern MARCAS_SUELTAS = java.util.regex.Pattern.compile("##[A-Z]+(\\[[^\\]]*\\])?##");
+
+    /**
+     * O3 (caso 2): la IA volvió a escribir ##ARTICULO## del MISMO artículo cuyo «¿Es este?» (o «¿cuántas piezas?») el sistema ya está esperando,
+     * y el cliente no dijo otra cantidad sino que preguntó otra cosa («dime cuántas hay», «¿hacen envíos?»): no se vuelve a proponer (la
+     * confirmación sigue viva y no se duplica); se manda solo la respuesta de la IA. False si la IA no escribió nada más que la marca (entonces
+     * sigue el camino de siempre, para no mandar un mensaje vacío).
+     */
+    private boolean articuloYaEsperando(long clienteId, LineaSolicitada primera, String cruda, String textoDelCliente) {
+        try {
+            if (primera == null || primera.articuloId() == null || textoDelCliente == null
+                    || LecturaDeCompra.cantidad(textoDelCliente, null) != null) {
+                return false;
+            }
+            boolean pregunta = textoDelCliente.indexOf('?') >= 0 || textoDelCliente.indexOf('¿') >= 0;
+            if (!pregunta && !LecturaDeCompra.hablaDeOtraCosa(textoDelCliente)) {
+                return false;
+            }
+            if (!pedidos.yaEsperaRespuestaDe(clienteId, primera.articuloId())) {
+                return false;
+            }
+            return !MARCAS_SUELTAS.matcher(InterpreteDeMarcas.limpiar(cruda)).replaceAll("").isBlank();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** Un solo lugar para el correo de «necesita una persona»; si falla, la conversación ya quedó marcada en la pantalla. */
     private void avisarPorCorreo(ClienteWhatsapp cliente, MotivoDeEscalada motivo, String ultimoMensaje, boolean fueraDeHorario) {
         log.info("WhatsApp cliente {}: se manda el correo de «necesita una persona» ({}{})", cliente.id(), motivo,
@@ -1130,20 +1393,35 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             case PIDIO_UNA_PERSONA -> yaSeLeDijoElHorario(cliente.id())
                     ? PoliticaDeRespuestaWhatsapp.fueraDeHorarioRepetido(h)
                     : PoliticaDeRespuestaWhatsapp.fueraDeHorario(esPrimeraVez, h);
+            // Hoy no llega por aquí (lo atiende avisarQueLoRevisaUnaPersona, que no aparta al bot); se deja por si algún día se escala con él.
+            case PREGUNTA_PARA_UNA_PERSONA -> PoliticaDeRespuestaWhatsapp.loRevisaUnaPersonaFueraDeHorario(esPrimeraVez, h,
+                    yaSeLeDijoElHorario(cliente.id()));
         };
     }
 
     /** ¿Lo último que le mandamos al cliente fue el aviso de que no hay nadie? */
     private boolean yaSeLeDijoElHorario(long clienteId) {
+        // El aviso largo o el corto: así el tercer intento también recibe el corto (hallazgo M6).
+        return ultimoSalienteContiene(clienteId, PoliticaDeRespuestaWhatsapp.INICIO_AVISO_FUERA_DE_HORARIO,
+                PoliticaDeRespuestaWhatsapp.INICIO_AVISO_REPETIDO);
+    }
+
+    /** ¿El último mensaje que le mandamos al cliente trae alguno de estos textos? */
+    private boolean ultimoSalienteContiene(long clienteId, String... marcas) {
         try {
             List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, 6);
             for (int i = recientes.size() - 1; i >= 0; i--) {
                 MensajeWhatsapp m = recientes.get(i);
                 if (m.direccion() == DireccionMensaje.SALIENTE) {
-                    // El aviso largo o el corto: así el tercer intento también recibe el corto (hallazgo M6).
-                    return m.contenido() != null
-                            && (m.contenido().contains(PoliticaDeRespuestaWhatsapp.INICIO_AVISO_FUERA_DE_HORARIO)
-                            || m.contenido().contains(PoliticaDeRespuestaWhatsapp.INICIO_AVISO_REPETIDO));
+                    if (m.contenido() == null) {
+                        return false;
+                    }
+                    for (String marca : marcas) {
+                        if (m.contenido().contains(marca)) {
+                            return true;
+                        }
+                    }
+                    return false;
                 }
             }
         } catch (RuntimeException e) {
@@ -1162,6 +1440,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     }
 
     private void dejarPendiente(ClienteWhatsapp cliente, Instant ahora) {
+        TrazaDeTurno.marcar("SIN_RESPUESTA:ventana_24h_cerrada");
         mensajes.guardarSaliente(cliente.id(), OrigenMensaje.SISTEMA, "text", MOTIVO_PENDIENTE,
                 EstadoMensaje.PENDIENTE_PLANTILLA, null, MOTIVO_PENDIENTE, null, null, ahora);
         clientes.marcarAtencion(cliente.id(), TextoDeAtencion.FUERA_DE_VENTANA, ahora);
