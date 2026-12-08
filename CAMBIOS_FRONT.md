@@ -23764,3 +23764,8 @@ Los mensajes que ya estaban escritos para personas no cambian. El front sigue le
 - **CORS de prod:** se quitó `https://venta-bolsas-online.netlify.app` (front viejo) de `origenes-permitidos` en `application-docker.yml`; quedan solo los dominios `novedades-jade.com.mx`. Si algo seguía abierto desde esa dirección, desde ahora el navegador lo bloquea por CORS.
 - **Encabezado anti-CSRF activado en prod:** `seguridad.exigir-header-refresh: true`. `POST /auth/refresh` y `POST /auth/logout` sin `X-Requested-With` responden 403. El front de `master` lo manda desde 2026-08-05 (`TokenInterceptor`: la URL del back sale de `environment.prod.ts`, la construcción de prod usa `--configuration=production`, y las dos llamadas de refresh/logout usan `HttpClient`, sin `fetch`). Una pestaña abierta con JavaScript anterior a agosto recibiría 403 en el refresh y tendría que volver a iniciar sesión.
 - Interno: el cálculo del tipo de precio de una venta ya no puede tirar el cobro de un pedido si falta la tabla `detalle_pedido_precio_grupo`.
+
+## 2026-12-08 — `GET /v1/productos/admin/filtrar`: parámetro `stockPrimero`
+- **Request:** nuevo parámetro opcional `stockPrimero` (boolean). `true` = los productos con stock > 0 primero y los agotados al final; el resto del orden (relevancia del texto, luego id descendente) se conserva dentro de cada grupo.
+- **Response:** igual que antes.
+- **Diferencia clave:** sin el parámetro (o `false`) el orden es el de siempre, así que las demás pantallas no cambian. Lo usa Campañas → catálogo de juguetes.

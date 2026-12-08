@@ -761,3 +761,7 @@ Pendiente aparte: borrar un viaje que ya tuvo ventas (aunque se hayan devuelto) 
 - [ ] `AutorizacionPorEndpointTest` (149) y las 5 `Migracion*Test` siguen en verde.
 - [ ] En prod, tras el deploy, con nginx delante: `curl -i https://<dominio>/mis-productos/migration_campana.sql` → 401 (sin sesión) y con token de una clienta → 403.
 **Corrida a mano el 2026-11-26 (prueba temporal ya borrada):** todo lo anterior salió como se espera, salvo la última casilla (nginx real, no se pudo probar desde el contenedor).
+
+## 2026-12-08 — `admin/filtrar` con `stockPrimero`
+**Dónde vive:** `ProductosControllerImpl.filtrarProductosAdmin`, `ProductosServiceImpl.filtrarProductosAdmin` (la llave de caché ya incluye el parámetro), `IProductosRepository.buscarProductosAdminOrdenado` (el método viejo `buscarProductosAdmin` quedó como `default` y manda `null`).
+**Debe comprobar:** con 3 juguetes (stock 5, 0, 2) `stockPrimero=true` → los de 5 y 2 antes que el de 0, en la misma página y entre páginas; sin el parámetro → orden anterior (`id DESC`); con `nombreOCodigo` exacto y agotado, el agotado queda después de los que tienen stock. Dos peticiones iguales salvo `stockPrimero` no comparten caché.
