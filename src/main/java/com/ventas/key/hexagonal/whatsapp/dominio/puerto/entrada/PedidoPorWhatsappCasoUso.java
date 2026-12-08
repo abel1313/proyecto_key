@@ -138,6 +138,15 @@ public interface PedidoPorWhatsappCasoUso {
     }
 
     /**
+     * E04 (2026-12-08): «no»/«nel»/«claro que no»/«para nada»/«mmm»/«ajá»/«sí pero no» suelto, sin pregunta de sí/no del bot, sin NADA
+     * pendiente (mismo criterio que {@link #alAfirmarSinNadaPendiente}) y sin artículos en la venta en curso: texto fijo «Está bien 😊 …»,
+     * sin la IA (que se despedía). Vacío si no aplica.
+     */
+    default java.util.Optional<RespuestaDePedido> alNegarSinNadaPendiente(long clienteId, String texto, String ultimoDelBot) {
+        return java.util.Optional.empty();
+    }
+
+    /**
      * El cliente escribió un código de barras (o contesta cuántas piezas de uno que ya dio): lo resuelve el SISTEMA con reglas fijas, sin la IA.
      * Con código y cantidad lo agrega; con código y sin cantidad pregunta las piezas; vacío si el mensaje no trae nada de esto.
      */

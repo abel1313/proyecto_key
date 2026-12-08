@@ -565,6 +565,19 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: falló la revisión del «sí» sin nada pendiente ({}); sigue la IA", cliente.id(), e.toString());
             }
+            // E04 t6-t10, t16 (2026-12-08): «no», «nel», «mmm», «ajá»… suelto sin nada pendiente: texto fijo, sin la IA (se despedía).
+            try {
+                Optional<RespuestaDePedido> noSuelto = LecturaDeCompra.esNoOMuletillaSuelta(mensaje.texto())
+                        ? pedidos.alNegarSinNadaPendiente(cliente.id(), mensaje.texto(), ultimoTextoDelBot(cliente.id()))
+                        : Optional.empty();
+                if (noSuelto.isPresent()) {
+                    TrazaDeTurno.marcar("SISTEMA:no_sin_nada_pendiente");
+                    enviarRespuestaDePedido(cliente, noSuelto.get());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                log.warn("WhatsApp cliente {}: falló la revisión del «no» sin nada pendiente ({}); sigue la IA", cliente.id(), e.toString());
+            }
         }
 
         // Lista de juguetes de la campaña: la arma el SISTEMA con todos (la IA mostraba solo unos cuantos) y de 10 en 10.
@@ -591,6 +604,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
         // Decisión del dueño (2026-12-02): el bloqueo por mensajes que el bot no entiende SE QUEDA como estaba (cooldown de 45 s y, a la
         // tercera, 30 h): protege contra quien manda cosas sin sentido.
+        // E04 (2026-12-08): la IA se despide (##FAREWELL## o «¡Que tengas un buen día!», «aquí estaré») y el cliente NO se despidió ni hay
+        // señal de abuso real (groserías, letras sin sentido, mensaje largo): no se despide; texto fijo y NO cuenta como «no entendido».
+        if (!esPrimeraVez && LecturaDeCompra.esDespedidaDelBot(cruda) && !LecturaDeCompra.clienteSeDespide(mensaje.texto())
+                && !LecturaDeCompra.pareceAbuso(mensaje.texto()) && !traeOtraMarca(cruda) && !cruda.contains("$")) {
+            abuso.registrarEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            TrazaDeTurno.marcar("IA_DESCARTADA:despedida_sin_que_el_cliente_se_despidiera");
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TextosDePedido.estaBienDimeQueBuscas());
+            return;
+        }
         if (cruda != null && cruda.contains("##FAREWELL##")) {
             abuso.registrarNoEntendido(clave);
         } else {
@@ -756,6 +779,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     /** Cuántas veces SEGUIDAS puede tropezar el bot con un cliente antes de pasarlo a una persona. */
     static final int MAX_FALLOS_SEGUIDOS = 2;
+    /** La respuesta de la IA trae alguna marca que no sea ##FAREWELL## ni ##SALUDO## (pedido, carrito, buscar…): ahí no se sustituye nada. */
+    private static boolean traeOtraMarca(String cruda) {
+        return cruda != null && cruda.replace("##FAREWELL##", "").replace("##SALUDO##", "").matches("(?s).*##[A-Z]+.*");
+    }
+
     static final String TEXTO_PEDIR_QUE_LO_REPITA = "Perdón, no te entendí bien 🙈 ¿Me lo puedes decir de otra forma? 💖";
     private final java.util.concurrent.ConcurrentHashMap<Long, Integer> fallosSeguidos = new java.util.concurrent.ConcurrentHashMap<>();
 

@@ -108,7 +108,7 @@ public final class TextosDePedido {
         }
         return "Estos son los productos que elegiste 💖\n" + String.join("\n", renglones) + "\n*Total: " + dinero(total)
                 + "*" + (avisoDeCampana == null || avisoDeCampana.isBlank() ? "" : "\n" + avisoDeCampana)
-                + "\n\n¿Estás seguro de que es todo? Responde *sí* para seguir con tus datos, o dime cuál quieres quitar.";
+                + "\n\n" + preguntaEsTodo();
     }
 
     /**
@@ -435,6 +435,14 @@ public final class TextosDePedido {
     /** E04 (2026-12-08): un «sí» suelto sin nada pendiente de confirmar: no se inventan piezas ni artículo, se le pregunta qué quiere. */
     public static String queTeGustariaLlevar() {
         return "¿Qué te gustaría llevar? 😊 Dime el nombre o el código de barras del producto 💖";
+    }
+
+    /**
+     * E04 (2026-12-08): «no», «nel», «mmm», «ajá» suelto sin nada pendiente, o la IA se quiso despedir sin que el cliente se despidiera: el bot
+     * no se despide (antes: «¡Que tengas un buen día!», «aquí estaré»); se le dice cómo seguir.
+     */
+    public static String estaBienDimeQueBuscas() {
+        return "Está bien 😊 Si quieres ver algo, dime el nombre o el código de barras del producto, o qué tipo de producto buscas 💖";
     }
 
     /** «Sí» a «¿Quieres algo más?»: quiere seguir comprando (no es «es todo»). */
@@ -944,6 +952,19 @@ public final class TextosDePedido {
     /** O4a: contestó «órale», «va», «ok», «sí»… cuando se le pidió un nombre. */
     public static String identidadNoEsUnNombre() {
         return "Perdón, eso no parece un nombre 🙈 Necesito el nombre de la persona, por ejemplo: *Ana* o *José Ángel*.\n";
+    }
+
+    /**
+     * E05 (ronda 4, 2026-12-08): contestó una muletilla («ok», «va», «órale», «dale», «ajá», «mmm»…) al resumen del carrito o a una pregunta
+     * de sí/no de identidad. Texto fijo, sin IA; después va la misma pregunta que estaba pendiente.
+     */
+    public static String confirmaConSiONo() {
+        return "Para continuar necesito que me confirmes con *sí* o *no* 😊\n";
+    }
+
+    /** La pregunta del resumen del carrito (la misma línea con que cierra {@link #carrito(java.util.List, double, String)}). */
+    public static String preguntaEsTodo() {
+        return "¿Estás seguro de que es todo? Responde *sí* para seguir con tus datos, o dime cuál quieres quitar.";
     }
 
     public static String identidadNoEntendi() {

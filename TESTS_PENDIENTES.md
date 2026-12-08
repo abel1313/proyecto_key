@@ -29,6 +29,35 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-08 — WhatsApp: «ok», «va», «órale»… ya no confirman el resumen del carrito ni contestan sí/no de identidad (E05, ronda 4)
+**Dónde:** `LecturaDeCompra.esMuletillaDeConfirmacion()`; `PreguntasDeIdentidad.responder()` (pasos de sí/no: `MISMO_QUE_RECIBE`, `NOMBRE_TRAE_APELLIDOS`, `TIENE_SEGUNDO_NOMBRE`, `QUIERE_APELLIDOS`); `PedidoPorWhatsappService.alDarSuIdentidad()` (resumen del carrito, log «muletilla al resumen del carrito») y `responderOfertaAnterior()`; textos `TextosDePedido.confirmaConSiONo()` y `preguntaEsTodo()`
+**Tipo:** unitario (dominio puro) + integración del servicio
+**Debe comprobar:**
+- [ ] E05 t5: carrito mostrado («¿Estás seguro de que es todo?»), cliente «ok» → «Para continuar necesito que me confirmes con *sí* o *no* 😊» + «¿Estás seguro de que es todo? Responde *sí*…», sin IA (0 tokens) y SIN empezar la identidad
+- [ ] Lo mismo con «okey», «va», «órale», «dale», «ajá», «mmm», «simón», «sale», «bueno», «va que va», «ok gracias», «sale pues»
+- [ ] Al resumen del carrito SÍ avanzan a «¿Tú haces el pedido y tú mismo lo recibes?»: «sí», «sí, es todo», «correcto», «confirmo», «así es», «claro», «ok sí», «bueno, es todo»
+- [ ] E05 t6: esperando «¿Tú haces el pedido y tú mismo lo recibes?», «va» → misma frase fija + la misma pregunta; la identidad no avanza (`mismoQueRecibe` sigue null). «sí»/«claro» → pide el nombre; «no» → pide quien recibe
+- [ ] Igual en «¿tu nombre ya trae apellidos?», «¿tienes segundo nombre?», «¿quieres dar apellidos?» y en «¿Uso los mismos datos de tu pedido anterior?»
+- [ ] NO es muletilla un nombre: «Simón Pérez», «Ana»; al pedir el NOMBRE, «órale» sigue dando «Perdón, eso no parece un nombre…» (O4a, sin cambio)
+- [ ] Sin cambio: «ok»/«sí» suelto sin nada pendiente (E04) → `queTeGustariaLlevar()`; «sí» al «¿Es este?» o a la cantidad; resumen final del pedido (O4b `confirmaConSiClaro`); identidad en pausa + «ok» la retoma como antes; candados de precio/stock/Apartado/anti-invención
+- Verificador chico (dominio): `/tmp/claude-0/-home-user/f853cb15-c1b2-5857-b134-d76a37c807f5/scratchpad/e05/VerificaE05.java` (30 casos, TODO OK). La parte del servicio (resumen del carrito) no se corrió: necesita el servicio con sus puertos
+
+### 2026-12-08 — WhatsApp: el bot ya no se despide con «no», «nel», «mmm», «ajá» (E04 t6-t10, t16, rondas 3 y 4)
+**Dónde:** `LecturaDeCompra.esNoOMuletillaSuelta()`, `esNoSinPreguntaQueLoAcepte()`, `clienteSeDespide()`, `pareceAbuso()`, `esDespedidaDelBot()`; `PedidoPorWhatsappService.alNegarSinNadaPendiente()` y `hayAlgoPendiente()` (log `guardian=NO_SIN_NADA_PENDIENTE`; default vacío en `PedidoPorWhatsappCasoUso`); `RecibirMensajeWhatsappService` (bloque después del «sí» suelto, traza `SISTEMA:no_sin_nada_pendiente`; y justo después de la IA, traza `IA_DESCARTADA:despedida_sin_que_el_cliente_se_despidiera`, helper `traeOtraMarca`); texto `TextosDePedido.estaBienDimeQueBuscas()`
+**Tipo:** unitario (dominio puro) + integración del servicio
+**Debe comprobar:**
+- [ ] E04 t16: carrito vacío, el bot dijo «Todavía no llevas ningún artículo… ¿Te ayudo a buscar algo? Dime el nombre o el código…» → «no» → «Está bien 😊 Si quieres ver algo, dime el nombre o el código de barras del producto, o qué tipo de producto buscas 💖», sin IA (0 tokens) y sin «¡Que tengas un buen día!»
+- [ ] Lo mismo con «nel», «nop», «claro que no», «para nada», «mmm», «ajá», «sí pero no», «No.», «Nel!» (sin nada pendiente y el último del bot sin «?» o con la pregunta abierta de nombre/código)
+- [ ] El bot preguntó algo de sí/no («¿Quieres que te explique la campaña?») → «no» NO entra al texto fijo (sigue la IA)
+- [ ] Con cualquier cosa pendiente (¿Es este?, elección, cantidad, oferta de stock, quitar, carrito mostrado, identidad, datos, resumen) o con artículos en la venta en curso → «no» sigue su flujo de siempre (p. ej. «no» con artículos = «es todo» → carrito)
+- [ ] NO son muletilla: «no gracias», «no quiero la moto caja», «nada», «es todo», «sí», «quiero 2»
+- [ ] La IA contesta con `##FAREWELL##` o con «¡Que tengas un buen día!» / «aquí estaré» / «hasta luego» y el cliente NO se despidió ni hay abuso → sale `estaBienDimeQueBuscas()` y se llama `abuso.registrarEntendido` (NO `registrarNoEntendido`: no hay cooldown de 45 s ni cuenta para el bloqueo de 30 h)
+- [ ] El cliente se despidió («gracias», «adiós», «hasta luego», «bye», «ya no quiero nada», «no gracias») → la despedida de la IA sale igual
+- [ ] Abuso real («asdjklasdjl», «qwrtyp», «eres un pendejo», mensaje de más de 6 palabras sin relación) → `##FAREWELL##` se respeta y cuenta `registrarNoEntendido` como antes; «jsjs», «jajaja», «mmm» no son abuso
+- [ ] La IA trae otra marca (##PEDIDO…, ##CARRITO##, ##BUSCAR[..]##) o un precio («$») junto con la despedida → no se sustituye; primer mensaje de la persona (`esPrimeraVez`) → no se sustituye
+- [ ] Sin cambio: «sí» suelto sin nada pendiente → `queTeGustariaLlevar()`; «no» esperando la cantidad → «Va, no agrego *X*»; saludo puro, nombres y ofertas de cantidad; candados de precio/stock/Apartado/anti-invención
+- Verificador chico (dominio): `/tmp/claude-0/-home-user/f853cb15-c1b2-5857-b134-d76a37c807f5/scratchpad/despedida/VerificaDespedida.java` (49 casos, TODO OK)
+
 ### 2026-12-08 — WhatsApp: con un «¿Es este?» de N piezas esperando, la IA ya no ofrece otra cantidad (E10 t8-t9, ronda 2)
 **Dónde:** `LecturaDeCompra.sinOfertasDeOtraCantidad(texto, pendiente)` (patrones `VERBO_DE_OFERTA` y `CANTIDAD_OFRECIDA`); `PedidoPorWhatsappService.sinCantidadesOfrecidasPorLaIa(clienteId, texto)` (log `guardian=CANTIDAD_OFRECIDA_POR_LA_IA`); llamado en `RecibirMensajeWhatsappService` justo después del guardián de la IA (traza `IA_RETOCADA:sin_cantidad_ofrecida_por_la_ia`); texto `TextosDePedido.pendienteConCantidad(nombre, cantidad)`
 **Tipo:** unitario (dominio puro) + integración del servicio
