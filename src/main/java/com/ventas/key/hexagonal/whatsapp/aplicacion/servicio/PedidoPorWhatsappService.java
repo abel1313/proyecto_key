@@ -3264,6 +3264,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (!carritoMostrado.containsKey(clienteId)) {
                 return resumenDelCarrito(clienteId);   // R34: primero ve su carrito y dice que sí
             }
+            if (identidad == null) {
+                // Ronda QA 2026-12-09, fallo 3: la IA tomó un texto cualquiera («Abel Prueba») como el cierre de la compra y el sistema empezaba
+                // la identidad sin que el cliente hubiera dicho «sí» a «¿Estás seguro de que es todo?». La identidad solo arranca con ese «sí».
+                log.info("WhatsApp cliente {}: la IA armó el pedido sin que el cliente aceptara su carrito; se repite el resumen del carrito", clienteId);
+                return resumenDelCarrito(clienteId);
+            }
             log.info("WhatsApp cliente {}: la IA armó el pedido sin la identidad completa; la pregunta el sistema", clienteId);
             RespuestaDePedido r = aplicarIdentidad(clienteId, telefonoWhatsapp, PreguntasDeIdentidad.empezar(identidad, reloj.instant()));
             return r != null ? r : new RespuestaDePedido(TextosDePedido.primeroElArticulo(), false);

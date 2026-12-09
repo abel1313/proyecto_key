@@ -274,8 +274,10 @@ public final class PreguntasDeDatos {
         if (dijoOrden) {
             return true;
         }
-        // un código de barras (8 o más dígitos) es otro artículo; en el paso del teléfono un número de 10 dígitos es la respuesta
-        return paso != PasoDeDatos.NOTA && t.matches(".*\\d{8,}.*") && (paso != PasoDeDatos.TELEFONO || Telefonos.diezDigitos(t) == null);
+        // un código de barras (8 o más dígitos) es otro artículo; un número de 10 dígitos (un teléfono) NUNCA es otro artículo: en el paso del
+        // teléfono es la respuesta y en cualquier otro paso se le repite la pregunta con texto fijo. Antes caía en la IA, que lo contaba mal
+        // («tiene 11 dígitos»). Ronda QA 2026-12-09, fallo 1.
+        return paso != PasoDeDatos.NOTA && t.matches(".*\\d{8,}.*") && Telefonos.diezDigitos(t) == null;
     }
 
     private static boolean esPreguntaFueraDeLugar(String t, String n, PasoDeDatos paso) {
