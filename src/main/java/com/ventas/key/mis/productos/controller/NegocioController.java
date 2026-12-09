@@ -3,6 +3,7 @@ package com.ventas.key.mis.productos.controller;
 import com.ventas.key.mis.productos.dto.negocio.AlertaStockUpdateDto;
 import com.ventas.key.mis.productos.dto.negocio.ContactosPublicosDto;
 import com.ventas.key.mis.productos.dto.negocio.ContactosUpdateDto;
+import com.ventas.key.mis.productos.dto.negocio.FiltrosPorDefectoDto;
 import com.ventas.key.mis.productos.dto.negocio.HorarioUpdateDto;
 import com.ventas.key.mis.productos.dto.negocio.NegocioConfigDto;
 import com.ventas.key.mis.productos.dto.negocio.NegocioEstadoDto;
@@ -122,5 +123,18 @@ public class NegocioController {
     public ResponseEntity<ResponseGeneric<NegocioConfigDto>> actualizarUmbralStockBajo(
             @RequestBody AlertaStockUpdateDto dto) {
         return ResponseEntity.ok(new ResponseGeneric<>(negocioService.actualizarUmbralStockBajo(dto)));
+    }
+
+    /** Público — filtros que vienen puestos al abrir tienda/buscar y productos/buscar. */
+    @GetMapping("/filtros-por-defecto")
+    public ResponseEntity<ResponseGeneric<FiltrosPorDefectoDto>> getFiltrosPorDefecto() {
+        return ResponseEntity.ok(new ResponseGeneric<>(negocioService.getFiltrosPorDefecto()));
+    }
+
+    /** Solo con escritura en admin/filtros-defecto — reemplaza todos los filtros por defecto. */
+    @PutMapping("/filtros-por-defecto")
+    public ResponseEntity<ResponseGeneric<FiltrosPorDefectoDto>> actualizarFiltrosPorDefecto(
+            @RequestBody FiltrosPorDefectoDto dto) {
+        return ResponseEntity.ok(new ResponseGeneric<>(negocioService.actualizarFiltrosPorDefecto(dto)));
     }
 }

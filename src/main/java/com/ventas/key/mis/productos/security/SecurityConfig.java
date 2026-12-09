@@ -45,6 +45,13 @@ public class SecurityConfig {
     @Value("${seguridad.cors.origenes-permitidos}")
     private String[] origenesPermitidos;
 
+    /** Simulador del bot (solo QA): clave propia para entrar sin token de admin. Vacía o simulador apagado = no hace nada. */
+    @Value("${whatsapp.simulador.habilitado:false}")
+    private boolean simuladorHabilitado;
+
+    @Value("${whatsapp.simulador.clave:}")
+    private String simuladorClave;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
@@ -203,6 +210,8 @@ public class SecurityConfig {
                         .requestMatchers("/v1/preferencias-filtro/**").authenticated()
 
                         // ── Estado del negocio e imágenes de presentación (GET público) ──
+                        // Vista previa para compartir un artículo (WhatsApp/Facebook): pública, solo lectura, sin datos internos.
+                        .requestMatchers(HttpMethod.GET, "/v1/compartir/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/negocio/estado").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/negocio/contactos").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/negocio/redes-sociales/publico").permitAll()
@@ -214,6 +223,9 @@ public class SecurityConfig {
                         // Términos, Aviso de privacidad); los cambia quien escribe en Configuración del negocio.
                         .requestMatchers(HttpMethod.GET, "/v1/datos-legales").permitAll()
                         .requestMatchers("/v1/datos-legales/**", "/v1/datos-legales").hasAnyAuthority(pantallaEscribir("admin/negocio"))
+                        // Categoría por defecto de los buscadores: la lee cualquiera, también un visitante sin sesión (tienda/buscar aplica los filtros a todos; no es información sensible); cambiarla pide escribir en «Filtros por defecto».
+                        .requestMatchers(HttpMethod.GET, "/v1/negocio/filtros-por-defecto").permitAll()
+                        .requestMatchers("/v1/negocio/filtros-por-defecto").hasAnyAuthority(pantallaEscribir("admin/filtros-defecto"))
                         .requestMatchers(HttpMethod.GET, "/v1/negocio/**").hasAnyAuthority(pantalla("admin/negocio"))
                         .requestMatchers("/v1/negocio/**").hasAnyAuthority(pantallaEscribir("admin/negocio"))
                         .requestMatchers(HttpMethod.GET, "/v1/presentacion/**").hasAnyAuthority(pantalla("admin/presentacion"))
@@ -240,12 +252,24 @@ public class SecurityConfig {
                                 "/v1/auth/enviar-codigo-verificacion", "/v1/auth/verificar-correo").permitAll()
                         .requestMatchers("/v1/auth/logout").permitAll()
 
+
                         // ── Webhook MercadoPago (llamada sin auth desde MP) ────────────────
                         .requestMatchers("/v1/mp/webhook").permitAll()
 
                         // ── Webhook Facebook -- comentarios (llamada sin auth desde Meta,
                         // validado por firma X-Hub-Signature-256 dentro del controlador) ──────
                         .requestMatchers("/v1/redes-sociales/facebook/webhook").permitAll()
+
+                        // ── WhatsApp (API de Meta) ────────────────────────────────────────
+                        // El webhook lo llama Meta sin nuestro JWT: la protección es la firma
+                        // X-Hub-Signature-256 (WHATSAPP_APP_SECRET) que valida el controlador. Todo lo demás
+                        // de /v1/whatsapp/** es la pantalla del panel (conversaciones, historial, contestar a
+                        // mano): los GET piden la pantalla 'admin/whatsapp' y contestar, tomar o devolver al
+                        // bot piden además su permiso de Escritura. El webhook va ANTES: el primero que
+                        // coincide gana.
+                        .requestMatchers("/v1/whatsapp/webhook").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/whatsapp/**").hasAnyAuthority(pantalla("admin/whatsapp"))
+                        .requestMatchers("/v1/whatsapp/**").hasAnyAuthority(pantallaEscribir("admin/whatsapp"))
 
                         // ── Palabras clave (GET público; escritura solo ADMIN) ────────────
                         .requestMatchers(HttpMethod.GET, "/v1/palabras-clave/**").permitAll()
@@ -396,6 +420,8 @@ public class SecurityConfig {
 
                         // ── Imágenes (GETs públicos excepto caché; escritura solo ADMIN) ────
                         .requestMatchers(HttpMethod.GET, "/v1/imagenes/cache/**", "/v1/imagenes/v3/cache/**").hasRole("ADMIN")
+                        // HEAD solo del archivo y la miniatura (nunca de /cache/**): Meta puede revisar la liga de una foto de WhatsApp con HEAD antes de bajarla.
+                        .requestMatchers(HttpMethod.HEAD, "/v1/imagenes/file/*", "/v1/imagenes/thumbnail/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/imagenes/**").permitAll()
                         .requestMatchers("/v1/imagenes/**").hasRole("ADMIN")
 
@@ -626,11 +652,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/v1/gastos/**").hasAnyAuthority(pantalla("gastos/buscar"))
                         .requestMatchers("/v1/gastos/**").hasAnyAuthority(pantallaEscribir("gastos/buscar"))
 
-                        // Cálculos de precio de un producto (2026-11-09): guardar y consultar lo que se calculó; solo administrador.
-                        .requestMatchers("/v1/calculos-precio/**").hasRole("ADMIN")
                         // ── Reportes de ventas ───────────────────────────────────────────
-                        // Corte de caja (pedidos por zona con costo y ganancia): solo administrador.
-                        .requestMatchers(HttpMethod.GET, "/v1/reportes/corte-caja").hasRole("ADMIN")
+                        // Revisión de ventas (alertas de cosas raras en pedidos, ventas, abonos y stock): solo administrador.
+                        .requestMatchers(HttpMethod.GET, "/v1/reportes/revision-ventas", "/v1/reportes/corte-caja").hasRole("ADMIN")
                         // Reporte por categoría / por productos elegidos (2026-11-10): trae costo y ganancia; HECHO EN DURO solo para administrador (pendiente: acción del menú).
                         .requestMatchers("/v1/reportes/ventas/por-categoria/**").hasRole("ADMIN")
                         // Grupos de precio por cantidad (2026-11-07): la configuración solo la hace el administrador.
@@ -638,6 +662,8 @@ public class SecurityConfig {
                         // Campañas (2026-11-07): configuración, activar, duplicar y consulta de la vigente; solo administrador.
                         .requestMatchers("/v1/campanas/**").hasRole("ADMIN")
                         .requestMatchers("/v1/fletes/**").hasRole("ADMIN")
+                        // Cálculos de precio de un producto (2026-11-09): guardar y consultar lo que se calculó; solo administrador.
+                        .requestMatchers("/v1/calculos-precio/**").hasRole("ADMIN")
                         // Calcula a qué productos les toca su precio de grupo; con sesión (carrito del cliente y Venta directa del admin).
                         .requestMatchers(HttpMethod.POST, "/v1/precio-cantidad/calcular").authenticated()
                         .requestMatchers(HttpMethod.GET, "/v1/reportes/**").hasAnyAuthority(pantalla("reportes"))
@@ -737,6 +763,8 @@ public class SecurityConfig {
                 )
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new com.ventas.key.hexagonal.whatsapp.infraestructura.simulador.SimuladorClaveFilter(
+                        simuladorHabilitado, simuladorClave), JwtAuthenticationFilter.class)
                 .build();
     }
 

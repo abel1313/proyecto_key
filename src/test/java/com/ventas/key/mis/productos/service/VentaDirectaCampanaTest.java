@@ -156,6 +156,7 @@ class VentaDirectaCampanaTest {
     @Test
     @DisplayName("contado con campana: el juguete se cobra a $300, recuerda $400 con origen CAMPANA y liga el pedido")
     void contadoConPrecioDeCampana() throws Exception {
+        ReflectionTestUtils.setField(servicio, "pagoTarjetaHabilitado", false);
         request.setPagosYMesesId(1);
         request.setCampana(new CampanaVentaRequest());
         when(campana.decidir(any())).thenReturn(decision("300"));
@@ -174,6 +175,7 @@ class VentaDirectaCampanaTest {
     @Test
     @DisplayName("el front manda el precio de campana ya bajado: se acepta y el 'antes' sigue siendo el de catalogo")
     void frontManda300() throws Exception {
+        ReflectionTestUtils.setField(servicio, "pagoTarjetaHabilitado", false);
         request.setPagosYMesesId(1);
         request.setDetalles(List.of(new DetalleVentaDto(20, 1, 300.0, 300.0, null)));
         when(campana.decidir(any())).thenReturn(decision("300"));
@@ -188,6 +190,7 @@ class VentaDirectaCampanaTest {
     @Test
     @DisplayName("el front manda $300 pero el back NO decidio campana: se rechaza (el back es la autoridad)")
     void precioDeCampanaSinDecision() {
+        ReflectionTestUtils.setField(servicio, "pagoTarjetaHabilitado", false);
         request.setPagosYMesesId(1);
         request.setDetalles(List.of(new DetalleVentaDto(20, 1, 300.0, 300.0, null)));
         when(campana.decidir(any())).thenReturn(DecisionDeCampana.NINGUNA);
@@ -198,6 +201,7 @@ class VentaDirectaCampanaTest {
     @Test
     @DisplayName("sin campana vigente: precio normal, sin 'precio de antes'")
     void sinCampana() throws Exception {
+        ReflectionTestUtils.setField(servicio, "pagoTarjetaHabilitado", false);
         request.setPagosYMesesId(1);
         when(campana.decidir(any())).thenReturn(DecisionDeCampana.NINGUNA);
 
@@ -211,6 +215,7 @@ class VentaDirectaCampanaTest {
     @Test
     @DisplayName("si la campana falla, la venta sigue y se cobra normal")
     void campanaFallaNoTiraLaVenta() throws Exception {
+        ReflectionTestUtils.setField(servicio, "pagoTarjetaHabilitado", false);
         request.setPagosYMesesId(1);
         when(campana.decidir(any())).thenThrow(new IllegalStateException("base caida"));
 

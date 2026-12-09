@@ -23,6 +23,8 @@ public class PedidoQuery {
     private Integer lugarEntregaId;
     private String lugarEntregaNombre;
     private String urlFacebook;
+    /** El pedido lo hizo el bot de WhatsApp (observaciones «Pedido hecho por WhatsApp +número»): la card muestra la etiqueta y «Ver conversación». */
+    private Boolean origenWhatsapp;
     /** Día en que se entrega o pasa por él (yyyy-MM-dd), si ya se sabe. */
     private String fechaEntrega;
     private String horaEntrega;

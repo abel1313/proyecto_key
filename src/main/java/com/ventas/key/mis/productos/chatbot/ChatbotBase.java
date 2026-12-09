@@ -129,6 +129,8 @@ public abstract class ChatbotBase {
 
                 """
                 + seccionMostrarProductos()
+                // OJO: WhatsApp quita «"jajajaja", » y cambia «contactarnos por Facebook o WhatsApp» con .replace
+                // (ChatbotWhatsappService.EJEMPLO_RISA_FAREWELL / FRASE_CONTACTO_REDES). Si editas estas líneas, revisa allá.
                 + """
                 MANEJO DE MENSAJES NO COMPRENSIBLES O FUERA DE CONTEXTO:
                 - USA ##FAREWELL## ÚNICAMENTE si el mensaje es basura, incomprensible,
@@ -537,6 +539,11 @@ public abstract class ChatbotBase {
         return llamarOpenAI(mensajes).map(ChatbotBase::sinSaludoSeco);
     }
 
+    /** Lo mismo, con otra temperatura y otro tope de palabras (hoy solo lo usa WhatsApp; los demás canales siguen con 0.7 y 500). */
+    protected Mono<String> llamarOpenAIConversacion(List<Map<String, String>> mensajes, double temperatura, int maxTokens) {
+        return llamarOpenAI(mensajes, temperatura, maxTokens).map(ChatbotBase::sinSaludoSeco);
+    }
+
     static String sinSaludoSeco(String respuesta) {
         if (respuesta == null || !PoliticaDeRespuesta.soloSaluda(respuesta)) {
             return respuesta;
@@ -544,11 +551,18 @@ public abstract class ChatbotBase {
         return respuesta.trim() + " ¿En qué te puedo ayudar? 😊";
     }
 
+    protected static final double TEMPERATURA_NORMAL = 0.7;
+    protected static final int MAX_TOKENS_NORMAL = 500;
+
     protected Mono<String> llamarOpenAI(List<Map<String, String>> mensajes) {
+        return llamarOpenAI(mensajes, TEMPERATURA_NORMAL, MAX_TOKENS_NORMAL);
+    }
+
+    protected Mono<String> llamarOpenAI(List<Map<String, String>> mensajes, double temperatura, int maxTokens) {
         ProveedorIa principal = new ProveedorIa("openai",
                 openaiUrl == null ? "https://api.openai.com/v1" : openaiUrl, openaiApiKey, model);
         ProveedorIa respaldo = new ProveedorIa("deepseek", respaldoUrl, respaldoApiKey, respaldoModelo);
-        return probarProveedor(PoliticaDeRespaldoIa.ordenDePrueba(principal, respaldo), 0, mensajes, null);
+        return probarProveedor(PoliticaDeRespaldoIa.ordenDePrueba(principal, respaldo), 0, mensajes, null, temperatura, maxTokens);
     }
 
     /**
@@ -557,7 +571,7 @@ public abstract class ChatbotBase {
      * un pedazo de la llave.
      */
     private Mono<String> probarProveedor(List<ProveedorIa> orden, int i, List<Map<String, String>> mensajes,
-                                         Throwable ultimoError) {
+                                         Throwable ultimoError, double temperatura, int maxTokens) {
         if (i >= orden.size()) {
             return Mono.error(ultimoError != null ? ultimoError
                     : new IllegalStateException("Ningún modelo de IA disponible"));
@@ -567,9 +581,9 @@ public abstract class ChatbotBase {
         boolean esElUltimo = i == orden.size() - 1;
         // Un modelo que acaba de fallar descansa para no esperarlo en cada mensaje; el último siempre se prueba.
         if (hayRespaldo && !esElUltimo && !CIRCUITO.disponible(p, java.time.Instant.now())) {
-            return probarProveedor(orden, i + 1, mensajes, ultimoError);
+            return probarProveedor(orden, i + 1, mensajes, ultimoError, temperatura, maxTokens);
         }
-        return llamarProveedor(p, mensajes)
+        return llamarProveedor(p, mensajes, temperatura, maxTokens)
                 .doOnNext(r -> {
                     if (hayRespaldo) {
                         CIRCUITO.registrarExito(p);
@@ -598,16 +612,16 @@ public abstract class ChatbotBase {
                     } else {
                         log.warn("IA: {} sigue fallando ({}, HTTP {})", p.nombre(), fallo, status);
                     }
-                    return probarProveedor(orden, i + 1, mensajes, e);
+                    return probarProveedor(orden, i + 1, mensajes, e, temperatura, maxTokens);
                 });
     }
 
-    private Mono<String> llamarProveedor(ProveedorIa p, List<Map<String, String>> mensajes) {
+    private Mono<String> llamarProveedor(ProveedorIa p, List<Map<String, String>> mensajes, double temperatura, int maxTokens) {
         Map<String, Object> body = Map.of(
                 "model", p.modelo(),
                 "messages", mensajes,
-                "max_tokens", 500,
-                "temperature", 0.7
+                "max_tokens", maxTokens,
+                "temperature", temperatura
         );
         WebClient cliente = clientesIa.computeIfAbsent(p.urlBase(), u -> WebClient.builder().baseUrl(u).build());
 
@@ -630,8 +644,25 @@ public abstract class ChatbotBase {
                     if (contenido == null || contenido.isBlank()) {
                         throw new IllegalStateException("Respuesta vacía de " + p.nombre());
                     }
+                    LLAMADAS_IA.increment();
+                    if (response.get("usage") instanceof Map<?, ?> uso) {
+                        TOKENS_ENTRADA.add(comoLargo(uso.get("prompt_tokens")));
+                        TOKENS_SALIDA.add(comoLargo(uso.get("completion_tokens")));
+                    }
                     return contenido;
                 });
+    }
+
+    /**
+     * Contadores de lo que gastan las llamadas a la IA desde que arrancó el pod (los que el proveedor reporta en {@code usage}). Solo se leen: el simulador
+     * de WhatsApp (QA) saca la diferencia antes y después de cada turno para decir cuántos tokens costó. No cambian ninguna respuesta.
+     */
+    public static final java.util.concurrent.atomic.LongAdder TOKENS_ENTRADA = new java.util.concurrent.atomic.LongAdder();
+    public static final java.util.concurrent.atomic.LongAdder TOKENS_SALIDA = new java.util.concurrent.atomic.LongAdder();
+    public static final java.util.concurrent.atomic.LongAdder LLAMADAS_IA = new java.util.concurrent.atomic.LongAdder();
+
+    private static long comoLargo(Object n) {
+        return n instanceof Number num ? num.longValue() : 0L;
     }
 
     private static final int CHATBOT_PAGE_SIZE = 2;
@@ -794,7 +825,10 @@ public abstract class ChatbotBase {
             for (String mensaje : mensajesDelCliente) {
                 if (mensaje == null) continue;
                 for (String palabra : normalizar(mensaje).split("[^a-z0-9]+")) {
-                    if (palabra.length() >= 3 && !PALABRAS_SIN_VALOR.contains(palabra)) terminos.add(palabra);
+                    if (palabra.length() >= 3 && !PALABRAS_SIN_VALOR.contains(palabra)) {
+                        // «carros» no encontraba «carro spray»: se busca en singular (la búsqueda es por «contiene», así que también cubre el plural).
+                        terminos.add(palabra.length() > 4 && palabra.endsWith("s") ? palabra.substring(0, palabra.length() - 1) : palabra);
+                    }
                 }
             }
             List<String> elegidos = terminos.stream()
@@ -802,7 +836,7 @@ public abstract class ChatbotBase {
                     .limit(4).toList();
             java.util.Map<Integer, Variantes> encontrados = new java.util.LinkedHashMap<>();
             for (String termino : elegidos) {
-                for (Variantes v : varianteRepository.buscarCoincidenciasParaChatbot(termino, conCodigoBarras, PageRequest.of(0, 10))) {
+                for (Variantes v : filtrarCatalogoDelCanal(varianteRepository.buscarCoincidenciasParaChatbot(termino, conCodigoBarras, PageRequest.of(0, 10)))) {
                     encontrados.putIfAbsent(v.getId(), v);
                     if (encontrados.size() >= 20) break;
                 }
@@ -811,7 +845,7 @@ public abstract class ChatbotBase {
             if (encontrados.isEmpty()) return "";
             StringBuilder sb = new StringBuilder("\nARTÍCULOS QUE COINCIDEN CON LO QUE ESCRIBIÓ EL CLIENTE (están disponibles con stock; si piden uno de estos, SÍ lo tenemos):\n");
             for (Variantes v : encontrados.values()) {
-                sb.append("- ").append(v.getProducto().getNombre());
+                sb.append("- ").append(v.getProducto().getNombre()).append(referenciaDeArticulo(v));
                 if (conCodigoBarras && v.getProducto().getCodigoBarras() != null
                         && v.getProducto().getCodigoBarras().getCodigoBarras() != null
                         && !v.getProducto().getCodigoBarras().getCodigoBarras().isBlank()) {
@@ -838,14 +872,32 @@ public abstract class ChatbotBase {
         }
     }
 
+    /**
+     * Gancho para que un canal reduzca el catálogo que ve el modelo. Por defecto devuelve la lista tal cual,
+     * así que el sitio web, el chat en vivo, Facebook e Instagram NO cambian. WhatsApp lo usa para dejar solo
+     * artículos con imagen (decisión del dueño, 2026-11-27).
+     */
+    protected List<Variantes> filtrarCatalogoDelCanal(List<Variantes> variantes) {
+        return variantes;
+    }
+
+    /**
+     * Gancho para que un canal agregue una referencia interna junto a cada artículo del catálogo que ve el modelo
+     * (WhatsApp la usa para tomar pedidos: el modelo dice «ref» y el sistema valida el artículo contra la base).
+     * Por defecto no agrega nada, así que el sitio web, el chat en vivo, Facebook e Instagram NO cambian.
+     */
+    protected String referenciaDeArticulo(Variantes v) {
+        return "";
+    }
+
     /** {@code conCodigoBarras}: el catalogo que ve el modelo lleva el codigo de barras solo cuando quien pregunta esta autorizado (por defecto el ADMIN). */
     protected String obtenerContextoVariantes(String categoria, boolean conCodigoBarras) {
         try {
-            List<Variantes> variantes = (categoria != null)
+            List<Variantes> variantes = filtrarCatalogoDelCanal((categoria != null)
                     ? varianteRepository.buscarParaChatbotPorCategoria(
                             0, '1', categoria, PageRequest.of(0, MAX_VARIANTES_CONTEXTO_CHATBOT))
                     : varianteRepository.findByStockGreaterThanAndProductoHabilitado(
-                            0, '1', PageRequest.of(0, MAX_VARIANTES_CONTEXTO_CHATBOT)).getContent();
+                            0, '1', PageRequest.of(0, MAX_VARIANTES_CONTEXTO_CHATBOT)).getContent());
 
             if (variantes.isEmpty()) {
                 return categoria != null
@@ -856,7 +908,7 @@ public abstract class ChatbotBase {
             boolean detallado = categoria != null;
             StringBuilder sb = new StringBuilder();
             for (Variantes v : variantes) {
-                sb.append("- ").append(v.getProducto().getNombre());
+                sb.append("- ").append(v.getProducto().getNombre()).append(referenciaDeArticulo(v));
 
                 if (conCodigoBarras && v.getProducto().getCodigoBarras() != null
                         && v.getProducto().getCodigoBarras().getCodigoBarras() != null

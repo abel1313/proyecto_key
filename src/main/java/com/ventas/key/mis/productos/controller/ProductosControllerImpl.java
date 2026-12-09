@@ -116,12 +116,14 @@ public class ProductosControllerImpl {
             @RequestParam(required = false) String categoria,
             // true = solo productos SIN categoria ("Otros"). Tiene prioridad sobre `categoria`.
             @RequestParam(required = false) Boolean sinCategoria,
+            // true = los productos con stock > 0 primero y los agotados al final (el resto del orden no cambia).
+            @RequestParam(required = false) Boolean stockPrimero,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "1") int page) {
         log.info("Admin: filtrar productos nombreOCodigo={} conStock={} conImagenes={} habilitado={} codigoGenerado={} fechaDesde={} fechaHasta={} page={} size={}",
                 nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, page, size);
         return ResponseEntity.ok(this.pServiceImpl.filtrarProductosAdmin(
-                nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, categoria, sinCategoria, size, page));
+                nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, categoria, sinCategoria, stockPrimero, size, page));
     }
 
     @PutMapping("{id}/habilitar")
