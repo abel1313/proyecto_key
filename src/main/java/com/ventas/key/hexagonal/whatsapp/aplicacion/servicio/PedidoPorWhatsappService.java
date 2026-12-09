@@ -840,6 +840,16 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return conAvisoDeCantidadInvalida(cantidadQueNoSirve && a.seOfrece(), conArticuloElegido(clienteId, a, cantidad));
     }
 
+    /** ¿El texto (ya normalizado) nombra alguna palabra de 4+ letras del artículo? */
+    private static boolean mencionaElArticulo(String claro, String nombre) {
+        for (String w : TextosDePedido.clave(nombre).split(" ")) {
+            if (w.length() >= 4 && (" " + claro + " ").contains(" " + w + " ")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** O2 (E03): antepone «la cantidad debe ser un número entero de 1 o más» cuando el cliente escribió una cantidad que no sirve. */
     private static RespuestaDePedido conAvisoDeCantidadInvalida(boolean avisar, RespuestaDePedido r) {
         return avisar ? new RespuestaDePedido(TextosDePedido.cantidadInvalida() + "\n\n" + r.texto(), r.requiereAtencion(), r.borradorPendiente()) : r;
@@ -1249,9 +1259,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         Optional<PasoDeDatos> cambio = PreguntasDeDatos.quiereCambiar(texto);
         if (cambio.isPresent()) {
             borradores.descartar(clienteId);   // el resumen con el dato de antes ya no se puede confirmar
-            PreguntasDeDatos.Preguntar p = PreguntasDeDatos.paraCambiar(d == null ? DatosDelPedido.nuevo(ahora) : d, cambio.get(), ahora, lugares);
-            datos.put(clienteId, p.datos());
-            return Optional.of(new RespuestaDePedido(p.texto(), false));
+            PreguntasDeDatos.Resultado r = PreguntasDeDatos.paraCambiarConDato(d == null ? DatosDelPedido.nuevo(ahora) : d, cambio.get(), texto, ahora, lugares);
+            return Optional.ofNullable(aplicarDatos(clienteId, telefonoWhatsapp, id, r, d));
         }
         if (d != null && d.esperando() != null) {
             return Optional.ofNullable(aplicarDatos(clienteId, telefonoWhatsapp, id, PreguntasDeDatos.responder(d, texto, ahora, lugares), d));
@@ -1569,7 +1578,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // Mensaje corto que no es sí ni no ni un código ni «es todo»: no se entendió. NO se adivina: se vuelve a preguntar lo mismo, con las
             // dos salidas claras, y la confirmación sigue esperando.
             String claro = TextosDePedido.clave(texto);
-            if (!claro.isBlank() && claro.split(" ").length <= 12 && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
+            // Ronda QA 2026-12-09: «quiero veinte moto caja» con OTRO artículo esperando su «sí»: es un pedido nuevo, no una respuesta fallida.
+            // Se suelta la confirmación y sigue la lectura normal (antes se atoraba repitiendo «todavía NO agregué…»).
+            boolean pideOtroArticulo = LecturaDeCompra.quiereComprar(texto) && !mencionaElArticulo(claro, nombreConfirmado);
+            if (!pideOtroArticulo && !claro.isBlank() && claro.split(" ").length <= 12 && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
                     && !LecturaDeCompra.esFinDeCompra(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto)) {
                 String nombre = limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE);
                 Integer previos = reintentosDeConfirmacion.get(clienteId);
