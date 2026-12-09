@@ -43,10 +43,18 @@ public final class BusquedaDeArticulos {
         boolean dijoUn = false;   // «una bolsa» = 1 pieza (si no dijo otro número): así no se le vuelve a preguntar cuántas
         List<String> palabras = new ArrayList<>();
         // «dame la moto caja a $10»: el precio se borra antes de leer (ni es la cantidad ni es parte del nombre)
+        boolean enMedida = false;   // venimos de «talla»/«número»: los números que siguen son la medida del artículo, NO la cantidad
         for (String w : normalizar(LecturaDeCompra.sinPrecios(mensaje)).split(" ")) {
             if (w.isEmpty()) {
                 continue;
             }
+            if (w.matches("\\d{1,3}") && enMedida) {
+                // «pantalon cargo talla 7», «jeans talla 9/29»: ronda QA 2026-12-09, la medida se tiraba como cantidad y el nombre quedaba
+                // «pantalon cargo talla» (muchas coincidencias → la IA). Va al nombre.
+                palabras.add(w);
+                continue;
+            }
+            enMedida = w.equals("talla") || w.equals("tallas") || w.equals("numero") || w.equals("medida") || w.equals("tamano");
             if (w.equals("un") || w.equals("una") || w.equals("uno")) {
                 dijoUn = true;
                 continue;
