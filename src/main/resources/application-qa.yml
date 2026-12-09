@@ -160,6 +160,9 @@ whatsapp:
       saludo-fijo: ${WHATSAPP_BOT_AHORRO_SALUDO_FIJO:true}
       # O3: tecleo sin sentido («asdfgh») sin IA; el contador anti-abuso se conserva.
       sin-sentido-fijo: ${WHATSAPP_BOT_AHORRO_SIN_SENTIDO_FIJO:true}
+      # O4: si el cliente repite el mismo mensaje (y lo contestado sigue valiendo) se reenvía la respuesta sin IA; ventana en minutos.
+      repetido-fijo: ${WHATSAPP_BOT_AHORRO_REPETIDO_FIJO:true}
+      repetido-minutos: ${WHATSAPP_BOT_AHORRO_REPETIDO_MINUTOS:10}
     # Cuánto dura «ya se le mencionó la campaña al cliente»: el bot solo vuelve a anunciarla (cuando saluda) pasado este tiempo. 360 = 6 horas (producción); en QA 2 minutos para poder probarlo.
     campana-ventana-minutos: ${WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS:2}
     # Base de las fotos que el bot manda por WhatsApp: el micro de imágenes (Meta exige image/jpeg|png en la liga).

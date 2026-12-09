@@ -29,6 +29,23 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-09 — Ahorro de tokens WhatsApp, O4: si el cliente repite el mismo mensaje se le reenvía la respuesta anterior sin llamar a la IA
+**Dónde:** `LecturaDeCompra.esMensajeRepetible()` y `mismoMensaje()`; `RecibirMensajeWhatsappService.respuestaAnteriorSiElClienteRepite()` (bloque «Ahorro de tokens (O4)» antes de `cerebro.responder`), `conRepetidoFijo()`; `WhatsappBeans` (banderas `whatsapp.bot.ahorro.repetido-fijo` y `repetido-minutos`); regla R48 del README
+**Tipo:** unitario del dominio + servicio con puertos simulados (historial de mensajes, reloj, `PedidoPorWhatsappCasoUso`) + simulador de QA
+**Debe comprobar:**
+- [ ] `esMensajeRepetible` = true: «quiero juguetes», «¿Tienen bolsas?», «juguetes», «quiero una cecy», «bolsas por favor». = false: «sí», «no», «ok», «es todo», «gracias», «hola», «1234», «quiero 3», un código de barras, «ya no quiero nada», «dame todas», «el rojo», «ese», «el otro», «asdfgh», «mmm».
+- [ ] `mismoMensaje("Quiero  JUGUETES!", "quiero juguetes")` = true; con «quiero bolsas» = false.
+- [ ] «quiero juguetes» dos veces seguidas (bandera true) → el segundo trae el mismo texto que el primero, `llamadasIa = 0`, `quien = SISTEMA`, traza `SISTEMA:repetido_fijo`.
+- [ ] Entre los dos mensajes un artículo del texto queda agotado, sin foto o deshabilitado → NO se reenvía: contesta la IA (el texto cambia con `quitarLoQueNoSeOfrece`).
+- [ ] Entre los dos mensajes cambia el precio de un artículo del texto → NO se reenvía (`unificarPrecios` cambia el renglón).
+- [ ] Pasada la ventana (10 min; en el servicio con reloj simulado) → contesta la IA.
+- [ ] Si el primer mensaje del bot fueron varios mensajes, o llevó foto (`tipo` image), o el aviso «Ahorita no hay una persona disponible», o marcas `##` → contesta la IA.
+- [ ] Con carrito, resumen esperando su «sí», pregunta pendiente, identidad o datos en curso → NO se reenvía.
+- [ ] Mensajes distintos entre sí («quiero juguetes» y luego «quiero bolsas») → contesta la IA cada uno.
+- [ ] La respuesta reenviada queda guardada en `whatsapp_mensaje` y cuenta como entendido en el anti-abuso (`registrarEntendido`).
+- [ ] Sin pedidos habilitados, una respuesta con «$» no se reenvía.
+- [ ] Bandera en false → la repetición llama a la IA como hoy.
+
 ### 2026-12-09 — Ahorro de tokens WhatsApp, O3: el tecleo sin sentido («asdfgh») lo contesta el sistema sin llamar a la IA
 **Dónde:** `LecturaDeCompra.esTextoSinSentido()` (+ `esPalabraBasura`, `esMuletillaORisa`, `esRachaDeTeclado`; `pareceAbuso` refactorizado sin cambiar su resultado); `RecibirMensajeWhatsappService.atenderConElBot()` (bloque «Ahorro de tokens (O3)» antes de `cerebro.responder`), `conSinSentidoFijo()`; `WhatsappBeans` (bandera `whatsapp.bot.ahorro.sin-sentido-fijo`); regla R47 del README
 **Tipo:** unitario del dominio (`esTextoSinSentido`) + servicio con puertos simulados + simulador de QA
