@@ -57,3 +57,21 @@ Pendiente: hay que desplegar la rama en QA para que el simulador devuelva el des
 
 ### Después de cada objetivo
 Repetir el script y anotar una columna nueva por objetivo (O2 saludo, O3 sin sentido, O4 repetido, O5 datos). Meta: saludo, sin-sentido y repetido en 0.
+
+### O2 — Saludo puro sin IA (2026-12-09)
+Hecho en la rama `feature/ahorro-tokens-whatsapp` (bandera `whatsapp.bot.ahorro.saludo-fijo`, regla R46). Pendiente medir en QA con `scripts/medir-tokens-whatsapp.sh "" con-O2`: el guion «saludo» debe pasar de 19,748 tokens y 1 llamada a 0 y 0.
+
+### Desglose medido en QA con O1 (2026-12-09): ¿de dónde salen los ≈ 17,700 tokens de un «Hola»?
+Línea `PROMPT:` de la traza, ≈ tokens (caracteres / 3.5), primer mensaje de una conversación nueva:
+| Sección | ≈ tokens | % |
+|---|---|---|
+| Catálogo (201 artículos) | 5,647 | 32 % |
+| Reglas de pedido + contexto | 3,954 | 22 % |
+| Reglas generales (`promptBase`) | 3,903 | 22 % |
+| Campaña | 2,641 | 15 % |
+| Datos del negocio | 711 | 4 % |
+| Cómo «ver» artículos | 435 | 2 % |
+| Horario | 275 | 2 % |
+| Primer mensaje | 158 | 1 % |
+| **Total** | **17,725** | |
+Lo fijo (reglas + pedido) pesa ≈ 7,850 y es el prefijo candidato a «memoria de prompt»; el catálogo y la campaña (≈ 8,300) cambian por turno. Con el saludo sin IA (O2) este turno baja a 0.
