@@ -14,6 +14,7 @@ Dónde vive: `LecturaDeCompra.PALABRAS` y `SIN_VALOR`; `BusquedaDeArticulos.NUME
 Debe comprobar:
 - [ ] «quiero veinte moto caja» → nombre «moto caja», cantidad 20 (el «¿Es este?» muestra «20 × $… = $…» o el aviso de stock); «dame quince bolsas rojas» → 15; «quiero 2 moto caja» sigue en 2.
 - [ ] «quiero cien cecy» (artículo que no existe) con otra confirmación pendiente → «no contamos con ese producto»; NO toma el 100 para el artículo pendiente.
+- [ ] Con «moto caja» esperando su «sí»: «quiero cien cecy» NO le pone 100 a la moto caja (busca «cecy»); «quiero 2 más de esas», «entonces quiero 8», «quiero 3 de esos» SÍ cuentan como su cantidad.
 - [ ] «cien pesos» / «cincuenta pesos» siguen siendo precio, no cantidad.
 
 ### 2026-12-09 — Bot WhatsApp: 4 detalles de la ronda de pruebas en QA
@@ -2400,3 +2401,12 @@ Dónde: `PreguntasDeDatos.sinAnotacionesFalsas`; `PedidoPorWhatsappService.sinAn
   - «quiero 2 jeans talla 9/29» → cantidad 2, término «jeans talla 9 29».
   - «dame 3 bolsas rojas» → cantidad 3 (sin talla, sigue igual).
 - **Nota sobre «sí» justo después del resumen:** que un «sí» llegado en menos de 3 s (`MARGEN_DEL_SI`) no confirme es diseño (C1), no fallo: un cliente real tarda más; solo se nota con el simulador.
+
+### 2026-12-09 c — Bot WhatsApp: primero se confirma el artículo, después se dice el stock
+Dónde: `PedidoPorWhatsappService.conArticuloElegido` (variable `yaPresentado`).
+Debe comprobar:
+- «quiero 100 moto caja» (artículo recién nombrado, hay 7): responde «¿Es este el que quieres?» sin total ni stock; con «sí» → «Me pediste 100… solo tengo 7» y ofrece las 7. Nunca enseña el stock antes del «sí».
+- «quiero cien cecy» con moto caja esperando su «sí»: confirma CECY (no menciona el stock de moto caja).
+- Con «¿Es este?» ya esperando y «quiero 100 de esos / 100»: sigue diciendo «solo tengo 7» en el momento (el artículo ya estaba presentado).
+- Con «¿cuántas piezas?» esperando y «100»: «solo tengo 7» en el momento.
+- Cantidad que sí alcanza («quiero 3 moto caja»): confirma con el cálculo 3 × precio y «sí» agrega 3, como antes.

@@ -840,6 +840,19 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return conAvisoDeCantidadInvalida(cantidadQueNoSirve && a.seOfrece(), conArticuloElegido(clienteId, a, cantidad));
     }
 
+    /** «quiero cien cecy» con «moto caja» esperando: sobra un nombre de 4+ letras que no se parece al artículo. */
+    private static boolean nombraOtroArticulo(String texto, ArticuloParaPedido a) {
+        String nombrado = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(texto).texto()
+                .replaceAll("\\bmil\\b", " ").trim();
+        // Muletillas que no nombran nada: «quiero 2 más de esas», «entonces quiero 8», «3 de esos».
+        nombrado = java.util.Arrays.stream(nombrado.split("\\s+"))
+                .filter(w -> !java.util.Set.of("mas", "esa", "esas", "ese", "esos", "este", "estos", "esta", "estas", "entonces", "pues", "mejor",
+                        "ahora", "otra", "otro", "otras", "otros", "igual", "tambien", "ademas", "piezas", "pieza", "ahi", "aqui").contains(w))
+                .collect(java.util.stream.Collectors.joining(" ")).trim();
+        return nombrado.length() >= 4
+                && com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(nombrado, a.nombre()) < 1.0;
+    }
+
     /** ¿El texto (ya normalizado) nombra alguna palabra de 4+ letras del artículo? */
     private static boolean mencionaElArticulo(String claro, String nombre) {
         for (String w : TextosDePedido.clave(nombre).split(" ")) {
@@ -1531,7 +1544,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // O3 (caso 1): la respuesta es solo una cantidad: «7», «entonces 8», «okey entonces 7», «las 7», «3 más», «otra más». Con la oferta
             // «solo tengo N» esperando, de 1 a N se agrega directo (así se lo dijo el sistema); si no, se vuelve a confirmar con esa cantidad (y
             // si pasa de las que hay, conArticuloElegido le dice cuántas tiene).
-            LecturaDeCompra.CantidadDicha dicha = sinCodigo && !LecturaDeCompra.mencionaUnPrecio(texto) ? LecturaDeCompra.cantidadDicha(texto) : null;
+            // Ronda QA 2026-12-09: «quiero cien cecy» nombra OTRO artículo: el «cien» no es la cantidad del que espera su «sí».
+            boolean nombraOtro = sinCodigo && LecturaDeCompra.quiereComprar(texto) && nombraOtroArticulo(texto, porConfirmar.articulo());
+            LecturaDeCompra.CantidadDicha dicha = sinCodigo && !nombraOtro && !LecturaDeCompra.mencionaUnPrecio(texto) ? LecturaDeCompra.cantidadDicha(texto) : null;
             if (dicha != null) {
                 reintentosDeConfirmacion.remove(clienteId);
                 int lleva = piezasEnElCarrito(clienteId, elDeLaConfirmacion.id());
@@ -2263,6 +2278,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     /** R34: siempre se confirma cuál es antes de agregar; con la cantidad ya dicha se muestra el cálculo, y no se vuelve a preguntar. */
     private RespuestaDePedido conArticuloElegido(long clienteId, ArticuloParaPedido articulo, Integer cantidad) {
+        // Ronda QA 2026-12-09 (pedido del dueño): primero se confirma CUÁL artículo es y, con su «sí», se revisa el stock. Si el artículo apenas se
+        // está nombrando (no estaba ya esperando su «sí» ni sus piezas), no se dice cuántas hay antes de que lo confirme: así un artículo mal
+        // adivinado nunca enseña el stock de otro.
+        ConfirmacionPendiente previa = confirmacionPendiente.get(clienteId);
+        Integer esperandoPiezas = articuloEsperandoCantidad.get(clienteId);
+        boolean yaPresentado = (previa != null && previa.articulo() != null && previa.articulo().id() == articulo.id())
+                || (esperandoPiezas != null && esperandoPiezas == articulo.id());
         soltarEsperaDeCantidad(clienteId);
         precioOPiezas.remove(clienteId);
         ofertaDeStock.remove(clienteId);
@@ -2277,7 +2299,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return agregarArticulo(clienteId, new LineaSolicitada(articulo.id(), cantidad == null ? 1 : cantidad));
         }
         // O3 (caso 1): pidió más de las que hay: se le dice ANTES del «sí» («solo tengo N») y se le ofrecen esas; nunca un total imposible.
-        if (cantidad != null && cantidad >= 1) {
+        if (cantidad != null && cantidad >= 1 && yaPresentado) {
             Optional<RespuestaDePedido> soloHay = siNoAlcanza(clienteId, articulo, cantidad);
             if (soloHay.isPresent()) {
                 return soloHay.get();
@@ -2285,8 +2307,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(articulo, cantidad));
         Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+        // Pidió más de las que hay y el artículo aún no está confirmado: se guarda lo que pidió (con el «sí» se le dice cuántas hay), pero no se
+        // muestra un total imposible ni el stock todavía.
+        Integer cantidadMostrada = cantidad != null && cantidad > articulo.stock() ? null : cantidad;
         String confirma = TextosDePedido.confirmaArticulo(TextosDePedido.producto(limpiar(articulo.nombre(), MAX_NOMBRE)),
-                articulo.precioBase(), precioQueSeCobra(pc, articulo), articulo.codigoBarras(), cantidad);
+                articulo.precioBase(), precioQueSeCobra(pc, articulo), articulo.codigoBarras(), cantidadMostrada);
         return new RespuestaDePedido(demasiadas ? TextosDePedido.sinEsaCantidad() + "\n\n" + confirma : confirma, false);
     }
 
