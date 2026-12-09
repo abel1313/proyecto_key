@@ -7,6 +7,17 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-09 — Bot WhatsApp: 4 detalles de la ronda de pruebas en QA
+
+Dónde vive: `PreguntasDeDatos.paraCambiarConDato` (+ `PedidoPorWhatsappService`, rama «cambiar un dato»); `RecibirMensajeWhatsappService`
+(aviso de espera y filtro de «número entero»); `PedidoPorWhatsappService` (`mencionaElArticulo`, confirmación pendiente).
+
+Debe comprobar:
+- [ ] En el resumen, «cambia el correo por marta@example.com» → pregunta «¿está bien?» con ESE correo (no vuelve a pedirlo); «cambia el teléfono, es 5512345678» → toma ese teléfono; «cambia el correo» sin dato → lo pregunta como antes.
+- [ ] La IA nunca manda al cliente «La cantidad debe ser un número entero…» pegado a otro artículo: «quiero cien cecy», «dame todas las que tengas» → «Para no equivocarme, ¿cuántas piezas quieres?…».
+- [ ] Con «¿Es este?» de un artículo esperando, «quiero veinte moto caja» (otro artículo) suelta la confirmación y busca el nuevo; «sí», «no», «5» y preguntas siguen como antes.
+- [ ] Anti-abuso: tras el cooldown de 45 s el cliente recibe UNA vez «Dame unos segundos…» (no más de uno cada 2 min); en el bloqueo de 30 h sigue el silencio.
+
 ### 2026-12-02 — Filtros por defecto de tienda/buscar y productos/buscar (pantalla Sistema → Filtros por defecto)
 **Dónde:** back `NegocioController.get/actualizarFiltrosPorDefecto` → `NegocioService` (JSON en `configuracion_negocio.filtros_defecto_json`; claves permitidas en `FILTROS_TIPO`/`SOLO_TIENDA`), `SecurityConfig` (GET `authenticated()`, PUT escritura en `admin/filtros-defecto`), `migration_filtros_defecto.sql`. Front: `admin/filtros-defecto`, `BuscarComponent.aplicarFiltrosPorDefecto`, `AllComponent`.
 **Tipo:** servicio/controller (validación y permisos) · MySQL (migración) · componente Angular

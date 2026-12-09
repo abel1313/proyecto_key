@@ -96,6 +96,32 @@ public final class PreguntasDeDatos {
 
     // ---- arrancar y responder ----------------------------------------------------------------------------------------------
 
+    private static final java.util.regex.Pattern CORREO_EN_TEXTO = java.util.regex.Pattern.compile("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}");
+
+    /**
+     * Ronda QA 2026-12-09: «cambia el correo por marta@x.com» / «mi teléfono es 5512345678» traen el dato nuevo en el mismo mensaje: se cambia el
+     * paso y se toma ese dato (en vez de volver a preguntarlo). Sin dato en el texto es igual que {@link #paraCambiar}.
+     */
+    public static Resultado paraCambiarConDato(DatosDelPedido d, PasoDeDatos paso, String texto, Instant ahora, List<LugarDeEntrega> lugares) {
+        Preguntar p = paraCambiar(d, paso, ahora, lugares);
+        PasoDeDatos real = paso == PasoDeDatos.CONFIRMAR_CORREO ? PasoDeDatos.CORREO : paso;
+        if (texto == null) {
+            return p;
+        }
+        if (real == PasoDeDatos.CORREO) {
+            java.util.regex.Matcher m = CORREO_EN_TEXTO.matcher(texto);
+            if (m.find()) {
+                return responder(p.datos(), m.group(), ahora, lugares);
+            }
+        } else if (real == PasoDeDatos.TELEFONO) {
+            String diez = Telefonos.diezDigitos(texto);
+            if (diez != null) {
+                return responder(p.datos(), diez, ahora, lugares);
+            }
+        }
+        return p;
+    }
+
     /** Arranca (o retoma) en el primer dato que falte. */
     public static Resultado empezar(DatosDelPedido actual, Instant ahora, List<LugarDeEntrega> lugares, String intro) {
         DatosDelPedido d = actual == null ? DatosDelPedido.nuevo(ahora) : actual;
@@ -116,7 +142,7 @@ public final class PreguntasDeDatos {
         String n = PreguntasDeIdentidad.normalizar(t);
         Optional<PasoDeDatos> otroCambio = quiereCambiar(t);
         if (otroCambio.isPresent()) {
-            return paraCambiar(d, otroCambio.get(), ahora, lugares);
+            return paraCambiarConDato(d, otroCambio.get(), t, ahora, lugares);
         }
         if (ContextoDeCampana.esSaludoPuro(t)) {
             // E05: un saludo no es la respuesta del dato: se saluda y se repite la misma pregunta (no cuenta como intento).

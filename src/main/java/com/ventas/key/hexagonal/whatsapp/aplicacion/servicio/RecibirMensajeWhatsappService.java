@@ -262,6 +262,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         return true;
     }
 
+    private final java.util.Map<String, Instant> avisoDeEspera = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static final java.util.regex.Pattern CANTIDAD_SOLA = java.util.regex.Pattern.compile("^\\s*(\\d{1,5}|mil)\\s*(?:piezas?|pzs?|unidades)?\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final java.util.regex.Pattern CODIGO_EN_TEXTO = java.util.regex.Pattern.compile("(?i)c[óo]d(?:igo|\\.)?(?: de)? barras:?\\s*([A-Za-z0-9#]+)");
 
@@ -483,6 +485,17 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             String porQue = abuso.motivoDelBloqueo(clave);
             TrazaDeTurno.marcar("SIN_RESPUESTA:" + porQue);
             log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo={} (anti-abuso, el bot no contesta)", cliente.id(), porQue);
+            // Ronda QA 2026-12-09: en la espera corta (45 s) se avisa UNA vez por espera para que el cliente no crea que el bot se rompió.
+            // El bloqueo largo (30 h) sigue en silencio, como decidió el dueño.
+            if (porQue != null && porQue.startsWith("cooldown")) {
+                Instant antes = avisoDeEspera.get(clave);
+                Instant ahoraAviso = Instant.now();
+                if (antes == null || Duration.between(antes, ahoraAviso).getSeconds() > 120) {
+                    avisoDeEspera.put(clave, ahoraAviso);
+                    TrazaDeTurno.marcar("SISTEMA:aviso_de_espera");
+                    envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, "Dame unos segundos ⏳ y vuelve a escribirme, por favor 😊");
+                }
+            }
             return;
         }
         if (abuso.limiteExcedido(clave)) {
@@ -775,6 +788,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
 
         if (pedidos != null && corregirCantidadRechazadaPorLaIa(cliente, cruda, mensaje.texto())) {
+            return;
+        }
+        // Ronda QA 2026-12-09: la IA no debe soltar «la cantidad debe ser un número entero» (mensaje técnico) cuando el sistema no lo corrigió.
+        if (pedidos != null && cruda != null && !cruda.contains("##") && cruda.toLowerCase(java.util.Locale.ROOT).contains("n\u00famero entero")) {
+            TrazaDeTurno.marcar("IA_DESCARTADA:cantidad_tecnica");
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TextosDePedido.cantidadInvalida() + " " + TextosDePedido.cuantasPiezasSinArticulo());
             return;
         }
         if (pedidos != null && atenderMarcasDePedido(cliente, cruda, mensaje.texto())) {

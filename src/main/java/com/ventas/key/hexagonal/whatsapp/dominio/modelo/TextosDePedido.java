@@ -392,6 +392,11 @@ public final class TextosDePedido {
         return "La cantidad debe ser un número entero de 1 o más 😊";
     }
 
+    /** La IA rechazó una cantidad («cien», «todas», «0») y el sistema no sabe de qué artículo: se pide solo el número, sin mensajes técnicos. */
+    public static String cuantasPiezasSinArticulo() {
+        return "Para no equivocarme, ¿cuántas piezas quieres? Escríbeme solo el número, por ejemplo *1* o *2* 💖";
+    }
+
     /** «Quiero mil»: pasa del tope de piezas por artículo; no se calcula ningún total (sin decir cuántas hay). */
     public static String sinEsaCantidad() {
         return "De momento no contamos con esa cantidad de este producto 😕";
