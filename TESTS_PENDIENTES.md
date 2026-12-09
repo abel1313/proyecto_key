@@ -29,6 +29,17 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-09 — Ahorro de tokens WhatsApp: prompt con el prefijo estable (memoria de prompt de OpenAI)
+**Dónde:** `ChatbotWhatsappService.responder` (rama `promptEstable`), bandera `whatsapp.bot.ahorro.prompt-estable` en `application-{dev,qa,docker}.yml`; regla R49 del README
+**Tipo:** unitario de `responder` con el modelo simulado (se lee la lista de mensajes) + simulador de QA
+**Debe comprobar:**
+- [ ] Bandera true: el orden de los `system` es reglas → REGLAS_PEDIDO → «VER ARTÍCULOS» → «DATOS DEL NEGOCIO» → «CATÁLOGO ACTUAL…» → horario → contexto del pedido → campaña → primer mensaje; y el primer mensaje NO contiene «CATÁLOGO ACTUAL».
+- [ ] Dos clientes con categorías distintas: los 4 primeros mensajes `system` son idénticos byte a byte (solo cambia desde el catálogo).
+- [ ] Bandera false: el orden y el texto son los de siempre (reglas+catálogo, horario, negocio, REGLAS_PEDIDO+contexto, ver, campaña, primer mensaje).
+- [ ] Sin pedidos habilitados (`contextoDePedido` null): no salen REGLAS_PEDIDO, «VER» ni contexto, en ninguno de los dos modos.
+- [ ] Simulador de QA: dos mensajes seguidos que llegan a la IA → el segundo trae `tokens.enMemoria` > 0 (con prefijo ≥ 1024 tokens).
+- [ ] Mismo guion (ver artículos, precio, foto, `##PEDIDO##`, `##HUMANO##`, horario, ubicación, «¿tienen X?» con y sin stock) con bandera true y false → mismas respuestas y mismas marcas.
+
 ### 2026-12-09 — Ahorro de tokens WhatsApp, O4: si el cliente repite el mismo mensaje se le reenvía la respuesta anterior sin llamar a la IA
 **Dónde:** `LecturaDeCompra.esMensajeRepetible()` y `mismoMensaje()`; `RecibirMensajeWhatsappService.respuestaAnteriorSiElClienteRepite()` (bloque «Ahorro de tokens (O4)» antes de `cerebro.responder`), `conRepetidoFijo()`; `WhatsappBeans` (banderas `whatsapp.bot.ahorro.repetido-fijo` y `repetido-minutos`); regla R48 del README
 **Tipo:** unitario del dominio + servicio con puertos simulados (historial de mensajes, reloj, `PedidoPorWhatsappCasoUso`) + simulador de QA
