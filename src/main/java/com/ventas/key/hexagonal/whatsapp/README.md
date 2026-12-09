@@ -563,3 +563,10 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - **Esperando la cantidad:** «no», «claro que no», «cancelar», «nada», «olvídalo» → «Va, no agrego *X* 😊» y se sigue (sin despedida ni `##FAREWELL##`); «es todo» con otros artículos → «dejo *X* sin agregar» + el carrito.
   Lo que no se entiende («mmm», «ya», «es todo» sin nada): 1.ª vez se pregunta, 2.ª con la salida clara (`salidaDeCantidad`: un número o «cancelar»), 3.ª se suelta con «no agregué». Una cantidad inválida
   («0», «-3») se explica siempre y no suelta; saludos y preguntas no cuentan. Estado nuevo: `ofertaStock`, `reintentosCantidad`, `quitarPendiente` (caducan con lo demás a los 30 min).
+
+### R46 — Un saludo puro lo contesta el sistema, sin IA (ahorro de tokens, O2, 2026-12-09)
+- **Qué:** «Hola», «buenas tardes», «buen día», «hola, ¿qué tal?» (`ContextoDeCampana.esSaludoPuro`) sin compra en curso (`hayVentaEnProgreso` falso) se contestan con texto fijo en `RecibirMensajeWhatsappService.atenderConElBot`, justo antes de llamar a `cerebro.responder`. En QA un «Hola» gastaba ≈ 19,700 tokens; ahora 0 y sin llamada a la IA.
+- **Texto:** primera vez `¡Hola! <PRESENTACION> ¿En qué te puedo ayudar? 😊`; después `TEXTO_SALUDO_SIN_PREGUNTAS`. La línea de la campaña la sigue poniendo `anuncioDeCampana` (solo nombre y fechas, respeta la ventana de «ya se le mencionó»). Traza `SISTEMA:saludo_fijo`.
+- **No cambia:** anti-abuso, tope diario, ventana de 24 h, pedir persona y horario corren antes. Un saludo cuenta como «entendido» (no suma al contador de no-entendidos).
+- **«Hola, ¿tienes bolsas?» NO es saludo puro:** sigue a la IA. Un saludo con carrito, resumen, pregunta pendiente, identidad o datos en curso también sigue a la IA.
+- **Bandera:** `whatsapp.bot.ahorro.saludo-fijo` (`WHATSAPP_BOT_AHORRO_SALUDO_FIJO`): `true` en dev y qa, `false` en docker (prod) hasta validar. Se aplica con `RecibirMensajeWhatsappService.conSaludoFijo` desde `WhatsappBeans`.

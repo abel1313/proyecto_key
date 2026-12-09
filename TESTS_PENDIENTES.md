@@ -29,6 +29,32 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-09 — WhatsApp: la lista numerada o con viñetas no queda con un renglón vacío cuando el guardián de meta quita una oración
+**Dónde:** `GuardianDeRespuestaIa.sinAfirmacionesDeMeta()` (+ `quitarOracionesDeLinea`, `renumerar`); lo llama `RecibirMensajeWhatsappService` (traza `IA_RETOCADA:sin_meta_ni_campana`). Reporte del dueño en QA: al explicar la campaña salía «2.» vacío.
+**Tipo:** unitario (clase pura, sin Spring)
+**Debe comprobar:**
+- [ ] «1. Compras en la tienda.\n2. Cumpliste la meta de $500.\n3. Descuento en juguetes.» → «1. Compras en la tienda.\n2. Descuento en juguetes.» (renglón 2 omitido y renumerado).
+- [ ] «1. Compra $500. Llevas $200 acumulados.\n2. QR por correo.» → «1. Compra $500.\n2. QR por correo.» (solo se quita la oración de meta, el renglón se queda).
+- [ ] «- Fechas: del 8 al 9.\n- Meta: ya llegaste a la meta.\n\nBeneficio: precio especial.» → el renglón «- Meta…» desaparece sin dejar «-» ni dos saltos seguidos.
+- [ ] Texto sin lista («Hola, todo bien.») y listas sin frases de meta → idénticos a hoy.
+- [ ] Una lista que empieza en 3 («3. Uno\n4. Dos») y no se tocó → no se renumera.
+- [ ] Texto que era solo de meta («Cumpliste la meta») → vacío (el servicio responde `TEXTO_PEDIR_QUE_LO_REPITA`, como hoy).
+- [ ] Simulador de QA: «Hola» → «sí, explícame la campaña» → ya no hay hueco ni numeración rota; la traza sigue trayendo `IA_RETOCADA:sin_meta_ni_campana` si hubo recorte.
+
+### 2026-12-09 — Ahorro de tokens WhatsApp, O2: un saludo puro lo contesta el sistema sin llamar a la IA
+**Dónde:** `RecibirMensajeWhatsappService.atenderConElBot()` (bloque «Ahorro de tokens (O2)» antes de `cerebro.responder`), `conSaludoFijo()`; `WhatsappBeans` (bandera `whatsapp.bot.ahorro.saludo-fijo`); regla R46 del README de `hexagonal/whatsapp`
+**Tipo:** unitario del servicio con puertos simulados + simulador de QA (`scripts/medir-tokens-whatsapp.sh`)
+**Debe comprobar:**
+- [ ] Bandera en true, primer mensaje «Hola» → `¡Hola! Te atiende Jade… ¿En qué te puedo ayudar? 😊` (+ línea de campaña si hay vigente), `llamadasIa = 0`, `quien = SISTEMA`, traza `SISTEMA:saludo_fijo`.
+- [ ] Segundo «hola» en la misma conversación → `¡Hola! 😊 ¿En qué te puedo ayudar?` sin presentación.
+- [ ] «Hola, ¿tienes bolsas?», «buenas, quiero una cecy», «hola 😊 ¿abren hoy?» → NO es saludo puro: llama a la IA como antes.
+- [ ] Variantes que sí son saludo puro: «HOLA!!», «buenas tardes», «buen día», «holi», «hola, ¿qué tal?», «hola buenas noches» → texto fijo.
+- [ ] Saludo con carrito, resumen esperando su «sí», pregunta pendiente, identidad o datos en curso → NO usa el texto fijo (sigue la ruta de hoy).
+- [ ] Campaña vigente: se anuncia en el primer saludo; un segundo saludo dentro de la ventana no la repite; pasada la ventana (2 min en QA) sí.
+- [ ] El saludo queda guardado en `whatsapp_mensaje` (saliente, origen BOT) y no suma al contador de no-entendidos (`registrarEntendido`).
+- [ ] Anti-abuso bloqueado, tope diario excedido, ventana de 24 h cerrada o cliente con persona → igual que antes (el saludo no los salta).
+- [ ] Bandera en false → el «Hola» llama a la IA como hoy.
+
 ### 2026-12-08 — Ahorro de tokens WhatsApp, O1: medir cuánto pesa cada sección del prompt y cuántos tokens vienen de la memoria de prompt (no cambia respuestas)
 **Dónde:** `ChatbotBase.llamarProveedor()` (nuevo contador `TOKENS_EN_MEMORIA`, lee `usage.prompt_tokens_details.cached_tokens`); `ChatbotWhatsappService.responder()` + `registrarTamanoDelPrompt()` (log y `TrazaDeTurno.marcar("PROMPT:…")`); `WhatsappSimuladorController.mensaje()` (`tokens.enMemoria` y `tokens.sinMemoria`). Plan: `IDEA_AHORRO_DE_TOKENS_WHATSAPP_2026-12-08.md`.
 **Tipo:** unitario (lectura del `usage` con respuesta simulada del proveedor) + simulador de QA
