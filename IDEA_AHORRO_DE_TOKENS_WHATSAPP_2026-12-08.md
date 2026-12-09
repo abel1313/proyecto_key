@@ -34,3 +34,26 @@ Los candados de precio, stock, Apartado y anti-invención dependen de que la IA 
 - Decidido: nada de red neuronal por ahora.
 - Pendiente (dueño): empezar por el paso 0 (medir) y elegir qué recortar primero.
 - El dueño valida primero lo ya subido en dev y qa; después sigue esta idea.
+
+## Medición (O1) — tokens que se gastan por turno
+Se mide con `scripts/medir-tokens-whatsapp.sh [URL_BASE] [ETIQUETA]` contra el simulador de QA: una conversación por guion, teléfonos ficticios, solo lee. Hay que repetirlo con la misma etiqueta de guion después de cada objetivo (O2, O3…) para comparar.
+
+### Línea base — QA tal como estaba el 2026-12-08 (sin las mejoras de esta rama)
+| Guion | Paso | Mensaje | Quién respondió | Llamadas IA | Entrada | Salida | Total |
+|---|---|---|---|---|---|---|---|
+| saludo | 1 | Hola | IA | 1 | 19,731 | 17 | 19,748 |
+| sin-sentido | 1 | asdfgh | IA | 1 | 19,642 | 28 | 19,670 |
+| sin-sentido | 2 | asdfgh (repetido) | IA | 1 | 19,680 | 28 | 19,708 |
+| repetido | 1 | quiero juguetes | Sistema tras consultar a la IA | 1 | 17,910 | 32 | 17,942 |
+| repetido | 2 | quiero juguetes (repetido) | Sistema tras consultar a la IA | 1 | 18,050 | 30 | 18,080 |
+| compra | 1 | quiero una cecy | Sistema | 0 | 0 | 0 | 0 |
+| compra | 2 | sí | Sistema | 0 | 0 | 0 | 0 |
+| compra | 3 | es todo | Sistema | 0 | 0 | 0 | 0 |
+
+**Lectura:** confirma lo que decía el dueño. Un saludo, un mensaje sin sentido y un mensaje repetido gastan cada uno ≈ 18–20 mil tokens, y lo que resuelve el sistema (artículo encontrado, «sí», «es todo») gasta 0. El «sí acepto» y los datos quedan por medir a mano (el guion automático llega hasta «es todo»).
+
+### Con esta versión (rama `feature/ahorro-tokens-whatsapp`, O1)
+Pendiente: hay que desplegar la rama en QA para que el simulador devuelva el desglose por sección (`PROMPT:` en `traza`) y `enMemoria`. O1 solo mide, no cambia respuestas: el total debe salir igual que arriba. Cuando se corra, pegar aquí la tabla (`scripts/medir-tokens-whatsapp.sh "" con-O1`) y el desglose de «Hola» para ver qué sección pesa más (reglas, catálogo, historial…).
+
+### Después de cada objetivo
+Repetir el script y anotar una columna nueva por objetivo (O2 saludo, O3 sin sentido, O4 repetido, O5 datos). Meta: saludo, sin-sentido y repetido en 0.
