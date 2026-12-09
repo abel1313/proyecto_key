@@ -29,6 +29,13 @@ public class ConfiguracionNegocio extends BaseId {
     @Column(name = "hora_cierre")
     private LocalDateTime horaCierre;
 
+    /** Horario de sabado y domingo. Los dos null = los fines de semana valen lo mismo que entre semana. */
+    @Column(name = "hora_apertura_fin_semana")
+    private LocalDateTime horaAperturaFinSemana;
+
+    @Column(name = "hora_cierre_fin_semana")
+    private LocalDateTime horaCierreFinSemana;
+
     @Column(name = "whatsapp_url", length = 500)
     private String whatsappUrl;
 
@@ -60,6 +67,13 @@ public class ConfiguracionNegocio extends BaseId {
 
     @Column(name = "longitud")
     private Double longitud;
+
+    /**
+     * Filtros que vienen puestos al abrir tienda/buscar y productos/buscar. JSON {clave: {valor, tienda, productos}}; null = ninguno.
+     * Se valida y se lee en NegocioService (lista de claves permitidas ahí).
+     */
+    @Column(name = "filtros_defecto_json", columnDefinition = "TEXT")
+    private String filtrosDefectoJson;
 
     public static final int UMBRAL_DEFAULT_STOCK_BAJO = 5;
 }

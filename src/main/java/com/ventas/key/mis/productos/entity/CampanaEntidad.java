@@ -41,6 +41,10 @@ public class CampanaEntidad extends BaseId {
     @Column(name = "meta_monto", nullable = false, precision = 10, scale = 2)
     private BigDecimal metaMonto = BigDecimal.ZERO;
 
+    /** Texto que escribe el dueño para explicar la campaña (lo usa el bot de WhatsApp tal cual; NULL = sin descripción). */
+    @Column(name = "descripcion", columnDefinition = "TEXT")
+    private String descripcion;
+
     @Column(name = "fecha_creacion")
     private LocalDateTime fechaCreacion;
 

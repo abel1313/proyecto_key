@@ -77,7 +77,7 @@ public class AdministrarCampanasService implements AdministrarCampanasCasoUso {
             // Un nombre de 95 letras duplicado ya no cabía en la columna y la base rechazaba la copia.
             nombre = nombre.substring(0, Campana.LARGO_MAXIMO_NOMBRE).trim();
         }
-        return campanas.guardar(new Campana(null, nombre, c.fechaInicio(), c.fechaFin(), false, c.metaMonto(), c.precios()));
+        return campanas.guardar(new Campana(null, nombre, c.fechaInicio(), c.fechaFin(), false, c.metaMonto(), c.precios(), c.descripcion()));
     }
 
     private static void exigirProductos(Campana c) {
@@ -87,6 +87,6 @@ public class AdministrarCampanasService implements AdministrarCampanasCasoUso {
     }
 
     private static Campana conIdYEstado(Campana c, Integer id, boolean activa) {
-        return new Campana(id, c.nombre(), c.fechaInicio(), c.fechaFin(), activa, c.metaMonto(), c.precios());
+        return new Campana(id, c.nombre(), c.fechaInicio(), c.fechaFin(), activa, c.metaMonto(), c.precios(), c.descripcion());
     }
 }

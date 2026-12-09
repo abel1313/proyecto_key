@@ -1,0 +1,220 @@
+package com.ventas.key.hexagonal.whatsapp.infraestructura.salida.pedido;
+
+import com.ventas.key.hexagonal.articulo.dominio.modelo.ArticuloAVender;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
+import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CatalogoParaPedidoPort;
+import com.ventas.key.mis.productos.entity.Producto;
+import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
+import com.ventas.key.mis.productos.repository.IVarianteImagenRepository;
+import com.ventas.key.mis.productos.repository.IVarianteRepository;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+
+/**
+ * Lee el artículo de la base tal como está AHORA (precio, stock, habilitado, imagen). El precio es el que cobra la
+ * tienda ({@code precioACobrar}: el normal, o el descuento solo si el dueño lo dejó activo en ese artículo).
+ *
+ * <p>[Hexagonal: Driven Adapter] [Clean: Gateway]</p>
+ */
+@Component
+public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CatalogoParaPedidoJpaAdapter.class);
+
+    private final IVarianteRepository variantes;
+    private final IVarianteImagenRepository imagenes;
+
+    public CatalogoParaPedidoJpaAdapter(IVarianteRepository variantes, IVarianteImagenRepository imagenes) {
+        this.variantes = variantes;
+        this.imagenes = imagenes;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ArticuloParaPedido> articulo(int id) {
+        return variantes.findById(id).map(this::aArticulo);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ArticuloParaPedido> porCodigoDeBarras(String codigo) {
+        if (codigo == null || codigo.isBlank() || codigo.length() > 40) {
+            return Optional.empty();
+        }
+        String limpio = codigo.trim();
+        java.util.List<String> intentos = limpio.endsWith("#") ? java.util.List.of(limpio, limpio.substring(0, limpio.length() - 1))
+                : java.util.List.of(limpio, limpio + "#");
+        for (String intento : intentos) {
+            java.util.List<ArticuloParaPedido> todos = variantes.findByProductoCodigoBarrasCodigoBarras(intento).stream()
+                    .map(this::aArticulo).filter(a -> a.habilitado() && !a.esCatalogoInterno()).toList();
+            if (todos.size() == 1) {
+                // Un solo artículo con ese código: se resuelve aunque hoy no se ofrezca (sin imagen, sin stock…): al agregarlo el sistema
+                // le dice al cliente el motivo, en lugar de dejar que la conversación improvise.
+                return Optional.of(todos.get(0));
+            }
+            if (todos.size() > 1) {
+                java.util.List<ArticuloParaPedido> aVenta = todos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+                if (aVenta.size() == 1) {
+                    return Optional.of(aVenta.get(0));
+                }
+                log.info("WhatsApp: el código de barras {} corresponde a {} artículos ({} a la venta): ambiguo; lo decide la conversación",
+                        intento, todos.size(), aVenta.size());
+                return Optional.empty();
+            }
+        }
+        log.info("WhatsApp: el código de barras {} no corresponde a ningún artículo habilitado", limpio);
+        return Optional.empty();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<ArticuloParaPedido> opcionesPorCodigoDeBarras(String codigo) {
+        if (codigo == null || codigo.isBlank() || codigo.length() > 40) {
+            return java.util.List.of();
+        }
+        String limpio = codigo.trim();
+        java.util.List<String> intentos = limpio.endsWith("#") ? java.util.List.of(limpio, limpio.substring(0, limpio.length() - 1))
+                : java.util.List.of(limpio, limpio + "#");
+        for (String intento : intentos) {
+            java.util.List<ArticuloParaPedido> todos = variantes.findByProductoCodigoBarrasCodigoBarras(intento).stream()
+                    .map(this::aArticulo).filter(a -> a.habilitado() && !a.esCatalogoInterno()).toList();
+            if (todos.isEmpty()) {
+                continue;
+            }
+            java.util.List<ArticuloParaPedido> aVenta = todos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+            if (aVenta.size() > 1) {
+                log.info("WhatsApp: el código de barras {} tiene {} opciones a la venta: el sistema pregunta cuál", intento, aVenta.size());
+            }
+            return aVenta.isEmpty() ? java.util.List.of(todos.get(0)) : aVenta;
+        }
+        // El cliente escribió el código sin el final («Z11-01» por «Z11-01-#»): se acepta solo si lo que empieza así es UN solo código.
+        if (limpio.length() >= 5) {
+            java.util.List<ArticuloParaPedido> parecidos = variantes.findByProductoCodigoBarrasCodigoBarrasStartingWith(limpio).stream()
+                    .map(this::aArticulo).filter(a -> a.habilitado() && !a.esCatalogoInterno()).toList();
+            if (!parecidos.isEmpty() && parecidos.stream().map(ArticuloParaPedido::codigoBarras).distinct().count() == 1) {
+                java.util.List<ArticuloParaPedido> aVenta = parecidos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+                return aVenta.isEmpty() ? java.util.List.of(parecidos.get(0)) : aVenta;
+            }
+        }
+        return java.util.List.of();
+    }
+
+    /** Un artículo que se ofrece, con su nombre tal como lo ve el cliente. */
+    private record Entrada(int id, String nombre) {
+    }
+
+    /** El listado de lo que se ofrece se guarda 2 minutos: la búsqueda no lee toda la tienda en cada mensaje. Cada resultado se vuelve a validar contra la base. */
+    private static final long VIGENCIA_DEL_LISTADO_MS = 120_000;
+    private volatile java.util.List<Entrada> listado = java.util.List.of();
+    private volatile long listadoCargadoEn = 0;
+
+    private java.util.List<Entrada> ofrecidas() {
+        long ahora = System.currentTimeMillis();
+        if (listadoCargadoEn == 0 || ahora - listadoCargadoEn > VIGENCIA_DEL_LISTADO_MS) {
+            listado = variantes.ofrecidasParaBuscarPorNombre().stream()
+                    .map(v -> new Entrada(v.getId(), ArticuloAVender.nombreVisible(v.getProducto() == null ? null : v.getProducto().getNombre(),
+                            v.getTalla(), v.getColor())))
+                    .toList();
+            listadoCargadoEn = ahora;
+        }
+        return listado;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<ArticuloParaPedido> buscarPorNombre(String termino, int max) {
+        if (termino == null || termino.isBlank() || termino.length() > 80) {
+            return java.util.List.of();
+        }
+        record Puntuado(Entrada e, double p) {
+        }
+        java.util.List<Puntuado> coinciden = ofrecidas().stream()
+                .map(e -> new Puntuado(e, com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(termino, e.nombre())))
+                .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
+                .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.e().id()))
+                .toList();
+        if (coinciden.isEmpty()) {
+            return java.util.List.of();
+        }
+        double mejor = coinciden.get(0).p();
+        return coinciden.stream().filter(x -> x.p() >= mejor - 0.05).limit(Math.max(1, max))
+                .map(x -> articulo(x.e().id())).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<String> categoriasDisponibles() {
+        try {
+            return variantes.findCategoriasDisponiblesPublico().stream().filter(c -> c != null && !c.isBlank()).map(String::toUpperCase).distinct().toList();
+        } catch (RuntimeException e) {
+            return java.util.List.of();
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<ArticuloParaPedido> buscarParaVer(String categoria, String palabra, int desde, int max) {
+        boolean hayPalabra = palabra != null && palabra.trim().length() >= 3 && palabra.length() <= 80;
+        if (categoria == null && !hayPalabra) {
+            return java.util.List.of();
+        }
+        java.util.List<Entrada> ofrecidas = ofrecidas();
+        java.util.Set<Integer> seOfrecen = new java.util.HashSet<>();
+        ofrecidas.forEach(e -> seOfrecen.add(e.id()));
+        java.util.Set<Integer> enCategoria = null;
+        if (categoria != null) {
+            enCategoria = new java.util.HashSet<>();
+            for (Variantes v : variantes.buscarParaChatbotPorCategoria(0, '1', categoria, org.springframework.data.domain.PageRequest.of(0, 1000))) {
+                enCategoria.add(v.getId());
+            }
+        }
+        java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
+        if (hayPalabra) {
+            record Puntuado(int id, double p) {
+            }
+            final java.util.Set<Integer> cat = enCategoria;
+            // 1) por NOMBRE (tolerante a errores de dedo)
+            ofrecidas.stream()
+                    .filter(e -> cat == null || cat.contains(e.id()))
+                    .map(e -> new Puntuado(e.id(), com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(palabra, e.nombre())))
+                    .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
+                    .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.id()))
+                    .forEach(x -> ids.add(x.id()));
+            // 2) por DESCRIPCIÓN, marca, color o presentación
+            for (Variantes v : variantes.buscarCoincidenciasParaChatbot(palabra.trim(), false, org.springframework.data.domain.PageRequest.of(0, 200))) {
+                if ((cat == null || cat.contains(v.getId())) && seOfrecen.contains(v.getId())) {
+                    ids.add(v.getId());
+                }
+            }
+        } else {
+            enCategoria.stream().filter(seOfrecen::contains).sorted(java.util.Comparator.reverseOrder()).forEach(ids::add);
+        }
+        return ids.stream().skip(Math.max(0, desde)).limit(Math.max(1, max))
+                .map(this::articulo).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean productoSeOfrece(int productoId) {
+        return variantes.findByProductoId(productoId).stream().map(this::aArticulo).anyMatch(ArticuloParaPedido::seOfrece);
+    }
+
+    private ArticuloParaPedido aArticulo(Variantes v) {
+        {
+            Producto p = v.getProducto();
+            boolean habilitado = p != null && p.getHabilitado() == '1' && v.getHabilitado() == '1';
+            int stockProducto = p != null && p.getStock() != null ? p.getStock() : 0;
+            Double precio = v.precioACobrar();
+            return new ArticuloParaPedido(v.getId(),
+                    ArticuloAVender.nombreVisible(p == null ? null : p.getNombre(), v.getTalla(), v.getColor()),
+                    precio == null ? 0.0 : precio, Math.max(0, Math.min(v.getStock(), stockProducto)), habilitado,
+                    p == null || Boolean.TRUE.equals(p.getEsCatalogoInterno()), imagenes.existsByVarianteId(v.getId()),
+                    p == null || p.getCodigoBarras() == null ? null : p.getCodigoBarras().getCodigoBarras(),
+                    // El bot muestra UN solo precio, el que el sistema ya tiene establecido (decisión del dueño, 2026-12-02): el descuento propio del artículo
+                    // lo pone el admin en el front y lo vende la tienda; aquí no se tacha ni se presenta como rebaja. Solo la campaña activa lleva tachado.
+                    null);
+        }
+    }
+}

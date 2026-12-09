@@ -69,6 +69,8 @@ public interface IVarianteRepository extends BaseRepository<Variantes, Integer> 
 
     List<Variantes> findByProductoCodigoBarrasCodigoBarras(String codigoBarras);
     Page<Variantes> findByProductoCodigoBarrasCodigoBarras(String codigoBarras, Pageable pageable);
+    /** Códigos que EMPIEZAN con lo escrito (WhatsApp: «Z11-01» para el código «Z11-01-#»). Solo se usa si el exacto no existe. */
+    List<Variantes> findByProductoCodigoBarrasCodigoBarrasStartingWith(String inicioDeCodigo);
 
     // BUG 2026-07-13: el buscador admin (buscarPorCodigoBarrasPaginado) usaba el metodo exacto de
     // arriba, asi que "glpd" nunca encontraba "GLPD-066" -- mismo bug que en IProductosRepository
@@ -125,6 +127,14 @@ public interface IVarianteRepository extends BaseRepository<Variantes, Integer> 
 
     @Query("SELECT v FROM Variantes v WHERE v.stock = 0 AND v.producto.habilitado <> '1'")
     Page<Variantes> findVariantesSinStockDeshabilitadas(Pageable pageable);
+
+    /** Fase E (bot de WhatsApp): los artículos que la tienda ofrece hoy, con su producto, para buscarlos por nombre con tolerancia a errores de dedo. */
+    @Query("""
+        SELECT v FROM Variantes v JOIN FETCH v.producto p
+        WHERE v.stock > 0 AND p.habilitado = '1' AND v.habilitado = '1' AND p.esCatalogoInterno = false
+          AND EXISTS (SELECT 1 FROM VarianteImagen vi WHERE vi.variante = v)
+        """)
+    List<Variantes> ofrecidasParaBuscarPorNombre();
 
     List<Variantes> findByProductoIdAndHabilitado(Integer productoId, char habilitado);
     List<Variantes> findByProductoIdAndHabilitadoOrderByIdDesc(Integer productoId, char habilitado);

@@ -3,6 +3,10 @@ package com.ventas.key.mis.productos.service;
 import com.ventas.key.mis.productos.dto.negocio.AlertaStockUpdateDto;
 import com.ventas.key.mis.productos.dto.negocio.ContactosPublicosDto;
 import com.ventas.key.mis.productos.dto.negocio.ContactosUpdateDto;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ventas.key.mis.productos.dto.negocio.FiltroDefectoDto;
+import com.ventas.key.mis.productos.dto.negocio.FiltrosPorDefectoDto;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.dto.negocio.HorarioUpdateDto;
 import com.ventas.key.mis.productos.dto.negocio.NegocioConfigDto;
 import com.ventas.key.mis.productos.dto.negocio.UbicacionUpdateDto;
@@ -26,7 +30,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +59,8 @@ public class NegocioService {
                 .tiktokUrl(config.isAbierto() ? null : config.getTiktokUrl())
                 .horaApertura(config.getHoraApertura() != null ? config.getHoraApertura().format(fmt) : null)
                 .horaCierre(config.getHoraCierre() != null ? config.getHoraCierre().format(fmt) : null)
+                .horaAperturaFinSemana(config.getHoraAperturaFinSemana() != null ? config.getHoraAperturaFinSemana().format(fmt) : null)
+                .horaCierreFinSemana(config.getHoraCierreFinSemana() != null ? config.getHoraCierreFinSemana().format(fmt) : null)
                 .build();
     }
 
@@ -81,12 +90,101 @@ public class NegocioService {
                 .tiktokUrl(config.getTiktokUrl())
                 .horaApertura(config.getHoraApertura() != null ? config.getHoraApertura().format(fmt) : null)
                 .horaCierre(config.getHoraCierre() != null ? config.getHoraCierre().format(fmt) : null)
+                .horaAperturaFinSemana(config.getHoraAperturaFinSemana() != null ? config.getHoraAperturaFinSemana().format(fmt) : null)
+                .horaCierreFinSemana(config.getHoraCierreFinSemana() != null ? config.getHoraCierreFinSemana().format(fmt) : null)
                 .umbralStockBajo(config.getUmbralStockBajo() != null
                         ? config.getUmbralStockBajo() : ConfiguracionNegocio.UMBRAL_DEFAULT_STOCK_BAJO)
                 .direccion(config.getDireccion())
                 .latitud(config.getLatitud())
                 .longitud(config.getLongitud())
                 .build();
+    }
+
+    // ── Filtros por defecto de tienda/buscar y productos/buscar ─────────────────────────────
+    // Clave = nombre con el que el front guarda cada filtro. TIPO: "bool", "texto" o "numero".
+    // Las claves "SOLO_TIENDA" no existen en productos/buscar.
+    private static final Map<String, String> FILTROS_TIPO = Map.ofEntries(
+            Map.entry("mostrarConStock", "bool"), Map.entry("mostrarSinStock", "bool"),
+            Map.entry("mostrarConImagenes", "bool"), Map.entry("mostrarSinImagenes", "bool"),
+            Map.entry("mostrarHabilitados", "bool"), Map.entry("mostrarNoHabilitados", "bool"),
+            Map.entry("mostrarCodigoGenerado", "bool"), Map.entry("mostrarCodigoReal", "bool"),
+            Map.entry("filtroCategoria", "texto"),
+            Map.entry("filtroTalla", "texto"), Map.entry("filtroColor", "texto"), Map.entry("filtroMarca", "texto"),
+            Map.entry("filtroPrecioMin", "numero"), Map.entry("filtroPrecioMax", "numero"));
+    private static final Set<String> SOLO_TIENDA =
+            Set.of("filtroTalla", "filtroColor", "filtroMarca", "filtroPrecioMin", "filtroPrecioMax");
+    private static final int MAX_JSON_FILTROS = 4000;
+
+    private static final ObjectMapper objectMapper = new ObjectMapper();
+
+    /** Cualquier sesión puede leerlos (el personal que abre las pantallas). Sin nada guardado: mapa vacío. */
+    public FiltrosPorDefectoDto getFiltrosPorDefecto() {
+        String json = obtenerConfig().getFiltrosDefectoJson();
+        if (json == null || json.isBlank()) return new FiltrosPorDefectoDto(new LinkedHashMap<>());
+        try {
+            return objectMapper.readValue(json, FiltrosPorDefectoDto.class);
+        } catch (Exception e) {
+            log.warn("filtros_defecto_json ilegible, se ignora: {}", e.getMessage());
+            return new FiltrosPorDefectoDto(new LinkedHashMap<>());
+        }
+    }
+
+    /**
+     * Reemplaza TODOS los filtros por defecto con lo que llega (lo que no viene se quita). Un filtro sin valor, o sin ninguna de las
+     * dos casillas (tienda / productos), no se guarda. Las categorías, tallas, colores y marcas se guardan en MAYÚSCULAS.
+     */
+    @Transactional
+    public FiltrosPorDefectoDto actualizarFiltrosPorDefecto(FiltrosPorDefectoDto dto) {
+        Map<String, FiltroDefectoDto> limpio = new LinkedHashMap<>();
+        if (dto != null && dto.getFiltros() != null) {
+            dto.getFiltros().forEach((clave, f) -> {
+                String tipo = FILTROS_TIPO.get(clave);
+                if (tipo == null) throw new ExceptionErrorInesperado("El filtro «" + clave + "» no existe.");
+                if (f == null || (!f.isTienda() && !f.isProductos())) return;
+                if (f.isProductos() && SOLO_TIENDA.contains(clave)) {
+                    throw new ExceptionErrorInesperado("El filtro «" + clave + "» solo existe en Tienda → Buscar.");
+                }
+                Object valor = valorValido(clave, tipo, f.getValor());
+                if (valor == null) return;
+                limpio.put(clave, new FiltroDefectoDto(valor, f.isTienda(), f.isProductos()));
+            });
+        }
+        String json;
+        try {
+            json = limpio.isEmpty() ? null : objectMapper.writeValueAsString(new FiltrosPorDefectoDto(limpio));
+        } catch (Exception e) {
+            throw new ExceptionErrorInesperado("No se pudieron guardar los filtros por defecto.");
+        }
+        if (json != null && json.length() > MAX_JSON_FILTROS) throw new ExceptionErrorInesperado("Los filtros por defecto son demasiado largos.");
+        ConfiguracionNegocio config = obtenerConfig();
+        config.setFiltrosDefectoJson(json);
+        config.setActualizadoEn(LocalDateTime.now());
+        repo.save(config);
+        return new FiltrosPorDefectoDto(limpio);
+    }
+
+    /** null = sin valor (el filtro no se guarda). Una casilla en false tampoco se guarda: no filtrar y «no tener filtro» es lo mismo. */
+    private static Object valorValido(String clave, String tipo, Object v) {
+        if (v == null) return null;
+        switch (tipo) {
+            case "bool":
+                if (v instanceof Boolean b) return b ? Boolean.TRUE : null;
+                throw new ExceptionErrorInesperado("El filtro «" + clave + "» es de sí/no.");
+            case "numero": {
+                if (!(v instanceof Number n)) {
+                    if (v instanceof String st && st.isBlank()) return null;
+                    throw new ExceptionErrorInesperado("El filtro «" + clave + "» es un número.");
+                }
+                if (n.doubleValue() < 0) throw new ExceptionErrorInesperado("El filtro «" + clave + "» no puede ser negativo.");
+                return n;
+            }
+            default: {
+                String t = v.toString().trim().toUpperCase();
+                if (t.isEmpty()) return null;
+                if (t.length() > 100) throw new ExceptionErrorInesperado("El filtro «" + clave + "» no puede pasar de 100 letras.");
+                return t;
+            }
+        }
     }
 
     @Transactional
@@ -100,6 +198,11 @@ public class NegocioService {
         return getConfig();
     }
 
+    /** Vacio o null = sin horario propio ese dia (vuelve a valer el de entre semana). */
+    private static LocalDateTime horaOpcional(String texto, LocalDate hoy, DateTimeFormatter fmt) {
+        return texto == null || texto.isBlank() ? null : LocalDateTime.of(hoy, LocalTime.parse(texto.trim(), fmt));
+    }
+
     @Transactional
     public NegocioConfigDto actualizarHorario(HorarioUpdateDto dto) {
         ConfiguracionNegocio config = obtenerConfig();
@@ -110,6 +213,10 @@ public class NegocioService {
         }
         if (dto.getHoraCierre() != null) {
             config.setHoraCierre(LocalDateTime.of(hoy, LocalTime.parse(dto.getHoraCierre(), fmt)));
+        }
+        if (dto.getHoraAperturaFinSemana() != null || dto.getHoraCierreFinSemana() != null) {
+            config.setHoraAperturaFinSemana(horaOpcional(dto.getHoraAperturaFinSemana(), hoy, fmt));
+            config.setHoraCierreFinSemana(horaOpcional(dto.getHoraCierreFinSemana(), hoy, fmt));
         }
         config.setActualizadoEn(LocalDateTime.now());
         repo.save(config);
