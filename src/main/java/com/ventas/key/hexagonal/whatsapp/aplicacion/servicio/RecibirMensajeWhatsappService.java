@@ -953,6 +953,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (!toca || yaDicho.contains("campaña") || (!nombre.isEmpty() && yaDicho.contains(nombre))) {
                 return "";
             }
+            // Si la respuesta ya deja una pregunta abierta sobre lo que busca («¿Estás buscando X?», «no entendí»), no se le encima la oferta de
+            // la campaña: el siguiente «sí» del cliente contestaría la campaña y no esa pregunta.
+            if (yaDicho.contains("estás buscando") || yaDicho.contains("no entendí") || yaDicho.contains("de otra forma")) {
+                return "";
+            }
             java.time.format.DateTimeFormatter dd = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
             return "\n\n🎁 Por cierto, tenemos la campaña «" + info.get().nombre().trim() + "» (del " + info.get().inicio().format(dd)
                     + " al " + info.get().fin().format(dd) + ") con juguetes a precio especial. ¿Quieres que te la explique?";

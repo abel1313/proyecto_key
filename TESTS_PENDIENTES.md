@@ -2413,3 +2413,10 @@ Debe comprobar:
 - (2026-12-09 c) Esperando «¿cuántas piezas?» de moto caja y el cliente dice «quiero cien telefono licencia»: se suelta la espera y se lee como pedido nuevo (confirma TELEFONO LICENCIA); «7», «quiero 3» y «2 más» siguen siendo piezas de moto caja.
 - (2026-12-09 d) Prompt de WhatsApp, regla D: «quiero cien cecy» (no existe) → «¿Estás buscando *cecy*?» (sin la cantidad); «sí» → «No tengo *cecy*, pero tengo otros artículos… ¿quieres que te los muestre?»; «sí» → muestra opciones reales. Una frase que no se entiende («asdf qwe») → «No entendí bien lo que buscas 😊…». Un artículo que sí existe no cambia (sigue el «¿Es este?» del sistema).
 - (2026-12-09 e) Paso de la conversación (juguetes): con una lista de artículos a la vista, «de niño», «para niña», «solo juguetes» NO eligen un artículo (antes «de niño» elegía IRON NIÑA): suelta la lista y sigue la IA acotando. «1», «el 2», «la lancha» siguen eligiendo. «sí, explícame la campaña» con un «¿Es este?» esperando NO cuenta como «sí» al artículo (explica la campaña). «quiero 1 carro de niño» con las piezas de otro artículo esperando: se lee como pedido nuevo.
+
+### 2026-12-09 f — «no entendí / ¿estás buscando X?» sin campaña encima; cantidad ya dicha no se vuelve a preguntar
+Dónde: `RecibirMensajeWhatsappService.anuncioDeCampana` (no anuncia la campaña si la respuesta deja abierta «¿Estás buscando…?»/«no entendí»); prompt de `ChatbotWhatsappService` (reglas D y E).
+Debe comprobar:
+- Número nuevo, «quiero cien cecy» como primer mensaje → solo «¿Estás buscando *cecy*?» (sin saludo largo ni oferta de campaña); «sí» → «No tengo *cecy*… ¿quieres que te los muestre?»; «sí» → opciones reales.
+- «quiero 1 carro de niño» → no pregunta «¿cuántas piezas?»; con un solo carro «¿Quieres 1 *NOMBRE*…?»; con varios, opciones y luego propone el elegido por 1.
+- Un saludo normal («hola») sigue anunciando la campaña.
