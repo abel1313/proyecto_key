@@ -247,6 +247,32 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /**
+     * 2026-12-09 (flujo guiado, A): «quiero cien cecy» y el sistema no encontró nada con ese nombre ni en descripciones ni en categorías:
+     * pregunta él «¿Estás buscando *cecy*?» (o «No entendí bien lo que buscas» si son letras sin sentido). Vacío si no hay UNA palabra
+     * candidata clara: sigue la IA como antes.
+     */
+    default java.util.Optional<RespuestaDePedido> alNoEncontrarloPorNombre(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * 2026-12-09 (flujo guiado, A): la respuesta a «¿Estás buscando *X*?» (sí → busca X; si no hay, «No tengo X… ¿te los muestro?»;
+     * no → «¿qué buscas entonces?») y a «¿Quieres que te los muestre?» (sí → lista real del catálogo). {@code ultimoDelBot}: lo último
+     * que le escribió el bot (o null). Vacío si no viene a cuento.
+     */
+    default java.util.Optional<RespuestaDePedido> alResponderSiBuscaEso(long clienteId, String texto, String ultimoDelBot) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * 2026-12-09 (flujo guiado, D): «quiero ese carro» cuando se le enseñaron 2 o 3 que coinciden: el sistema no escoge uno, se los
+     * propone uno por uno («¿Quieres el 1…?», si dice que no, el siguiente). {@code codigos}: los códigos de barras de los que coinciden.
+     */
+    default java.util.Optional<RespuestaDePedido> ofrecerUnoPorUno(long clienteId, String texto, java.util.List<String> codigos) {
+        return java.util.Optional.empty();
+    }
+
     /** Fase E: quiere cambiar un pedido que ya se confirmó (ya no se modifica por aquí; se le ofrece pasar con un administrador). */
     default java.util.Optional<RespuestaDePedido> alQuererCambiarUnPedidoConfirmado(long clienteId, String telefonoWhatsapp, String texto) {
         return java.util.Optional.empty();

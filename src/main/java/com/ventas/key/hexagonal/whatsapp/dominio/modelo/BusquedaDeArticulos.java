@@ -102,6 +102,55 @@ public final class BusquedaDeArticulos {
         return r.size() >= 2 ? r : new ArrayList<>();
     }
 
+    /**
+     * Palabras que solo ACOTAN (para quién, tamaño) o nombran un tipo genérico: no dicen qué artículo es. «carro de niño» → el ancla es «carro»
+     * (además, para este buscador niño = niña: nunca sirven para distinguir).
+     */
+    private static final Set<String> NO_SON_ANCLA = Set.of(
+            "nino", "ninos", "nina", "ninas", "nene", "nenes", "nena", "nenas", "bebe", "bebes", "hombre", "hombres", "mujer", "mujeres", "dama",
+            "damas", "caballero", "caballeros", "chico", "chicos", "chica", "chicas", "grande", "grandes", "mediano", "mediana", "pequeno",
+            "pequena", "chiquito", "chiquita", "algo", "cosa", "cosas", "articulo", "articulos", "producto", "productos", "juguete", "juguetes",
+            "regalo", "regalos", "modelo", "modelos", "opcion", "opciones", "mas", "ver", "esos", "esas", "estos", "estas");
+
+    /** Lo que identifica al artículo dentro de lo que pidió («carro nino» → «carro»; «juguete nino» → vacío). Ya normalizado. */
+    public static String ancla(String termino) {
+        StringBuilder sb = new StringBuilder();
+        for (String w : normalizar(termino).split(" ")) {
+            if (w.length() >= 3 && !w.matches("\\d+") && !NO_SON_ANCLA.contains(w)) {
+                if (sb.length() > 0) {
+                    sb.append(' ');
+                }
+                sb.append(w);
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Ronda QA 2026-12-09: ¿este artículo es de lo que pidió? Sirve para no pegarle a OTRO artículo la cantidad que dijo («quiero 1 carro de
+     * niño» → LANCHA CARROS sí; MUÑECA no). Coincide con todo lo que pidió o con su {@link #ancla}.
+     */
+    public static boolean esDeLoQuePidio(String loQuePidio, String nombre) {
+        if (loQuePidio == null || nombre == null || loQuePidio.isBlank()) {
+            return false;
+        }
+        if (puntaje(loQuePidio, nombre) >= MINIMO) {
+            return true;
+        }
+        String a = ancla(loQuePidio);
+        return !a.isBlank() && puntaje(a, nombre) >= MINIMO;
+    }
+
+    /** ¿Dos peticiones hablan de lo mismo? («carros» y «carro rojo» sí; «carros» y «muñeca» no; sin ancla, no.) */
+    public static boolean mismaCosa(String a, String b) {
+        String x = ancla(a);
+        String y = ancla(b);
+        if (x.isBlank() || y.isBlank()) {
+            return false;
+        }
+        return puntaje(x, y) >= MINIMO || puntaje(y, x) >= MINIMO;
+    }
+
     /** Puntaje de 0 a 1 de qué tanto el nombre coincide con lo que escribió (0 = no coincide; ≥ {@link #MINIMO} = sí). */
     public static double puntaje(String termino, String nombre) {
         List<String> q = palabras(normalizar(termino));

@@ -639,6 +639,22 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: falló «ver más» ({}); sigue la IA", cliente.id(), e.toString());
             }
+            // Ronda QA 2026-12-09 (pedido del dueño, A): la respuesta a «¿Estás buscando *X*?» y a «¿Quieres que te los muestre?» la resuelve el
+            // SISTEMA (antes ese «sí» se quedaba sin salida): busca X, le ofrece ver otros artículos o le pregunta qué busca entonces.
+            String corto = mensaje.texto();
+            if (corto != null && corto.length() <= 80 && (LecturaDeCompra.esConfirmacion(corto) || LecturaDeCompra.quiereQueSeLosMuestre(corto)
+                    || LecturaDeCompra.diceQueNo(corto))) {
+                try {
+                    Optional<RespuestaDePedido> buscaEso = pedidos.alResponderSiBuscaEso(cliente.id(), corto, ultimoTextoDelBot(cliente.id()));
+                    if (buscaEso.isPresent()) {
+                        TrazaDeTurno.marcar("SISTEMA:estas_buscando");
+                        enviarRespuestaDePedido(cliente, buscaEso.get());
+                        return;
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la respuesta a «¿Estás buscando…?» ({}); sigue el flujo normal", cliente.id(), e.toString());
+                }
+            }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
@@ -676,6 +692,20 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 }
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: falló la revisión de «cambiar un pedido confirmado» ({})", cliente.id(), e.toString());
+            }
+            // Ronda QA 2026-12-09 (pedido del dueño, A): «quiero cien cecy» y nada de la tienda se llama ni se describe así: el SISTEMA pregunta
+            // «¿Estás buscando *cecy*?» (antes la IA a veces no preguntaba y la conversación se quedaba sin salida). Sin una palabra clara, sigue la IA.
+            if (LecturaDeCompra.quiereComprar(mensaje.texto())) {
+                try {
+                    Optional<RespuestaDePedido> dudosa = pedidos.alNoEncontrarloPorNombre(cliente.id(), mensaje.texto());
+                    if (dudosa.isPresent()) {
+                        TrazaDeTurno.marcar("SISTEMA:estas_buscando");
+                        enviarRespuestaDePedido(cliente, dudosa.get());
+                        return;
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló el «¿Estás buscando…?» ({}); sigue la IA", cliente.id(), e.toString());
+                }
             }
             // E04 (2026-12-08): «sí» suelto sin nada pendiente (ni pregunta de sí/no del bot): texto fijo, sin la IA (inventaba piezas).
             try {
@@ -1143,6 +1173,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             vistos.addAll(ademas);
             String codigo = LecturaDeCompra.codigoDeLoMostrado(mensaje.texto(), vistos);
             if (codigo == null) {
+                // Ronda QA 2026-12-09 (pedido del dueño, D): «quiero ese carro» y en lo último que vio hay 2 o 3 carros: el sistema no escoge uno;
+                // se los propone de uno en uno («¿Es este?»; con su «no», el siguiente).
+                List<String> varios = LecturaDeCompra.codigosQueNombra(mensaje.texto(), vistos);
+                if (varios.size() >= 2 && varios.size() <= 3) {
+                    Optional<RespuestaDePedido> unoPorUno = pedidos.ofrecerUnoPorUno(cliente.id(), mensaje.texto(), varios);
+                    if (unoPorUno.isPresent()) {
+                        TrazaDeTurno.marcar("SISTEMA:uno_por_uno");
+                        return unoPorUno;
+                    }
+                }
                 log.info("WhatsApp cliente {}: pidió un artículo por nombre pero no coincide (o coincide con varios) con lo que se le mostró: {}",
                         cliente.id(), LecturaDeCompra.articulosMostrados(vistos).stream().map(LecturaDeCompra.Mostrado::nombre).distinct().limit(20).toList());
                 return Optional.empty();

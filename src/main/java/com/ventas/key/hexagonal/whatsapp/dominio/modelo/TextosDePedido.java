@@ -260,7 +260,67 @@ public final class TextosDePedido {
         if (cantidad != null) {
             sb.append("\n").append(cantidad).append(" × ").append(dinero(cobra)).append(" = *").append(dinero(cobra * cantidad)).append("*");
         }
-        return sb.append("\nResponde *sí* para agregarlo o *no* si es otro 😊").toString();
+        return sb.append(CIERRE_DE_CONFIRMACION).toString();
+    }
+
+    /** Última línea de «¿Es este?» ({@link #confirmaArticulo}): {@link #unoDeVarios} la cambia cuando todavía hay otro que enseñar. */
+    public static final String CIERRE_DE_CONFIRMACION = "\nResponde *sí* para agregarlo o *no* si es otro 😊";
+
+    /**
+     * Ronda QA 2026-12-09 (pedido del dueño): lo que dijo («quiero ese carro») coincide con 2 o 3 artículos. No se adivina cuál ni se repite toda
+     * la lista: se le enseñan uno por uno. {@code confirmacion} es el «¿Es este?» de {@link #confirmaArticulo} del que toca ({@code numero} de
+     * {@code total}); mientras quede otro, su «no» enseña el siguiente. {@code empezando}: es el primero que se le enseña.
+     */
+    public static String unoDeVarios(int numero, int total, String confirmacion, boolean empezando) {
+        String cuerpo = confirmacion == null ? "" : confirmacion;
+        if (numero < total && cuerpo.endsWith(CIERRE_DE_CONFIRMACION)) {
+            cuerpo = cuerpo.substring(0, cuerpo.length() - CIERRE_DE_CONFIRMACION.length())
+                    + "\nResponde *sí* para agregarlo o *no* y te enseño el siguiente 😊";
+        }
+        String encabezado = empezando
+                ? "Tengo " + total + " que coinciden con lo que me dices 💖 Te los enseño uno por uno (" + numero + " de " + total + "):\n\n"
+                : "Va 😊 este es el " + numero + " de " + total + ":\n\n";
+        return encabezado + cuerpo;
+    }
+
+    /**
+     * Ronda QA 2026-12-09 (pedido del dueño): pidió algo con una palabra que no está en la tienda («quiero cien cecy»). El SISTEMA le confirma
+     * la palabra, sin la cantidad y sin la campaña, antes de buscar. Lleva «Estás buscando» a propósito: así se reconoce como esta pregunta.
+     */
+    public static String estasBuscando(String palabra) {
+        return "¿Estás buscando *" + corto(palabra, 40) + "*? 😊";
+    }
+
+    /** Su «sí» a «¿Estás buscando *X*?» y no hay nada con ese nombre: no se inventa nada; se le ofrece enseñarle otros artículos. */
+    public static String noTengoEso(String palabra) {
+        return "No tengo *" + corto(palabra, 40) + "*, pero tengo otros artículos que te puedo mostrar 💖 ¿Quieres que te los muestre?";
+    }
+
+    /** Su «no» a «¿Estás buscando *X*?». */
+    public static String queBuscasEntonces() {
+        return "Va 😊 ¿Qué buscas entonces? Dime el nombre o el código de barras del producto, o qué tipo de producto buscas 💖";
+    }
+
+    /** Pidió algo que no se entiende («quiero asdfgh»): amable, sin adivinar. */
+    public static String noEntendiLoQueBuscas() {
+        return "No entendí bien lo que buscas 😊 ¿Me lo puedes decir de otra forma? Puedes decirme el nombre del producto, su código de barras "
+                + "o qué tipo de producto buscas 💖";
+    }
+
+    /**
+     * Su «sí» a «¿Quieres que te los muestre?»: artículos reales de varias categorías, numerados (se elige por número, como en
+     * {@link #listaParaVer}), y las categorías que hay para que diga cuál quiere ver.
+     */
+    public static String otrosArticulos(java.util.List<String> renglones, java.util.List<String> categorias) {
+        StringBuilder sb = new StringBuilder("Mira, esto tengo para ti 💖\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        sb.append("Dime el número del que te guste 😊");
+        if (categorias != null && !categorias.isEmpty()) {
+            sb.append("\nTambién tengo ").append(String.join(", ", categorias)).append(": dime de cuál quieres ver y te enseño más.");
+        }
+        return sb.toString();
     }
 
     public static String llevasYAlgoMas(String resumen) {
