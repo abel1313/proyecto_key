@@ -138,6 +138,8 @@ whatsapp:
     # Poner en true SOLO cuando Meta ya tenga un método de pago válido (Billing Hub) y plantillas aprobadas.
     metodo-pago-activo: ${WHATSAPP_METODO_PAGO_ACTIVO:false}
   # A dónde llegan los avisos de WhatsApp («necesita una persona», límite diario). Si no se define, usa CHAT_ADMIN_EMAIL.
+  # Se antepone a cada mensaje de texto que sale por WhatsApp para saber que contestó QA. En producción NO se define (vacío).
+  etiqueta-ambiente: ${WHATSAPP_ETIQUETA_AMBIENTE:[QA] }
   aviso-email: ${WHATSAPP_AVISO_EMAIL:${CHAT_ADMIN_EMAIL:admin@novedades-jade.com.mx}}
   # Simulador del bot (SOLO QA): con true, los números ficticios 5215500000xxx hablan con el bot sin pasar por Meta (/v1/whatsapp/simulador). En producción SIEMPRE false.
   simulador:

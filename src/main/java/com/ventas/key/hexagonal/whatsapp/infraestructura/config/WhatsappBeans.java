@@ -58,8 +58,9 @@ public class WhatsappBeans {
     @Bean
     public EnvioConVentanaService envioConVentanaService(
             ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes, EnvioWhatsappPort envio,
-            @Value("${whatsapp.cloud.metodo-pago-activo:false}") boolean metodoDePagoActivo) {
-        return new EnvioConVentanaService(clientes, mensajes, envio, RELOJ, metodoDePagoActivo);
+            @Value("${whatsapp.cloud.metodo-pago-activo:false}") boolean metodoDePagoActivo,
+            @Value("${whatsapp.etiqueta-ambiente:}") String etiquetaAmbiente) {
+        return new EnvioConVentanaService(clientes, mensajes, envio, RELOJ, metodoDePagoActivo, etiquetaAmbiente);
     }
 
     @Bean

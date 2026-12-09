@@ -42,9 +42,18 @@ public class EnvioConVentanaService {
     private final EnvioWhatsappPort envio;
     private final Clock reloj;
     private final boolean metodoDePagoActivo;
+    /** Texto que se antepone a lo que ve el cliente (ej. «[QA] ») para distinguir el ambiente. Vacío en producción. */
+    private final String etiquetaAmbiente;
 
     public EnvioConVentanaService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
                                   EnvioWhatsappPort envio, Clock reloj, boolean metodoDePagoActivo) {
+        this(clientes, mensajes, envio, reloj, metodoDePagoActivo, "");
+    }
+
+    public EnvioConVentanaService(ClientesWhatsappPort clientes, MensajesWhatsappPort mensajes,
+                                  EnvioWhatsappPort envio, Clock reloj, boolean metodoDePagoActivo,
+                                  String etiquetaAmbiente) {
+        this.etiquetaAmbiente = etiquetaAmbiente == null ? "" : etiquetaAmbiente;
         this.clientes = clientes;
         this.mensajes = mensajes;
         this.envio = envio;
@@ -61,7 +70,7 @@ public class EnvioConVentanaService {
         if (decision instanceof DecisionDeEnvio.NoEnviar noEnviar) {
             return noSalio(cliente, origen, "text", cuerpo, null, noEnviar, ahora);
         }
-        return registrar(cliente, origen, "text", cuerpo, null, envio.enviarTexto(cliente.telefono(), cuerpo), ahora);
+        return registrar(cliente, origen, "text", cuerpo, null, envio.enviarTexto(cliente.telefono(), etiquetaAmbiente + cuerpo), ahora);
     }
 
     /** Imagen por enlace público con su pie: mensaje libre, solo con la ventana abierta. */

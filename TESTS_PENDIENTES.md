@@ -2251,3 +2251,10 @@ Dónde: `PreguntasDeDatos.sinAnotacionesFalsas`; `PedidoPorWhatsappService.sinAn
 - Cliente con 3 apartados abiertos (`maxApartadosAbiertos`=3) que en la forma de pago responde «apartado» / «1» → de inmediato «Ya tienes 3 pedidos apartados esperando…» (`topeDeApartados`), `requiereAtencion`=true, aviso al administrador (`topeAlAdministrador`), y no se le piden teléfono, correo, nota ni privacidad. Los datos ya dados quedan guardados y en pausa.
 - El mismo cliente con «Ir pagando» → no se bloquea y sigue pidiendo los datos. Cliente con menos del tope → «Apartado» sigue normal. `maxApartadosAbiertos`=0 → sin tope. Cambiar de «Ir pagando» a «Apartado» después (con el tope alcanzado) también avisa.
 - Siguen igual los chequeos de `proponer` y `crear` (red de seguridad).
+
+## 2026-12-09 — Etiqueta de ambiente en los mensajes de WhatsApp (`[QA] `)
+- **Dónde:** `EnvioConVentanaService.enviarTexto` (antepone `etiquetaAmbiente`), `WhatsappBeans` (propiedad `whatsapp.etiqueta-ambiente`), `application-qa.yml` / `application-dev.yml` (`WHATSAPP_ETIQUETA_AMBIENTE`, por defecto `[QA] `).
+- **Debe comprobar:**
+  - Con `etiqueta-ambiente=[QA] ` un texto «Hola» sale a Meta como «[QA] Hola»; el historial (`whatsapp_mensaje.contenido`) guarda «Hola» sin prefijo.
+  - Con la propiedad vacía o ausente (producción) el texto sale idéntico, sin espacio extra.
+  - Imágenes y plantillas no llevan prefijo.
