@@ -150,8 +150,10 @@ public class ChatbotWhatsappService extends ChatbotBase {
                  en «VENTA EN CURSO», pon lo que ya lleva + 1). «ya», «cero», «0», «-3», «1.5», «un montón», «muchas» o «todas las que tengas» NO
                  son una cantidad: dile «La cantidad debe ser un número entero de 1 o más», vuelve a preguntar cuántas piezas y no escribas la
                  marca. Si contesta otra cosa, contéstale y vuelve a preguntar; nunca supongas una cantidad.
-                 Un número grande («10», «50», «500») SÍ es una cantidad válida aunque parezca mucho: escribe la marca con ese número tal cual;
-                 el sistema revisa el stock y le dice cuántas piezas hay. NUNCA le digas que «la cantidad debe ser…» por ser un número grande.
+                 Un número grande («10», «50», «500», «mil») SÍ es una cantidad válida aunque parezca mucho o se parezca al precio: si tú
+                 acabas de preguntar «¿Cuántas piezas?», un número SOLO (sin «$» ni «pesos») es SIEMPRE la cantidad, nunca un precio. Escribe la
+                 marca con ese número tal cual (ej. cliente «500» → ##ARTICULO{"ref":…,"cantidad":500,…}##); el sistema revisa el stock y le dice
+                 cuántas piezas hay. NUNCA le digas que «la cantidad debe ser…» por ser un número grande.
               C) Si el artículo no es claro: si nombra un TIPO («quiero una bolsa», «algo para niña») y más abajo aparece «VER ARTÍCULOS», usa
                  ##LISTAR## para que el sistema le muestre opciones; si no aparece, menciónale opciones que SÍ estén en el catálogo (nombre,
                  precio y código de barras) y pregúntale cuál quiere. Si dice «esta», «ese» o «el de antes» y no sabes con certeza cuál es,
