@@ -29,6 +29,20 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-09 — Ahorro de tokens WhatsApp, O3: el tecleo sin sentido («asdfgh») lo contesta el sistema sin llamar a la IA
+**Dónde:** `LecturaDeCompra.esTextoSinSentido()` (+ `esPalabraBasura`, `esMuletillaORisa`, `esRachaDeTeclado`; `pareceAbuso` refactorizado sin cambiar su resultado); `RecibirMensajeWhatsappService.atenderConElBot()` (bloque «Ahorro de tokens (O3)» antes de `cerebro.responder`), `conSinSentidoFijo()`; `WhatsappBeans` (bandera `whatsapp.bot.ahorro.sin-sentido-fijo`); regla R47 del README
+**Tipo:** unitario del dominio (`esTextoSinSentido`) + servicio con puertos simulados + simulador de QA
+**Debe comprobar:**
+- [ ] `esTextoSinSentido` = true: «asdfgh», «ASDFGH!!!», «qwerty», «poiuy», «qwrtyp», «sdfg», «asdjklasdjl», «jaja asdfgh».
+- [ ] = false: «jaja», «mmm», «xd», «👍», «1234», «asd123», «hola», «ok», «bolsas», «mesa», «tecla», «mhm», «hmm», «mmhm», «asdfgh quiero bolsas», «Hola asdfgh», «pendejo asdfgh», una frase de 7+ palabras, texto vacío.
+- [ ] `pareceAbuso` da lo mismo que antes para los mismos textos (p. ej. «asdfgh» sigue en false, «qwrtyp» y «1234» en true).
+- [ ] Bandera en true, «asdfgh» → «Perdón, no te entendí bien 🙈 …», `llamadasIa = 0`, `quien = SISTEMA`, traza `SISTEMA:sin_sentido_fijo`; primer mensaje del cliente trae antes `¡Hola! Te atiende Jade…`.
+- [ ] Cada respuesta fija llama a `abuso.registrarNoEntendido`: tras 3 seguidos el número queda bloqueado 30 h y entre uno y otro hay cooldown de 45 s, igual que cuando contestaba la IA.
+- [ ] Un mensaje normal después de un «asdfgh» resetea el contador (`registrarEntendido`) como antes.
+- [ ] Con carrito, resumen esperando su «sí», pregunta pendiente, identidad o datos en curso → NO usa el texto fijo (sigue la ruta de hoy).
+- [ ] No hay despedida ni `##FAREWELL##` en la respuesta fija.
+- [ ] Bandera en false → «asdfgh» llama a la IA como hoy.
+
 ### 2026-12-09 — WhatsApp: la lista numerada o con viñetas no queda con un renglón vacío cuando el guardián de meta quita una oración
 **Dónde:** `GuardianDeRespuestaIa.sinAfirmacionesDeMeta()` (+ `quitarOracionesDeLinea`, `renumerar`); lo llama `RecibirMensajeWhatsappService` (traza `IA_RETOCADA:sin_meta_ni_campana`). Reporte del dueño en QA: al explicar la campaña salía «2.» vacío.
 **Tipo:** unitario (clase pura, sin Spring)
