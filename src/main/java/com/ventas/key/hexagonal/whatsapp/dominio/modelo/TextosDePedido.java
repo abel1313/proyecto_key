@@ -725,7 +725,8 @@ public final class TextosDePedido {
     /** Sin los datos para pagar: el mensaje del pedido solo confirma; los datos se dan si el cliente los pide. */
     public static String creado(int pedidoId, double total, BorradorDePedido b, boolean ticketSalio,
                                 java.util.List<ResultadoDeCreacion.LineaCobrada> lineas, String datosDeTransferencia) {
-        StringBuilder sb = new StringBuilder("¡Listo! Tu pedido *#").append(pedidoId).append("* quedó apartado 🎉\n");
+        StringBuilder sb = new StringBuilder("¡Listo! Tu pedido *#").append(pedidoId)
+                .append(b.irPagando() ? "* quedó registrado con *Ir pagando* 🎉\n" : "* quedó apartado 🎉\n");
         if (!lineas.isEmpty()) {
             for (ResultadoDeCreacion.LineaCobrada l : lineas) {
                 String codigo = codigoDeLaLinea(b, l.nombre()).replace(" — código de barras: ", "");

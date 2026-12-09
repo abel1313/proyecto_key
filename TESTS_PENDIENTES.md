@@ -2365,3 +2365,9 @@ Dónde: `PreguntasDeDatos.sinAnotacionesFalsas`; `PedidoPorWhatsappService.sinAn
   - Con un artículo ofrecido y sin elegir cantidad, «500» o «quiero 10 piezas» → «solo tengo N piezas» (propuesta del sistema con el stock), nunca «La cantidad debe ser un número entero de 1 o más»; «0» y «un montón» siguen siendo cantidad no válida.
 - **Añadido (cantidad sola rechazada por la IA):** `RecibirMensajeWhatsappService.corregirCantidadRechazadaPorLaIa`. Debe comprobar: con la IA diciendo «La cantidad debe ser un número entero…» sin marca y el cliente escribiendo solo «500», «mil» o «10 piezas», el sistema toma el último «cód. barras» que el bot le mostró y contesta con «solo tengo N» (stock) o lo agrega; sin código reciente en el historial no hace nada (sigue la IA); «0», «un montón» o texto con letras NO se corrigen.
 - **Ampliado:** si en el historial no hay «cód. barras», la corrección usa el último mensaje del cliente que nombraba el artículo («quiero la Great Jeans talla 9») y lo busca por nombre con la cantidad; la señal de que la IA lo rechazó es «número entero» o «la cantidad debe ser» en su texto. Debe comprobar ambos caminos (con y sin código a la vista) y que «0» no se corrija.
+
+## 2026-12-09 — Bot de WhatsApp: confirmación del pedido con «Ir pagando» y pregunta «¿fían?»
+- **Dónde:** `TextosDePedido.creado` (encabezado según `b.irPagando()`); regla nueva en `REGLAS_PEDIDO` de `ChatbotWhatsappService`.
+- **Debe comprobar:**
+  - Un pedido creado con «Ir pagando» dice «quedó registrado con *Ir pagando*»; con Apartado sigue diciendo «quedó apartado».
+  - «¿Fían?», «¿me puedes fiar?», «¿puedo pagar después?» → la respuesta ofrece Apartado o Ir pagando y NUNCA menciona tarjeta ni efectivo.
