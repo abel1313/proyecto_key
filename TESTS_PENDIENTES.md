@@ -29,6 +29,19 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-08 — Ahorro de tokens WhatsApp, O1: medir cuánto pesa cada sección del prompt y cuántos tokens vienen de la memoria de prompt (no cambia respuestas)
+**Dónde:** `ChatbotBase.llamarProveedor()` (nuevo contador `TOKENS_EN_MEMORIA`, lee `usage.prompt_tokens_details.cached_tokens`); `ChatbotWhatsappService.responder()` + `registrarTamanoDelPrompt()` (log y `TrazaDeTurno.marcar("PROMPT:…")`); `WhatsappSimuladorController.mensaje()` (`tokens.enMemoria` y `tokens.sinMemoria`). Plan: `IDEA_AHORRO_DE_TOKENS_WHATSAPP_2026-12-08.md`.
+**Tipo:** unitario (lectura del `usage` con respuesta simulada del proveedor) + simulador de QA
+**Debe comprobar:**
+- [ ] Respuesta del proveedor con `usage:{prompt_tokens:1000, completion_tokens:50, prompt_tokens_details:{cached_tokens:800}}` → `TOKENS_ENTRADA`+1000, `TOKENS_SALIDA`+50, `TOKENS_EN_MEMORIA`+800.
+- [ ] Respuesta sin `prompt_tokens_details` (respaldo DeepSeek u otro formato) o con `cached_tokens` nulo → `TOKENS_EN_MEMORIA`+0, sin error y la respuesta del bot sale igual.
+- [ ] Turno que la IA contesta: la `traza` del simulador trae una línea `PROMPT:reglas=…c/~…t catalogo=… horario=… negocio=… historial=… mensajeDelCliente=… articulosEnCatalogo=N total=…`; el total en tokens es parecido a `tokens.entrada` (±15 %).
+- [ ] Turno que el sistema contesta sin IA (ej. «sí» sin nada pendiente, pedir una persona) → `tokens.llamadasIa = 0`, `entrada = 0` y la traza NO trae `PROMPT:`.
+- [ ] `tokens.sinMemoria = entrada − enMemoria`; el primer mensaje de la conversación trae `enMemoria = 0` o poco, y mensajes seguidos con el mismo inicio de prompt pueden traer más.
+- [ ] Con pedidos apagados (`pedidos-habilitado=false`) la traza no trae las secciones `pedido` ni `ver`; sin campaña vigente no trae `campana`; fuera del primer mensaje no trae `primerMensaje`.
+- [ ] Privacidad: ni el log `WhatsApp: tamaño del prompt` ni la traza contienen texto del cliente ni del catálogo, solo cifras.
+- [ ] Fuera del simulador (`TrazaDeTurno` sin iniciar) `marcar` no hace nada y el log sale una vez por llamada a la IA.
+
 ### 2026-12-08 — WhatsApp: «ok», «va», «órale»… ya no confirman el resumen del carrito ni contestan sí/no de identidad (E05, ronda 4)
 **Dónde:** `LecturaDeCompra.esMuletillaDeConfirmacion()`; `PreguntasDeIdentidad.responder()` (pasos de sí/no: `MISMO_QUE_RECIBE`, `NOMBRE_TRAE_APELLIDOS`, `TIENE_SEGUNDO_NOMBRE`, `QUIERE_APELLIDOS`); `PedidoPorWhatsappService.alDarSuIdentidad()` (resumen del carrito, log «muletilla al resumen del carrito») y `responderOfertaAnterior()`; textos `TextosDePedido.confirmaConSiONo()` y `preguntaEsTodo()`
 **Tipo:** unitario (dominio puro) + integración del servicio

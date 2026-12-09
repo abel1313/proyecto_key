@@ -2,6 +2,7 @@ package com.ventas.key.mis.productos.chatbot;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InformacionDelNegocio;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PoliticaDeRespuestaWhatsapp;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TrazaDeTurno;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.repository.IPalabraClaveRepository;
 import com.ventas.key.mis.productos.repository.IVarianteRepository;
@@ -426,25 +427,44 @@ public class ChatbotWhatsappService extends ChatbotBase {
         List<String> dicho = new ArrayList<>(textosDelCliente(hilo));
         dicho.add(mensaje);
         catalogo += coincidenciasConLoPedido(dicho, true);
-        mensajes.add(Map.of("role", "system", "content", promptBase() + catalogo));
-        mensajes.add(Map.of("role", "system", "content", seccionHorario(horarioDeAtencion, hayPersonaAhora)));
-        mensajes.add(Map.of("role", "system", "content",
-                seccionDatosDelNegocio(negocio, horarioDeAtencion, baseTienda)));
+        // Medición (O1 del ahorro de tokens): solo cifras de cuánto pesa cada sección; no cambia nada de lo que se manda.
+        Map<String, Integer> tamanos = new java.util.LinkedHashMap<>();
+        String baseDelPrompt = promptBase();
+        tamanos.put("reglas", baseDelPrompt.length());
+        tamanos.put("catalogo", catalogo.length());
+        mensajes.add(Map.of("role", "system", "content", baseDelPrompt + catalogo));
+        String seccionDeHorario = seccionHorario(horarioDeAtencion, hayPersonaAhora);
+        tamanos.put("horario", seccionDeHorario.length());
+        mensajes.add(Map.of("role", "system", "content", seccionDeHorario));
+        String seccionDeNegocio = seccionDatosDelNegocio(negocio, horarioDeAtencion, baseTienda);
+        tamanos.put("negocio", seccionDeNegocio.length());
+        mensajes.add(Map.of("role", "system", "content", seccionDeNegocio));
         if (tomaPedidos) {
-            mensajes.add(Map.of("role", "system", "content", conTienda(REGLAS_PEDIDO + contextoDePedido)));
+            String reglasDePedido = conTienda(REGLAS_PEDIDO + contextoDePedido);
+            tamanos.put("pedido", reglasDePedido.length());
+            mensajes.add(Map.of("role", "system", "content", reglasDePedido));
         }
         if (tomaPedidos) {
-            mensajes.add(Map.of("role", "system", "content", reglaParaVer(categoriasParaLaIa())));
+            String reglaDeVer = reglaParaVer(categoriasParaLaIa());
+            tamanos.put("ver", reglaDeVer.length());
+            mensajes.add(Map.of("role", "system", "content", reglaDeVer));
         }
         if (contextoDeCampana != null && !contextoDeCampana.isBlank()) {
             // R25: la campaña se menciona aunque el bot no tome pedidos; la liga de la tienda se reemplaza igual.
-            mensajes.add(Map.of("role", "system", "content", conTienda(contextoDeCampana)));
+            String seccionDeCampana = conTienda(contextoDeCampana);
+            tamanos.put("campana", seccionDeCampana.length());
+            mensajes.add(Map.of("role", "system", "content", seccionDeCampana));
         }
         if (esPrimeraVez) {
+            tamanos.put("primerMensaje", PRIMER_MENSAJE.length());
             mensajes.add(Map.of("role", "system", "content", PRIMER_MENSAJE));
         }
-        mensajes.addAll(historialParaModelo(hilo));
+        List<Map<String, String>> historialDelModelo = historialParaModelo(hilo);
+        tamanos.put("historial", historialDelModelo.stream().mapToInt(m -> m.get("content").length()).sum());
+        mensajes.addAll(historialDelModelo);
+        tamanos.put("mensajeDelCliente", mensaje.length());
         mensajes.add(Map.of("role", "user", "content", mensaje));
+        registrarTamanoDelPrompt(tamanos, catalogo);
 
         log.info("WhatsApp: prompt armado (categoría={}, {} mensajes al modelo), llamando a la IA",
                 categoria, mensajes.size());
@@ -453,6 +473,26 @@ public class ChatbotWhatsappService extends ChatbotBase {
         // marcas ##ARTICULO## más texto no se corte a media marca (una marca rota se ignora en silencio).
         boolean decide = contextoDePedido != null && contextoDePedido.contains(MARCA_DEL_SISTEMA_ESPERANDO);
         return llamarOpenAIConversacion(mensajes, decide ? TEMPERATURA_DE_DECISION : TEMPERATURA_NORMAL, MAX_TOKENS_WHATSAPP);
+    }
+
+    /**
+     * Solo medición (O1): cuánto pesa cada sección del prompt, en caracteres y ≈ tokens (caracteres / 3.5), y cuántos artículos lleva el catálogo.
+     * Va al log y a la traza del simulador; NUNCA lleva texto del cliente, solo cifras.
+     */
+    private void registrarTamanoDelPrompt(Map<String, Integer> tamanos, String catalogo) {
+        int articulos = 0;
+        for (int i = catalogo.indexOf("[ref "); i >= 0; i = catalogo.indexOf("[ref ", i + 5)) {
+            articulos++;
+        }
+        StringBuilder resumen = new StringBuilder();
+        int total = 0;
+        for (Map.Entry<String, Integer> e : tamanos.entrySet()) {
+            total += e.getValue();
+            resumen.append(e.getKey()).append('=').append(e.getValue()).append("c/~").append(Math.round(e.getValue() / 3.5)).append("t ");
+        }
+        resumen.append("articulosEnCatalogo=").append(articulos).append(" total=").append(total).append("c/~").append(Math.round(total / 3.5)).append('t');
+        log.info("WhatsApp: tamaño del prompt: {}", resumen);
+        TrazaDeTurno.marcar("PROMPT:" + resumen);
     }
 
     /** Encabezado que {@code PedidoPorWhatsappService.loQueEsperaElSistema} pone en el contexto cuando hay algo esperando. */
