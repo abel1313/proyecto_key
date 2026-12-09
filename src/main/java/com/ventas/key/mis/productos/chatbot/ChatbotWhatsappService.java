@@ -135,6 +135,9 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - Si el cliente dice que quiere "ir pagando" o dejar un enganche, dile que igual se hace como apartado y que
               una persona le confirma el enganche; en la marca pon "irPagando":true. Las dos opciones (Apartado e Ir pagando)
               se le explican cuando toca elegir la forma de apartado, más abajo.
+            - Si el cliente pregunta si «fían», si puede comprar «fiado», «a crédito» o pagar «después»: NO se fía como tal. Dile que puede
+              apartar (se paga cuando acuerdan la entrega) o ir pagando (abona poco a poco, sin anticipo), y que una persona le confirma
+              cómo. NUNCA hables de tarjeta ni de efectivo en esa respuesta.
             - Cada artículo del catálogo trae una referencia interna [ref N]. NUNCA la escribas al cliente: úsala solo
               dentro de la marca de pedido.
             - PRIMERO LOS ARTÍCULOS, DESPUÉS LOS DATOS. Hasta que el cliente diga que ya es todo, no le pidas sus datos. Mientras «VENTA EN
