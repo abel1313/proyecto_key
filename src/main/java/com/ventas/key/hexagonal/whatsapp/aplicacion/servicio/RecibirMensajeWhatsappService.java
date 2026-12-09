@@ -191,6 +191,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 return;
             }
         }
+        if (!volvioConElBot && quitarMarcaSiYaNoQuierePersona(actual, mensaje)) {
+            actual = clientes.porId(actual.id()).orElse(actual);
+        }
         if (!atiendeElBot(actual.telefono())) {
             soloSaludarYAvisar(actual, mensaje);
             return;
@@ -240,6 +243,22 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
         clientes.marcarAtencion(actual.id(), false);
         log.info("WhatsApp cliente {}: pidió una persona y ya no la quiere; se quitan la pausa y la marca, el bot vuelve", actual.id());
+        return true;
+    }
+
+    /**
+     * Ronda QA 2026-12-09: fuera de horario «quiero hablar con una persona» deja la conversación marcada «necesita atención» SIN pausar al bot.
+     * Si el cliente se arrepiente («mejor no, sigo contigo») el bot ya le contesta, pero la marca se quedaba y el equipo veía una conversación
+     * pendiente que ya no lo está. Aquí se quita solo esa marca (nunca si se tomó a mano ni por otro motivo).
+     */
+    private boolean quitarMarcaSiYaNoQuierePersona(ClienteWhatsapp actual, MensajeEntrante mensaje) {
+        if (actual.botFijoHumano() || !actual.requiereAtencion()
+                || !MotivoDeEscalada.PIDIO_UNA_PERSONA.name().equals(actual.atencionMotivo())
+                || !mensaje.esTexto() || !LecturaDeCompra.quiereSeguirConElBot(mensaje.texto())) {
+            return false;
+        }
+        clientes.marcarAtencion(actual.id(), false);
+        log.info("WhatsApp cliente {}: pidió una persona y ya no la quiere (sin pausa activa); se quita la marca de atención", actual.id());
         return true;
     }
 
