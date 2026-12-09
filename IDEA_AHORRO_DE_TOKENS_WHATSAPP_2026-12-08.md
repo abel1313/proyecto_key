@@ -78,3 +78,6 @@ Lo fijo (reglas + pedido) pesa ≈ 7,850 y es el prefijo candidato a «memoria d
 
 ### O3 — Mensaje sin sentido sin IA (2026-12-09)
 Hecho en la rama `feature/ahorro-tokens-whatsapp` (bandera `whatsapp.bot.ahorro.sin-sentido-fijo`, regla R47). Línea base QA: «asdfgh» ≈ 19,670 tokens, 1 llamada. Pendiente medir con `scripts/medir-tokens-whatsapp.sh "" con-O3`: el guion «sin-sentido» debe dar 0 y 0 (el guion manda 2 mensajes; un tercero bloquea el teléfono de prueba por el anti-abuso).
+
+### O4 — Mensaje repetido sin IA (2026-12-09)
+Hecho en la rama `feature/ahorro-tokens-whatsapp` (bandera `whatsapp.bot.ahorro.repetido-fijo`, regla R48). Línea base QA: «quiero juguetes» repetido ≈ 18,050 tokens, 1 llamada. Candado: el texto reenviado se revalida con el catálogo de ahora (artículos a la venta y precios); si algo cambió contesta la IA. Pendiente medir con `scripts/medir-tokens-whatsapp.sh "" con-O4`: el 2.º «quiero juguetes» del guion «repetido» debe dar 0 y 0 (el 1.º sigue gastando: es la primera vez).

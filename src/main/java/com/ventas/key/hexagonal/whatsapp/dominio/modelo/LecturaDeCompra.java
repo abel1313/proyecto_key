@@ -346,6 +346,35 @@ public final class LecturaDeCompra {
         return false;
     }
 
+    /**
+     * Ahorro de tokens (O4): ¿el mensaje es de los que, repetidos tal cual, se pueden contestar con lo mismo de hace un momento? Una petición
+     * o pregunta con palabras («quiero juguetes», «¿tienen bolsas?»). NO: «sí», «no», «ok», «es todo», números, cantidades, códigos, saludos
+     * ni despedidas, porque su respuesta depende de lo que el sistema esperaba.
+     */
+    public static boolean esMensajeRepetible(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return false;
+        }
+        String n = normalizar(texto);
+        if (n.length() < 5 || n.matches(".*\\d.*")) {
+            return false;
+        }
+        // «dame todas», «ese», «el otro», «más»: se refieren a lo que se estaba viendo, no valen por sí solos.
+        if (n.matches(".*\\b(ese|esa|esos|esas|este|esta|estos|estas|otro|otra|otros|otras|todo|todos|todas|mas|menos|ya|aqui|alla)\\b.*")) {
+            return false;
+        }
+        if (n.matches("(el|la|los|las|un|una) \\w+")) {
+            return false;   // «el rojo», «la grande»: eligen entre lo que se estaba viendo
+        }
+        return !esConfirmacion(texto) && !esNoOMuletillaSuelta(texto) && !esMuletillaDeConfirmacion(texto) && !esFinDeCompra(texto)
+                && !clienteSeDespide(texto) && !ContextoDeCampana.esSaludo(texto) && !esTextoSinSentido(texto);
+    }
+
+    /** Mismo mensaje, sin importar mayúsculas, acentos, signos ni espacios de más. */
+    public static boolean mismoMensaje(String a, String b) {
+        return a != null && b != null && normalizar(a).equals(normalizar(b));
+    }
+
     /** Interjecciones de verdad que no tienen vocales («mhm», «hmm», «pff»): no se tratan como basura. */
     private static final java.util.Set<String> INTERJECCIONES = java.util.Set.of(
             "mhm", "mmhm", "hmm", "hmmm", "pff", "pfff", "psst", "pst", "shh", "shhh", "grr", "brr", "tsk");
