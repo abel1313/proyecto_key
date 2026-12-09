@@ -35,6 +35,7 @@ Formato de cada entrada:
 **Debe comprobar:**
 - [ ] Con 8 «teléfono licencia» en el carrito (stock 8): «agrega 1 más del telefono licencia» → «ya llevas todas…», el carrito sigue en 8 (antes proponía «1 ×» y el «sí» lo dejaba en 1).
 - [ ] Con 2 en el carrito (stock 8): «agrega 3 más del telefono licencia» → propone «5 ×» y el «sí» deja 5. «agrega 3 más» (sin nombre) sigue igual.
+- [ ] **Ruta del artículo ya mostrado (la que usa QA):** si «telefono licencia» ya se le mostró, el mensaje entra con el código agregado (`alRecibirCodigoDeBarras`, ciclo de `candidatosDeCodigo`); ahí también se suma lo que ya lleva: 3 en el carrito + «agrega 1 más del telefono licencia» → propone «4 ×» (QA 2026-12-09 siguió en «1 ×» tras el primer arreglo porque este camino no sumaba).
 - [ ] «quiero 2 telefono licencia» (sin «más») con 8 en el carrito → comportamiento de siempre (total 2).
 - [ ] «una más barata» no cuenta como piezas de más; un precio en el mensaje («dame 2 más de cecy a $30») no las suma por esta vía.
 - [ ] `coincidenciasConLoPedido(["quiero juguetes","explícame la campaña","dónde están ubicados","hacen envíos a Tejupilco","tienen great jeans talla 11"])`: los 4 términos son los del ÚLTIMO mensaje primero («great», «jeans», «talla» no, ≥3 letras: «great», «jeans») y luego los de los anteriores; «great jeans» sí se busca (antes lo desplazaban «explícame», «ubicados», «Tejupilco»).

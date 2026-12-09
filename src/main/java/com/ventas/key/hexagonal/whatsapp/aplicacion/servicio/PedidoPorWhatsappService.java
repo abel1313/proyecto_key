@@ -1670,6 +1670,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             boolean cantidadQueNoSirve = LecturaDeCompra.cantidadNoValida(texto, candidato);
             ArticuloParaPedido elegido = opciones.size() == 1 ? opciones.get(0) : unaSolaOpcion(texto, opciones);
             if (elegido != null) {
+                // «agrega 1 más del teléfono licencia» (el sistema le agrega el código del artículo que ya se le mostró): son piezas DE MÁS sobre
+                // las que ya lleva; el carrito guarda el total (QA 2026-12-09, 8 → 1).
+                Integer deMas = LecturaDeCompra.piezasDeMas(texto.replace(candidato, " "));
+                if (deMas != null && !LecturaDeCompra.mencionaUnPrecio(texto.replace(candidato, " "))) {
+                    cantidad = piezasEnElCarrito(clienteId, elegido.id()) + deMas;
+                }
                 // O2 (#1): «quiero el LCC-236 a $10»: el precio no es la cantidad ni se cambia (el código se quita antes de leer el precio).
                 Optional<RespuestaDePedido> porPrecio = siDijoUnPrecio(clienteId, elegido, cantidad, texto.replace(candidato, " "), true);
                 if (porPrecio.isPresent()) {
