@@ -13,7 +13,8 @@ import java.time.Clock;
 public class RevisionVentasBeans {
 
     @Bean
-    public RevisarVentasCasoUso revisarVentasCasoUso(HallazgosPort hallazgos, Clock reloj) {
-        return new RevisarVentasService(hallazgos, reloj);
+    public RevisarVentasCasoUso revisarVentasCasoUso(HallazgosPort hallazgos) {
+        // Su propio reloj: producción no tiene un bean Clock en el resto de la aplicación (ver EscanerCodigoBeans).
+        return new RevisarVentasService(hallazgos, Clock.systemUTC());
     }
 }
