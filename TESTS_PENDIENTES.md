@@ -2356,3 +2356,10 @@ Dónde: `PreguntasDeDatos.sinAnotacionesFalsas`; `PedidoPorWhatsappService.sinAn
   - En la identidad («¿Tú haces el pedido y tú mismo lo recibes?»), escribir `5512345678` → el sistema repite la pregunta; después, «sí» avanza al nombre (no vuelve a empezar la identidad).
   - Un código de barras de 13 dígitos en cualquier paso sigue siendo «otro artículo» (se suelta a la IA/búsqueda).
   - Con el resumen del carrito mostrado y «¿Estás seguro de que es todo?» pendiente, escribir «Abel Prueba» → se repite el resumen del carrito; NO arranca la identidad. Solo «sí» la arranca.
+
+## 2026-12-09 — Bot de WhatsApp: marca de atención tras arrepentirse y cantidades grandes
+- **Dónde:** `RecibirMensajeWhatsappService.quitarMarcaSiYaNoQuierePersona` (se llama antes de `atenderConElBot`); regla B del prompt en `ChatbotWhatsappService`.
+- **Debe comprobar:**
+  - Fuera de horario: «quiero hablar con una persona» (queda `requiereAtencion` con motivo PIDIO_UNA_PERSONA, sin pausa) y luego «mejor no, sigo contigo» → el bot contesta y `requiereAtencion=false`, `atencionMotivo=null`.
+  - Si la conversación se tomó a mano (`botFijoHumano`) o el motivo es otro, «sigo contigo» NO quita la marca.
+  - Con un artículo ofrecido y sin elegir cantidad, «500» o «quiero 10 piezas» → «solo tengo N piezas» (propuesta del sistema con el stock), nunca «La cantidad debe ser un número entero de 1 o más»; «0» y «un montón» siguen siendo cantidad no válida.
