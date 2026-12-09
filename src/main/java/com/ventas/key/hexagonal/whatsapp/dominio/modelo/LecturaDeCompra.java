@@ -307,20 +307,80 @@ public final class LecturaDeCompra {
             return true;
         }
         for (String p : palabras) {
-            if (p.matches("(.)\\1*") || p.matches("[jsahexq]+")) {
-                continue;   // «mmm», «aaa» (muletilla) o «jsjs», «jaja», «xd» (risa): no es basura
-            }
-            if (p.length() >= 4 && !p.matches(".*[aeiou].*")) {
-                return true;   // «sdfg», «qwrt»
-            }
-            if (p.length() >= 9 && p.replaceAll("[aeiou]", "").length() * 10 >= p.length() * 8) {
-                return true;   // «asdjklasdjl»: casi pura consonante
-            }
-            if (p.length() >= 7 && (p.contains("asd") || p.contains("qwe") || p.contains("jkl") || p.contains("sdf"))) {
-                return true;   // tecleo al azar
+            if (!esMuletillaORisa(p) && esPalabraBasura(p)) {
+                return true;
             }
         }
         return false;
+    }
+
+    /** «mmm», «aaa» (muletilla) o «jsjs», «jaja», «xd» (risa): no es basura. */
+    private static boolean esMuletillaORisa(String p) {
+        return p.matches("(.)\\1*") || p.matches("[jsahexq]+");
+    }
+
+    /** Palabra que parece tecleo al azar: «sdfg», «qwrt», «asdjklasdjl», «asdfgh». */
+    private static boolean esPalabraBasura(String p) {
+        if (p.length() >= 4 && !p.matches(".*[aeiou].*")) {
+            return true;   // «sdfg», «qwrt»
+        }
+        if (p.length() >= 9 && p.replaceAll("[aeiou]", "").length() * 10 >= p.length() * 8) {
+            return true;   // «asdjklasdjl»: casi pura consonante
+        }
+        return p.length() >= 7 && (p.contains("asd") || p.contains("qwe") || p.contains("jkl") || p.contains("sdf"));   // tecleo al azar
+    }
+
+    private static final String[] FILAS_DEL_TECLADO = {"qwertyuiop", "asdfghjklñ", "zxcvbnm"};
+
+    /** Racha del teclado: la palabra completa (4 letras o más) son teclas seguidas de una fila, al derecho o al revés («asdfgh», «qwerty», «poiuy»). */
+    private static boolean esRachaDeTeclado(String p) {
+        if (p.length() < 4) {
+            return false;
+        }
+        String alReves = new StringBuilder(p).reverse().toString();
+        for (String fila : FILAS_DEL_TECLADO) {
+            if (fila.contains(p) || fila.contains(alReves)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Interjecciones de verdad que no tienen vocales («mhm», «hmm», «pff»): no se tratan como basura. */
+    private static final java.util.Set<String> INTERJECCIONES = java.util.Set.of(
+            "mhm", "mmhm", "hmm", "hmmm", "pff", "pfff", "psst", "pst", "shh", "shhh", "grr", "brr", "tsk");
+
+    /**
+     * Ahorro de tokens (O3): ¿el mensaje es SOLO tecleo sin sentido («asdfgh», «qwrtyp», «jaja asdfgh»)? Más estrecho que {@link #pareceAbuso}: hasta
+     * 6 palabras, sin groserías ni dígitos, todas basura o muletilla/risa y al menos una basura. «asdfgh quiero bolsas», una grosería, un emoji
+     * solo o un número NO lo son: ahí decide la IA como siempre.
+     */
+    public static boolean esTextoSinSentido(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return false;
+        }
+        String n = normalizar(texto);
+        if (n.isEmpty() || GROSERIA.matcher(n).find()) {
+            return false;
+        }
+        String[] palabras = n.split(" ");
+        if (palabras.length > 6) {
+            return false;
+        }
+        boolean hayBasura = false;
+        for (String p : palabras) {
+            if (p.matches(".*\\d.*") || INTERJECCIONES.contains(p)) {
+                return false;
+            }
+            if (esMuletillaORisa(p)) {
+                continue;
+            }
+            if (!esPalabraBasura(p) && !esRachaDeTeclado(p)) {
+                return false;
+            }
+            hayBasura = true;
+        }
+        return hayBasura;
     }
 
     private static final Pattern TEXTO_DE_DESPEDIDA = Pattern.compile(
