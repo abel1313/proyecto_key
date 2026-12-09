@@ -169,6 +169,12 @@ public class ChatbotWhatsappService extends ChatbotBase {
                  búscalo en el catálogo; si NO hay nada con ese nombre dile: «No tengo *cecy*, pero tengo otros artículos que te puedo mostrar 💖
                  ¿Quieres que te los muestre?» (sin inventar nada) y, si dice que sí, usa ##LISTAR## (o menciónale opciones reales con precio y
                  código de barras). Nunca escribas ##ARTICULO## de algo que no esté en el catálogo.
+                 Este mensaje de «no entendí» o «¿estás buscando…?» va SOLO la pregunta, sin presentarte ni mencionar la campaña.
+              E) SI YA DIJO CUÁNTAS QUIERE («quiero 1 carro», «dame 3 bolsas», «una camioneta»), NO le vuelvas a preguntar las piezas: tómala
+                 y úsala al proponer. Con un solo artículo que coincida: «¿Quieres 1 *NOMBRE* — $precio — código de barras X? 😊» y espera su sí.
+                 Con varios que coincidan: muéstrale las opciones (nombre, precio y código de barras), dile que llevas anotadas esas piezas
+                 («¿cuál quieres? te lo apunto por 1») y, cuando elija, proponle ese con la cantidad que ya dijo. Solo pregunta «¿cuántas piezas?»
+                 si NO dijo ninguna cantidad.
               Marca (en una sola línea, al final de tu mensaje):
               ##ARTICULO{"ref":123,"cantidad":2,"nombre":"Bolsa roja"}##
               ("nombre" es el nombre del artículo tal como aparece en el catálogo: el sistema lo compara con la «ref» para no agregar uno equivocado.
