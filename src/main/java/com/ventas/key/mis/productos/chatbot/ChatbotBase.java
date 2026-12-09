@@ -827,19 +827,23 @@ public abstract class ChatbotBase {
     protected String coincidenciasConLoPedido(List<String> mensajesDelCliente, boolean conCodigoBarras) {
         if (mensajesDelCliente == null || mensajesDelCliente.isEmpty()) return "";
         try {
+            // Lo MÁS RECIENTE primero (2026-12-09): antes se juntaban las palabras de toda la conversación y se quedaban las 4 más largas, así que en
+            // una conversación larga «explícame», «ubicados» o «Tejupilco» desplazaban lo que el cliente pedía ahora («great jeans») y el bot decía
+            // que no lo tenía. Ahora el último mensaje elige primero (sus palabras más largas primero); los anteriores solo rellenan los lugares que sobren.
             java.util.Set<String> terminos = new java.util.LinkedHashSet<>();
-            for (String mensaje : mensajesDelCliente) {
+            for (int i = mensajesDelCliente.size() - 1; i >= 0; i--) {
+                String mensaje = mensajesDelCliente.get(i);
                 if (mensaje == null) continue;
+                java.util.Set<String> deEste = new java.util.LinkedHashSet<>();
                 for (String palabra : normalizar(mensaje).split("[^a-z0-9]+")) {
                     if (palabra.length() >= 3 && !PALABRAS_SIN_VALOR.contains(palabra)) {
                         // «carros» no encontraba «carro spray»: se busca en singular (la búsqueda es por «contiene», así que también cubre el plural).
-                        terminos.add(palabra.length() > 4 && palabra.endsWith("s") ? palabra.substring(0, palabra.length() - 1) : palabra);
+                        deEste.add(palabra.length() > 4 && palabra.endsWith("s") ? palabra.substring(0, palabra.length() - 1) : palabra);
                     }
                 }
+                deEste.stream().sorted(java.util.Comparator.comparingInt(String::length).reversed()).forEach(terminos::add);
             }
-            List<String> elegidos = terminos.stream()
-                    .sorted(java.util.Comparator.comparingInt(String::length).reversed())
-                    .limit(4).toList();
+            List<String> elegidos = terminos.stream().limit(4).toList();
             java.util.Map<Integer, Variantes> encontrados = new java.util.LinkedHashMap<>();
             for (String termino : elegidos) {
                 for (Variantes v : filtrarCatalogoDelCanal(varianteRepository.buscarCoincidenciasParaChatbot(termino, conCodigoBarras, PageRequest.of(0, 10)))) {
