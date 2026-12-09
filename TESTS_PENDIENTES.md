@@ -29,6 +29,17 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-09 — Fallas de QA: «N más del X» no debe bajar el carrito, y lo que pide AHORA el cliente manda en el catálogo
+**Dónde:** `PedidoPorWhatsappService.resolverPorNombre` (rama de un solo artículo, usa `LecturaDeCompra.piezasDeMas`); `ChatbotBase.coincidenciasConLoPedido` (orden de los términos de búsqueda)
+**Tipo:** servicio con puertos simulados (carrito, catálogo) + `coincidenciasConLoPedido` con repositorio simulado + simulador de QA
+**Debe comprobar:**
+- [ ] Con 8 «teléfono licencia» en el carrito (stock 8): «agrega 1 más del telefono licencia» → «ya llevas todas…», el carrito sigue en 8 (antes proponía «1 ×» y el «sí» lo dejaba en 1).
+- [ ] Con 2 en el carrito (stock 8): «agrega 3 más del telefono licencia» → propone «5 ×» y el «sí» deja 5. «agrega 3 más» (sin nombre) sigue igual.
+- [ ] «quiero 2 telefono licencia» (sin «más») con 8 en el carrito → comportamiento de siempre (total 2).
+- [ ] «una más barata» no cuenta como piezas de más; un precio en el mensaje («dame 2 más de cecy a $30») no las suma por esta vía.
+- [ ] `coincidenciasConLoPedido(["quiero juguetes","explícame la campaña","dónde están ubicados","hacen envíos a Tejupilco","tienen great jeans talla 11"])`: los 4 términos son los del ÚLTIMO mensaje primero («great», «jeans», «talla» no, ≥3 letras: «great», «jeans») y luego los de los anteriores; «great jeans» sí se busca (antes lo desplazaban «explícame», «ubicados», «Tejupilco»).
+- [ ] Simulador de QA, conversación larga con preguntas de campaña/horario/ubicación/envío y luego «tienen great jeans talla 11» → ofrece el artículo (existe) y no dice «no contamos».
+
 ### 2026-12-09 — Ahorro de tokens WhatsApp: historial corto para la IA
 **Dónde:** `ChatbotWhatsappService.responder` (campo `historialMax`), bandera `whatsapp.bot.ahorro.historial-max` en `application-{dev,qa,docker}.yml`; regla R50 del README
 **Tipo:** unitario de `responder` con el modelo simulado + simulador de QA
