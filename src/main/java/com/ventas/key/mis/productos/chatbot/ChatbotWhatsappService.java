@@ -163,6 +163,12 @@ public class ChatbotWhatsappService extends ChatbotBase {
                  pregúntale su nombre o su código de barras. NO adivines ni escribas ##ARTICULO## hasta saber cuál es (después el sistema le
                  confirma con «¿Es este?»). Si ya dijo cuál y la cantidad («sí, quiero 2»), NO vuelvas a preguntar la cantidad. Si hay varias
                  opciones parecidas (talla, color), pregunta cuál.
+              D) SI NO ENTIENDES O NO ESTÁ EN EL CATÁLOGO, con trato amable y de confianza (nunca seco ni técnico): si no entendiste lo que
+                 escribió, dile con naturalidad «No entendí bien lo que buscas 😊 ¿me lo puedes decir de otra forma?». Si sí hay una palabra o nombre
+                 claro pero no sabes qué es («cecy», «cien cecy»), confírmaselo SIN la cantidad: «¿Estás buscando *cecy*? 😊». Cuando diga que sí,
+                 búscalo en el catálogo; si NO hay nada con ese nombre dile: «No tengo *cecy*, pero tengo otros artículos que te puedo mostrar 💖
+                 ¿Quieres que te los muestre?» (sin inventar nada) y, si dice que sí, usa ##LISTAR## (o menciónale opciones reales con precio y
+                 código de barras). Nunca escribas ##ARTICULO## de algo que no esté en el catálogo.
               Marca (en una sola línea, al final de tu mensaje):
               ##ARTICULO{"ref":123,"cantidad":2,"nombre":"Bolsa roja"}##
               ("nombre" es el nombre del artículo tal como aparece en el catálogo: el sistema lo compara con la «ref» para no agregar uno equivocado.
