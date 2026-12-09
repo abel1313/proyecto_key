@@ -2371,3 +2371,12 @@ Dónde: `PreguntasDeDatos.sinAnotacionesFalsas`; `PedidoPorWhatsappService.sinAn
 - **Debe comprobar:**
   - Un pedido creado con «Ir pagando» dice «quedó registrado con *Ir pagando*»; con Apartado sigue diciendo «quedó apartado».
   - «¿Fían?», «¿me puedes fiar?», «¿puedo pagar después?» → la respuesta ofrece Apartado o Ir pagando y NUNCA menciona tarjeta ni efectivo.
+
+## 2026-12-09 — Bot de WhatsApp: la talla no es la cantidad al buscar por nombre
+- **Dónde:** `BusquedaDeArticulos.extraer` (los números que siguen a «talla», «número», «medida» o «tamaño» se quedan en el nombre).
+- **Debe comprobar:**
+  - «quiero 1 pantalon cargo talla 7» → término «pantalon cargo talla 7», cantidad 1 (antes: «pantalon cargo talla» y la IA preguntaba la cantidad otra vez).
+  - «quiero el pantalon cargo talla 9» → término «pantalon cargo talla 9», cantidad nula (antes tomaba 9 como cantidad).
+  - «quiero 2 jeans talla 9/29» → cantidad 2, término «jeans talla 9 29».
+  - «dame 3 bolsas rojas» → cantidad 3 (sin talla, sigue igual).
+- **Nota sobre «sí» justo después del resumen:** que un «sí» llegado en menos de 3 s (`MARGEN_DEL_SI`) no confirme es diseño (C1), no fallo: un cliente real tarda más; solo se nota con el simulador.
