@@ -100,3 +100,9 @@ Pendiente de medir a mano: el último tramo (nota, aviso de privacidad «sí ace
 
 ### Fase 2 — Prefijo estable (2026-12-09)
 Hecho en la rama `feature/ahorro-tokens-whatsapp` (bandera `whatsapp.bot.ahorro.prompt-estable`, regla R49). Solo reordena los mensajes `system`: reglas, reglas de pedido, «ver artículos» y datos del negocio primero; catálogo, horario, estado del pedido, campaña y primer mensaje al final. No baja `entrada`; baja el costo porque `enMemoria` debe subir desde el 2.º mensaje que llegue a la IA. Pendiente de medir en QA tras desplegar: `enMemoria` > 0 y mismas respuestas que con la bandera apagada.
+
+#### Medición del prefijo estable en QA (2026-12-09, bandera encendida)
+Cinco mensajes seguidos a la IA con teléfonos distintos: 1.º «quiero juguetes» entrada 18,093, en memoria 0 (arranque en frío) · «tienen bolsas para dama» 13,913 con 8,192 en memoria · «a qué hora abren» 20,054 con 8,192 · «cuánto cuesta el envío a Toluca» 20,057 con **16,512** en memoria (82 %). La memoria se comparte entre clientes porque el inicio del prompt ya es igual. Lo que no cambia el conteo de entrada cambia el costo: los tokens en memoria cuestan la mitad en `gpt-4o-mini`. Pendiente: comparar las respuestas con la bandera apagada (requiere cambiar la variable en QA).
+
+### Fase 2 — Historial corto (2026-12-09)
+Hecho en la rama (bandera `whatsapp.bot.ahorro.historial-max`, 6 en dev/qa, 0 = apagado en prod; regla R50). A la IA van los últimos 6 turnos; la categoría y los artículos del catálogo se siguen calculando con los 12. Pendiente de medir en QA: la columna «sinMemoria» baja en conversaciones largas y «el azul» sigue entendiéndose.
