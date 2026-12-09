@@ -81,3 +81,22 @@ Hecho en la rama `feature/ahorro-tokens-whatsapp` (bandera `whatsapp.bot.ahorro.
 
 ### O4 — Mensaje repetido sin IA (2026-12-09)
 Hecho en la rama `feature/ahorro-tokens-whatsapp` (bandera `whatsapp.bot.ahorro.repetido-fijo`, regla R48). Línea base QA: «quiero juguetes» repetido ≈ 18,050 tokens, 1 llamada. Candado: el texto reenviado se revalida con el catálogo de ahora (artículos a la venta y precios); si algo cambió contesta la IA. Pendiente medir con `scripts/medir-tokens-whatsapp.sh "" con-O4`: el 2.º «quiero juguetes» del guion «repetido» debe dar 0 y 0 (el 1.º sigue gastando: es la primera vez).
+
+### Medición con O2 + O3 + O4 desplegados en QA (2026-12-09)
+`scripts/medir-tokens-whatsapp.sh "" con-O4` (una conversación a la vez, teléfonos ficticios):
+
+| Turno | Antes (línea base) | Ahora |
+|---|---|---|
+| «Hola» | 19,748 tokens, 1 llamada | **0 tokens, 0 llamadas** (SISTEMA) |
+| «asdfgh» | ≈ 19,700, 1 llamada | **0 tokens, 0 llamadas** (el 2.º seguido cae en el cooldown anti-abuso de 45 s, sin IA) |
+| «quiero juguetes» (1.ª vez) | ≈ 18,000 | 18,375 (igual: es la primera vez, sí necesita IA) |
+| «quiero juguetes» repetido | ≈ 18,000 | **0 tokens, 0 llamadas** |
+| «quiero una cecy» → «sí» → «es todo» | 0 | 0 |
+
+### O5 — Captura de datos por el sistema (2026-12-09): ya cuesta 0, se cierra sin código
+Recorrido completo en el simulador de QA (cecy → sí → es todo → sí → quién pide/recibe → nombre → apellidos → lugar → forma de pago → teléfono → correo): **cada paso 0 tokens y 0 llamadas**, incluidas las respuestas que el sistema no entiende (repite la pregunta con texto fijo: nombre con símbolos, correo inválido, forma de pago fuera de opciones). Solo llega a la IA lo que sale del guion del paso (p. ej. una pregunta suelta mientras el sistema espera «sí» al resumen: 1 llamada ≈ 20,000 tokens), y eso es correcto: ahí hay que entender lo que el cliente quiere. No se tocó código.
+Pendiente de medir a mano: el último tramo (nota, aviso de privacidad «sí acepto» y confirmación final del resumen).
+
+
+### Fase 2 — Prefijo estable (2026-12-09)
+Hecho en la rama `feature/ahorro-tokens-whatsapp` (bandera `whatsapp.bot.ahorro.prompt-estable`, regla R49). Solo reordena los mensajes `system`: reglas, reglas de pedido, «ver artículos» y datos del negocio primero; catálogo, horario, estado del pedido, campaña y primer mensaje al final. No baja `entrada`; baja el costo porque `enMemoria` debe subir desde el 2.º mensaje que llegue a la IA. Pendiente de medir en QA tras desplegar: `enMemoria` > 0 y mismas respuestas que con la bandera apagada.

@@ -258,6 +258,10 @@ public class ChatbotWhatsappService extends ChatbotBase {
     @Value("${whatsapp.bot.pedidos-habilitado:false}")
     private boolean pedidosHabilitados;
 
+    /** Ahorro de tokens: si es true, lo que no cambia del prompt va primero para que la memoria automática de la IA lo aproveche. */
+    @Value("${whatsapp.bot.ahorro.prompt-estable:false}")
+    private boolean promptEstable;
+
     /** Dirección de la tienda en línea de ESTE ambiente (en QA no se mandan las ligas de producción). */
     private final String baseTienda;
 
@@ -432,31 +436,55 @@ public class ChatbotWhatsappService extends ChatbotBase {
         String baseDelPrompt = promptBase();
         tamanos.put("reglas", baseDelPrompt.length());
         tamanos.put("catalogo", catalogo.length());
-        mensajes.add(Map.of("role", "system", "content", baseDelPrompt + catalogo));
         String seccionDeHorario = seccionHorario(horarioDeAtencion, hayPersonaAhora);
         tamanos.put("horario", seccionDeHorario.length());
-        mensajes.add(Map.of("role", "system", "content", seccionDeHorario));
         String seccionDeNegocio = seccionDatosDelNegocio(negocio, horarioDeAtencion, baseTienda);
         tamanos.put("negocio", seccionDeNegocio.length());
-        mensajes.add(Map.of("role", "system", "content", seccionDeNegocio));
+        String reglasFijasDePedido = tomaPedidos ? conTienda(REGLAS_PEDIDO) : null;
+        String contextoDelPedido = tomaPedidos ? conTienda(contextoDePedido) : null;
         if (tomaPedidos) {
-            String reglasDePedido = conTienda(REGLAS_PEDIDO + contextoDePedido);
-            tamanos.put("pedido", reglasDePedido.length());
-            mensajes.add(Map.of("role", "system", "content", reglasDePedido));
+            tamanos.put("pedido", reglasFijasDePedido.length() + contextoDelPedido.length());
         }
+        String reglaDeVer = tomaPedidos ? reglaParaVer(categoriasParaLaIa()) : null;
         if (tomaPedidos) {
-            String reglaDeVer = reglaParaVer(categoriasParaLaIa());
             tamanos.put("ver", reglaDeVer.length());
-            mensajes.add(Map.of("role", "system", "content", reglaDeVer));
         }
-        if (contextoDeCampana != null && !contextoDeCampana.isBlank()) {
+        String seccionDeCampana = contextoDeCampana != null && !contextoDeCampana.isBlank() ? conTienda(contextoDeCampana) : null;
+        if (seccionDeCampana != null) {
             // R25: la campaña se menciona aunque el bot no tome pedidos; la liga de la tienda se reemplaza igual.
-            String seccionDeCampana = conTienda(contextoDeCampana);
             tamanos.put("campana", seccionDeCampana.length());
-            mensajes.add(Map.of("role", "system", "content", seccionDeCampana));
         }
         if (esPrimeraVez) {
             tamanos.put("primerMensaje", PRIMER_MENSAJE.length());
+        }
+        if (promptEstable) {
+            // O-prefijo (ahorro de tokens): OpenAI/DeepSeek guardan en memoria el INICIO del prompt si se repite igual (≥ 1024 tokens). Lo que
+            // no cambia entre clientes va primero (reglas, reglas de pedido, cómo ver, datos del negocio) y lo que cambia (catálogo según la
+            // categoría, horario, estado del pedido, campaña, primer mensaje) va al final. Mismo texto; solo cambia el orden.
+            mensajes.add(Map.of("role", "system", "content", baseDelPrompt.replace(ANCLA_CATALOGO, "")));
+            if (tomaPedidos) {
+                mensajes.add(Map.of("role", "system", "content", reglasFijasDePedido));
+                mensajes.add(Map.of("role", "system", "content", reglaDeVer));
+            }
+            mensajes.add(Map.of("role", "system", "content", seccionDeNegocio));
+            mensajes.add(Map.of("role", "system", "content", ANCLA_CATALOGO + catalogo));
+            mensajes.add(Map.of("role", "system", "content", seccionDeHorario));
+            if (tomaPedidos) {
+                mensajes.add(Map.of("role", "system", "content", contextoDelPedido));
+            }
+        } else {
+            mensajes.add(Map.of("role", "system", "content", baseDelPrompt + catalogo));
+            mensajes.add(Map.of("role", "system", "content", seccionDeHorario));
+            mensajes.add(Map.of("role", "system", "content", seccionDeNegocio));
+            if (tomaPedidos) {
+                mensajes.add(Map.of("role", "system", "content", reglasFijasDePedido + contextoDelPedido));
+                mensajes.add(Map.of("role", "system", "content", reglaDeVer));
+            }
+        }
+        if (seccionDeCampana != null) {
+            mensajes.add(Map.of("role", "system", "content", seccionDeCampana));
+        }
+        if (esPrimeraVez) {
             mensajes.add(Map.of("role", "system", "content", PRIMER_MENSAJE));
         }
         List<Map<String, String>> historialDelModelo = historialParaModelo(hilo);

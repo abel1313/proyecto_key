@@ -585,3 +585,9 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - **Siguen a la IA:** si entre los dos mensajes hubo fotos o más de un mensaje del bot, si la respuesta no era del bot o no salió al cliente, si traía marcas `##`, el aviso de fuera de horario, o si pasó la ventana.
 - **Anti-abuso:** cuenta como mensaje entendido (`registrarEntendido`). Traza `SISTEMA:repetido_fijo`.
 - **Bandera:** `whatsapp.bot.ahorro.repetido-fijo` (`WHATSAPP_BOT_AHORRO_REPETIDO_FIJO`): `true` en dev y qa, `false` en docker (prod) hasta validar. `conRepetidoFijo` desde `WhatsappBeans`.
+
+### R49 — Prompt con el prefijo estable (ahorro de tokens, 2026-12-09)
+- **Qué:** OpenAI y DeepSeek guardan en memoria el INICIO del prompt si se repite igual (≥ 1024 tokens) y cobran menos esos tokens. Antes el primer mensaje era «reglas + catálogo de la categoría» y el catálogo cambiaba, así que no se aprovechaba. Con `whatsapp.bot.ahorro.prompt-estable` el orden de los mensajes `system` en `ChatbotWhatsappService.responder` es: reglas (`promptBase`, sin la línea del catálogo) → `REGLAS_PEDIDO` → `reglaParaVer` → datos del negocio → **[desde aquí cambia]** catálogo (con su encabezado «CATÁLOGO ACTUAL…») → horario → contexto del pedido → campaña → primer mensaje → historial → mensaje. El TEXTO es el mismo; solo cambia el orden y que `REGLAS_PEDIDO` y el contexto del pedido van en mensajes separados.
+- **No baja `prompt_tokens`**: lo que baja es el costo (tokens «en memoria»). Se ve en el simulador: `tokens.enMemoria` > 0 desde el 2.º mensaje seguido.
+- **Bandera:** `whatsapp.bot.ahorro.prompt-estable` (`WHATSAPP_BOT_AHORRO_PROMPT_ESTABLE`): `true` en dev y qa, `false` en docker (prod) hasta validar que las respuestas no cambian.
+
