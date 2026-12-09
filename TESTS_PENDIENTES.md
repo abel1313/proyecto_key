@@ -2348,3 +2348,11 @@ Dónde: `PreguntasDeDatos.sinAnotacionesFalsas`; `PedidoPorWhatsappService.sinAn
   - Con `etiqueta-ambiente=[QA] ` un texto «Hola» sale a Meta como «[QA] Hola»; el historial (`whatsapp_mensaje.contenido`) guarda «Hola» sin prefijo.
   - Con la propiedad vacía o ausente (producción) el texto sale idéntico, sin espacio extra.
   - Imágenes y plantillas no llevan prefijo.
+
+## 2026-12-09 — Bot de WhatsApp: teléfono en el paso equivocado, cierre por la IA y ciclo de identidad (ronda de QA con el simulador)
+- **Dónde:** `PreguntasDeDatos.esOtraCosa` y `PreguntasDeIdentidad.esOtraCosa` (un número de 10 dígitos ya no cuenta como «otro artículo»); `PedidoPorWhatsappService` (rama «la IA armó el pedido sin la identidad completa»).
+- **Debe comprobar:**
+  - En el paso de lugar o de forma de pago, escribir `5512345678` → el SISTEMA contesta «No encontré…/no te entendí» y repite la pregunta; la IA no interviene y no habla de «11 dígitos».
+  - En la identidad («¿Tú haces el pedido y tú mismo lo recibes?»), escribir `5512345678` → el sistema repite la pregunta; después, «sí» avanza al nombre (no vuelve a empezar la identidad).
+  - Un código de barras de 13 dígitos en cualquier paso sigue siendo «otro artículo» (se suelta a la IA/búsqueda).
+  - Con el resumen del carrito mostrado y «¿Estás seguro de que es todo?» pendiente, escribir «Abel Prueba» → se repite el resumen del carrito; NO arranca la identidad. Solo «sí» la arranca.
