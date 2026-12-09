@@ -262,6 +262,58 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         return true;
     }
 
+    private static final java.util.regex.Pattern CANTIDAD_SOLA = java.util.regex.Pattern.compile("^\\s*(\\d{1,5}|mil)\\s*(?:piezas?|pzs?|unidades)?\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern CODIGO_EN_TEXTO = java.util.regex.Pattern.compile("(?i)c[óo]d(?:igo|\\.)?(?: de)? barras:?\\s*([A-Za-z0-9#]+)");
+
+    /**
+     * Ronda QA 2026-12-09: el cliente contesta «¿Cuántas piezas?» con un número solo («500», «mil») y la IA lo rechaza con «la cantidad debe ser un
+     * número entero de 1 o más» (lo toma por un precio) sin escribir la marca del artículo. Si el cliente escribió SOLO una cantidad válida y la IA
+     * no puso ninguna marca, el SISTEMA toma el último código de barras que él vio y lo agrega con esa cantidad (el stock lo valida el sistema).
+     * Devuelve true si ya contestó.
+     */
+    private boolean corregirCantidadRechazadaPorLaIa(ClienteWhatsapp cliente, String cruda, String textoDelCliente) {
+        if (cruda == null || cruda.contains("##") || textoDelCliente == null
+                || !cruda.toLowerCase(java.util.Locale.ROOT).contains("la cantidad debe ser un n")) {
+            return false;
+        }
+        java.util.regex.Matcher q = CANTIDAD_SOLA.matcher(textoDelCliente);
+        if (!q.matches()) {
+            return false;
+        }
+        try {
+            String cantidad = q.group(1).equalsIgnoreCase("mil") ? "1000" : String.valueOf(Integer.parseInt(q.group(1)));
+            if (Integer.parseInt(cantidad) < 1) {
+                return false;
+            }
+            List<MensajeWhatsapp> ultimos = mensajes.ultimos(cliente.id(), 12);
+            String codigo = null;
+            for (int i = ultimos.size() - 1; i >= 0 && codigo == null; i--) {
+                MensajeWhatsapp m = ultimos.get(i);
+                if (m.direccion() != DireccionMensaje.SALIENTE || m.contenido() == null) {
+                    continue;
+                }
+                java.util.regex.Matcher c = CODIGO_EN_TEXTO.matcher(m.contenido());
+                while (c.find()) {
+                    codigo = c.group(1);
+                }
+            }
+            if (codigo == null) {
+                return false;
+            }
+            Optional<RespuestaDePedido> r = pedidos.alRecibirCodigoDeBarras(cliente.id(), "quiero " + cantidad + " del codigo " + codigo);
+            if (r.isEmpty()) {
+                return false;
+            }
+            TrazaDeTurno.marcar("SISTEMA:cantidad_sola_rechazada_por_la_ia");
+            log.info("WhatsApp cliente {}: la IA rechazó la cantidad «{}» como inválida; la toma el sistema con el último código que vio ({})", cliente.id(), cantidad, codigo);
+            enviarRespuestaDePedido(cliente, r.get());
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo corregir la cantidad rechazada por la IA ({})", cliente.id(), e.toString());
+            return false;
+        }
+    }
+
     /** Para la traza y el log: por qué el bot no contesta con la conversación en pausa. */
     private String motivoDeLaPausa(ClienteWhatsapp c, Instant ahora) {
         if (c.botFijoHumano()) {
@@ -708,6 +760,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             abuso.registrarEntendido(clave);
         }
 
+        if (pedidos != null && corregirCantidadRechazadaPorLaIa(cliente, cruda, mensaje.texto())) {
+            return;
+        }
         if (pedidos != null && atenderMarcasDePedido(cliente, cruda, mensaje.texto())) {
             return;
         }
