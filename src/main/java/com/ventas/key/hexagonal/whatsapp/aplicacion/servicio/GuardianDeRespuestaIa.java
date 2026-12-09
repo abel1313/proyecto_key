@@ -1,7 +1,10 @@
 package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -34,26 +37,76 @@ final class GuardianDeRespuestaIa {
         return AFIRMA_ACCION.matcher(sinAcentos(texto)).find();
     }
 
-    /** Quita las oraciones donde la IA habla de meta, avance o descuento ganado. Devuelve el texto sin ellas (puede quedar vacío). */
+    /** Marcador de un renglón de lista: «1.», «2)», «-», «•» o «*» seguido de espacio (se separa para que no quede suelto al quitar el texto). */
+    private static final Pattern MARCADOR_DE_LISTA = Pattern.compile("^(\\s*)(\\d+[.)]|[-•*])(\\s+)(.*)$");
+
+    /**
+     * Quita las oraciones donde la IA habla de meta, avance o descuento ganado. Devuelve el texto sin ellas (puede quedar vacío).
+     * Un renglón de lista que se queda sin texto se omite entero (antes quedaba «2.» o «-» vacío) y la lista numerada se renumera.
+     */
     static String sinAfirmacionesDeMeta(String texto) {
         if (texto == null) {
             return null;
         }
-        StringBuilder sb = new StringBuilder();
+        List<String> renglones = new ArrayList<>();
+        boolean seOmitioUnRenglon = false;
         for (String linea : texto.split("\n", -1)) {
-            String limpia = quitarOraciones(linea);
-            if (sb.length() > 0) {
-                sb.append('\n');
+            String limpia = quitarOracionesDeLinea(linea);
+            if (limpia == null) {
+                seOmitioUnRenglon = true; // el renglón de lista se quedó sin texto: se omite
+                continue;
             }
-            sb.append(limpia);
+            renglones.add(limpia);
         }
-        return sb.toString().replaceAll("\n{3,}", "\n\n").trim();
+        // Solo se renumera si se omitió un renglón: una lista que no se tocó queda tal cual (aunque no empiece en 1).
+        String unido = seOmitioUnRenglon ? renumerar(renglones) : String.join("\n", renglones);
+        return unido.replaceAll("\n{3,}", "\n\n").trim();
     }
 
-    private static String quitarOraciones(String linea) {
+    /** La línea sin sus oraciones de meta; {@code null} si era un renglón de lista y no quedó nada de su texto. */
+    private static String quitarOracionesDeLinea(String linea) {
         if (!DICE_META.matcher(sinAcentos(linea)).find()) {
             return linea;
         }
+        Matcher m = MARCADOR_DE_LISTA.matcher(linea);
+        boolean esLista = m.matches();
+        String cuerpo = esLista ? m.group(4) : linea;
+        String sinMeta = quitarOraciones(cuerpo);
+        if (esLista) {
+            return sinMeta.isBlank() ? null : m.group(1) + m.group(2) + m.group(3) + sinMeta;
+        }
+        return sinMeta;
+    }
+
+    /** Si la lista numerada perdió un renglón (1, 3, 4) se vuelve a numerar (1, 2, 3); lo que no es lista numerada no se toca. */
+    private static String renumerar(List<String> renglones) {
+        StringBuilder sb = new StringBuilder();
+        int siguiente = 1;
+        boolean enLista = false;
+        for (int i = 0; i < renglones.size(); i++) {
+            String r = renglones.get(i);
+            Matcher m = NUMERADO.matcher(r);
+            if (m.matches()) {
+                if (!enLista) {
+                    siguiente = 1;
+                    enLista = true;
+                }
+                r = m.group(1) + siguiente + m.group(3) + m.group(4) + m.group(5);
+                siguiente++;
+            } else if (!r.isBlank()) {
+                enLista = false;
+            }
+            if (i > 0) {
+                sb.append('\n');
+            }
+            sb.append(r);
+        }
+        return sb.toString();
+    }
+
+    private static final Pattern NUMERADO = Pattern.compile("^(\\s*)(\\d+)([.)])(\\s+)(.*)$");
+
+    private static String quitarOraciones(String linea) {
         StringBuilder sb = new StringBuilder();
         for (String oracion : linea.split("(?<=[.!?¡])\\s+")) {
             if (!DICE_META.matcher(sinAcentos(oracion)).find()) {
