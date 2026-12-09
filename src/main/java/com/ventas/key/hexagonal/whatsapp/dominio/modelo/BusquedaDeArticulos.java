@@ -20,7 +20,7 @@ public final class BusquedaDeArticulos {
     private static final Set<String> SIN_VALOR = Set.of(
             "quiero", "quisiera", "queria", "quiera", "dame", "deme", "me", "das", "da", "pasas", "agrega", "agregame", "anota", "anotame", "llevo",
             "llevar", "necesito", "ocupo", "pido", "compro", "apartame", "aparto", "apartar", "interesa", "un", "una", "unos", "unas", "uno",
-            "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "de", "del", "la", "el", "los", "las", "lo", "por",
+            "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "quince", "veinte", "treinta", "cuarenta", "cincuenta", "cien", "de", "del", "la", "el", "los", "las", "lo", "por",
             "favor", "porfa", "porfavor", "y", "para", "mi", "mis", "pieza", "piezas", "unidad", "unidades", "gracias", "tienes", "tienen",
             "hay", "manejas", "manejan", "venden", "vendes", "trabajas", "trabajan", "tendras", "tendran", "algun", "alguna", "ese", "esa", "este", "esta", "que", "con", "en", "al", "si", "ahorita", "ya", "pues", "ok", "okay",
             "busco", "buscando", "buscar", "busca", "hola", "buenas", "tardes", "dias", "noches", "necesitaria", "podrias", "puedes", "tambien", "ademas", "otro", "otra", "otros", "otras",
@@ -29,7 +29,8 @@ public final class BusquedaDeArticulos {
             "todos", "tengas", "tengan", "haya", "docena", "docenas");
     private static final Map<String, Integer> NUMEROS = Map.ofEntries(
             Map.entry("dos", 2), Map.entry("tres", 3), Map.entry("cuatro", 4), Map.entry("cinco", 5), Map.entry("seis", 6),
-            Map.entry("siete", 7), Map.entry("ocho", 8), Map.entry("nueve", 9), Map.entry("diez", 10));
+            Map.entry("siete", 7), Map.entry("ocho", 8), Map.entry("nueve", 9), Map.entry("diez", 10), Map.entry("quince", 15), Map.entry("veinte", 20),
+            Map.entry("treinta", 30), Map.entry("cuarenta", 40), Map.entry("cincuenta", 50), Map.entry("cien", 100));
 
     private BusquedaDeArticulos() {
     }

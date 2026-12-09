@@ -7,6 +7,15 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-09 (b) — Bot WhatsApp: cantidades escritas con letra (quince, veinte, treinta, cuarenta, cincuenta, cien)
+
+Dónde vive: `LecturaDeCompra.PALABRAS` y `SIN_VALOR`; `BusquedaDeArticulos.NUMEROS` y su lista de palabras sueltas.
+
+Debe comprobar:
+- [ ] «quiero veinte moto caja» → nombre «moto caja», cantidad 20 (el «¿Es este?» muestra «20 × $… = $…» o el aviso de stock); «dame quince bolsas rojas» → 15; «quiero 2 moto caja» sigue en 2.
+- [ ] «quiero cien cecy» (artículo que no existe) con otra confirmación pendiente → «no contamos con ese producto»; NO toma el 100 para el artículo pendiente.
+- [ ] «cien pesos» / «cincuenta pesos» siguen siendo precio, no cantidad.
+
 ### 2026-12-09 — Bot WhatsApp: 4 detalles de la ronda de pruebas en QA
 
 Dónde vive: `PreguntasDeDatos.paraCambiarConDato` (+ `PedidoPorWhatsappService`, rama «cambiar un dato»); `RecibirMensajeWhatsappService`
