@@ -1293,6 +1293,32 @@ public final class LecturaDeCompra {
             "^(si|sii+|sip|simon|claro|correcto|exacto|exactamente|ese|esa|ese mismo|esa misma|dale|ok|okay|va|vale|asi es|afirmativo|perfecto|aja|uhum|por supuesto|desde luego|de acuerdo|listo|sale"
                     + "|agrega\\w*|anade\\w*|ponl[oa]|metel[oa]|me l[oa] llevo|l[oa] quiero|ese quiero|esa quiero|ese es|esa es|el mismo|la misma|l[oa] (podrias|puedes|podemos) agregar\\w*|(podrias|puedes) agregar\\w*|me l[oa] agregas|me l[oa] anades)\\b.*");
 
+    private static final java.util.Set<String> SOLO_CALIFICA = java.util.Set.of(
+            "de", "del", "para", "el", "la", "los", "las", "un", "una", "unos", "unas", "y", "o", "pues", "mejor", "ahora", "entonces", "solo",
+            "quiero", "busco", "algo", "ver", "que", "sean", "sea", "nino", "ninos", "nina", "ninas", "nene", "nena", "bebe", "bebes", "hombre",
+            "mujer", "dama", "caballero", "chico", "chica", "juguete", "juguetes");
+
+    /**
+     * Con una lista de artículos a la vista, «de niño», «para niña», «solo juguetes»: son palabras que ACOTAN lo que busca (género, edad,
+     * categoría), no el nombre de un artículo. No se toman como la elección de uno de la lista (antes «de niño» elegía IRON NIÑA porque
+     * niño = niña para el buscador): sigue la IA acotando la búsqueda.
+     */
+    public static boolean esSoloCalificativo(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String t = normalizar(texto);
+        if (t.isBlank()) {
+            return false;
+        }
+        for (String w : t.split(" ")) {
+            if (!SOLO_CALIFICA.contains(w)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * «Sí» al confirmar un artículo: acepta también «sí, es correcto», «ese mismo», «claro que sí»… mientras no traiga un «no».
      * (Más amplio que {@link #esAfirmacion}, que solo acepta la palabra sola.)

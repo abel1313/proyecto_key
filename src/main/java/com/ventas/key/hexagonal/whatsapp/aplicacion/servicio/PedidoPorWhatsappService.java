@@ -1455,7 +1455,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             // O2 (#1): dijo un precio con el «¿Es este?» esperando («¿me lo dejas en 80?», «sí, a $10», «el dueño me la prometió en $20»): el
             // precio de la tienda no se cambia ni se toma como cantidad. Va antes que la pregunta libre: «¿y en 200?» también es regateo.
-            boolean confirma = LecturaDeCompra.esConfirmacion(texto);
+            // «sí, explícame la campaña» no es un «sí» al artículo: pide otra cosa.
+            boolean confirma = LecturaDeCompra.esConfirmacion(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto);
             if (LecturaDeCompra.mencionaUnPrecio(texto) && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
                     && (confirma || LecturaDeCompra.soloHablaDelPrecio(texto) || LineaSolicitada.mencionaAlgoDe(texto, porConfirmar.articulo().nombre()))) {
                 Integer dicha = porConfirmar.cantidad() != null ? porConfirmar.cantidad() : LecturaDeCompra.cantidad(texto, null);
@@ -1640,6 +1641,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 eleccionPendiente.put(clienteId, pendiente);
                 return Optional.of(new RespuestaDePedido(TextosDePedido.opcionOCantidad(ambiguo, pendiente.opciones().size()), false));
             }
+            // Ronda QA 2026-12-09: con la lista a la vista, «de niño» / «para niña» / «solo juguetes» acota la búsqueda, no elige un artículo.
+            if (LecturaDeCompra.esSoloCalificativo(texto) && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()) {
+                reintentosDeEleccion.remove(clienteId);
+                log.info("WhatsApp cliente {}: guardian=ACOTA_LA_LISTA «{}» acota lo que busca; se suelta la lista y sigue la IA", clienteId, texto);
+                return Optional.empty();
+            }
             // el cliente elige por su número en la lista (1, 2, 3…); el ID real del artículo solo lo conoce el sistema
             int i = LecturaDeCompra.eleccion(texto, pendiente.opciones().stream().map(ArticuloParaPedido::nombre).toList());
             if (i >= 0) {
@@ -1772,6 +1779,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             RespuestaDePedido carrito = resumenDelCarrito(clienteId);
             return Optional.of(new RespuestaDePedido(TextosDePedido.sinAgregarEsTodo(nombre) + "\n\n" + carrito.texto(), carrito.requiereAtencion(),
                     carrito.borradorPendiente()));
+        }
+        // Ronda QA 2026-12-09: «quiero cien telefono licencia» con las piezas de OTRO artículo esperando: el 100 no es de ese; se suelta la espera
+        // y el mensaje se lee como un pedido nuevo.
+        if (sinCodigo && LecturaDeCompra.quiereComprar(texto) && nombraOtroArticulo(texto, a)) {
+            soltarEsperaDeCantidad(clienteId);
+            return Optional.empty();
         }
         LecturaDeCompra.CantidadDicha dicha = sinCodigo ? LecturaDeCompra.cantidadDicha(texto) : null;
         if (dicha != null) {
