@@ -95,6 +95,18 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     /** Ahorro de tokens (O2): un saludo puro lo contesta el sistema con texto fijo, sin llamar a la IA (whatsapp.bot.ahorro.saludo-fijo). */
     private boolean saludoFijo = false;
 
+    /** Ahorro de tokens (O4): el cliente repite el mismo mensaje y se le reenvía lo que se le contestó hace un momento (whatsapp.bot.ahorro.repetido-fijo). */
+    private boolean repetidoFijo = false;
+    private Duration ventanaDeRepetido = Duration.ofMinutes(10);
+
+    public RecibirMensajeWhatsappService conRepetidoFijo(boolean activo, Duration ventana) {
+        this.repetidoFijo = activo;
+        if (ventana != null && !ventana.isNegative() && !ventana.isZero()) {
+            this.ventanaDeRepetido = ventana;
+        }
+        return this;
+    }
+
     /** Ahorro de tokens (O3): tecleo sin sentido («asdfgh») lo contesta el sistema, sin IA (whatsapp.bot.ahorro.sin-sentido-fijo). */
     private boolean sinSentidoFijo = false;
 
@@ -631,6 +643,20 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT,
                     (esPrimeraVez ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + " " : "") + TEXTO_PEDIR_QUE_LO_REPITA);
             return;
+        }
+
+        // Ahorro de tokens (O4): el cliente manda lo MISMO que acaba de mandar (hace menos de unos minutos), sin compra en curso, y lo que se le
+        // contestó fue un solo texto del bot que sigue valiendo (los mismos artículos, con los mismos precios y todos a la venta): se le reenvía
+        // igual, sin IA. Si algo cambió (artículo agotado, precio nuevo) o hay la menor duda, sigue la IA como siempre.
+        if (repetidoFijo && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
+            Optional<String> igual = respuestaAnteriorSiElClienteRepite(cliente, mensaje);
+            if (igual.isPresent()) {
+                abuso.registrarEntendido(clave);
+                fallosSeguidos.remove(cliente.id());
+                TrazaDeTurno.marcar("SISTEMA:repetido_fijo");
+                envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, igual.get());
+                return;
+            }
         }
 
         String cruda;
@@ -1447,6 +1473,65 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return false;
         }
         return a.trim().replaceAll("\\s+", " ").equals(b.trim().replaceAll("\\s+", " "));
+    }
+
+    /**
+     * O4. Si el cliente repite el mismo mensaje que mandó justo antes y el bot le contestó con UN solo texto (nada de fotos ni varios mensajes)
+     * dentro de la ventana, devuelve ese texto para reenviarlo. Vacío si hay cualquier duda: otro mensaje, otra forma de contestar, algo que
+     * dependía del momento (aviso de fuera de horario), o un artículo del texto que ya no se ofrece o cambió de precio.
+     */
+    private Optional<String> respuestaAnteriorSiElClienteRepite(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+        if (!mensaje.esTexto() || !LecturaDeCompra.esMensajeRepetible(mensaje.texto())) {
+            return Optional.empty();
+        }
+        try {
+            List<MensajeWhatsapp> recientes = mensajes.ultimos(cliente.id(), 10);
+            int actual = -1;
+            for (int i = recientes.size() - 1; i >= 0; i--) {
+                MensajeWhatsapp m = recientes.get(i);
+                if (m.direccion() == DireccionMensaje.ENTRANTE) {
+                    actual = mensaje.waMessageId() != null && mensaje.waMessageId().equals(m.waMessageId()) ? i : -1;
+                    break;
+                }
+            }
+            if (actual < 0) {
+                return Optional.empty();
+            }
+            List<MensajeWhatsapp> respuestas = new java.util.ArrayList<>();
+            MensajeWhatsapp anterior = null;
+            for (int i = actual - 1; i >= 0; i--) {
+                MensajeWhatsapp m = recientes.get(i);
+                if (m.direccion() == DireccionMensaje.ENTRANTE) {
+                    anterior = m;
+                    break;
+                }
+                respuestas.add(m);
+            }
+            if (anterior == null || !"text".equals(anterior.tipo()) || !LecturaDeCompra.mismoMensaje(anterior.contenido(), mensaje.texto())
+                    || respuestas.size() != 1) {
+                return Optional.empty();
+            }
+            MensajeWhatsapp r = respuestas.get(0);
+            if (r.origen() != OrigenMensaje.BOT || !"text".equals(r.tipo()) || r.estado() == null || !r.estado().salioAlCliente()
+                    || r.contenido() == null || r.contenido().isBlank() || r.enviadoEn() == null
+                    || reloj.instant().isAfter(r.enviadoEn().plus(ventanaDeRepetido))) {
+                return Optional.empty();
+            }
+            String texto = r.contenido();
+            if (texto.contains("##") || texto.contains(PoliticaDeRespuestaWhatsapp.INICIO_AVISO_FUERA_DE_HORARIO)) {
+                return Optional.empty();
+            }
+            if (pedidos == null) {
+                return texto.contains("$") ? Optional.empty() : Optional.of(texto);
+            }
+            // Los artículos y precios del texto se vuelven a revisar con el catálogo de AHORA: si cualquier renglón cambia, ya no es «lo mismo».
+            boolean sigueIgual = java.util.Objects.equals(pedidos.quitarLoQueNoSeOfrece(texto), texto)
+                    && java.util.Objects.equals(pedidos.unificarPrecios(cliente.id(), texto), texto);
+            return sigueIgual ? Optional.of(texto) : Optional.empty();
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo revisar si el mensaje se repitió ({}); sigue la IA", cliente.id(), e.toString());
+            return Optional.empty();
+        }
     }
 
     private String ultimoTextoDelBot(long clienteId) {
