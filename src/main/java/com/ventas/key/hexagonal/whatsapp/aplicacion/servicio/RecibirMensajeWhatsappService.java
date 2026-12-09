@@ -273,7 +273,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      */
     private boolean corregirCantidadRechazadaPorLaIa(ClienteWhatsapp cliente, String cruda, String textoDelCliente) {
         if (cruda == null || cruda.contains("##") || textoDelCliente == null
-                || !cruda.toLowerCase(java.util.Locale.ROOT).contains("la cantidad debe ser un n")) {
+                || !(cruda.toLowerCase(java.util.Locale.ROOT).contains("n\u00famero entero") || cruda.toLowerCase(java.util.Locale.ROOT).contains("la cantidad debe ser"))) {
             return false;
         }
         java.util.regex.Matcher q = CANTIDAD_SOLA.matcher(textoDelCliente);
@@ -297,10 +297,24 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     codigo = c.group(1);
                 }
             }
-            if (codigo == null) {
-                return false;
+            Optional<RespuestaDePedido> r;
+            if (codigo != null) {
+                r = pedidos.alRecibirCodigoDeBarras(cliente.id(), "quiero " + cantidad + " del codigo " + codigo);
+            } else {
+                // Sin código a la vista: se usa lo que el cliente escribió antes para nombrar el artículo («quiero la Great Jeans talla 9»).
+                String nombre = null;
+                for (int i = ultimos.size() - 1; i >= 0 && nombre == null; i--) {
+                    MensajeWhatsapp m = ultimos.get(i);
+                    if (m.direccion() == DireccionMensaje.ENTRANTE && m.contenido() != null && m.contenido().trim().length() >= 6
+                            && !CANTIDAD_SOLA.matcher(m.contenido()).matches() && LecturaDeCompra.quiereComprar(m.contenido())) {
+                        nombre = m.contenido().trim().replaceFirst("(?iu)^(quiero|me das|dame|necesito|busco|quisiera)\\s+(la|el|las|los|una|un|unas|unos)?\\s*", "");
+                    }
+                }
+                if (nombre == null || nombre.length() < 3) {
+                    return false;
+                }
+                r = pedidos.alBuscarArticuloPorNombre(cliente.id(), "quiero " + cantidad + " de " + nombre);
             }
-            Optional<RespuestaDePedido> r = pedidos.alRecibirCodigoDeBarras(cliente.id(), "quiero " + cantidad + " del codigo " + codigo);
             if (r.isEmpty()) {
                 return false;
             }
