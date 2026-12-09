@@ -165,6 +165,8 @@ whatsapp:
       # O4: si el cliente repite el mismo mensaje (y lo contestado sigue valiendo) se reenvía la respuesta sin IA; ventana en minutos.
       repetido-fijo: ${WHATSAPP_BOT_AHORRO_REPETIDO_FIJO:false}
       repetido-minutos: ${WHATSAPP_BOT_AHORRO_REPETIDO_MINUTOS:10}
+      # Prefijo estable: lo fijo del prompt va primero para que la memoria automática de OpenAI lo aproveche (solo cambia el orden).
+      prompt-estable: ${WHATSAPP_BOT_AHORRO_PROMPT_ESTABLE:false}
     # Cuánto dura «ya se le mencionó la campaña al cliente»: el bot solo vuelve a anunciarla (cuando saluda) pasado este tiempo. 360 = 6 horas (producción); en QA 2 minutos para poder probarlo.
     campana-ventana-minutos: ${WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS:360}
     # Vacío = las fotos del bot salen del back (app.public-base-url). Para usar el micro de imágenes: WHATSAPP_BOT_IMAGENES_BASE_URL=https://<host del micro>/mis-productos
