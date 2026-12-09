@@ -74,7 +74,8 @@ public class WhatsappBeans {
             @Value("${whatsapp.bot.pedidos-habilitado:false}") boolean pedidosHabilitado,
             @Value("${whatsapp.bot.numeros-de-prueba:}") String numerosDePrueba,
             @Value("${whatsapp.simulador.habilitado:false}") boolean simuladorHabilitado,
-            @Value("${whatsapp.bot.ahorro.saludo-fijo:false}") boolean saludoFijo) {
+            @Value("${whatsapp.bot.ahorro.saludo-fijo:false}") boolean saludoFijo,
+            @Value("${whatsapp.bot.ahorro.sin-sentido-fijo:false}") boolean sinSentidoFijo) {
         // R31: lista de números (separados por coma) que el bot atiende mientras el WhatsApp es de prueba; vacía = todos.
         java.util.Set<String> prueba = new java.util.HashSet<>();
         for (String n : numerosDePrueba.split(",")) {
@@ -88,6 +89,7 @@ public class WhatsappBeans {
                 Duration.ofMinutes(pausaMinutos), horario, aviso, pedidosHabilitado ? pedidos : null, campana, pedidosHabilitado, fotos,
                 Duration.ofMinutes(Math.max(1, campanaVentanaMinutos)), prueba);
         servicio.conSaludoFijo(saludoFijo);
+        servicio.conSinSentidoFijo(sinSentidoFijo);
         if (simuladorHabilitado) {
             // Solo QA (whatsapp.simulador.habilitado): los números ficticios 5215500000xxx pasan siempre el filtro de prueba.
             servicio.conNumerosSiempreAtendidos(com.ventas.key.hexagonal.whatsapp.infraestructura.simulador.NumerosSimulados::esSimulado);

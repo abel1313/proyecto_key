@@ -95,6 +95,14 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     /** Ahorro de tokens (O2): un saludo puro lo contesta el sistema con texto fijo, sin llamar a la IA (whatsapp.bot.ahorro.saludo-fijo). */
     private boolean saludoFijo = false;
 
+    /** Ahorro de tokens (O3): tecleo sin sentido («asdfgh») lo contesta el sistema, sin IA (whatsapp.bot.ahorro.sin-sentido-fijo). */
+    private boolean sinSentidoFijo = false;
+
+    public RecibirMensajeWhatsappService conSinSentidoFijo(boolean activo) {
+        this.sinSentidoFijo = activo;
+        return this;
+    }
+
     public RecibirMensajeWhatsappService conSaludoFijo(boolean activo) {
         this.saludoFijo = activo;
         return this;
@@ -611,6 +619,17 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 TrazaDeTurno.marcar("SISTEMA_ANEXO:campana");
             }
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, saludo + anuncio);
+            return;
+        }
+
+        // Ahorro de tokens (O3): tecleo sin sentido («asdfgh») y sin compra en curso: texto fijo, 0 tokens. Se conserva el contador anti-abuso
+        // (cooldown de 45 s y, a la tercera, 30 h; decisión del dueño 2026-12-02). Groserías, mensajes largos, emojis y números siguen a la IA.
+        if (sinSentidoFijo && LecturaDeCompra.esTextoSinSentido(mensaje.texto()) && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
+            abuso.registrarNoEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            TrazaDeTurno.marcar("SISTEMA:sin_sentido_fijo");
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT,
+                    (esPrimeraVez ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + " " : "") + TEXTO_PEDIR_QUE_LO_REPITA);
             return;
         }
 

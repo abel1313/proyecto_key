@@ -75,3 +75,6 @@ Línea `PROMPT:` de la traza, ≈ tokens (caracteres / 3.5), primer mensaje de u
 | Primer mensaje | 158 | 1 % |
 | **Total** | **17,725** | |
 Lo fijo (reglas + pedido) pesa ≈ 7,850 y es el prefijo candidato a «memoria de prompt»; el catálogo y la campaña (≈ 8,300) cambian por turno. Con el saludo sin IA (O2) este turno baja a 0.
+
+### O3 — Mensaje sin sentido sin IA (2026-12-09)
+Hecho en la rama `feature/ahorro-tokens-whatsapp` (bandera `whatsapp.bot.ahorro.sin-sentido-fijo`, regla R47). Línea base QA: «asdfgh» ≈ 19,670 tokens, 1 llamada. Pendiente medir con `scripts/medir-tokens-whatsapp.sh "" con-O3`: el guion «sin-sentido» debe dar 0 y 0 (el guion manda 2 mensajes; un tercero bloquea el teléfono de prueba por el anti-abuso).
