@@ -591,3 +591,8 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - **No baja `prompt_tokens`**: lo que baja es el costo (tokens «en memoria»). Se ve en el simulador: `tokens.enMemoria` > 0 desde el 2.º mensaje seguido.
 - **Bandera:** `whatsapp.bot.ahorro.prompt-estable` (`WHATSAPP_BOT_AHORRO_PROMPT_ESTABLE`): `true` en dev y qa, `false` en docker (prod) hasta validar que las respuestas no cambian.
 
+### R50 — Historial corto para la IA (ahorro de tokens, 2026-12-09)
+- **Qué:** a la IA se le mandan solo los últimos `whatsapp.bot.ahorro.historial-max` turnos (6 en dev y qa) en vez de los 12 de `MAX_HISTORIAL`. La categoría del catálogo (`detectarCategoriaEnConversacion`) y los artículos que coinciden (`coincidenciasConLoPedido`) se siguen sacando de los 12, así que acortar no hace que el catálogo pierda de qué se habla. El estado de la compra ya viaja en el contexto del pedido, no depende del historial.
+- **Bandera:** `whatsapp.bot.ahorro.historial-max` (`WHATSAPP_BOT_AHORRO_HISTORIAL_MAX`): `6` en dev y qa, `0` (apagado, 12 turnos) en docker (prod) hasta validar.
+- **Riesgo:** el modelo puede no recordar algo dicho hace más de 6 turnos (p. ej. un dato suelto); lo estructurado (carrito, lo que espera el sistema, categoría, artículos) no se pierde.
+

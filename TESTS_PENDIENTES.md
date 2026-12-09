@@ -29,6 +29,16 @@ Formato de cada entrada:
 
 ---
 
+### 2026-12-09 — Ahorro de tokens WhatsApp: historial corto para la IA
+**Dónde:** `ChatbotWhatsappService.responder` (campo `historialMax`), bandera `whatsapp.bot.ahorro.historial-max` en `application-{dev,qa,docker}.yml`; regla R50 del README
+**Tipo:** unitario de `responder` con el modelo simulado + simulador de QA
+**Debe comprobar:**
+- [ ] `historial-max` = 6 y un hilo de 12 turnos → a la IA llegan solo los últimos 6 turnos (más el mensaje del cliente); con hilo de 4 → llegan los 4.
+- [ ] `historial-max` = 0 → llegan los 12 de siempre.
+- [ ] La categoría y los «ARTÍCULOS QUE COINCIDEN» se calculan con el hilo completo (12): «quiero juguetes» + 8 turnos + «el azul» → el catálogo sigue siendo de JUGUETES.
+- [ ] Guion en el simulador: «quiero juguetes» → ver lista → 5 mensajes más → «el azul»: la respuesta sigue hablando de juguetes y la entrada baja frente a la bandera en 0.
+- [ ] Un «sí» suelto con algo pendiente del sistema se resuelve igual (lo atiende el sistema, no depende del historial).
+
 ### 2026-12-09 — Ahorro de tokens WhatsApp: prompt con el prefijo estable (memoria de prompt de OpenAI)
 **Dónde:** `ChatbotWhatsappService.responder` (rama `promptEstable`), bandera `whatsapp.bot.ahorro.prompt-estable` en `application-{dev,qa,docker}.yml`; regla R49 del README
 **Tipo:** unitario de `responder` con el modelo simulado (se lee la lista de mensajes) + simulador de QA
