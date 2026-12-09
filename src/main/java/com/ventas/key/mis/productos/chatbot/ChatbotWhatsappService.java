@@ -262,6 +262,13 @@ public class ChatbotWhatsappService extends ChatbotBase {
     @Value("${whatsapp.bot.ahorro.prompt-estable:false}")
     private boolean promptEstable;
 
+    /**
+     * Ahorro de tokens: cuántos turnos del historial se le mandan al modelo (0 = apagado: los {@code MAX_HISTORIAL} de siempre). La categoría
+     * del catálogo y los artículos que coinciden se siguen sacando de todo el hilo reciente, así que acortar no hace olvidar de qué se habla.
+     */
+    @Value("${whatsapp.bot.ahorro.historial-max:0}")
+    private int historialMax;
+
     /** Dirección de la tienda en línea de ESTE ambiente (en QA no se mandan las ligas de producción). */
     private final String baseTienda;
 
@@ -487,7 +494,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
         if (esPrimeraVez) {
             mensajes.add(Map.of("role", "system", "content", PRIMER_MENSAJE));
         }
-        List<Map<String, String>> historialDelModelo = historialParaModelo(hilo);
+        List<Map<String, String>> historialDelModelo = historialParaModelo(
+                historialMax > 0 && hilo.size() > historialMax ? hilo.subList(hilo.size() - historialMax, hilo.size()) : hilo);
         tamanos.put("historial", historialDelModelo.stream().mapToInt(m -> m.get("content").length()).sum());
         mensajes.addAll(historialDelModelo);
         tamanos.put("mensajeDelCliente", mensaje.length());
