@@ -2547,11 +2547,18 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         boolean cantidadQueNoSirve = LecturaDeCompra.cantidadNoValida(texto);
         if (encontrados.size() == 1) {
             ArticuloParaPedido a = encontrados.get(0);
-            Optional<RespuestaDePedido> porPrecio = siDijoUnPrecio(clienteId, a, termino.cantidad(), texto, true);
+            // «agrega 1 más del teléfono licencia»: son piezas DE MÁS sobre las que ya lleva (el carrito guarda el total). Sin esto se proponía
+            // «1 ×» y el «sí» dejaba el carrito en 1: perdía las que ya llevaba (QA 2026-12-09, 8 → 1).
+            Integer cantidad = termino.cantidad();
+            Integer deMas = LecturaDeCompra.piezasDeMas(texto);
+            if (deMas != null && !LecturaDeCompra.mencionaUnPrecio(texto)) {
+                cantidad = piezasEnElCarrito(clienteId, a.id()) + deMas;
+            }
+            Optional<RespuestaDePedido> porPrecio = siDijoUnPrecio(clienteId, a, cantidad, texto, true);
             if (porPrecio.isPresent()) {
                 return porPrecio;
             }
-            return Optional.of(conAvisoDeCantidadInvalida(cantidadQueNoSirve && a.seOfrece(), conArticuloElegido(clienteId, a, termino.cantidad())));
+            return Optional.of(conAvisoDeCantidadInvalida(cantidadQueNoSirve && a.seOfrece(), conArticuloElegido(clienteId, a, cantidad)));
         }
         Optional<PreciosDeCampana> pc = preciosDe(clienteId);
         List<String> renglones = encontrados.stream()
