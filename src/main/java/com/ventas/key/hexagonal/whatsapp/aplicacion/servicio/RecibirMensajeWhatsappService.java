@@ -92,6 +92,13 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private final java.util.Set<String> numerosDePrueba;
     /** Simulador de QA: números ficticios que el bot siempre atiende, aunque no estén en la lista de prueba. Nunca en producción. */
     private java.util.function.Predicate<String> siempreAtiende = t -> false;
+    /** Ahorro de tokens (O2): un saludo puro lo contesta el sistema con texto fijo, sin llamar a la IA (whatsapp.bot.ahorro.saludo-fijo). */
+    private boolean saludoFijo = false;
+
+    public RecibirMensajeWhatsappService conSaludoFijo(boolean activo) {
+        this.saludoFijo = activo;
+        return this;
+    }
 
     public RecibirMensajeWhatsappService conNumerosSiempreAtendidos(java.util.function.Predicate<String> atiende) {
         this.siempreAtiende = atiende == null ? t -> false : atiende;
@@ -588,6 +595,23 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, lista.get());
                 return;
             }
+        }
+
+        // Ahorro de tokens (O2): «Hola», «buenas tardes»… solos (sin pregunta) y sin compra en curso: texto fijo del sistema, 0 tokens.
+        // «Hola, ¿tienes bolsas?» NO es saludo puro y sigue a la IA. El resto de candados (abuso, tope, horario, 24 h) ya corrieron arriba.
+        if (saludoFijo && ContextoDeCampana.esSaludoPuro(mensaje.texto()) && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
+            String saludo = esPrimeraVez
+                    ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + " ¿En qué te puedo ayudar? 😊"
+                    : TEXTO_SALUDO_SIN_PREGUNTAS;
+            String anuncio = anuncioDeCampana(cliente, mensaje, esPrimeraVez, saludo, true);
+            abuso.registrarEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            TrazaDeTurno.marcar("SISTEMA:saludo_fijo");
+            if (!anuncio.isEmpty()) {
+                TrazaDeTurno.marcar("SISTEMA_ANEXO:campana");
+            }
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, saludo + anuncio);
+            return;
         }
 
         String cruda;
