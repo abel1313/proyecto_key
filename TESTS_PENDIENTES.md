@@ -50,6 +50,67 @@ Debe comprobar:
 
 ---
 
+### 2026-12-09 i — Bot WhatsApp, O-C: si lo que dice coincide con 2 o 3 artículos, se le enseñan de uno en uno
+Pedido del dueño (falla D de QA): con 2 carros a la vista y «quiero ese carro», el sistema escogía uno solo (o volvía a preguntar cuál).
+**Dónde:** `PedidoPorWhatsappService.ofrecerUnoPorUno()` (lista de la IA), rama de la elección en `alRecibirCodigoDeBarras()` (lista del sistema), `empezarUnoPorUno()`, `proponerUnoPorUno()`, `siguienteUnoPorUno()` (dentro de la confirmación, antes del «no» de siempre), `pideLaCategoria()`, línea del «uno por uno» en `loQueEsperaElSistema()`; clave nueva `unoPorUno` en `whatsapp_estado_compra` (sin migración; se borra al agregar, al elegir otro, con «ya no lo quiero», al armar otra lista, al vaciar y a los 30 min). `LecturaDeCompra.opcionesQueNombra()`, `codigosQueNombra()`, `pideElSiguiente()`, `noEsNinguno()`, `senalaLoMostrado()`; `TextosDePedido.unoDeVarios()` y `CIERRE_DE_CONFIRMACION`; `RecibirMensajeWhatsappService.alNombrarUnArticuloMostrado()` (traza `SISTEMA:uno_por_uno`); `PedidoPorWhatsappCasoUso.ofrecerUnoPorUno` (`default`).
+**Tipo:** unitario de `LecturaDeCompra` / `TextosDePedido` + servicio con puertos simulados + simulador de QA
+**Debe comprobar:**
+- [ ] La IA enseñó LANCHA CARROS (LCC-100) y CARRO DE CONTROL ROJO (CCR-200); «quiero ese carro» → «Tengo 2 que coinciden con lo que me dices 💖 Te los enseño uno por uno (1 de 2):» + el «¿Es este?» de LANCHA CARROS + «Responde *sí* para agregarlo o *no* y te enseño el siguiente 😊». Sin stock antes del «sí».
+- [ ] → «no» / «no es eso» / «ese no» → «Va 😊 este es el 2 de 2:» + el «¿Es este?» de CARRO DE CONTROL ROJO con el cierre de siempre («…o *no* si es otro 😊»).
+- [ ] En el último, «no» → «Claro 😊 cuéntame, ¿qué otro te gustaría?…».
+- [ ] «el otro» / «la otra» / «el siguiente» / «otro carro» → el que sigue; en el último regresa al primero.
+- [ ] «ninguno» / «ninguno de los dos» / «no gracias» / «quiero otra cosa» → «¿qué otro te gustaría?…» y se acaba el uno por uno.
+- [ ] «ya no lo quiero» → «Va, no agrego…» (igual que antes) y se acaba el uno por uno.
+- [ ] «sí» → agrega ese con la cantidad que ya había dicho (O-A) o pregunta cuántas; el stock se revisa después del «sí» («solo tengo N»).
+- [ ] «quiero 2 de ese carro» → cada uno se propone con 2 piezas.
+- [ ] Lista del SISTEMA esperando (5 opciones, 2 son carros) + «quiero ese carro» → el mismo uno por uno (la lista se suelta). «el 2» y «la lancha» siguen eligiendo directo.
+- [ ] 4 o más coincidencias, un código con varias tallas o colores, un precio en el mensaje, una cantidad que no sirve, «N más» o una categoría sin «ese/esa» («quiero bolsas») → NO hay uno por uno (lo de siempre). «quiero esa bolsa» con 2 bolsas a la vista → sí hay uno por uno.
+- [ ] Si de los que coinciden solo uno se sigue ofreciendo → «¿Es este?» de ese, sin encabezado; uno que se agotó mientras tanto se salta.
+- [ ] Contexto de la IA durante el uno por uno: «(Es el n de N que coinciden… si dice «no» o «el otro», el SISTEMA le enseña el siguiente. NO escojas tú otro.)».
+- [ ] La IA manda `##ARTICULO##` de otro artículo durante el uno por uno → se propone ese y se acaba el uno por uno.
+- [ ] `LecturaDeCompra`: `codigosQueNombra("quiero ese carro", lista)` = [LCC-100, CCR-200]; con «quiero la muñeca» = [MB-300] (y `codigoDeLoMostrado` la resuelve sola, como antes); `pideElSiguiente("otra cosa")` = false; `noEsNinguno("quiero otra cosa")` = true; `senalaLoMostrado("quiero esa bolsa")` = true, `("quiero bolsas")` = false.
+
+### 2026-12-09 h — Bot WhatsApp, O-B: «¿Estás buscando *X*?» lo pregunta el SISTEMA (sí → busca, o «No tengo X… ¿te los muestro?» → lista real; no → «¿Qué buscas entonces?»)
+Pedido del dueño (falla A de QA): «quiero cien cecy» → la IA a veces no preguntaba, y el «sí» a su pregunta se quedaba sin salida.
+**Dónde:** `PedidoPorWhatsappService.alNoEncontrarloPorNombre()`, `alResponderSiBuscaEso()`, `afirmaSinMas()`, `buscarLoQueConfirmo()`, `mostrarOtrosArticulos()`, `nombraUnaCategoria()`, `algoLoMenciona()` (clave nueva `busquedaDudosa` en `whatsapp_estado_compra`, sin migración); `LecturaDeCompra.palabraPorConfirmar()`, `loQueElBotPreguntaSiBusca()`, `ofreceMostrarOtros()`, `soloAfirma()`, `quiereQueSeLosMuestre()`, `diceQueNo()`; `TextosDePedido.estasBuscando()`, `noTengoEso()`, `queBuscasEntonces()`, `noEntendiLoQueBuscas()`, `otrosArticulos()`; `RecibirMensajeWhatsappService.atenderConElBot()` (dos ganchos nuevos, traza `SISTEMA:estas_buscando`); `PedidoPorWhatsappCasoUso` (métodos `default` `alNoEncontrarloPorNombre` y `alResponderSiBuscaEso`).
+**Tipo:** unitario de `LecturaDeCompra` (lectura de frases) + servicio con puertos simulados (catálogo con y sin coincidencias, estado de la compra) + simulador de QA
+**Debe comprobar:**
+- [ ] «quiero cien cecy» (nada se llama, se describe ni es de una categoría «cecy») → «¿Estás buscando *cecy*? 😊», sin la cantidad, sin campaña y sin IA (`llamadasIa = 0`); log `guardian=ESTAS_BUSCANDO`.
+- [ ] → «sí» / «si» / «sí, eso» / «sí, cecy» / «claro que sí» → «No tengo *cecy*, pero tengo otros artículos que te puedo mostrar 💖 ¿Quieres que te los muestre?».
+- [ ] → «sí» / «a ver» / «muéstramelos» / «va» → «Mira, esto tengo para ti 💖» con hasta 5 artículos reales que se ofrecen (un poco de cada categoría, sin repetir), numerados, con precio y código, y «También tengo …: dime de cuál quieres ver y te enseño más.». Con una sola categoría: su lista normal con «ver más». Sin categorías: «¿Te ayudo a buscar algo?…».
+- [ ] → «el 2» → «¿Es este?» de ese artículo SIN las 100 piezas (no es «cecy»); «sí» → «¿Cuántas piezas?».
+- [ ] «no» / «no es eso» / «nel» a «¿Estás buscando *cecy*?» → «Va 😊 ¿Qué buscas entonces?…».
+- [ ] «no» / «no gracias» a «¿Quieres que te los muestre?» → con la venta vacía: «Está bien 😊 Si quieres ver algo…»; con artículos: «Llevas: … ¿Quieres algo más?».
+- [ ] «sí, quiero 3» a «¿Estás buscando *X*?» → busca X y guarda 3 piezas de X (O-A).
+- [ ] «quiero asdfgh» → «No entendí bien lo que buscas 😊…» (log `guardian=NO_ENTENDI_LO_QUE_BUSCA`).
+- [ ] NO pregunta (sigue la IA o el flujo de siempre): «quiero hacer un pedido», «quiero pagar», «quiero apartarlo», «quiero ir pagando», «quiero juguetes», «quiero una roja», «quiero algo para mi sobrina», «quiero el primero», «quiero el que me mandaste», «quiero el total», «quiero mi ticket», «quiero para el sábado», «quiero un collar» (termina como verbo), «quiero ver los carritos», «quiero cecy por $50» (precio), una palabra que sí está en el nombre, la descripción, la marca o el color de algo que se ofrece, o el nombre de una categoría.
+- [ ] Con algo esperando respuesta («¿Es este?», lista, «¿cuántas piezas?», carrito, datos, identidad, resumen) → no pregunta ni toma el «sí»/«no».
+- [ ] La IA escribió «¿Estás buscando *cecy*?» (regla D del prompt) y el cliente dice «sí» → lo resuelve el sistema igual. «¿Estás buscando algo en especial?» (sin asteriscos) NO cuenta.
+- [ ] «sí» a «De momento no encontré eso… ¿Quieres que te muestre otra cosa?» (`nadaParaVer`) → la lista de varias categorías de arriba.
+- [ ] «No tengo bolsas rojas, pero tengo negras, ¿te las muestro?» (de la IA) + «sí» → NO lo toma el sistema (sigue la IA).
+- [ ] Si después de la pregunta se le escribió otra cosa, su «sí» ya no cuenta como respuesta a «¿Estás buscando…?» (solo vale si la pregunta es lo ÚLTIMO que se le escribió).
+- [ ] Con saludo: «hola, qué tal, quiero una cecy», «buenas tardes, ¿cómo estás? quiero una cecy» → pregunta por «cecy».
+- [ ] `LecturaDeCompra.palabraPorConfirmar`: «quiero 1 carro de niño» → «carro»; «quiero un carro para mi hijo» → «carro»; «quiero unos aretes de perlas» → «aretes perlas»; «quiero el primero», «quiero darte mis datos», «quiero el de niña» → null.
+
+### 2026-12-09 g — Bot WhatsApp, O-A: la cantidad que ya dijo se conserva hasta su «sí» (no se le vuelve a preguntar)
+Pedido del dueño (falla B de QA): «quiero 1 carro de niño» → elige → «sí» → el bot preguntaba «¿Cuántas piezas?». Sigue a la entrada «2026-12-09 f» (al final del archivo), que solo lo pedía en el prompt; ahora lo guarda el SISTEMA.
+**Dónde:** `PedidoPorWhatsappService`: `recordarPiezasDichas()` (desde `alBuscarArticuloPorNombre`), `piezasDichasPara()` (en `confirmarArticuloDeLaIa`, la elección por número de `alRecibirCodigoDeBarras`, el código del artículo mostrado, `resolverPorNombre` con un solo artículo y `proponerUnoPorUno`), `piezasQueYaDijo()` y la línea de la elección en `loQueEsperaElSistema()` (contexto de la IA); se borra en `agregarArticulo`, `vaciarVenta`, `alRetomar` (30 min) y con `borrarTodo` (12 h). `BusquedaDeArticulos.ancla()`, `esDeLoQuePidio()`, `mismaCosa()`. Clave nueva `piezasDichas` en `whatsapp_estado_compra` (sin migración).
+**Tipo:** unitario del dominio (`BusquedaDeArticulos`) + servicio con puertos simulados (catálogo, estado de la compra, venta en curso) + simulador de QA
+**Debe comprobar:**
+- [ ] «quiero 1 carro de niño» (hay 2 o más carros y la IA enseña la lista) → la IA manda `##ARTICULO{"ref":…}##` sin "cantidad" → «¿Es este…?» con 1 pieza, sin preguntar cuántas; «sí» → agrega 1. Log `guardian=PIEZAS_DICHAS`.
+- [ ] Lista del sistema (`EleccionPendiente` sin cantidad) después de «quiero 3 hotwheels» → «el 2» → «¿Es este?» con 3 piezas (solo si el 2 es un hotwheels); «sí» → agrega 3.
+- [ ] «quiero ese carro» resuelto con el código del artículo que se le mostró (uno solo coincide) → usa la cantidad dicha.
+- [ ] Cantidad dicha mayor que el stock («quiero 100 carro de niño», hay 5) → «¿Es este?» SIN total ni stock; «sí» → «Me pediste 100… solo tengo 5» (el stock se dice después del «sí», igual que antes).
+- [ ] Elige un artículo que no es de lo que pidió (pidió «carro», elige una MUÑECA de la lista) → NO hereda la cantidad: «¿Cuántas piezas?» como siempre; log «no es de «carro nino»».
+- [ ] «quiero 0 carros», «quiero -3 carros», «2 de esto y 1 de aquello» → no se guarda nada (y se borra lo que hubiera).
+- [ ] Precio en el mensaje («quiero 2 carros a $100», «quiero ese a $50») → no se guarda ni se aplica la cantidad guardada; el precio sigue sin cambiarse (candado de regateo igual).
+- [ ] «quiero 2 más de carro» (piezas de más) → no se guarda como cantidad dicha (sigue la regla de «N más»).
+- [ ] Pide otra cosa sin cantidad («ahora quiero muñecas») → se borra la del carro; pide lo mismo sin cantidad («quiero los carritos») → se conserva.
+- [ ] Se borra al agregar el artículo, al vaciar la venta, al volver después de 30 min y a las 12 h sin moverse.
+- [ ] «sí, 5» a un «¿Es este?» que ya traía 1 → gana el 5 (lo que dice con el «sí» manda, como antes).
+- [ ] Contexto de la IA: con cantidad guardada trae «- PIEZAS QUE YA DIJO: pidió N de «X»…»; con una lista esperando, «Dijo N pieza(s) de «X»: si elige una de esas, NO se las vuelvas a preguntar».
+- [ ] `BusquedaDeArticulos`: `ancla("carro nino")` = «carro»; `ancla("juguete nino")` = «»; `esDeLoQuePidio("carro nino","LANCHA CARROS")` = true; `esDeLoQuePidio("carro nino","TERMO IRON NIÑA")` = false; `mismaCosa("carro nino","carritos")` = true; `mismaCosa("carro nino","muneca")` = false.
+
 ### 2026-12-09 — Fallas de QA: «N más del X» no debe bajar el carrito, y lo que pide AHORA el cliente manda en el catálogo
 **Dónde:** `PedidoPorWhatsappService.resolverPorNombre` (rama de un solo artículo, usa `LecturaDeCompra.piezasDeMas`); `ChatbotBase.coincidenciasConLoPedido` (orden de los términos de búsqueda)
 **Tipo:** servicio con puertos simulados (carrito, catálogo) + `coincidenciasConLoPedido` con repositorio simulado + simulador de QA

@@ -1795,4 +1795,321 @@ public final class LecturaDeCompra {
         }
         return null;
     }
+
+    // ---- Ronda QA 2026-12-09 (pedido del dueño): «¿Estás buscando *X*?» y opciones de una en una -----------------------------------------
+
+    /**
+     * Palabras que, en lo que el cliente pide, nunca son el NOMBRE del artículo que busca: genéricas, temas del negocio, para quién es,
+     * tiempo, cortesía, colores y tamaños. Con una de estas el sistema no pregunta «¿Estás buscando…?» (sigue la IA, como siempre).
+     */
+    private static final java.util.Set<String> NO_ES_NOMBRE_DE_ARTICULO = java.util.Set.copyOf(List.of(
+            "algo", "alguna", "alguno", "algun", "algunas", "algunos", "cosa", "cosas", "articulo", "articulos", "producto", "productos",
+            "juguete", "juguetes", "regalo", "regalos", "modelo", "modelos", "opcion", "opciones", "tipo", "tipos", "menos", "todo", "toda",
+            "todos", "todas", "aquello", "cual", "cuales", "cualquiera", "mismo", "misma", "igual", "especial", "particular", "otros", "otras",
+            "varios", "varias", "muchos", "muchas", "poco", "pocos", "par", "docena", "monton",
+            "pedido", "pedidos", "orden", "ordenes", "informacion", "info", "ayuda", "precios", "costo", "costos", "descuento", "descuentos",
+            "oferta", "ofertas", "promocion", "promociones", "promo", "promos", "catalogo", "lista", "link", "liga", "pagina", "ubicacion",
+            "direccion", "tienda", "local", "sucursal", "factura", "envio", "envios", "entrega", "entregas", "domicilio", "mayoreo", "menudeo",
+            "pago", "pagos", "tarjeta", "efectivo", "transferencia", "deposito", "meses", "abono", "abonos", "apartado", "apartados", "cambio",
+            "cambios", "devolucion", "garantia", "qr", "campana", "meta", "cuenta", "numero", "telefono", "correo", "nombre", "datos",
+            "persona", "personas", "humano", "asesor", "asesora", "alguien", "encargado", "encargada", "dueno", "duena", "foto", "fotos",
+            "imagen", "imagenes", "video", "videos", "stock", "existencia", "existencias", "inventario", "disponible", "disponibles", "horario",
+            "carrito", "compra", "compras",
+            "hija", "hijo", "hijas", "hijos", "sobrina", "sobrino", "nieta", "nieto", "nietos", "esposa", "esposo", "mama", "papa", "mami",
+            "papi", "novia", "novio", "amiga", "amigo", "amigas", "amigos", "hermana", "hermano", "prima", "primo", "tia", "tio", "abuela",
+            "abuelo", "comadre", "compadre", "maestra", "maestro", "cumpleanos", "cumple", "navidad", "reyes", "fiesta", "senora", "senor",
+            "escuela",
+            "hoy", "manana", "ahora", "luego", "despues", "ahorita", "rapido", "pronto", "tarde", "noche", "dia", "semana", "vez", "veces",
+            "porfis", "saludos", "buenos", "buenas", "buen", "buena", "tardes", "noches", "dias", "amable", "disculpa", "disculpe", "oye",
+            "oiga", "perdon",
+            "grande", "grandes", "mediano", "mediana", "pequeno", "pequena", "chiquito", "chiquita", "bonito", "bonita", "bonitos", "bonitas",
+            "lindo", "linda", "barato", "barata", "baratos", "baratas", "caro", "cara", "nuevo", "nueva", "nuevos", "nuevas", "original",
+            "rojo", "roja", "rojos", "rojas", "azul", "azules", "verde", "verdes", "negro", "negra", "negros", "negras", "blanco", "blanca",
+            "blancos", "blancas", "rosa", "rosas", "rosado", "rosada", "morado", "morada", "amarillo", "amarilla", "gris", "cafe", "dorado",
+            "dorada", "plateado", "plateada", "naranja", "beige", "color", "colores", "talla", "tallas", "tamano", "medida", "medidas", "mejor",
+            "peor", "bien", "mal", "entonces", "pues", "nomas", "ademas", "alla", "ver", "verlo", "verla",
+            // el lugar en una lista o en lo que ya vio («quiero el primero», «el de arriba», «el de tu estado»): eso lo resuelve la IA con su lista
+            "primero", "primera", "primer", "segundo", "segunda", "tercero", "tercera", "tercer", "cuarto", "cuarta", "quinto", "quinta",
+            "ultimo", "ultima", "penultimo", "penultima", "anterior", "siguiente", "arriba", "abajo", "medio", "media", "mitad", "izquierda",
+            "derecha", "lado", "final", "principio", "inicio", "siempre", "antes", "ayer", "pasado", "pasada", "estado", "estados", "anuncio",
+            "anuncios", "publicacion", "publicaciones", "face", "facebook", "insta", "instagram", "tiktok", "historia", "historias", "post",
+            "reel", "reels", "vivo", "live", "transmision", "whatsapp", "whats", "mensaje", "mensajes", "chat", "grupo", "perfil", "muro",
+            // cuándo («quiero para el sábado») y para qué edad
+            "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "finde", "quincena", "mes", "ano", "anos", "anitos",
+            "edad", "hora", "horas", "rato", "temporada", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+            "septiembre", "setiembre", "octubre", "noviembre", "diciembre",
+            // trámites, papeles y dinero («quiero el total», «quiero mi ticket»): no son artículos
+            "precio", "total", "subtotal", "resumen", "ticket", "tickets", "recibo", "comprobante", "nota", "folio", "estatus", "status", "guia",
+            "rastreo", "seguimiento", "paquete", "paqueteria", "saldo", "anticipo", "resto", "restante", "dinero", "reembolso", "queja",
+            "reclamo", "problema", "error", "falla", "cotizacion", "presupuesto", "informes", "detalles", "caracteristicas", "material",
+            "materiales", "clabe", "banco", "oxxo", "spei", "paypal", "msi", "duda", "dudas", "pregunta", "preguntas", "consulta", "codigo",
+            "codigos", "usuario", "sesion", "registro",
+            // para quién, sin decir qué
+            "mujer", "mujeres", "hombre", "hombres", "dama", "damas", "caballero", "caballeros", "senorita", "joven", "jovenes", "adolescente",
+            "adulto", "adultos", "nene", "nena", "chamaco", "chamaca", "regalito", "regalitos", "detalle", "detallito", "sorpresa", "sorpresas",
+            "cosita", "cositas",
+            // verbos conjugados que llegan pegados al pedido («¿tienes cecy?», «me vendes…»)
+            "tienes", "tienen", "tiene", "vendes", "venden", "vende", "manejas", "manejan", "maneja", "hay", "habra", "tendras", "tendran",
+            "queda", "quedan", "llega", "llegan", "puedes", "pueden", "puede", "puedo", "sabes", "saben", "dices", "dicen", "mandas", "mandan",
+            "haces", "hacen", "quieres", "quiere", "quisiera", "queria", "necesito", "ocupo", "busco", "buscaba", "andaba", "ando", "regalas",
+            "regalan", "regala", "pasas", "pasan", "apartas", "apartan", "guardas", "guardan", "dejas", "dejan", "traes", "traen", "consigues",
+            "consiguen"));
+    /** «Quiero que me ayudes…», «necesito que me digas…»: pide que se haga algo, no un artículo. */
+    private static final Pattern PIDE_UNA_ACCION = Pattern.compile("\\b(?:quiero|quisiera|queria|necesito|ocupo|me gustaria) que\\b");
+    /** «¿Qué tal?», «¿cómo estás?»: saludo, no a qué se refiere (se quita antes de leer lo que pide). */
+    private static final Pattern SALUDO_CON_QUE_O_COMO = Pattern.compile(
+            "\\b(?:que tal|que onda|que hubo|quiubo|como (?:estas|esta|estan|te va|le va|les va|va|andas|anda|amaneciste|amanecio))\\b");
+    /** Lo que sigue a «porque», «pero», «si», «o»… ya no es el nombre de lo que busca. */
+    private static final java.util.Set<String> CORTA_LO_QUE_BUSCA = java.util.Set.of("porque", "pero", "aunque", "si", "o");
+    /**
+     * Si viene ANTES del nombre, el cliente se refiere a otra cosa: a algo que ya vio («quiero el que me mandaste», «quiero uno como ese»),
+     * para quién o para cuándo es («quiero para el sábado…»). Ahí no hay una palabra clara que confirmar (sigue la IA). Después del
+     * nombre, solo corta («quiero una cecy que sea rosa» → cecy).
+     */
+    private static final java.util.Set<String> SE_REFIERE_A_OTRA_COSA = java.util.Set.of("para", "que", "como", "cuando", "donde");
+    /**
+     * Infinitivo (con o sin «lo», «le»…), gerundio o pasado («mandaste», «dijiste»): «pagar», «darte», «regalarle», «preguntando». Es una
+     * acción, no un artículo. (Un nombre que termina igual, como «collar», se queda sin la pregunta: sigue la IA, como antes. Con una sola
+     * letra antes de «ar/er/ir» solo cuentan dar, ver, ser, oír e ir: «perlas» no es un verbo.)
+     */
+    private static final Pattern FORMA_DE_VERBO = Pattern.compile(
+            "(?:[a-z]{2,}(?:ar|er|ir)|dar|ver|ser|oir|ir)(?:lo|la|los|las|le|les|me|te|se|nos)?|[a-z]+(?:ando|iendo)|[a-z]+(?:aste|iste|aron|ieron)");
+
+    /**
+     * Pidió algo («quiero cien cecy») y el nombre no está en la tienda: la palabra que el sistema le confirma con «¿Estás buscando *X*?», tal
+     * como la escribió (con acentos, en minúsculas), sin la cantidad ni el relleno. Null si no hay UNA palabra clara (1 o 2 palabras de 3 letras
+     * o más, que no sean del negocio, de para quién es, colores, tamaños ni un verbo): ahí sigue la IA como siempre.
+     */
+    public static String palabraPorConfirmar(String texto) {
+        if (texto == null || texto.isBlank() || texto.length() > 120) {
+            return null;
+        }
+        String n = normalizar(sinPrecios(texto));
+        if (PIDE_UNA_ACCION.matcher(n).find()) {
+            return null;
+        }
+        n = SALUDO_CON_QUE_O_COMO.matcher(n).replaceAll(" ").replaceAll("\\s+", " ").trim();
+        String[] palabras = n.isEmpty() ? new String[0] : n.split(" ");
+        if (palabras.length == 0 || palabras.length > 8) {
+            return null;
+        }
+        List<String> quedan = new ArrayList<>();
+        for (String w : palabras) {
+            if (SE_REFIERE_A_OTRA_COSA.contains(w) || CORTA_LO_QUE_BUSCA.contains(w)) {
+                if (!quedan.isEmpty()) {
+                    break;
+                }
+                if (SE_REFIERE_A_OTRA_COSA.contains(w)) {
+                    return null;   // «quiero el que me mandaste», «quiero para el sábado…»: antes del nombre dice a qué se refiere o para quién es
+                }
+                continue;
+            }
+            if (w.length() < 3 || !w.matches("[a-z]+") || SIN_VALOR.contains(w) || PALABRAS.containsKey(w) || SOLO_CALIFICA.contains(w)
+                    || NO_ES_NOMBRE_DE_ARTICULO.contains(w) || INTERJECCIONES.contains(w) || esMuletillaORisa(w)) {
+                continue;
+            }
+            if (FORMA_DE_VERBO.matcher(w).matches()) {
+                return null;   // «quiero pagar», «quiero regalarle…»: pide hacer algo
+            }
+            if (!quedan.contains(w)) {
+                quedan.add(w);
+            }
+        }
+        if (quedan.isEmpty() || quedan.size() > 2) {
+            return null;
+        }
+        List<String> comoLaEscribio = new ArrayList<>();
+        for (String t : texto.toLowerCase(Locale.ROOT).split("[^\\p{L}]+")) {
+            String llave = t.isEmpty() ? "" : sinAcentos(t);
+            if (quedan.contains(llave) && comoLaEscribio.stream().noneMatch(v -> sinAcentos(v).equals(llave))) {
+                comoLaEscribio.add(t);
+            }
+        }
+        return String.join(" ", comoLaEscribio.size() == quedan.size() ? comoLaEscribio : quedan);
+    }
+
+    private static final Pattern ESTAS_BUSCANDO = Pattern.compile("(?iu)est[aá]s\\s+buscando\\s*\\*([^*\\n]{2,40})\\*");
+
+    /**
+     * Si lo ÚLTIMO que preguntó el bot (el sistema o la IA, regla D del prompt) fue «¿Estás buscando *X*?», la palabra X ya limpia (como
+     * {@link #palabraPorConfirmar}); null si no. Solo con X entre asteriscos: «¿Estás buscando algo en especial?» no cuenta.
+     */
+    public static String loQueElBotPreguntaSiBusca(String textoDelBot) {
+        if (textoDelBot == null || textoDelBot.isBlank()) {
+            return null;
+        }
+        String pregunta = ultimaPregunta(textoDelBot);
+        if (pregunta == null || !pregunta.startsWith("estas buscando ")) {
+            return null;
+        }
+        Matcher m = ESTAS_BUSCANDO.matcher(limpiarInvisibles(textoDelBot));
+        String ultimo = null;
+        while (m.find()) {
+            ultimo = m.group(1).trim();
+        }
+        return ultimo == null ? null : palabraPorConfirmar("quiero " + ultimo);
+    }
+
+    /**
+     * ¿Lo último del bot fue «No tengo X, pero tengo otros artículos… ¿Quieres que te los muestre?» (o «De momento no encontré eso… ¿Quieres
+     * que te muestre otra cosa?»)? Pide las dos partes: que no lo tiene y que ofrece OTROS artículos u otra cosa. «No tengo bolsas rojas, pero
+     * tengo negras, ¿te las muestro?» NO cuenta (ahí la IA ofrece algo concreto y sigue ella).
+     */
+    public static boolean ofreceMostrarOtros(String textoDelBot) {
+        String p = ultimaPregunta(textoDelBot);
+        if (p == null || !(p.contains("te los muestre") || p.contains("te las muestre") || p.contains("que te muestre otra cosa"))) {
+            return false;
+        }
+        String t = normalizar(textoDelBot);
+        return (t.contains("no tengo") || t.contains("no encontre") || t.contains("no contamos"))
+                && (t.contains("otros articulos") || t.contains("otros productos") || t.contains("otra cosa") || t.contains("otras cosas"));
+    }
+
+    private static final java.util.Set<String> SOLO_DE_AFIRMAR = java.util.Set.copyOf(List.of(
+            "si", "sii", "sip", "simon", "claro", "correcto", "exacto", "exactamente", "justo", "mero", "ese", "esa", "eso", "mismo", "misma",
+            "dale", "ok", "okay", "va", "vale", "asi", "es", "afirmativo", "perfecto", "aja", "ajam", "uhum", "por", "supuesto", "desde",
+            "luego", "de", "acuerdo", "listo", "sale", "porfa", "favor", "gracias", "pues", "bueno", "orale", "andale", "busco", "buscando",
+            "estoy", "lo", "la", "los", "las", "el", "quiero", "ahi", "que", "obvio", "porfavor", "plis"));
+
+    /** «Sí», «sí, ese», «sí, eso busco», «claro que sí»: un sí SIN nombrar nada más (con más palabras, es otra petición). */
+    public static boolean soloAfirma(String texto) {
+        if (esAfirmacion(texto)) {
+            return true;
+        }
+        if (!esConfirmacion(texto)) {
+            return false;
+        }
+        for (String w : normalizar(texto).split(" ")) {
+            if (!SOLO_DE_AFIRMAR.contains(w)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static final Pattern MUESTRAMELOS = Pattern.compile(
+            "(?:(?:si|ok|okay|va|dale|claro|sale|bueno|orale|andale|pues) )*"
+                    + "(?:a ver|muestramelos|muestramelas|muestrame|muestralos|muestralas|ensename|ensenamelos|ensenamelas|mandamelos|mandamelas"
+                    + "|mandame|pasamelos|pasamelas|quiero verlos|quiero verlas|si quiero|me gustaria verlos|me gustaria verlas|me gustaria)"
+                    + "(?: (?:por favor|porfa|plis|porfis|gracias))?");
+
+    /** Su «sí» a «¿Quieres que te los muestre?»: «sí», «va», «a ver», «muéstramelos», «enséñamelos», «sí, porfa». */
+    public static boolean quiereQueSeLosMuestre(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        return soloAfirma(texto) || MUESTRAMELOS.matcher(normalizar(texto)).matches();
+    }
+
+    private static final Pattern NO_ES_ESO = Pattern.compile(
+            "(?:no+|nel|nop|nope|tampoco)(?: (?:es eso|es|eso no|eso|busco eso|era eso|otra cosa|es otra cosa|busco otra cosa|gracias|asi no"
+                    + "|para nada))*");
+
+    /** Su «no» a «¿Estás buscando *X*?» o a «¿Quieres que te los muestre?»: «no», «no es eso», «nel», «no gracias», «ninguno»… */
+    public static boolean diceQueNo(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String n = normalizar(texto);
+        return !n.isEmpty() && (esNegacion(texto) || noLoQuiere(texto) || NO_ES_ESO.matcher(n).matches());
+    }
+
+    /**
+     * De una lista de opciones, las que nombra lo que escribió: todas sus palabras con valor están en el nombre de la opción («quiero ese
+     * carro» → LANCHA CARROS y CARRO DE CONTROL). Pide al menos una palabra de 4 letras. Lista vacía si no nombra nada.
+     */
+    public static List<Integer> opcionesQueNombra(String texto, List<String> nombresDeLasOpciones) {
+        List<Integer> r = new ArrayList<>();
+        if (texto == null || nombresDeLasOpciones == null) {
+            return r;
+        }
+        java.util.Set<String> dichas = palabrasConValor(texto);
+        if (dichas.isEmpty() || dichas.stream().noneMatch(p -> p.length() >= 4)) {
+            return r;
+        }
+        for (int i = 0; i < nombresDeLasOpciones.size(); i++) {
+            java.util.Set<String> delNombre = palabrasConValor(nombresDeLasOpciones.get(i));
+            if (!delNombre.isEmpty() && delNombre.containsAll(dichas)) {
+                r.add(i);
+            }
+        }
+        return r;
+    }
+
+    /**
+     * Los códigos de barras de la ÚLTIMA lista que vio el cliente cuyos artículos nombra lo que escribió (mismo criterio que
+     * {@link #codigoDeLoMostrado}: todo lo que dijo está en el nombre, o todo el nombre está en lo que dijo). Sin repetir, en el orden de la
+     * lista. Sirve cuando {@link #codigoDeLoMostrado} no pudo decidir porque coinciden varios.
+     */
+    public static List<String> codigosQueNombra(String mensajeCliente, List<String> textosDelBot) {
+        List<String> r = new ArrayList<>();
+        if (mensajeCliente == null || textosDelBot == null) {
+            return r;
+        }
+        java.util.Set<String> dichas = palabrasConValor(mensajeCliente);
+        if (dichas.isEmpty() || dichas.stream().noneMatch(p -> p.length() >= 4)) {
+            return r;
+        }
+        for (int t = textosDelBot.size() - 1; t >= 0; t--) {
+            String texto = textosDelBot.get(t);
+            if (texto == null || texto.isBlank()) {
+                continue;
+            }
+            List<Mostrado> mostrados = articulosMostrados(List.of(texto));
+            if (mostrados.isEmpty()) {
+                continue;
+            }
+            for (Mostrado m : mostrados) {
+                java.util.Set<String> delNombre = palabrasConValor(m.nombre());
+                if (!delNombre.isEmpty() && (delNombre.containsAll(dichas) || dichas.containsAll(delNombre))
+                        && r.stream().noneMatch(c -> c.equalsIgnoreCase(m.codigo()))) {
+                    r.add(m.codigo());
+                }
+            }
+            return r;   // solo la última lista que vio: dos listas viejas no se mezclan
+        }
+        return r;
+    }
+
+    private static final Pattern EL_SIGUIENTE = Pattern.compile(
+            "(?:no )?(?:(?:quiero|dame|ensename|muestrame|mejor|y|entonces|pues) )*(?:el |la )?(?:otro|otra|siguiente|que sigue)(?: (?!cosas?$)[a-z]+)?");
+
+    /**
+     * «El otro», «el siguiente», «la otra», «otro carro», «no, el otro»: pide el que sigue (cuando se le enseñan de uno en uno). «Otra cosa»
+     * no: eso es que no quiere ninguno ({@link #noEsNinguno}).
+     */
+    public static boolean pideElSiguiente(String texto) {
+        if (texto == null || texto.chars().anyMatch(Character::isDigit)) {
+            return false;
+        }
+        String n = normalizar(texto);
+        return !n.isEmpty() && n.split(" ").length <= 5 && EL_SIGUIENTE.matcher(n).matches();
+    }
+
+    private static final java.util.Set<String> SENALA_LO_MOSTRADO = java.util.Set.of("ese", "esa", "este", "esta", "aquel", "aquella", "eso", "esto");
+
+    /**
+     * «Quiero ESE carro», «esa bolsa»: señala algo que ya se le enseñó, aunque la palabra también sea el nombre de una categoría. («Quiero
+     * bolsas», sin «ese/esa», es la categoría: quiere ver más.)
+     */
+    public static boolean senalaLoMostrado(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        for (String w : normalizar(texto).split(" ")) {
+            if (SENALA_LO_MOSTRADO.contains(w)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** «Ninguno», «ninguna de las dos», «no, gracias», «quiero otra cosa»: no quiere ninguno de los que se le enseñan de uno en uno. */
+    public static boolean noEsNinguno(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        return normalizar(texto).matches("(?:no )?(?:ninguno|ninguna)(?: (?:de los dos|de las dos|de los tres|de las tres|de esos|de esas|gracias))?"
+                + "|no gracias|(?:no )?(?:(?:quiero|busco|es|era) )?(?:otra cosa|otras cosas)");
+    }
 }
