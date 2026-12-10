@@ -3460,8 +3460,16 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private Optional<RespuestaDePedido> resolverPorNombre(long clienteId,
             com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.Termino termino, List<ArticuloParaPedido> encontrados,
             String texto) {
-        if (encontrados.isEmpty() || encontrados.size() > 3) {
-            return Optional.empty();   // nada claro, o es una categoría («bolsas»): sigue la IA con su catálogo
+        if (encontrados.isEmpty()) {
+            return Optional.empty();   // nada claro: sigue la IA con su catálogo
+        }
+        if (encontrados.size() > 3) {
+            // F10 (2026-12-10): muchas coincidencias («bolsa cartera»): la lista numerada la arma el SISTEMA (antes la escribía la IA en texto libre y
+            // el sistema no guardaba nada: «me la apartas» o «solo quiero 2» se confundían con otro artículo). Solo si no es una sola palabra suelta
+            // de categoría con piezas dichas; el «ver más» queda guardado.
+            log.info("WhatsApp cliente {}: guardian=LISTA_DEL_SISTEMA «{}» coincide con {}+ artículos; la lista la arma el sistema", clienteId,
+                    termino.texto(), encontrados.size());
+            return Optional.of(paginaParaVer(clienteId, null, termino.texto(), 0));
         }
         log.info("WhatsApp cliente {}: «{}» se resolvió por nombre ({} coincidencia(s))", clienteId, termino.texto(), encontrados.size());
         boolean cantidadQueNoSirve = LecturaDeCompra.cantidadNoValida(texto);
