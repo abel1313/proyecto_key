@@ -25,7 +25,10 @@ public final class BusquedaDeArticulos {
             "busco", "buscando", "buscar", "busca", "hola", "buenas", "tardes", "dias", "noches", "necesitaria", "podrias", "puedes", "tambien", "ademas", "otro", "otra", "otros", "otras",
             // cantidades que no sirven («un montón de…», «todas las que tengas»): no son parte del nombre
             "cero", "monton", "montones", "chorro", "chorros", "muchas", "muchos", "varias", "varios", "bastantes", "cuantas", "cuantos", "todas",
-            "todos", "tengas", "tengan", "haya", "docena", "docenas");
+            "todos", "tengas", "tengan", "haya", "docena", "docenas",
+            // F3/F4 (2026-12-10): «solo quiero 2», «me gusta, me la podrías apartar»: relleno de petición, no el nombre de un artículo
+            "solo", "solamente", "nomas", "unicamente", "gusta", "gustan", "gustaria", "encanta", "encantan", "late", "podria", "pudieras", "pudiera",
+            "quisieras", "pasame", "mandame", "ponme", "regalas", "llevaria");
 
     private BusquedaDeArticulos() {
     }

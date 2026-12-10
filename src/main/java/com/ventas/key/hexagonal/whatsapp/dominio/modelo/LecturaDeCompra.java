@@ -1149,7 +1149,10 @@ public final class LecturaDeCompra {
             "pz", "pza", "pzs", "llevo", "lleva", "llevar", "compro", "comprar", "pido", "pedir", "agrega", "agregame", "agregalo", "agregala",
             "agregar", "anota", "anotame", "anotalo", "aparta", "apartame", "apartalo", "apartala", "apartar", "aparto", "necesito", "ocupo",
             "busco", "tambien", "mas", "otra", "otro", "solo", "gracias", "hola", "ok", "va", "sale", "bueno", "buena", "tienes", "tienen", "hay",
-            "codigo", "barras", "cod", "precio", "seria", "interesa", "pasas", "ya", "es", "son", "su", "sus", "nos", "nomas", "nada");
+            "codigo", "barras", "cod", "precio", "seria", "interesa", "pasas", "ya", "es", "son", "su", "sus", "nos", "nomas", "nada",
+            // F3/F4 (2026-12-10): relleno de petición («solo quiero 2», «me gusta, me la podrías apartar»)
+            "solamente", "unicamente", "gusta", "gustan", "gustaria", "encanta", "encantan", "late", "podria", "podrias", "puedes", "pudieras",
+            "pasame", "mandame", "ponme", "regalas", "llevaria");
 
     /** Palabras que identifican algo (sin «quiero», «de favor», números…), en singular sencillo («bolsas» → «bolsa»). */
     private static java.util.Set<String> palabrasConValor(String texto) {
