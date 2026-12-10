@@ -437,6 +437,13 @@ public class ChatbotWhatsappService extends ChatbotBase {
               Si ninguna corresponde, pon null.
             - «palabra» es lo que busca dentro de esa categoría, en el nombre o la descripción («carritos», «rojo»). Si pide la categoría completa,
               pon null. Una sola palabra o frase corta, sin precios ni códigos.
+            - Si el cliente describe una NECESIDAD en vez de un artículo («algo que guarde el agua caliente», «para cargar mis cosas y colgarlo al
+              hombro», «algo que haga ruido para mi bebé»), piensa qué tipo de artículo sirve y agrega «palabras»: de 2 a 6 nombres de artículos
+              que lo resuelven, de uno a tres palabras cada uno, SIN adjetivos de la necesidad. Ejemplos:
+              «algo que guarde el agua caliente» → ##LISTAR{"categoria":null,"palabra":"termo","palabras":["botella","vaso térmico","jarra"]}##;
+              «algo para cargar mis cosas y colgarlo al hombro» → ##LISTAR{"categoria":"BOLSA","palabra":"bolsa","palabras":["cross body","morral","mochila"]}##;
+              «algo que haga ruido para mi bebé» → ##LISTAR{"categoria":"JUGUETES","palabra":"sonaja","palabras":["musical","sonido","luces"]}##.
+              El sistema busca cualquiera de ellas en el catálogo real; tú NO escribas artículos ni precios.
             - Si el cliente ya dijo el artículo concreto (su nombre completo o su código de barras), NO uses esta marca: sigue las reglas de artículo.
             """.formatted(categorias == null || categorias.isEmpty() ? "(ninguna disponible)" : String.join(", ", categorias));
     }

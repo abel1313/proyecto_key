@@ -23,6 +23,18 @@ Debe comprobar:
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
 
+### 2026-12-10 A2 / F19 — Bot WhatsApp: búsqueda por necesidad con `palabras` relacionadas
+
+Dónde vive: `BusquedaPedida` (campo `palabras`), `InterpreteDeMarcas.leerBusqueda`, `PedidoPorWhatsappService.alQuererVer` / `paginaParaVer`, `CatalogoParaPedidoJpaAdapter.buscarParaVer` (varias palabras separadas por «|»), `ChatbotWhatsappService.reglaParaVer`.
+Decisión (medida por estimación, sin acceso a la base): meter la descripción de cada artículo en el catálogo compacto costaría hasta ≈15 mil tokens más por turno (hoy el catálogo pesa ≈5.6 mil); por eso la IA devuelve palabras relacionadas y el sistema busca en nombre/descripción reales. La opción de `refs` queda para después, solo si hace falta.
+Debe comprobar:
+- [ ] `leerBusqueda("##LISTAR{\"categoria\":null,\"palabra\":\"termo\",\"palabras\":[\"botella\",\"vaso térmico\"]}##")` → palabra «termo», palabras [botella, vaso térmico]. Palabras de menos de 3 o más de 30 letras, o con «|», se ignoran; máximo 8. Marca vieja sin `palabras` sigue igual.
+- [ ] En QA: «algo que guarde el agua caliente o fría» → lista del sistema con termo (0 tokens extra de lista, la IA solo escribe la marca).
+- [ ] «algo para cargar mis cosas que se cuelgue al hombro» → bolsas / cross body; «algo que haga ruido para mi bebé» → juguetes con sonido.
+- [ ] Si ninguna palabra encuentra nada → mensaje «No encontré «X»…» con la primera palabra, nunca un artículo inventado; «ver más» sigue por las mismas palabras sin repetir.
+- [ ] El texto que ve el cliente no trae la marca ni los corchetes.
+- [ ] Regresión: «tienes bolsas», «quiero ver carritos» (sin `palabras`) funcionan igual.
+
 ### 2026-12-10 A1 / F16 — Bot WhatsApp: «¿cuánto cuesta la bolsa guess?» lo contesta el sistema
 
 Dónde vive: `LecturaDeCompra.preguntaElPrecioDe`, `PedidoPorWhatsappService.alBuscarArticuloPorNombre` (`pregunta`), `RecibirMensajeWhatsappService` (compuerta de búsqueda por nombre), `BusquedaDeArticulos.SIN_VALOR` (cuánto, cuesta, vale, precio, cual, tiene, a…).

@@ -2280,6 +2280,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     public RespuestaDePedido alQuererVer(long clienteId, com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaPedida busqueda) {
         String categoria = categoriaReal(busqueda.categoria());
         String palabra = busqueda.palabra();
+        if (!busqueda.palabras().isEmpty()) {
+            // A2: varias palabras relacionadas se guardan juntas con «|» (la primera es la que se le muestra al cliente si no hay nada)
+            java.util.LinkedHashSet<String> juntas = new java.util.LinkedHashSet<>();
+            if (palabra != null && !palabra.isBlank() && !palabra.contains("|")) {
+                juntas.add(palabra.trim());
+            }
+            juntas.addAll(busqueda.palabras());
+            palabra = String.join("|", juntas);
+        }
         if (categoria == null && busqueda.categoria() != null && (palabra == null || palabra.isBlank())) {
             palabra = busqueda.categoria();   // dijo una «categoría» que no existe: se busca como palabra, no se inventa
         }
@@ -2300,7 +2309,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     return new RespuestaDePedido(TextosDePedido.nadaParaVer(), false);
                 }
                 ultimaBusqueda.put(clienteId, new UltimaBusqueda(categoria, null, 0));
-                return new RespuestaDePedido(TextosDePedido.sinEsoEnLaCategoria(limpiar(palabra, MAX_NOMBRE), categoria), false);
+                return new RespuestaDePedido(TextosDePedido.sinEsoEnLaCategoria(limpiar(palabra.split("\\|")[0], MAX_NOMBRE), categoria), false);
             }
             if (encontrados.isEmpty()) {
                 ultimaBusqueda.remove(clienteId);

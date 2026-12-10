@@ -156,7 +156,10 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
     @Override
     @Transactional(readOnly = true)
     public java.util.List<ArticuloParaPedido> buscarParaVer(String categoria, String palabra, int desde, int max) {
-        boolean hayPalabra = palabra != null && palabra.trim().length() >= 3 && palabra.length() <= 80;
+        // A2: «palabra» puede traer varias palabras relacionadas separadas por «|»: sirve cualquiera (máx. 8)
+        java.util.List<String> terminos = palabra == null ? java.util.List.of() : java.util.Arrays.stream(palabra.split("\\|"))
+                .map(String::trim).filter(t -> t.length() >= 3 && t.length() <= 80).limit(8).toList();
+        boolean hayPalabra = !terminos.isEmpty();
         if (categoria == null && !hayPalabra) {
             return java.util.List.of();
         }
@@ -172,16 +175,21 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         }
         java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
         if (hayPalabra) {
-            agregarPorPalabra(ids, ofrecidas, seOfrecen, palabra, enCategoria);
+            for (String t : terminos) {
+                agregarPorPalabra(ids, ofrecidas, seOfrecen, t, enCategoria);
+            }
         } else {
             enCategoria.stream().filter(seOfrecen::contains).sorted(java.util.Comparator.reverseOrder()).forEach(ids::add);
         }
         // F7 (2026-12-10, QA: «¿tendrás bolsas?» mostraba 1 artículo y había 17 con «bolsa» en el nombre): la categoría trae pocos (los
         // artículos de «bolsa» viven en otras categorías, p. ej. carteras). Si dentro de la categoría salen menos de 5, se completa con lo que
         // se llame o describa igual en TODO lo que se ofrece (misma palabra, mismo filtro: stock, foto, habilitado). Primero lo de la categoría.
-        String ancla = hayPalabra ? palabra.trim() : categoria != null && categoria.trim().length() >= 3 ? categoria.trim() : null;
-        if (enCategoria != null && ancla != null && ids.size() < MINIMO_DE_LA_LISTA) {
-            agregarPorPalabra(ids, ofrecidas, seOfrecen, ancla, null);
+        java.util.List<String> anclas = hayPalabra ? terminos
+                : categoria != null && categoria.trim().length() >= 3 ? java.util.List.of(categoria.trim()) : java.util.List.of();
+        if (enCategoria != null && ids.size() < MINIMO_DE_LA_LISTA) {
+            for (String ancla : anclas) {
+                agregarPorPalabra(ids, ofrecidas, seOfrecen, ancla, null);
+            }
         }
         return ids.stream().skip(Math.max(0, desde)).limit(Math.max(1, max))
                 .map(this::articulo).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
