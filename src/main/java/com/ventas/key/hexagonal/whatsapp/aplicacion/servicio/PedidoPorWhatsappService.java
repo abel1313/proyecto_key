@@ -2280,6 +2280,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     public RespuestaDePedido alQuererVer(long clienteId, com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaPedida busqueda) {
         String categoria = categoriaReal(busqueda.categoria());
         String palabra = busqueda.palabra();
+        if (!busqueda.palabras().isEmpty()) {
+            // A2: varias palabras relacionadas se guardan juntas con «|» (la primera es la que se le muestra al cliente si no hay nada)
+            java.util.LinkedHashSet<String> juntas = new java.util.LinkedHashSet<>();
+            if (palabra != null && !palabra.isBlank() && !palabra.contains("|")) {
+                juntas.add(palabra.trim());
+            }
+            juntas.addAll(busqueda.palabras());
+            palabra = String.join("|", juntas);
+        }
         if (categoria == null && busqueda.categoria() != null && (palabra == null || palabra.isBlank())) {
             palabra = busqueda.categoria();   // dijo una «categoría» que no existe: se busca como palabra, no se inventa
         }
@@ -2300,7 +2309,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     return new RespuestaDePedido(TextosDePedido.nadaParaVer(), false);
                 }
                 ultimaBusqueda.put(clienteId, new UltimaBusqueda(categoria, null, 0));
-                return new RespuestaDePedido(TextosDePedido.sinEsoEnLaCategoria(limpiar(palabra, MAX_NOMBRE), categoria), false);
+                return new RespuestaDePedido(TextosDePedido.sinEsoEnLaCategoria(limpiar(palabra.split("\\|")[0], MAX_NOMBRE), categoria), false);
             }
             if (encontrados.isEmpty()) {
                 ultimaBusqueda.remove(clienteId);
@@ -2658,8 +2667,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     @Override
     public Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
-        boolean pregunta = LecturaDeCompra.preguntaSiHay(texto);   // «¿tienes la bolsa cartera café?»: la contesta el sistema, no la IA
-        if (texto == null || !(LecturaDeCompra.quiereComprar(texto) || pregunta) || LecturaDeCompra.estaNavegando(texto)
+        // «¿tienes la bolsa cartera café?» y «¿cuánto cuesta la bolsa guess?» (A1/F16): las contesta el sistema, no la IA
+        boolean pregunta = LecturaDeCompra.preguntaSiHay(texto) || LecturaDeCompra.preguntaElPrecioDe(texto);
+        // «cuánto cuesta» y «precio» están en NAVEGANDO (solo está mirando); aquí sí se resuelven por nombre (A1/F16)
+        boolean navegando = LecturaDeCompra.estaNavegando(texto) && !LecturaDeCompra.preguntaElPrecioDe(texto);
+        if (texto == null || !(LecturaDeCompra.quiereComprar(texto) || pregunta) || navegando
                 || LecturaDeCompra.pideEseArticulo(texto)) {   // F3: «me gusta, me la podrías apartar» no nombra un producto: sigue lo de siempre
             return Optional.empty();
         }

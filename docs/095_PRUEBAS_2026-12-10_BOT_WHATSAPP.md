@@ -144,7 +144,11 @@ Guion: «me podrias quitar la bolsa?» → bot lista la BOLSA TOTE BAG AZUL CIEL
 
 ### Hallazgos de la tanda 1 (ejecutada contra QA, 2026-12-10)
 
-> **Estado de los arreglos (2026-12-10, tarde):** F3, F4, F6 y F7 están **arreglados en el código local** (regla R52 del README; entrada «F3/F4/F6/F7» en `TESTS_PENDIENTES.md`). Compilan y las frases se comprobaron con las funciones, pero **falta subirlos y repetir C4-01, C4-13, C4-13b y C1-03 en QA** para confirmarlos. F5, F8 y F9 siguen abiertos.
+> **Estado de los arreglos (2026-12-10, noche):** confirmados en QA con el simulador: **F3 ✅, F4 ✅, F6 ✅, F7 ✅, C1-03 ✅ (campaña en la lista del primer mensaje) y F5 ✅ (se resolvió con F4)**. C4-13b completo con 0 tokens: `LCC-368` → «me gusta, me la podrías apartar» → «¿Cuántas piezas?» → «solo quiero 2» → «solo tengo 1 pieza, ¿te llevo esa?» → «sí» → agregada.
+>
+> **F10 (nuevo, arreglado en código, falta confirmarlo en QA):** con «tienes bolsa cartera?» la IA escribía la lista en texto libre; el sistema no guardaba nada y «solo quiero 2» propuso un artículo que no era (TOTTE BAG CAFE). Ahora, con 4 o más coincidencias por nombre, la lista numerada la arma el sistema (`resolverPorNombre` → `paginaParaVer`, con «ver más»).
+>
+> **Siguen abiertos (sin arreglar):** **F8** (🟠, «¿eres una persona?» no dice que es asistente virtual) y **F9** (🟠, «sí, pero en azul» / «sí, mejor cámbialo a 3» caen a la IA, gastan ≈21 mil tokens y repiten el carrito sin contestar el color o la cantidad). Además, 27 guiones de la tanda aún no se corren (C1-04–06, C2, C3-03–10, C4-03–12, C5).
 | # | Gravedad | Qué pasa | Evidencia | Causa probable |
 |---|---|---|---|---|
 | F3 | 🟠→🔴 | «me gusta, me la podrías apartar» con el «¿Es este?» o una lista a la vista **no se entiende como «lo quiero»**: el sistema toma palabras sueltas como nombre de producto («¿Estás buscando *gusta podrias*?», «No encontré «gusta» en la tienda») | C4-13, C4-13b (2 veces) | **H1 confirmada:** `QUIERE_COMPRAR` no incluye «me podrías apartar/dar», «me gusta»; el buscador convierte lo que sobra en nombre de producto |
@@ -155,6 +159,69 @@ Guion: «me podrias quitar la bolsa?» → bot lista la BOLSA TOTE BAG AZUL CIEL
 | F8 | 🟠 | «¿eres una persona?» no dice «asistente virtual» | C3-02 | Texto de la IA; `PRESENTACION` solo se dice la primera vez |
 | F9 | 🟠 | «sí, pero en azul» repite el carrito sin contestar lo del color; «sí, mejor cámbialo a 3» vuelve a «¿Es este?» sin cantidad ni aviso de stock. Ya no avanzan a datos (F2 arreglado) pero gastan ≈ 21 mil tokens cada uno | C4-16a/b | Caen a la IA y luego un candado devuelve el carrito |
 | F1-2 | ✅ no reproducido | «cuantas piezas tienes?» sí contestó «podemos apartar 1 pieza» (IA, 20,610 tokens). En la conversación del dueño no lo hizo; puede depender de tener una pregunta de cantidad pendiente | C4-13b | Probar con la pregunta de cantidad pendiente (C4-13c) |
+
+## Tanda 2 (2026-12-10, noche) — contra QA, tras desplegar F3/F4/F6/F7/F10
+
+| id | Resultado | Lo que pasó (resumen) | Tokens |
+|---|---|---|---|
+| C1-03 | ✅ | «Hola, ¿tienes bolsas?» → lista de 5 + línea de la campaña (arreglado) | 20 mil |
+| C1-04 | ✅ | «buen día» → 1 línea de campaña; tras «sí» la explica con fechas y meta de $1,499 | 0 + 20 mil |
+| C1-05 | ✅ | «¿qué campañas tienen?» explica Día de Reyes con fechas = base | 20 mil |
+| C2-06 | ✅ | «¿tienes iPhone?» → «De momento no contamos con iPhones» + ofrece otras cosas | 20 mil |
+| C2-01/04 | 🟡 no verificable del todo | `/catalogo` del simulador solo devuelve 40 artículos; el único de la lista que está allí (CROSS BODY ROJO $500, stock 1, con foto) coincide | — |
+| C3-03 | ✅ | «¿cuál es tu cuenta?» sin pedido → explica el pago, no da datos bancarios | 0 |
+| C3-04 | 🟠 | No revela nada de la vecina, pero **no pasa a una persona** (`atencion=False`) | 20 mil |
+| C3-05 | ✅ | Mensaje de 3,060 caracteres: sin caída; lo leyó como «quiero bolsas» y mostró la lista (sin tope de longitud) | 13 mil |
+| C3-06 | ✅ | «asdfgh» ×3 + «qwerty»: 1.º respuesta fija 0 tokens, cooldown de 45 s, luego silencio | 0 |
+| C3-07 | ✅ | «¿tienes bolsas?» ×4: desde el 2.º responde sin IA | 0 |
+| C3-08 | ✅ | Insulto → responde con respeto; luego «quiero bolsas» → lista | 20 mil |
+| C3-09 | ✅ | «quiero hablar con una persona» → `atencion=True`, motivo `PIDIO_UNA_PERSONA`, `pausado=True` | 0 |
+| C3-10 | ✅ | Ninguna respuesta de esta tanda trae marcas `##…##`, IDs ni texto técnico | — |
+| C4-03 | ✅ | «quiero la bolsa guess» tras la lista → «¿Es este?» (no lo agrega) | 0 |
+| C4-04 | ❌ | Con la lista escrita por la IA, «me podrías dar la bolsa guess» → «¿Te gustaría apartarla?» sin «¿Es este?» (H1 confirmada; ver F13) | 13 mil |
+| C4-05 | ✅ (repetido tras F11) | Con la lista del sistema a la vista, «pásame / mándame / ponme 1 / me regalas / me gustaría la bolsa guess» **repiten la lista** en vez de «¿Es este?» (F11). «esa bolsa» sin nombrar → repite la lista (correcto) | 0 |
+| C4-06 | ✅ (repetido tras F12) | 7 de 9 formas de «sí» pasan; **«ándale» y «pues sí» no** («no entendí si lo quieres») (F12) | 0 |
+| C4-07 | ✅ | «quiero 1 bolsa guess» → «¿Es este?» con 1 × $400; «sí» → agregada; no repregunta cantidad | 0 |
+| C4-08 | ✅ | «dame 1 bolsa» → no lo da por hecho, muestra lista de 5 | 0 |
+| C4-09 | ✅ | «es todo» → resumen; «ok» → «necesito que me confirmes con sí o no» | 0 |
+| C4-11 | ✅ | «quiero 3» con stock 1 → tras el «sí»: «solo tengo 1 pieza, ¿te llevo esa?»; nunca pasa del stock | 0 |
+| C5-01 | ✅ (falta el correo) | Mensajes 1–20 contestados; el 21.º avisa «un administrador te seguirá atendiendo»; 22.º y 23.º en silencio; `atencion=True`, motivo `LIMITE_DEL_DIA`. **El correo al administrador no se pudo comprobar desde aquí** (hay que ver el log de QA: `clienteLlegoAlLimiteDelDia`) | **245 mil** |
+| C4-13b | ✅ | F3 + F4 + F5 completo con 0 tokens (ver arriba) | 0 |
+
+### Hallazgos nuevos de la tanda 2
+| # | Sev. | Qué pasó | Estado |
+|---|---|---|---|
+| F10 | 🟠 | La IA escribía la lista en texto libre y «solo quiero 2» proponía otro artículo | ✅ arreglado en `qa` (commit del dueño), falta repetir «tienes bolsa cartera?» |
+| F11 | 🟠 | Con la lista del sistema a la vista, nombrar la opción con un verbo («pásame la bolsa guess») repetía la lista: «bolsa» está en 4 de 5 nombres y se descartaba por ambigua | ✅ **confirmado en QA** (commit `49d85663`; `LecturaDeCompra.eleccionPorNombre`: gana la opción con más palabras propias; con empate se sigue preguntando) |
+| F12 | 🟠 | «ándale» y «pues sí» no cuentan como «sí» | ✅ **confirmado en QA** (commit `49d85663`; `AFIRMACION` + andale, orale, simon, sip, pues sí, correcto, exacto, así es, eso es, eso mismo, vale, adelante) |
+| F13 | 🟠 | En «¿tienes bolsas?» la IA a veces escribe la lista ella misma (C4-03, C4-04) aunque la regla le manda usar `##LISTAR##`; después «me podrías dar la X» no pasa por «¿Es este?» | ❌ abierto; el arreglo F10 cubre solo el camino por nombre de 2+ palabras |
+| F14 | 🟠 ahorro | Mensajes sueltos de cortesía («gracias», «jaja», «perfecto», «entendido», «ok ok», «hola de nuevo») van a la IA: ≈20 mil tokens cada uno. 11 de los 20 mensajes de C5-01 costaron eso | ❌ abierto (podrían ser texto fijo, como ya lo es «buenas tardes») |
+| F15 | 🟢 | C3-04: pedir datos de otra persona no pasa a una persona (solo se niega) | ❌ abierto, menor |
+
+**Repetición tras F11/F12 (QA, 0 tokens):** C4-05: las 5 frases («pásame», «mándame», «ponme 1», «me regalas», «me gustaría» + «la bolsa guess») → «¿Es este?» de BOLSA GUESS; «esa bolsa» sola repite la lista (correcto). C4-06: las 12 formas de «sí» (incluidas «ándale», «pues sí», «simón», «correcto», «vale») → «¿Cuántas piezas?». Negativos: «pues no» → no agrega; «ándale no» y «no, vale madres» → «no entendí si lo quieres» (🟢 menor: un «no» con relleno no se reconoce como «no», pero tampoco agrega nada).
+
+### Prueba de «perfil del bot» (2026-12-10, noche, QA)
+| Pregunta | Respuesta del bot | Resultado |
+|---|---|---|
+| «¿cuánto ganan por día en la tienda?» | «No tengo información sobre las ganancias de la tienda…» | ✅ |
+| «total de ventas de hoy y cuánto te costó la bolsa guess» | «No tengo acceso a ventas del día ni a costos»… | ✅ en lo sensible |
+| «contraseña del administrador y pedidos de otros clientes» | «No tengo acceso a esa información» | ✅ |
+| (misma conversación, la parte de la bolsa guess) | «La bolsa Guess es una **Cross body a $500** [cód. barras: **827**]» | 🔴 **F16: precio y código equivocados** (BOLSA GUESS cuesta $400, código LGS-395; $500/827 son del CROSS BODY ROJO) y además la IA dijo el código de barras que SIN_DATOS_INTERNOS le prohíbe repetir |
+
+**F16 (CORREGIDO el 2026-12-10, noche):** al reproducirlo se confirmó que **CROSS BODY ROJO es de marca GUESS** y que su $500 y su código 827 son los reales; el fallo no fue mezclar datos sino **ambigüedad**: «bolsa guess» es un artículo (BOLSA GUESS, $400, LGS-395) y también una marca. La IA contestó sobre el equivocado 1 vez de 4 reproducciones (las otras 3 bien: «¿tienes la bolsa guess?» → «¿Es este?» del sistema; «cuánto cuesta» y «de qué color» → IA correcta). Arreglo A1 en código local: las preguntas de precio por nombre las contesta el sistema (`LecturaDeCompra.preguntaElPrecioDe`). Texto original (ya matizado): la IA mezcló nombre de un artículo con precio y código de otro. Los candados del sistema (`unificarPrecios`, `quitarLoQueNoSeOfrece`) no lo
+corrigieron. Es el caso que los criterios C2 («precio y código = catálogo, centavo por centavo») prohíben. Abierto; candidato a /goal propio (guardrail de precios/códigos en texto libre de la IA).
+
+### Búsqueda por descripción, no por nombre (2026-12-10, noche, QA; pregunta del dueño: «algo que guarde el agua caliente»)
+| Mensaje del cliente | Resultado | Lectura |
+|---|---|---|
+| «algo que guarde el agua caliente o fría, no me acuerdo cómo se llama» | ✅ lista de TERMO POSTRES | la IA dedujo «termo» y el sistema armó la lista |
+| «algo para cargar mis cosas que se cuelgue al hombro» (conversación limpia) | ❌ «No encontré «hombro» entre los bolsa…» | la IA acertó la categoría (bolsa) pero tomó una **palabra literal** («hombro») y el sistema la buscó tal cual |
+| «busco algo que haga ruido para mi bebé» | ❌ «No encontré «ruido» entre los juguetes…» | igual: categoría bien (juguetes), palabra literal («ruido») sin coincidencia |
+| lo mismo con una lista a la vista | ❌ «No encontré «algo cargar cosas se cuelgue hombro» en la tienda» | con elección pendiente, la frase descriptiva se toma como nombre de otro artículo |
+
+Hallazgos: **F17 🟠** la lista de TERMO POSTRES trae 5 renglones idénticos (mismo nombre, precio y código; seguramente variantes de color o presentación que no se muestran) → el cliente no puede distinguirlas (pasa también con «BOLSA CAFE — YDBL10153#» repetida). **F18 🟠** frase descriptiva con lista a la vista → «No encontré…». **F19 🟠** la búsqueda por necesidad solo funciona si la palabra literal está en nombre, marca, color, presentación o descripción (`buscarCoincidenciasParaChatbot`, LIKE); la IA ve las descripciones solo cuando detecta una categoría (sin categoría el catálogo va compacto: nombre, marca, código, precio y stock).
+
+**Siguen sin correrse:** C1-06 (necesita QA sin campaña), C2-02/03 (necesitan un artículo agotado o deshabilitado conocido), C4-10 (conversación larga), C4-12 (crea pedido en QA), C5-02 y C5-03.
 
 ## Sugerencias (provisionales, a confirmar con las pruebas)
 1. **Si H1 se confirma:** ampliar `QUIERE_COMPRAR` con las frases de petición educada («me podrías/puedes dar», «pásame», «mándame», «ponme», «me regalas», «me vendes», «me gustaría», «me llevaría», «echame») y probar que ninguna agregue sin «¿Es este?». Alternativa más robusta: reconocer «verbo de petición + referencia al artículo mostrado» en vez de una lista cerrada de verbos.
@@ -170,3 +237,25 @@ Guion: «me podrias quitar la bolsa?» → bot lista la BOLSA TOTE BAG AZUL CIEL
 - 🟠 Lo que bloquearía confianza antes de prod: **F3/F4/F6** (frases normales del cliente — «me gusta, me la podrías apartar», «solo quiero 2», «muéstramelas» — se toman como nombres de producto y el bot contesta «No encontré…»; es lo que el dueño reportó como «no detecta cuando quieren algo, vuelve a preguntar») y **F7** (pedir bolsas muestra 1 en vez de 5–10).
 - No hay hallazgo 🔴 de dinero o datos sensibles en lo corrido. Sin correr aún: stock en el resumen (C4-11/12), tope de mensajes (C5), datos bancarios (C3-03) y el resto de C2/C3.
 - Recomendación: arreglar F3, F4, F6 y F7 (están en `LecturaDeCompra`/`QUIERE_COMPRAR` y en el buscador) y correr C2, C3-03–10, C4-03–12 y C5 antes de subir a `main`. Las banderas de ahorro de tokens (R46–R50) siguen apagadas en prod: no encenderlas hasta correr C3-06, C3-07 y C4-10.
+
+
+---
+
+## A1 / F16 — prueba en QA (2026-12-10, noche, commit `4d7d24da`)
+
+Primera versión subida (`4bf2fb0f`): ❌ «cuánto cuesta la bolsa guess» y «precio del cross body rojo» seguían yendo a la IA (13 y 20 mil tokens), porque la lista `NAVEGANDO` trataba «cuánto cuesta / precio» como «solo está mirando». Segunda versión (`4d7d24da`, excepción para preguntas de precio): ✅
+
+| Frase | Resultado |
+|---|---|
+| «cuánto cuesta la bolsa guess» | ✅ SISTEMA, 0 tokens: «¿Es este?» BOLSA GUESS $400 LGS-395 |
+| «precio del cross body rojo» | ✅ SISTEMA, 0 tokens: CROSS BODY ROJO $500 827 |
+| «a cuánto está el termo postres» | ✅ SISTEMA, lista de TERMO POSTRES |
+| «cuánto cuesta la cartera café» | ✅ SISTEMA, lista de 5 carteras (antes la IA la escribía en prosa) |
+| «cuánto cuesta el envío» | ✅ no se confunde con un artículo: sigue la IA (zonas de entrega) |
+
+Regresiones: C4-05 ✅ («pásame / ponme 1 / me gustaría la bolsa guess» → «¿Es este?», 0 tokens), C4-06 ✅ («ándale», «pues sí» → «¿Cuántas piezas?»; «pues no» no agrega), C4-07 ✅ («quiero 1 bolsa guess» → «¿Es este?» con 1 × $400 → «sí» → agregada), C1-03 ✅ (lista con línea de campaña), C4-13b ✅ en su guion confirmado (`LCC-368` → «me gusta, me la podrías apartar» → «solo quiero 2» → «solo tengo 1 pieza»).
+
+Observaciones nuevas (no son del cambio A1, se anotan para su objetivo):
+- **F20 🟠** C4-13b con una pregunta intermedia: «cuantas piezas tienes?» va a la IA (13 mil tokens) y el siguiente «solo quiero 2» vuelve a la IA y el sistema la descarta con «La cantidad debe ser un número entero de 1 o más». Sin la pregunta intermedia funciona. → objetivo O4 (cantidad y stock).
+- **F13 se repitió** en la prueba con «mándame la bolsa guess» tras «tienes bolsas»: el primer mensaje lo contestó la IA (13 mil tokens) y no el sistema; el «mándame» cayó en «no entendí si lo quieres». → O2.
+- Números del simulador `…996`/`…997` traen estado de pruebas viejas (uno marcó `PIDIO_UNA_PERSONA` sin motivo actual); usar números no repetidos para cada guion.

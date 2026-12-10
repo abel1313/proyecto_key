@@ -23,6 +23,47 @@ Debe comprobar:
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
 
+### 2026-12-10 A2 / F19 — Bot WhatsApp: búsqueda por necesidad con `palabras` relacionadas
+
+Dónde vive: `BusquedaPedida` (campo `palabras`), `InterpreteDeMarcas.leerBusqueda`, `PedidoPorWhatsappService.alQuererVer` / `paginaParaVer`, `CatalogoParaPedidoJpaAdapter.buscarParaVer` (varias palabras separadas por «|»), `ChatbotWhatsappService.reglaParaVer`.
+Decisión (medida por estimación, sin acceso a la base): meter la descripción de cada artículo en el catálogo compacto costaría hasta ≈15 mil tokens más por turno (hoy el catálogo pesa ≈5.6 mil); por eso la IA devuelve palabras relacionadas y el sistema busca en nombre/descripción reales. La opción de `refs` queda para después, solo si hace falta.
+Debe comprobar:
+- [ ] `leerBusqueda("##LISTAR{\"categoria\":null,\"palabra\":\"termo\",\"palabras\":[\"botella\",\"vaso térmico\"]}##")` → palabra «termo», palabras [botella, vaso térmico]. Palabras de menos de 3 o más de 30 letras, o con «|», se ignoran; máximo 8. Marca vieja sin `palabras` sigue igual.
+- [ ] En QA: «algo que guarde el agua caliente o fría» → lista del sistema con termo (0 tokens extra de lista, la IA solo escribe la marca).
+- [ ] «algo para cargar mis cosas que se cuelgue al hombro» → bolsas / cross body; «algo que haga ruido para mi bebé» → juguetes con sonido.
+- [ ] Si ninguna palabra encuentra nada → mensaje «No encontré «X»…» con la primera palabra, nunca un artículo inventado; «ver más» sigue por las mismas palabras sin repetir.
+- [ ] El texto que ve el cliente no trae la marca ni los corchetes.
+- [ ] Regresión: «tienes bolsas», «quiero ver carritos» (sin `palabras`) funcionan igual.
+
+### 2026-12-10 A1 / F16 — Bot WhatsApp: «¿cuánto cuesta la bolsa guess?» lo contesta el sistema
+
+Dónde vive: `LecturaDeCompra.preguntaElPrecioDe`, `PedidoPorWhatsappService.alBuscarArticuloPorNombre` (`pregunta`), `RecibirMensajeWhatsappService` (compuerta de búsqueda por nombre), `BusquedaDeArticulos.SIN_VALOR` (cuánto, cuesta, vale, precio, cual, tiene, a…).
+Debe comprobar:
+- [ ] `preguntaElPrecioDe` → true: «cuánto cuesta la bolsa guess», «¿cuánto vale el cross body rojo?», «precio de la bolsa guess», «a cuánto está el termo», «qué precio tiene la cartera café». → false: «cuánto es el total», «¿tienes bolsas?», mensajes de más de 12 palabras.
+- [x] (verificado en QA el 2026-12-10, commit 4d7d24da) En conversación limpia: «cuánto cuesta la bolsa guess» → «¿Es este?» de BOLSA GUESS ($400, LGS-395), 0 tokens; ya no «Cross body $500». Además `PedidoPorWhatsappService` ya no trata «cuánto cuesta / precio» como «solo mirando» cuando es pregunta de precio de un artículo.
+- [ ] «cuánto cuesta la cartera café» (varias coincidencias) → lista o «¿cuál de estas?» del sistema, nunca un solo artículo adivinado.
+- [ ] «cuánto cuesta el envío» (no es artículo) → sigue la IA. «cuánto cuesta» con una elección o «¿Es este?» esperando → no pisa lo pendiente.
+- [ ] Términos limpios: «quiero 2 bolsas a la cartera» → «bolsas cartera»; «busco un carro a control remoto» → «carro control remoto» (la «a» ya no cuenta como palabra).
+- [ ] Pendiente de A1 (si vuelve a pasar): candado que descarte el renglón de la IA cuyo código sea de otro artículo que el nombrado.
+
+### 2026-12-10 F11/F12 — Bot WhatsApp: nombrar una opción de la lista con un verbo y más formas de decir «sí»
+
+Dónde vive: `LecturaDeCompra.eleccionPorNombre` (gana la opción con más palabras propias nombradas) y `LecturaDeCompra.AFIRMACION`.
+Debe comprobar:
+- [ ] Con la lista [CROSS BODY ROJO, ESCURRIDOR BOLSA, BOLSA CORAZON NEGRA, BOLSA GUESS, BOLSA ROSITA]: «pásame la bolsa guess», «ponme 1 bolsa guess», «me gustaría la bolsa guess» → opción 4 (BOLSA GUESS) → «¿Es este?». «bolsa» sola → -1 (repite la lista). «la roja» → opción 1. «la bolsa negra» → opción 3. «2» → opción 2.
+- [ ] Empate real (dos opciones con las mismas palabras propias nombradas) → se sigue preguntando cuál.
+- [ ] Con «¿Es este?» esperando: «ándale», «pues sí», «simón», «sip», «correcto», «exacto», «así es», «eso es», «vale», «adelante» → confirman; «ándale no» y «pues no» NO.
+- [ ] Efecto lateral a vigilar: con una pregunta de cantidad esperando, estas palabras sueltas cuentan como 1 pieza (igual que «sí» y «ok»).
+
+### 2026-12-10 F10 — Bot WhatsApp: con 4 o más coincidencias por nombre la lista la arma el sistema
+
+Dónde vive: `PedidoPorWhatsappService.resolverPorNombre` (rama `encontrados.size() > 3` → `paginaParaVer(clienteId, null, termino, 0)`).
+Debe comprobar:
+- [ ] «tienes bolsa cartera?» (hay 4 o más con ese nombre) → lista numerada del sistema (hasta 5, «ver más»), 0 tokens de IA en ese mensaje; luego «el 2» → «¿Es este?» de esa opción.
+- [ ] Tras esa lista, «me gusta, me la podrías apartar» → repite las opciones («¿cuál de estas?»); «solo quiero 2» → aclara opción 2 o 2 piezas (nunca propone otro artículo).
+- [ ] Con 2 o 3 coincidencias sigue como antes (elección corta con «¿cuál de estas?»); con 1, «¿Es este?».
+- [ ] «quiero 3 bolsas» (muchas coincidencias, una palabra) sigue llevándolo la IA/regla de categoría, sin romper las 3 piezas dichas.
+
 ### 2026-12-10 F2 — Bot WhatsApp: «quítame esa» ya no se toma como «sí» y siempre se pregunta antes de quitar
 
 Dónde vive: `LecturaDeCompra.esConfirmacion` (+ `PIDE_OTRA_COSA_CON_SU_SI`, `empiezaAfirmando`, `SIN_VALOR_AL_QUITAR`); `PedidoPorWhatsappService.quitarLineaNombrada`,

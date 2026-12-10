@@ -1012,6 +1012,23 @@ public final class LecturaDeCompra {
         return !n.isEmpty() && n.split(" ").length <= 12 && PREGUNTA_SI_HAY.matcher(n).find();
     }
 
+    private static final Pattern PREGUNTA_EL_PRECIO = Pattern.compile(
+            "\\b(cuanto (cuesta|cuestan|vale|valen|cobran|sale|salen)|que precio (tiene|tienen)|precio (de|del|de la|de los|de las)|cual es el precio"
+                    + "|a cuanto (esta|estan|sale|salen|lo|la))\\b");
+
+    /**
+     * A1 / F16 (2026-12-10): «¿cuánto cuesta la bolsa guess?», «precio del cross body»: pregunta el precio de un artículo por su nombre. Lo contesta el
+     * SISTEMA (muestra el artículo con su precio y pregunta «¿Es este?») y no la IA, que con nombres ambiguos («guess» es un nombre y también una marca)
+     * a veces contestaba sobre otro artículo. Mensajes largos no cuentan.
+     */
+    public static boolean preguntaElPrecioDe(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String n = normalizar(texto);
+        return !n.isEmpty() && n.split(" ").length <= 12 && PREGUNTA_EL_PRECIO.matcher(n).find();
+    }
+
     /** ¿El cliente está pidiendo llevarse algo («quiero…», «dame…», «me llevo…»)? Preguntar el precio de algo NO cuenta. */
     public static boolean quiereComprar(String texto) {
         return texto != null && QUIERE_COMPRAR.matcher(normalizar(texto)).find();
