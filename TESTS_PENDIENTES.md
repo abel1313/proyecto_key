@@ -2544,3 +2544,11 @@ Debe comprobar:
 ### 2026-12-10 R2-B (ajuste 2) — «el 2» después de decir «no» a todos
 - **Dónde:** `PedidoPorWhatsappService.alElegirDeLaRondaTerminada` (estado `unoPorUnoTerminado`; el número es el que el bot dijo: «2 de 3»), gancho en `RecibirMensajeWhatsappService` (traza `SISTEMA:uno_por_uno_ronda`).
 - **Debe comprobar:** «quiero ese carro» (3 de 3) → «no», «no», «no» → «¿qué otro te gustaría?» → «el 2» → «¿Es este?» del 2.º (con su color) y «sí» lo agrega; «el 5» (fuera de la lista) y cualquier otro texto siguen a la IA como antes; si pasó otro mensaje del bot entre el «no» y el «el 2», no aplica; «el 2» sin ronda terminada, igual que antes.
+
+### 2026-12-10 R2-B (ajuste 3) — «el 2» elige de la última lista numerada aunque no haya ronda guardada
+- **Dónde:** `PedidoPorWhatsappService.alElegirDeLaListaNumerada`, `LecturaDeCompra.renglonesNumerados`, gancho en `RecibirMensajeWhatsappService` (traza `SISTEMA:lista_numerada`, método `ultimaListaNumeradaDelSistema`).
+- **Debe comprobar:** «tienes carros?» (lista «1) LANCHA CARROS … 2) HOT WHEELS AMARILLO … 3) HOT WHEELS AZUL …») → «quiero 1 carro de niño» → «quiero ese carro» → «no» (→ «¿qué otro te gustaría?») → «el 2» → «¿Es este?» de HOT WHEELS AMARILLO (no AZUL aunque compartan código); «sí» lo agrega con su stock/precio de siempre. Igual tras «no», «no» (mensaje «Está bien 😊 Si quieres ver algo…»). «el segundo», «la 3» también.
+- «el 7» con 3 renglones, «2» o «2 piezas» (cantidad), o cualquier texto que no sea solo un número: siguen a la IA como antes.
+- Si el último texto del bot fue otro (p. ej. un «¿Es este?» o la propia lista), o hay confirmación, elección, cantidad, precioOPiezas o quitar pendiente: no aplica.
+- Renglón cuyo artículo ya no se ofrece (sin stock/deshabilitado): no se elige, sigue la IA.
+- Lista cuyos números no van seguidos desde 1: no aplica.
