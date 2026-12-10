@@ -685,6 +685,22 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: falló la elección de la lista numerada ({}); sigue el flujo normal", cliente.id(), e.toString());
                 }
             }
+            // QA 2026-12-10: «el 3» justo después de la lista de la campaña (viñetas) elige el 3.º renglón de ESA lista, sin pasar por la IA.
+            if (corto != null && corto.length() <= 40 && LecturaDeCompra.numeroEnLaLista(corto) != null) {
+                try {
+                    String ultimoBot = ultimoTextoDelBot(cliente.id());
+                    if (ultimoBot != null && ultimoBot.contains(ContextoDeCampana.ENCABEZADO_LISTA)) {
+                        Optional<RespuestaDePedido> deCampana = pedidos.alElegirDeLaListaDeCampana(cliente.id(), corto, ultimoBot);
+                        if (deCampana.isPresent()) {
+                            TrazaDeTurno.marcar("SISTEMA:lista_campana");
+                            enviarRespuestaDePedido(cliente, deCampana.get());
+                            return;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la elección de la lista de la campaña ({}); sigue el flujo normal", cliente.id(), e.toString());
+                }
+            }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {

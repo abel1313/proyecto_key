@@ -276,6 +276,14 @@ public interface PedidoPorWhatsappCasoUso {
     }
 
     /**
+     * QA 2026-12-10: «el 3» justo después de la lista de la campaña (viñetas, sin números) que armó el sistema ({@code ultimoDelBot}) elige el 3.º
+     * renglón de ESA lista, con su «¿Es este?» normal. Vacío si lo último del bot no fue esa lista, hay algo pendiente o el número no cae en ella.
+     */
+    default java.util.Optional<RespuestaDePedido> alElegirDeLaListaDeCampana(long clienteId, String texto, String ultimoDelBot) {
+        return java.util.Optional.empty();
+    }
+
+    /**
      * 2026-12-09 (flujo guiado, D): «quiero ese carro» cuando se le enseñaron 2 o 3 que coinciden: el sistema no escoge uno, se los
      * propone uno por uno («¿Quieres el 1…?», si dice que no, el siguiente). {@code codigos}: los códigos de barras de los que coinciden.
      */

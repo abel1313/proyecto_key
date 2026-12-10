@@ -3118,6 +3118,68 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     /**
+     * QA 2026-12-10: las piezas que dijo al pedir algo («quiero 1 carro de niño») para elegir por número de una lista que se le presentó como eso:
+     * valen si ALGUNO de los nombres de la lista es de lo que pidió (así una lista de otra cosa no las usa). null si no dijo piezas.
+     */
+    private Integer piezasDeLaListaQuePidio(long clienteId, List<String> nombresDeLaLista) {
+        try {
+            PiezasDichas p = piezasDichas.get(clienteId);
+            if (p == null || p.piezas() < 1 || p.piezas() > ValidadorDeSolicitud.MAX_CANTIDAD || nombresDeLaLista == null
+                    || nombresDeLaLista.stream().noneMatch(n -> BusquedaDeArticulos.esDeLoQuePidio(p.loQuePidio(), n))) {
+                return null;
+            }
+            log.info("WhatsApp cliente {}: guardian=PIEZAS_DICHAS eligió de la lista de lo que pidió («{}»); se proponen las {} pieza(s) que ya dijo",
+                    clienteId, limpiar(p.loQuePidio(), MAX_NOMBRE), p.piezas());
+            return p.piezas();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * QA 2026-12-10: ver {@link PedidoPorWhatsappCasoUso#alElegirDeLaListaDeCampana}. Los renglones los lee {@link LecturaDeCompra#articulosDeLaLista}
+     * (el código de barras de cada viñeta). Con un código de varias opciones que el renglón no distingue, se le proponen todas de una en una.
+     */
+    @Override
+    public Optional<RespuestaDePedido> alElegirDeLaListaDeCampana(long clienteId, String texto, String ultimoDelBot) {
+        try {
+            if (ultimoDelBot == null || !ultimoDelBot.contains(com.ventas.key.hexagonal.whatsapp.dominio.modelo.ContextoDeCampana.ENCABEZADO_LISTA)
+                    || confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                    || articuloEsperandoCantidad.containsKey(clienteId) || precioOPiezas.containsKey(clienteId)
+                    || quitarPendiente.containsKey(clienteId)) {
+                return Optional.empty();
+            }
+            Integer numero = LecturaDeCompra.numeroEnLaLista(texto);
+            if (numero == null) {
+                return Optional.empty();
+            }
+            List<LecturaDeCompra.EnLaLista> renglones = LecturaDeCompra.articulosDeLaLista(ultimoDelBot);
+            if (numero < 1 || numero > renglones.size()) {
+                return Optional.empty();
+            }
+            LecturaDeCompra.EnLaLista renglon = renglones.get(numero - 1);
+            List<ArticuloParaPedido> seOfrecen = leerOpcionesPorCodigo(renglon.codigo()).stream().filter(ArticuloParaPedido::seOfrece).toList();
+            if (seOfrecen.isEmpty()) {
+                return Optional.empty();
+            }
+            ArticuloParaPedido elegido = seOfrecen.size() == 1 ? seOfrecen.get(0) : unaSolaOpcion(renglon.detalle(), seOfrecen);
+            if (elegido != null) {
+                log.info("WhatsApp cliente {}: guardian=LISTA_CAMPANA eligió el {} de la lista de la campaña; se le propone ese", clienteId, numero);
+                return Optional.of(conArticuloElegido(clienteId, elegido, piezasDichasPara(clienteId, elegido)));
+            }
+            if (seOfrecen.size() > MAX_UNO_POR_UNO) {
+                return Optional.empty();
+            }
+            log.info("WhatsApp cliente {}: guardian=LISTA_CAMPANA el {} de la lista de la campaña tiene {} opciones; se le proponen de una en una",
+                    clienteId, numero, seOfrecen.size());
+            return Optional.of(empezarUnoPorUno(clienteId, seOfrecen.stream().map(ArticuloParaPedido::id).toList(), null, false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la elección de la lista de la campaña ({}); sigue lo de siempre", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /**
      * R2-B: las piezas que ya dijo al pedir ESO que ahora señala («quiero 1 carro de niño» y luego «quiero ese carro»: 1). Valen para cualquier
      * artículo de la lista que se le presentó como eso, aunque su nombre no lo diga («Hot Wheels»). null si no las dijo o pidió otra cosa.
      */
@@ -3249,7 +3311,16 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             log.info("WhatsApp cliente {}: guardian=UNO_POR_UNO tras sus «no», eligió el {} de {} por su número; se le propone ese", clienteId,
                     numero, u.articulos().size());
-            return Optional.of(proponerUnoPorUno(clienteId, new UnoPorUno(u.articulos(), u.cantidad(), k, true), false, false));
+            Integer cantidad = u.cantidad();
+            if (cantidad == null) {
+                // QA 2026-12-10: tras sus «no» la cantidad que dijo al pedir ESO («quiero 1 carro de niño») sigue valiendo para los de esa ronda.
+                List<String> nombres = new ArrayList<>();
+                for (Integer id : u.articulos()) {
+                    leerArticulo(id).ifPresent(a -> nombres.add(a.nombre()));
+                }
+                cantidad = piezasDeLaListaQuePidio(clienteId, nombres);
+            }
+            return Optional.of(proponerUnoPorUno(clienteId, new UnoPorUno(u.articulos(), cantidad, k, true), false, false));
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la elección tras la ronda ({}); sigue lo de siempre", clienteId, e.toString());
             return Optional.empty();
@@ -3288,7 +3359,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return Optional.empty();
             }
             log.info("WhatsApp cliente {}: guardian=LISTA_NUMERADA eligió el {} de la lista que se le mandó; se le propone ese", clienteId, numero);
-            return Optional.of(conArticuloElegido(clienteId, elegido, piezasDichasPara(clienteId, elegido)));
+            Integer cantidad = piezasDichasPara(clienteId, elegido);
+            if (cantidad == null) {
+                // QA 2026-12-10: las piezas que dijo al pedir ESO («quiero 1 carro de niño») valen para esta lista aunque el nombre del elegido no
+                // diga «carro» («HOT WHEELS AZUL»): la lista se le presentó como eso.
+                cantidad = piezasDeLaListaQuePidio(clienteId, renglones.stream().map(LecturaDeCompra.EnLaLista::nombre).toList());
+            }
+            return Optional.of(conArticuloElegido(clienteId, elegido, cantidad));
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la elección de la lista numerada ({}); sigue lo de siempre", clienteId, e.toString());
             return Optional.empty();
