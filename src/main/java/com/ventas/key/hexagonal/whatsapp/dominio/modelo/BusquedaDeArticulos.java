@@ -4,7 +4,6 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -20,28 +19,27 @@ public final class BusquedaDeArticulos {
     private static final Set<String> SIN_VALOR = Set.of(
             "quiero", "quisiera", "queria", "quiera", "dame", "deme", "me", "das", "da", "pasas", "agrega", "agregame", "anota", "anotame", "llevo",
             "llevar", "necesito", "ocupo", "pido", "compro", "apartame", "aparto", "apartar", "interesa", "un", "una", "unos", "unas", "uno",
-            "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "quince", "veinte", "treinta", "cuarenta", "cincuenta", "cien", "de", "del", "la", "el", "los", "las", "lo", "por",
+            "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "veinte", "treinta", "cuarenta", "cincuenta", "cien", "ciento", "mil", "de", "del", "la", "el", "los", "las", "lo", "por",
             "favor", "porfa", "porfavor", "y", "para", "mi", "mis", "pieza", "piezas", "unidad", "unidades", "gracias", "tienes", "tienen",
             "hay", "manejas", "manejan", "venden", "vendes", "trabajas", "trabajan", "tendras", "tendran", "algun", "alguna", "ese", "esa", "este", "esta", "que", "con", "en", "al", "si", "ahorita", "ya", "pues", "ok", "okay",
             "busco", "buscando", "buscar", "busca", "hola", "buenas", "tardes", "dias", "noches", "necesitaria", "podrias", "puedes", "tambien", "ademas", "otro", "otra", "otros", "otras",
             // cantidades que no sirven («un montón de…», «todas las que tengas»): no son parte del nombre
             "cero", "monton", "montones", "chorro", "chorros", "muchas", "muchos", "varias", "varios", "bastantes", "cuantas", "cuantos", "todas",
             "todos", "tengas", "tengan", "haya", "docena", "docenas");
-    private static final Map<String, Integer> NUMEROS = Map.ofEntries(
-            Map.entry("dos", 2), Map.entry("tres", 3), Map.entry("cuatro", 4), Map.entry("cinco", 5), Map.entry("seis", 6),
-            Map.entry("siete", 7), Map.entry("ocho", 8), Map.entry("nueve", 9), Map.entry("diez", 10), Map.entry("quince", 15), Map.entry("veinte", 20),
-            Map.entry("treinta", 30), Map.entry("cuarenta", 40), Map.entry("cincuenta", 50), Map.entry("cien", 100));
 
     private BusquedaDeArticulos() {
     }
 
-    /** Lo que el cliente quiere: el término de búsqueda (sin «quiero…») y las piezas si las dijo con número o con palabra (≥ 2). */
+    /** Lo que el cliente quiere: el término de búsqueda (sin «quiero…» ni la cantidad) y las piezas si las dijo con número o con palabra. */
     public record Termino(String texto, Integer cantidad) {
     }
 
     public static Termino extraer(String mensaje) {
-        Integer cantidad = null;
-        boolean dijoUn = false;   // «una bolsa» = 1 pieza (si no dijo otro número): así no se le vuelve a preguntar cuántas
+        // Ronda 2 (R2-A, 2026-12-10): las piezas se leen con LA lectura de «N <artículo>» que usan todas las ramas
+        // (LecturaDeCompra.piezasConElArticulo): número o palabra («una bolsa» = 1, «once», «cien», «mil»), sin el precio, sin «talla 7»,
+        // sin «3 años», sin el número de una opción («el 2»); null si la cantidad no sirve («quiero 0», «-3», «1.5», «un montón»: se le
+        // pregunta). Antes se leían aquí con reglas propias y «once», «mil», «1000» se quedaban en el nombre (la búsqueda no encontraba nada).
+        Integer cantidad = LecturaDeCompra.piezasConElArticulo(mensaje, null);
         List<String> palabras = new ArrayList<>();
         // «dame la moto caja a $10»: el precio se borra antes de leer (ni es la cantidad ni es parte del nombre)
         boolean enMedida = false;   // venimos de «talla»/«número»: los números que siguen son la medida del artículo, NO la cantidad
@@ -56,29 +54,14 @@ public final class BusquedaDeArticulos {
                 continue;
             }
             enMedida = w.equals("talla") || w.equals("tallas") || w.equals("numero") || w.equals("medida") || w.equals("tamano");
-            if (w.equals("un") || w.equals("una") || w.equals("uno")) {
-                dijoUn = true;
-                continue;
-            }
-            if (w.matches("\\d{1,3}")) {
-                if (cantidad == null) {
-                    cantidad = Integer.parseInt(w);
-                }
-                continue;
-            }
-            if (NUMEROS.containsKey(w) && cantidad == null) {
-                cantidad = NUMEROS.get(w);
+            // Los números sueltos no son del nombre (uno de ellos es la cantidad); «1000» tampoco, si es la cantidad que dijo. Las palabras
+            // de número («una», «dos», «once», «cien», «mil») están en SIN_VALOR.
+            if (w.matches("\\d{1,3}") || (cantidad != null && w.matches("\\d{4,6}") && Long.parseLong(w) == cantidad)) {
                 continue;
             }
             if (!SIN_VALOR.contains(w)) {
                 palabras.add(w);
             }
-        }
-        if (cantidad == null && dijoUn) {
-            cantidad = 1;
-        }
-        if (LecturaDeCompra.cantidadNoValida(mensaje)) {
-            cantidad = null;   // «quiero 0», «-3», «1.5», «un montón»: no se supone ninguna; se le pregunta
         }
         return new Termino(String.join(" ", palabras), cantidad == null || cantidad < 1 ? null : cantidad);
     }

@@ -1169,6 +1169,16 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     private Optional<RespuestaDePedido> alNombrarUnArticuloMostrado(ClienteWhatsapp cliente, MensajeEntrante mensaje, List<String> ademas) {
         try {
+            // Ronda 2 (R2-B, QA 2026-12-10): «quiero ese carro» y la última lista que vio se le presentó COMO carros (él la pidió así justo
+            // antes, o lo dice el texto de arriba de la lista): son todos los de esa lista, en su orden, aunque el nombre de alguno no diga
+            // «carro». Va ANTES de buscar por el nombre: así ya no gana el único cuyo nombre sí lo dice (LANCHA CARROS directo, sin siguiente).
+            // Solo con lo que el cliente sí vio (no con la respuesta que la IA acaba de redactar y no salió: {@code ademas}).
+            if (ademas.isEmpty()) {
+                Optional<RespuestaDePedido> deLaLista = alSenalarLaUltimaLista(cliente, mensaje);
+                if (deLaLista.isPresent()) {
+                    return deLaLista;
+                }
+            }
             List<String> vistos = new ArrayList<>(textosQueVioElCliente(cliente.id()));
             vistos.addAll(ademas);
             String codigo = LecturaDeCompra.codigoDeLoMostrado(mensaje.texto(), vistos);
@@ -1194,6 +1204,61 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return r;
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la lectura del artículo por nombre ({}); sigue la IA", cliente.id(), e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /** R2-B: el texto del bot con la última lista de artículos que vio el cliente (y le llegó) y lo que él escribió justo antes de esa lista. */
+    private record UltimaLista(String texto, String pedidoAntes) {
+    }
+
+    /** R2-B: ver {@link UltimaLista}. null si en lo reciente no vio ninguna lista. */
+    private UltimaLista ultimaListaQueVio(long clienteId) {
+        List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, MAX_HISTORIAL + 1);
+        for (int i = recientes.size() - 1; i >= 0; i--) {
+            MensajeWhatsapp m = recientes.get(i);
+            if (m.direccion() != DireccionMensaje.SALIENTE || m.contenido() == null || m.estado() == null || !m.estado().salioAlCliente()
+                    || LecturaDeCompra.articulosDeLaLista(m.contenido()).isEmpty()) {
+                continue;
+            }
+            String antes = null;
+            for (int j = i - 1; j >= 0 && antes == null; j--) {
+                MensajeWhatsapp p = recientes.get(j);
+                if (p.direccion() == DireccionMensaje.ENTRANTE) {
+                    antes = p.contenido() == null ? "" : p.contenido();
+                }
+            }
+            return new UltimaLista(m.contenido(), antes);
+        }
+        return null;
+    }
+
+    /**
+     * R2-B: «quiero ese carro» con la última lista a la vista presentada como carros: el sistema se los propone ({@code ofrecerDeLaLista}: 1 →
+     * «¿Es este?»; 2 o 3 → de uno en uno, en el orden en que los vio). Vacío si no aplica: sigue lo de siempre.
+     */
+    private Optional<RespuestaDePedido> alSenalarLaUltimaLista(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+        try {
+            if (!LecturaDeCompra.senalaAlgoQueVio(mensaje.texto())) {
+                return Optional.empty();   // sin «ese/esa/esos…» no señala ninguna lista: ni se lee el historial
+            }
+            UltimaLista ultima = ultimaListaQueVio(cliente.id());
+            if (ultima == null) {
+                return Optional.empty();
+            }
+            List<LecturaDeCompra.EnLaLista> senalados = LecturaDeCompra.listaQueSenala(mensaje.texto(), ultima.texto(), ultima.pedidoAntes());
+            if (senalados.isEmpty()) {
+                return Optional.empty();
+            }
+            Optional<RespuestaDePedido> r = pedidos.ofrecerDeLaLista(cliente.id(), mensaje.texto(), senalados);
+            if (r.isPresent()) {
+                TrazaDeTurno.marcar("SISTEMA:uno_por_uno_lista");
+                log.info("WhatsApp cliente {}: «{}» señala la última lista que vio ({} artículos: {})", cliente.id(), recortarParaLog(mensaje.texto()),
+                        senalados.size(), senalados.stream().map(LecturaDeCompra.EnLaLista::nombre).limit(5).toList());
+            }
+            return r;
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la lectura de la última lista ({}); sigue lo de siempre", cliente.id(), e.toString());
             return Optional.empty();
         }
     }
