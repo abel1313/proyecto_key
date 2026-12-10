@@ -3203,8 +3203,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         ofertaDeStock.remove(clienteId);
         precioOPiezas.remove(clienteId);
         if (ninguno || (no && u.actual() >= total - 1)) {
-            if (!ninguno && u.comoLaLista()) {
-                rondaTerminada.put(clienteId, u);   // «¿qué otro te gustaría?» y contesta «el 2»: ver alElegirDeLaRondaTerminada
+            if (!ninguno) {
+                // «¿qué otro te gustaría?» y contesta «el 2»: ver alElegirDeLaRondaTerminada. El número es el que el propio bot le dijo
+                // («este es el 2 de 3»), aunque la lista de la IA tuviera menos renglones (un código con dos colores).
+                rondaTerminada.put(clienteId, u);
             }
             unoPorUno.remove(clienteId);
             colaPorNombre.remove(clienteId);
