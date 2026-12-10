@@ -7,6 +7,22 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-10 F2 — Bot WhatsApp: «quítame esa» ya no se toma como «sí» y siempre se pregunta antes de quitar
+
+Dónde vive: `LecturaDeCompra.esConfirmacion` (+ `PIDE_OTRA_COSA_CON_SU_SI`, `empiezaAfirmando`, `SIN_VALOR_AL_QUITAR`); `PedidoPorWhatsappService.quitarLineaNombrada`,
+`preguntarCualQuitar`, `contestaDeCualQuitar` (`QuitarPendiente.piezas == 0` = artículo completo); `TextosDePedido.cualQuitar`/`deCualQuitar`.
+
+Debe comprobar:
+- [ ] `esConfirmacion`: «sí», «claro que sí», «sí ese», «ese mero», «sí, me llevo 1», «sí, 3», «sí, dame 50», «sí, agrégalo» → true. «sí, quítame esa», «sí, quítalo», «sí pero en azul», «sí, mejor cámbialo a 3», «sí, cancela todo», «claro, quita la bolsa» → false.
+- [ ] Carrito con 1 artículo (BOLSA TOTE BAG AZUL CIELO): «me podrías quitar la bolsa?» → «¿Quito esto de tu pedido?» con el renglón y «sí o no»; NO se quita todavía; NO arranca la captura de datos. Luego «sí, quítame esa» → «Listo, quité…» y el carrito queda vacío.
+- [ ] Mismo caso y luego «no» → «Va, no quité nada» y el carrito sigue igual.
+- [ ] Carrito con 2 artículos y «quita la bolsa» (solo uno comparte palabra) → pregunta por ese uno; con 2 que la comparten → lista numerada y «el 2» quita el 2.º (completo); «quítame esa» sin nombrar → lista numerada de los dos.
+- [ ] «quita la bolsa tote bag azul cielo» (nombre completo) o su código → lo quita directo, como antes. «quita 2» y «quita 2 de la moto» siguen quitando PIEZAS como antes.
+- [ ] «quita todo» / «quita todas» NO entra a esta pregunta (lo atiende cancelar/vaciar o la IA).
+- [ ] Con «¿Es este?» de un artículo nuevo esperando y «quita esa» (sin nombrar otro del carrito) → se suelta la propuesta («no lo agrego») y el carrito no cambia. Con «quita la roja» nombrando uno del carrito → pregunta por ese.
+- [ ] Nombra algo que no lleva («quita la mochila») → sigue el flujo normal (no pregunta nada raro). Carrito vacío y sin propuesta → sigue el flujo normal.
+- [ ] «sí» al carrito sin más palabras («sí», «sí, es todo») sigue arrancando «¿Tú haces el pedido y tú mismo lo recibes?».
+
 ### 2026-12-09 (b) — Bot WhatsApp: cantidades escritas con letra (quince, veinte, treinta, cuarenta, cincuenta, cien)
 
 Dónde vive: `LecturaDeCompra.PALABRAS` y `SIN_VALOR`; `BusquedaDeArticulos.NUMEROS` y su lista de palabras sueltas.

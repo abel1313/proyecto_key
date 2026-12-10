@@ -642,8 +642,26 @@ public final class TextosDePedido {
                 : inicio + "\nAhora llevas: " + resumen + ".\n¿Quieres algo más? Si ya es todo, dime «es todo».";
     }
 
+    /**
+     * F2 (2026-12-10): «quítame la bolsa» / «quita esa» sin decir cuál artículo exacto (o con uno solo posible): se pregunta ANTES de quitar.
+     * Con un solo renglón es «¿Quito X? sí o no»; con varios, la lista numerada para elegir.
+     */
+    public static String cualQuitar(java.util.List<String> renglones) {
+        if (renglones.size() == 1) {
+            return "¿Quito esto de tu pedido? 💖\n" + renglones.get(0) + "\nResponde *sí* para quitarlo o *no* para dejarlo como está 😊";
+        }
+        StringBuilder sb = new StringBuilder("¿Cuál quieres quitar de tu pedido? 💖\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("Dime el número 😊 (o «no» para dejarlo como está)").toString();
+    }
+
     /** «Quita 2» con varios artículos en el carrito y sin decir de cuál. {@code renglones}: «*NOMBRE* — llevas N» de cada uno. */
     public static String deCualQuitar(int quitar, java.util.List<String> renglones) {
+        if (quitar <= 0) {
+            return cualQuitar(renglones);   // F2: sin piezas = quitar el artículo completo
+        }
         StringBuilder sb = new StringBuilder("¿De cuál quieres quitar ").append(piezas(quitar)).append("? 💖\n");
         for (int i = 0; i < renglones.size(); i++) {
             sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
