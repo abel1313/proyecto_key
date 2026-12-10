@@ -23,6 +23,17 @@ Debe comprobar:
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
 
+### 2026-12-10 A1 / F16 — Bot WhatsApp: «¿cuánto cuesta la bolsa guess?» lo contesta el sistema
+
+Dónde vive: `LecturaDeCompra.preguntaElPrecioDe`, `PedidoPorWhatsappService.alBuscarArticuloPorNombre` (`pregunta`), `RecibirMensajeWhatsappService` (compuerta de búsqueda por nombre), `BusquedaDeArticulos.SIN_VALOR` (cuánto, cuesta, vale, precio, cual, tiene, a…).
+Debe comprobar:
+- [ ] `preguntaElPrecioDe` → true: «cuánto cuesta la bolsa guess», «¿cuánto vale el cross body rojo?», «precio de la bolsa guess», «a cuánto está el termo», «qué precio tiene la cartera café». → false: «cuánto es el total», «¿tienes bolsas?», mensajes de más de 12 palabras.
+- [ ] En QA, conversación limpia: «cuánto cuesta la bolsa guess» → «¿Es este?» de BOLSA GUESS ($400, LGS-395), 0 tokens; ya no «Cross body $500».
+- [ ] «cuánto cuesta la cartera café» (varias coincidencias) → lista o «¿cuál de estas?» del sistema, nunca un solo artículo adivinado.
+- [ ] «cuánto cuesta el envío» (no es artículo) → sigue la IA. «cuánto cuesta» con una elección o «¿Es este?» esperando → no pisa lo pendiente.
+- [ ] Términos limpios: «quiero 2 bolsas a la cartera» → «bolsas cartera»; «busco un carro a control remoto» → «carro control remoto» (la «a» ya no cuenta como palabra).
+- [ ] Pendiente de A1 (si vuelve a pasar): candado que descarte el renglón de la IA cuyo código sea de otro artículo que el nombrado.
+
 ### 2026-12-10 F11/F12 — Bot WhatsApp: nombrar una opción de la lista con un verbo y más formas de decir «sí»
 
 Dónde vive: `LecturaDeCompra.eleccionPorNombre` (gana la opción con más palabras propias nombradas) y `LecturaDeCompra.AFIRMACION`.

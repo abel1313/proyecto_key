@@ -2658,7 +2658,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     @Override
     public Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
-        boolean pregunta = LecturaDeCompra.preguntaSiHay(texto);   // «¿tienes la bolsa cartera café?»: la contesta el sistema, no la IA
+        // «¿tienes la bolsa cartera café?» y «¿cuánto cuesta la bolsa guess?» (A1/F16): las contesta el sistema, no la IA
+        boolean pregunta = LecturaDeCompra.preguntaSiHay(texto) || LecturaDeCompra.preguntaElPrecioDe(texto);
         if (texto == null || !(LecturaDeCompra.quiereComprar(texto) || pregunta) || LecturaDeCompra.estaNavegando(texto)
                 || LecturaDeCompra.pideEseArticulo(texto)) {   // F3: «me gusta, me la podrías apartar» no nombra un producto: sigue lo de siempre
             return Optional.empty();

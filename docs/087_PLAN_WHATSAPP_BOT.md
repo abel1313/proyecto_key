@@ -339,3 +339,8 @@ Se quitó el precio de grupo por cantidad y el tachado del descuento propio del 
 
 ### Corrección 2026-12-02 (2): el precio por cantidad SÍ se muestra
 El dueño aclaró que el precio de grupo ya viene de su configuración y el bot lo debe mostrar tachado (`~venta~ *grupo*`), solo en artículos de un grupo y cuando el carrito junta el mínimo; aplica también en Ir pagando; con campaña gana el más bajo. Sigue sin mostrarse el 💲 descuento propio. Ver README R42 / TESTS_PENDIENTES.
+
+## Plan 2026-12-10 — revisión del bot completo y «entendedor de frases» (por /goal)
+Análisis del embudo saludo → pedido (12 etapas), huecos sin prueba (sobre todo el pedido real, pagos, correo/QR y post-venta) y lista de /goal G1–G13:
+ver `PLAN_ENTENDEDOR_DE_FRASES_BOT_WHATSAPP_2026-12-10.md` (sección 0b, con el estado de cada /goal). Pendiente de corregir en este README: R16/R35 («estado en memoria») y R20b («3» vs «apagado (0)») están desactualizados.
+
