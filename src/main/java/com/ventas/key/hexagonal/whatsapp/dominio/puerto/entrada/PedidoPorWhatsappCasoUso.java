@@ -270,6 +270,11 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /** R2-B (ajuste 3): «el 2» tras «¿qué otro te gustaría?» elige el 2 de la última lista numerada que el sistema le mandó ({@code listaDelSistema}). */
+    default java.util.Optional<RespuestaDePedido> alElegirDeLaListaNumerada(long clienteId, String texto, String ultimoDelBot, String listaDelSistema) {
+        return java.util.Optional.empty();
+    }
+
     /**
      * 2026-12-09 (flujo guiado, D): «quiero ese carro» cuando se le enseñaron 2 o 3 que coinciden: el sistema no escoge uno, se los
      * propone uno por uno («¿Quieres el 1…?», si dice que no, el siguiente). {@code codigos}: los códigos de barras de los que coinciden.

@@ -2244,6 +2244,32 @@ public final class LecturaDeCompra {
         return new ListaLeida(r, encabezado.toString().trim());
     }
 
+    private static final Pattern RENGLON_NUMERADO = Pattern.compile(
+            "(?iu)^\\s*(\\d{1,2})\\s*\\)\\s*(.+?)\\s+\u2014\\s+.*?c[o\u00f3]digo\\s*:\\s*([A-Za-z0-9#\\-]{3,25})\\s*$");
+
+    /**
+     * R2-B (ajuste 3): los renglones de una lista NUMERADA que armó el sistema («N) NOMBRE — $P — código: C»), en su orden: {@code detalle} = el
+     * nombre tal cual. Lista vacía si no hay renglones o si los números no van seguidos desde 1 (entonces «el 2» no sería el índice 1).
+     */
+    public static List<EnLaLista> renglonesNumerados(String textoDelBot) {
+        List<EnLaLista> r = new ArrayList<>();
+        if (textoDelBot == null || textoDelBot.isBlank()) {
+            return r;
+        }
+        for (String linea : limpiarInvisibles(textoDelBot).split("\\n")) {
+            Matcher m = RENGLON_NUMERADO.matcher(linea);
+            if (!m.matches()) {
+                continue;
+            }
+            if (Integer.parseInt(m.group(1)) != r.size() + 1) {
+                return new ArrayList<>();
+            }
+            String nombre = m.group(2).replace("*", "").trim();
+            r.add(new EnLaLista(nombre, m.group(3), nombre));
+        }
+        return r;
+    }
+
     /** «Ese/esa/este/esos…»: señala algo que ya se le enseñó. */
     private static final java.util.Set<String> DEMOSTRATIVOS = java.util.Set.of(
             "ese", "esa", "este", "esta", "eso", "esto", "esos", "esas", "estos", "estas", "aquel", "aquella", "aquellos", "aquellas");

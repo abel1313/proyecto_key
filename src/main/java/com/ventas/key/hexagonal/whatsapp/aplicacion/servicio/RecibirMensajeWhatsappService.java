@@ -668,6 +668,23 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: falló la elección tras la ronda ({}); sigue el flujo normal", cliente.id(), e.toString());
                 }
             }
+            // R2-B (ajuste 3): sin ronda guardada, «el 2» tras «¿qué otro te gustaría?» elige de la última lista numerada que mandó el sistema.
+            if (corto != null && corto.length() <= 40 && LecturaDeCompra.numeroEnLaLista(corto) != null) {
+                try {
+                    String ultimoBot = ultimoTextoDelBot(cliente.id());
+                    String lista = ultimoBot == null ? null : ultimaListaNumeradaDelSistema(cliente.id());
+                    if (lista != null) {
+                        Optional<RespuestaDePedido> deLaLista = pedidos.alElegirDeLaListaNumerada(cliente.id(), corto, ultimoBot, lista);
+                        if (deLaLista.isPresent()) {
+                            TrazaDeTurno.marcar("SISTEMA:lista_numerada");
+                            enviarRespuestaDePedido(cliente, deLaLista.get());
+                            return;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la elección de la lista numerada ({}); sigue el flujo normal", cliente.id(), e.toString());
+                }
+            }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
@@ -1219,6 +1236,19 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             log.warn("WhatsApp cliente {}: falló la lectura del artículo por nombre ({}); sigue la IA", cliente.id(), e.toString());
             return Optional.empty();
         }
+    }
+
+    /** R2-B (ajuste 3): el texto de la última lista NUMERADA que el sistema le mandó («Dime el número del que te guste») y le llegó; null si no hay. */
+    private String ultimaListaNumeradaDelSistema(long clienteId) {
+        List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, MAX_HISTORIAL + 1);
+        for (int i = recientes.size() - 1; i >= 0; i--) {
+            MensajeWhatsapp m = recientes.get(i);
+            if (m.direccion() == DireccionMensaje.SALIENTE && m.contenido() != null && m.estado() != null && m.estado().salioAlCliente()
+                    && m.contenido().contains("Dime el número del que te guste")) {
+                return m.contenido();
+            }
+        }
+        return null;
     }
 
     /** R2-B: el texto del bot con la última lista de artículos que vio el cliente (y le llegó) y lo que él escribió justo antes de esa lista. */

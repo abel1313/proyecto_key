@@ -3257,6 +3257,45 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     /**
+     * R2-B (ajuste 3, QA 2026-12-10): el bot le mandó una lista NUMERADA («Dime el número del que te guste»), el cliente siguió con otra cosa
+     * («quiero ese carro», «no», «no») y el bot quedó en «¿qué otro te gustaría?» o «Está bien 😊 Si quieres ver algo…»: «el 2», «el segundo»
+     * elige el 2 de ESA lista ({@code listaDelSistema}, el texto que el sistema le mandó), con su «¿Es este?» normal ({@link #conArticuloElegido}:
+     * stock y precio como siempre). Vacío (sigue la IA) si lo último del bot fue otra cosa, hay algo pendiente, no es solo un número, el número
+     * no cae en la lista o ese artículo ya no se ofrece.
+     */
+    @Override
+    public Optional<RespuestaDePedido> alElegirDeLaListaNumerada(long clienteId, String texto, String ultimoDelBot, String listaDelSistema) {
+        try {
+            if (ultimoDelBot == null || listaDelSistema == null
+                    || !(ultimoDelBot.contains(TextosDePedido.entoncesCual()) || ultimoDelBot.contains(TextosDePedido.estaBienDimeQueBuscas()))
+                    || confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                    || articuloEsperandoCantidad.containsKey(clienteId) || precioOPiezas.containsKey(clienteId)
+                    || quitarPendiente.containsKey(clienteId)) {
+                return Optional.empty();
+            }
+            Integer numero = LecturaDeCompra.numeroEnLaLista(texto);
+            if (numero == null) {
+                return Optional.empty();
+            }
+            List<LecturaDeCompra.EnLaLista> renglones = LecturaDeCompra.renglonesNumerados(listaDelSistema);
+            if (numero < 1 || numero > renglones.size()) {
+                return Optional.empty();
+            }
+            LecturaDeCompra.EnLaLista renglon = renglones.get(numero - 1);
+            List<ArticuloParaPedido> seOfrecen = leerOpcionesPorCodigo(renglon.codigo()).stream().filter(ArticuloParaPedido::seOfrece).toList();
+            ArticuloParaPedido elegido = seOfrecen.size() == 1 ? seOfrecen.get(0) : seOfrecen.isEmpty() ? null : unaSolaOpcion(renglon.detalle(), seOfrecen);
+            if (elegido == null) {
+                return Optional.empty();
+            }
+            log.info("WhatsApp cliente {}: guardian=LISTA_NUMERADA eligió el {} de la lista que se le mandó; se le propone ese", clienteId, numero);
+            return Optional.of(conArticuloElegido(clienteId, elegido, piezasDichasPara(clienteId, elegido)));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la elección de la lista numerada ({}); sigue lo de siempre", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /**
      * Ronda 2 (R2-B, QA 2026-12-10): con uno de ellos esperando su «sí» y enseñándole TODOS los de la lista en su orden ({@code comoLaLista}),
      * «el segundo», «el 2», «la tercera», «no, el 3» eligen ESE: se le propone con su «¿Es este?» (el «sí» lo agrega; su «no», el siguiente),
      * con la misma cantidad. «Sí, el primero» con el primero esperando es su «sí» (vacío: lo agrega la confirmación de siempre). Vacío si no
