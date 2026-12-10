@@ -172,27 +172,43 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         }
         java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
         if (hayPalabra) {
-            record Puntuado(int id, double p) {
-            }
-            final java.util.Set<Integer> cat = enCategoria;
-            // 1) por NOMBRE (tolerante a errores de dedo)
-            ofrecidas.stream()
-                    .filter(e -> cat == null || cat.contains(e.id()))
-                    .map(e -> new Puntuado(e.id(), com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(palabra, e.nombre())))
-                    .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
-                    .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.id()))
-                    .forEach(x -> ids.add(x.id()));
-            // 2) por DESCRIPCIÓN, marca, color o presentación
-            for (Variantes v : variantes.buscarCoincidenciasParaChatbot(palabra.trim(), false, org.springframework.data.domain.PageRequest.of(0, 200))) {
-                if ((cat == null || cat.contains(v.getId())) && seOfrecen.contains(v.getId())) {
-                    ids.add(v.getId());
-                }
-            }
+            agregarPorPalabra(ids, ofrecidas, seOfrecen, palabra, enCategoria);
         } else {
             enCategoria.stream().filter(seOfrecen::contains).sorted(java.util.Comparator.reverseOrder()).forEach(ids::add);
         }
+        // F7 (2026-12-10, QA: «¿tendrás bolsas?» mostraba 1 artículo y había 17 con «bolsa» en el nombre): la categoría trae pocos (los
+        // artículos de «bolsa» viven en otras categorías, p. ej. carteras). Si dentro de la categoría salen menos de 5, se completa con lo que
+        // se llame o describa igual en TODO lo que se ofrece (misma palabra, mismo filtro: stock, foto, habilitado). Primero lo de la categoría.
+        String ancla = hayPalabra ? palabra.trim() : categoria != null && categoria.trim().length() >= 3 ? categoria.trim() : null;
+        if (enCategoria != null && ancla != null && ids.size() < MINIMO_DE_LA_LISTA) {
+            agregarPorPalabra(ids, ofrecidas, seOfrecen, ancla, null);
+        }
         return ids.stream().skip(Math.max(0, desde)).limit(Math.max(1, max))
                 .map(this::articulo).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
+    }
+
+    /** F7: con menos artículos que estos en la categoría, la lista se completa buscando la misma palabra en todo lo que se ofrece. */
+    private static final int MINIMO_DE_LA_LISTA = 5;
+
+    /**
+     * Suma a {@code ids} los artículos que se ofrecen y coinciden con la palabra: 1) por NOMBRE (tolerante a errores de dedo) y 2) por
+     * descripción, marca, color o presentación. {@code soloEn} = limitar a esos ids (la categoría); null = todo lo que se ofrece.
+     */
+    private void agregarPorPalabra(java.util.LinkedHashSet<Integer> ids, java.util.List<Entrada> ofrecidas, java.util.Set<Integer> seOfrecen,
+                                   String palabra, java.util.Set<Integer> soloEn) {
+        record Puntuado(int id, double p) {
+        }
+        ofrecidas.stream()
+                .filter(e -> soloEn == null || soloEn.contains(e.id()))
+                .map(e -> new Puntuado(e.id(), com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(palabra, e.nombre())))
+                .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
+                .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.id()))
+                .forEach(x -> ids.add(x.id()));
+        for (Variantes v : variantes.buscarCoincidenciasParaChatbot(palabra.trim(), false, org.springframework.data.domain.PageRequest.of(0, 200))) {
+            if ((soloEn == null || soloEn.contains(v.getId())) && seOfrecen.contains(v.getId())) {
+                ids.add(v.getId());
+            }
+        }
     }
 
     @Override
