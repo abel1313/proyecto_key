@@ -28,7 +28,7 @@ Debe comprobar:
 Dónde vive: `LecturaDeCompra.preguntaElPrecioDe`, `PedidoPorWhatsappService.alBuscarArticuloPorNombre` (`pregunta`), `RecibirMensajeWhatsappService` (compuerta de búsqueda por nombre), `BusquedaDeArticulos.SIN_VALOR` (cuánto, cuesta, vale, precio, cual, tiene, a…).
 Debe comprobar:
 - [ ] `preguntaElPrecioDe` → true: «cuánto cuesta la bolsa guess», «¿cuánto vale el cross body rojo?», «precio de la bolsa guess», «a cuánto está el termo», «qué precio tiene la cartera café». → false: «cuánto es el total», «¿tienes bolsas?», mensajes de más de 12 palabras.
-- [ ] En QA, conversación limpia: «cuánto cuesta la bolsa guess» → «¿Es este?» de BOLSA GUESS ($400, LGS-395), 0 tokens; ya no «Cross body $500».
+- [x] (verificado en QA el 2026-12-10, commit 4d7d24da) En conversación limpia: «cuánto cuesta la bolsa guess» → «¿Es este?» de BOLSA GUESS ($400, LGS-395), 0 tokens; ya no «Cross body $500». Además `PedidoPorWhatsappService` ya no trata «cuánto cuesta / precio» como «solo mirando» cuando es pregunta de precio de un artículo.
 - [ ] «cuánto cuesta la cartera café» (varias coincidencias) → lista o «¿cuál de estas?» del sistema, nunca un solo artículo adivinado.
 - [ ] «cuánto cuesta el envío» (no es artículo) → sigue la IA. «cuánto cuesta» con una elección o «¿Es este?» esperando → no pisa lo pendiente.
 - [ ] Términos limpios: «quiero 2 bolsas a la cartera» → «bolsas cartera»; «busco un carro a control remoto» → «carro control remoto» (la «a» ya no cuenta como palabra).

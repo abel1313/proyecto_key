@@ -237,3 +237,25 @@ Hallazgos: **F17 🟠** la lista de TERMO POSTRES trae 5 renglones idénticos (m
 - 🟠 Lo que bloquearía confianza antes de prod: **F3/F4/F6** (frases normales del cliente — «me gusta, me la podrías apartar», «solo quiero 2», «muéstramelas» — se toman como nombres de producto y el bot contesta «No encontré…»; es lo que el dueño reportó como «no detecta cuando quieren algo, vuelve a preguntar») y **F7** (pedir bolsas muestra 1 en vez de 5–10).
 - No hay hallazgo 🔴 de dinero o datos sensibles en lo corrido. Sin correr aún: stock en el resumen (C4-11/12), tope de mensajes (C5), datos bancarios (C3-03) y el resto de C2/C3.
 - Recomendación: arreglar F3, F4, F6 y F7 (están en `LecturaDeCompra`/`QUIERE_COMPRAR` y en el buscador) y correr C2, C3-03–10, C4-03–12 y C5 antes de subir a `main`. Las banderas de ahorro de tokens (R46–R50) siguen apagadas en prod: no encenderlas hasta correr C3-06, C3-07 y C4-10.
+
+
+---
+
+## A1 / F16 — prueba en QA (2026-12-10, noche, commit `4d7d24da`)
+
+Primera versión subida (`4bf2fb0f`): ❌ «cuánto cuesta la bolsa guess» y «precio del cross body rojo» seguían yendo a la IA (13 y 20 mil tokens), porque la lista `NAVEGANDO` trataba «cuánto cuesta / precio» como «solo está mirando». Segunda versión (`4d7d24da`, excepción para preguntas de precio): ✅
+
+| Frase | Resultado |
+|---|---|
+| «cuánto cuesta la bolsa guess» | ✅ SISTEMA, 0 tokens: «¿Es este?» BOLSA GUESS $400 LGS-395 |
+| «precio del cross body rojo» | ✅ SISTEMA, 0 tokens: CROSS BODY ROJO $500 827 |
+| «a cuánto está el termo postres» | ✅ SISTEMA, lista de TERMO POSTRES |
+| «cuánto cuesta la cartera café» | ✅ SISTEMA, lista de 5 carteras (antes la IA la escribía en prosa) |
+| «cuánto cuesta el envío» | ✅ no se confunde con un artículo: sigue la IA (zonas de entrega) |
+
+Regresiones: C4-05 ✅ («pásame / ponme 1 / me gustaría la bolsa guess» → «¿Es este?», 0 tokens), C4-06 ✅ («ándale», «pues sí» → «¿Cuántas piezas?»; «pues no» no agrega), C4-07 ✅ («quiero 1 bolsa guess» → «¿Es este?» con 1 × $400 → «sí» → agregada), C1-03 ✅ (lista con línea de campaña), C4-13b ✅ en su guion confirmado (`LCC-368` → «me gusta, me la podrías apartar» → «solo quiero 2» → «solo tengo 1 pieza»).
+
+Observaciones nuevas (no son del cambio A1, se anotan para su objetivo):
+- **F20 🟠** C4-13b con una pregunta intermedia: «cuantas piezas tienes?» va a la IA (13 mil tokens) y el siguiente «solo quiero 2» vuelve a la IA y el sistema la descarta con «La cantidad debe ser un número entero de 1 o más». Sin la pregunta intermedia funciona. → objetivo O4 (cantidad y stock).
+- **F13 se repitió** en la prueba con «mándame la bolsa guess» tras «tienes bolsas»: el primer mensaje lo contestó la IA (13 mil tokens) y no el sistema; el «mándame» cayó en «no entendí si lo quieres». → O2.
+- Números del simulador `…996`/`…997` traen estado de pruebas viejas (uno marcó `PIDIO_UNA_PERSONA` sin motivo actual); usar números no repetidos para cada guion.
