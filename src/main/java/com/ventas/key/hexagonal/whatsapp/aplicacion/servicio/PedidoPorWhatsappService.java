@@ -2738,6 +2738,20 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
     }
 
+    @Override
+    public void recordarPiezasQueDijo(long clienteId, String texto) {
+        try {
+            if (texto != null && LecturaDeCompra.quiereComprar(texto)) {
+                var termino = BusquedaDeArticulos.extraer(texto);
+                if (termino.texto().length() >= 3) {
+                    recordarPiezasDichas(clienteId, texto, termino);
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudieron guardar las piezas que dijo ({})", clienteId, e.toString());
+        }
+    }
+
     /** B: las piezas que ya dijo, si este artículo es de lo que pidió; null si no las dijo o si el artículo es otra cosa. */
     private Integer piezasDichasPara(long clienteId, ArticuloParaPedido articulo) {
         try {

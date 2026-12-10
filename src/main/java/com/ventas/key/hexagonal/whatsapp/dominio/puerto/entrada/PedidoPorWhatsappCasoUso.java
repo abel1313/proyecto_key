@@ -270,6 +270,14 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /**
+     * QA 2026-12-10: el cliente pidió por nombre algo que el bot acababa de mostrar («quiero 1 carro de niño») y el sistema lo resuelve por su
+     * código de barras sin pasar por la búsqueda por nombre: aquí se guardan las piezas que dijo, para que tras sus «no» y un «el 3» de la lista
+     * se le proponga con esas piezas. No contesta nada.
+     */
+    default void recordarPiezasQueDijo(long clienteId, String texto) {
+    }
+
     /** R2-B (ajuste 3): «el 2» tras «¿qué otro te gustaría?» elige el 2 de la última lista numerada que el sistema le mandó ({@code listaDelSistema}). */
     default java.util.Optional<RespuestaDePedido> alElegirDeLaListaNumerada(long clienteId, String texto, String ultimoDelBot, String listaDelSistema) {
         return java.util.Optional.empty();

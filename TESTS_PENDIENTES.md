@@ -2579,3 +2579,13 @@ Debe comprobar:
   - Si lo último del bot NO fue la lista de campaña (p. ej. otro «¿Es este?»), o hay confirmación, elección, cantidad, precioOPiezas o quitar pendiente: no aplica.
   - Artículo ya sin stock o deshabilitado: no se elige, sigue la IA.
   - Con piezas ya dichas de lo que es el artículo elegido, se propone con esa cantidad (piezasDichasPara).
+
+### 2026-12-10 — Las piezas dichas se guardan también al pedir algo que el bot acababa de mostrar
+- **Dónde:** `RecibirMensajeWhatsappService.alNombrarUnArticuloMostrado` (llama a `pedidos.recordarPiezasQueDijo`), puerto `PedidoPorWhatsappCasoUso.recordarPiezasQueDijo` (default vacío) y su implementación en `PedidoPorWhatsappService` (reusa `recordarPiezasDichas`).
+- **Causa:** «quiero 1 carro de niño» tras una lista mostrada se resuelve por código de barras (`alRecibirCodigoDeBarras`), sin pasar por `alBuscarArticuloPorNombre`, que era el único que guardaba `piezasDichas`. El 1 se usaba en el «¿Es este?» pero nunca se guardaba; por eso el «el 3» posterior no lo encontraba. Las funciones de `BusquedaDeArticulos` estaban bien (`ancla("carro niño")="carro"`, solo LANCHA CARROS coincide).
+- **Debe comprobar:**
+  - Lista numerada → «quiero 1 carro de niño» → «¿Es este? LANCHA CARROS 1 × $500» → «no» → «no» → «el 3» → «¿Es este? HOT WHEELS AZUL 1 × $60 = $60»; «sí» agrega 1 sin preguntar cuántas.
+  - Después de agregar (o vaciar, o 30 min sin hablar) `piezasDichas` queda limpio.
+  - «quiero 1 muñeca» y luego «el 3» de una lista de carros: NO usa el 1.
+  - «quiero carros de niño» (sin cantidad) → «el 3»: sigue preguntando cuántas piezas.
+  - Pedir «quiero 0 de…» o con precio («a $10»): no guarda piezas.
