@@ -965,6 +965,17 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: no se pudo revisar el resumen del carrito de la IA ({})", cliente.id(), e.toString());
                 }
                 try {
+                    // QA 2026-12-10: la IA copió tal cual la nota interna del historial y el cliente la recibió. Esa nota nunca sale: se quita
+                    // y, si era todo lo que decía, se le pide que lo repita.
+                    if (textoBot != null && textoBot.contains(NOTA_INTERNA_DE_LISTA.substring(0, 22))) {
+                        String sinNota = textoBot.replaceAll("(?is)\\(\\s*el sistema le mostr[^)]*\\)", "").trim();
+                        textoBot = sinNota.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA : sinNota;
+                        TrazaDeTurno.marcar("IA_RETOCADA:sin_nota_interna");
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: no se pudo quitar la nota interna de la respuesta de la IA ({})", cliente.id(), e.toString());
+                }
+                try {
                     String antesDelCatalogo = textoBot;
                     String sinLoQueNoSeOfrece = pedidos.quitarLoQueNoSeOfrece(textoBot);
                     textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA
@@ -1935,7 +1946,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 String contenido = m.contenido();
                 if (m.origen() != OrigenMensaje.PERSONA && tieneRenglonesDeArticulo(contenido)) {
                     // Los carritos, resúmenes y listas con precios los arma el sistema: la IA no los ve (los copiaba y los repetía).
-                    contenido = "(el sistema le mostró artículos o su carrito con precios; no los repitas)";
+                    contenido = NOTA_INTERNA_DE_LISTA;
                 }
                 turnos.add(new TurnoDeConversacion(m.origen() == OrigenMensaje.PERSONA
                         ? TurnoDeConversacion.Rol.PERSONA : TurnoDeConversacion.Rol.BOT, contenido));
@@ -1943,6 +1954,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
         return turnos;
     }
+
+    /** Lo que ve la IA en lugar de las listas y carritos que armó el sistema; si lo copia en su respuesta, se quita antes de enviarla. */
+    private static final String NOTA_INTERNA_DE_LISTA = "(el sistema le mostró artículos o su carrito con precios; no los repitas)";
 
     private static boolean tieneRenglonesDeArticulo(String texto) {
         return texto != null && java.util.Arrays.stream(texto.split("\\n")).anyMatch(l -> l.contains("$")
