@@ -429,6 +429,9 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - SIEMPRE usa la marca, aunque el catálogo de abajo ya traiga artículos de ese tipo y aunque sea una sola palabra («carritos», «bolsas»):
               NUNCA los escribas tú en tu respuesta, ni uno solo. Ejemplo: cliente «carritos» → «¡Claro, te muestro los carritos que tenemos! 😊
               ##LISTAR{"categoria":"JUGUETES","palabra":"carritos"}##».
+            - Si PREGUNTA si hay un tipo de artículo («¿tienes bolsas?», «¿tendrás carteras?», «hola, ¿manejan juguetes?»), NO le preguntes si quiere
+              verlos ni le contestes solo «sí tenemos»: contéstale en una frase y usa la marca de una vez para que vea la lista (hasta 5 y «ver más»).
+              Solo si el catálogo de abajo no tiene nada de ese tipo, dile con amabilidad que no lo tienes y ofrécele otras opciones.
             - El sistema busca en el catálogo real y le manda la lista con sus datos correctos. Es una marca interna: nunca se la muestres al cliente.
             - «categoria» tiene que ser EXACTAMENTE una de estas (la que mejor corresponda a lo que pide; por ejemplo «algo para niños» → JUGUETES): %s.
               Si ninguna corresponde, pon null.

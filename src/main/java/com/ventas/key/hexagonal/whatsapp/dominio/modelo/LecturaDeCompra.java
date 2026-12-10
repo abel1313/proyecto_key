@@ -1189,7 +1189,8 @@ public final class LecturaDeCompra {
         return m.matches() ? Integer.valueOf(m.group(1)) : null;
     }
 
-    private static final Pattern QUIERE_UN_NUMERO = Pattern.compile("(?:quiero|dame|me llevo|ponme|mandame)\\s+(\\d{1,2})");
+    private static final Pattern QUIERE_UN_NUMERO = Pattern.compile(
+            "(?:(?:solo|solamente|nomas|unicamente)\\s+)?(?:quiero|dame|me llevo|ponme|mandame)\\s+(?:(?:solo|solamente|nomas|unicamente)\\s+)?(\\d{1,2})");
 
     /**
      * «quiero 2» justo después de una lista numerada puede ser la opción 2 o 2 piezas: no es lenguaje, es ambiguo. Devuelve ese número
@@ -1591,8 +1592,11 @@ public final class LecturaDeCompra {
     private static final String CORTESIA = "(?: (?:por favor|porfa|porfavor|plis|gracias|nada mas|solamente|nomas|y ya|de esas|de esos|de esa|de ese"
             + "|entonces|mejor|en total|total))*";
     private static final Pattern DICE_CANTIDAD = Pattern.compile("(?:" + RELLENO_DE_CANTIDAD + " )*"
+            // F4 (2026-12-10): «solo quiero 2», «quiero solo 2», «solamente 2», «nomas quiero 2»
+            + "(?:(?:solo|solamente|nomas|unicamente) )?"
             + "(?:(?:quiero|quisiera|dame|deme|ponme|ponle|mandame|agregame|agrega|agregale|me llevo|llevo|son|serian|seran|que sean|sean|seria"
             + "|nomas|solo) )?"
+            + "(?:(?:solo|solamente|nomas|unicamente) )?"
             + "(?:(?:las|los) )?" + NUMERO_DE_PIEZAS + UNIDAD_DE_PIEZAS + "( mas)?" + CORTESIA);
     private static final Pattern OTRA_MAS = Pattern.compile("(?:" + RELLENO_DE_CANTIDAD + " )*"
             + "(?:(?:quiero|dame|deme|ponme|mandame|agregame|agrega|agregale|me llevo) )?"
@@ -2055,6 +2059,58 @@ public final class LecturaDeCompra {
             }
         }
         return true;
+    }
+
+    /**
+     * F3 (2026-12-10): palabras que caben en un «pídeme ESO que me mostraste» sin nombrar ningún artículo: cortesías, pronombres y verbos de
+     * querer, apartar, llevar o dar. Si el mensaje solo trae estas, lo que sobra NO es el nombre de un producto.
+     */
+    private static final java.util.Set<String> PALABRAS_DE_PEDIR_ESO = java.util.Set.of(
+            "me", "gusta", "gustan", "gustaria", "encanta", "encantan", "late", "interesa", "la", "lo", "las", "los", "le", "podrias", "podria",
+            "puedes", "puede", "pudieras", "pudiera", "quiero", "quisiera", "queria", "quiera", "llevo", "llevar", "llevaria", "aparta", "apartas",
+            "apartar", "apartarla", "apartarlo", "apartame", "apartala", "apartalo", "aparto", "agrega", "agregas", "agregame", "agregala",
+            "agregalo", "anota", "anotame", "anotala", "anotalo", "dame", "deme", "das", "da", "pasas", "pasame", "mandame", "mandas", "ponme",
+            "pon", "regalas", "vendes", "compro", "comprar", "comprarla", "comprarlo", "necesito", "ocupo", "pido", "favor", "porfa", "porfavor",
+            "gracias", "si", "ese", "esa", "este", "esta", "eso", "esto", "mero", "mera", "mismo", "misma", "pues", "ok", "okay", "ya", "ahorita",
+            "tambien", "y", "entonces", "bueno", "claro", "por", "mejor", "de", "que", "va", "dale");
+    /** De las de arriba, las que de verdad piden algo: sin al menos una, un «sí, pues» no es pedir ese artículo. */
+    private static final java.util.Set<String> VERBOS_DE_PEDIR_ESO = java.util.Set.of(
+            "gusta", "gustan", "gustaria", "encanta", "encantan", "late", "interesa", "quiero", "quisiera", "queria", "quiera", "llevo", "llevar",
+            "llevaria", "aparta", "apartas", "apartar", "apartarla", "apartarlo", "apartame", "apartala", "apartalo", "aparto", "agrega", "agregas",
+            "agregame", "agregala", "agregalo", "anota", "anotame", "anotala", "anotalo", "dame", "deme", "das", "pasas", "pasame", "mandame",
+            "mandas", "ponme", "regalas", "vendes", "compro", "comprar", "comprarla", "comprarlo", "necesito", "ocupo", "pido");
+
+    /**
+     * F3 (2026-12-10, conversación del dueño en QA): «me gusta, me la podrías apartar», «me la apartas», «pásame esa», «lo quiero», «dame ese».
+     * Pide quedarse con lo que YA se le mostró, sin nombrar nada ni decir cuántas (sin números). El sistema no debe buscar «gusta podrias»
+     * como si fuera un producto: con una confirmación esperando es su «sí»; con una sola opción a la vista es esa; con varias se le pregunta cuál.
+     */
+    public static boolean pideEseArticulo(String texto) {
+        if (texto == null || texto.isBlank() || texto.length() > 80) {
+            return false;
+        }
+        String[] palabras = normalizar(texto).split(" ");
+        boolean pide = false;
+        for (String w : palabras) {
+            if (w.isEmpty()) {
+                continue;
+            }
+            if (!PALABRAS_DE_PEDIR_ESO.contains(w)) {
+                return false;   // trae un nombre, un número, un «no»… no es solo «pídeme eso»
+            }
+            pide |= VERBOS_DE_PEDIR_ESO.contains(w);
+        }
+        return pide;
+    }
+
+    /** F6 (2026-12-10): «sí, muéstramelas», «enséñamelos», «quiero verlas» tras una lista: pide VER más, no es el nombre de un artículo. */
+    private static final Pattern PIDE_VER_LA_LISTA = Pattern.compile(
+            "(?:(?:si|ok|okay|va|dale|claro|sale|bueno|orale|andale|pues) )*"
+                    + "(?:a ver|muestramelos|muestramelas|muestrame|muestralos|muestralas|ensename|ensenamelos|ensenamelas|quiero verlos|quiero verlas"
+                    + "|me gustaria verlos|me gustaria verlas)(?: (?:por favor|porfa|plis|porfis|gracias))?");
+
+    public static boolean pideVerLaLista(String texto) {
+        return texto != null && PIDE_VER_LA_LISTA.matcher(normalizar(texto)).matches();
     }
 
     private static final Pattern MUESTRAMELOS = Pattern.compile(

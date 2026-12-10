@@ -1,5 +1,7 @@
 # Mapa de interpretación del bot de WhatsApp — cómo está HOY (2026-12-10)
 
+> **Actualizado el mismo día (2):** F3, F4, F6 y F7 también están arreglados en el código local (regla R52 del README): «me gusta, me la podrías apartar», «solo quiero 2», «muéstramelas» y «¿tienes bolsas?» (ahora lista hasta 5 y completa con coincidencias de otras categorías). Falta comprobarlos en QA. Las filas «**NO reconoce**» de las tablas de abajo para esas frases ya no aplican.
+>
 > **Actualizado el mismo día:** el error F2 («quítame esa» tomado como «sí») ya está **arreglado en el código** (sin subir, solo en tu copia local). Ver sección 5 y la regla R51 del README del bot. Lo demás sigue como se describe.
 
 Para que el dueño revise a detalle: **«cuando el cliente dice esto, el bot lo interpreta así»**, quién lo decide (SISTEMA con reglas fijas, o IA) y dónde vive en el código.
@@ -164,7 +166,7 @@ Orden fijo (R35, R39): «sí» al carrito → «¿Tú haces el pedido y tú mism
 ## 4. Huecos conocidos (donde el bot se queda sin salida o repite)
 | # | Hueco | Evidencia | Gravedad |
 |---|---|---|---|
-| G1 | Frases educadas de compra («me podrías apartar/dar», «pásame», «ponme», «me regalas»…) no están en `QUIERE_COMPRAR` | F1 (turno 1 lo resolvió la IA) | 🟠 |
+| G1 | ~~Frases educadas de compra («me podrías apartar/dar», «pásame», «ponme», «me regalas»…) no están en `QUIERE_COMPRAR`~~ → ✅ **ARREGLADO 2026-12-10 (R52, `pideEseArticulo`)**: ya no se buscan como si fueran un producto. Pendiente: «me podrías dar la bolsa roja» (con nombre) sigue dependiendo de `QUIERE_COMPRAR` («podrias dar» no está) | F1, F3 | ✅ parcial |
 | G2 | «¿Cuántas piezas tienes?» con el artículo ya elegido no contesta el stock | F1 turno 2 | 🟠 |
 | G3 | El «solo tengo N» sale después del «sí», no cuando pide la cantidad | F1 turnos 3–4 | 🟠 |
 | G4 | «¿Es este?» se pregunta otra vez aunque el cliente ya eligió el artículo | F1 turno 3 | 🟠 |

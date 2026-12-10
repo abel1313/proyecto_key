@@ -7,6 +7,22 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-10 F3/F4/F6/F7 — Bot WhatsApp: «me la apartas», «solo quiero 2», «muéstramelas» y «¿tienes bolsas?» (5 a 10 artículos)
+
+Dónde vive: `LecturaDeCompra.pideEseArticulo`, `pideVerLaLista`, `DICE_CANTIDAD`, `QUIERE_UN_NUMERO`; `PedidoPorWhatsappService` (`confirma` en la confirmación pendiente, rama de elección con lista a la vista, `alBuscarArticuloPorNombre`, `alNoEncontrarloPorNombre`);
+`CatalogoParaPedidoJpaAdapter.buscarParaVer` + `agregarPorPalabra` (`MINIMO_DE_LA_LISTA = 5`); `ChatbotWhatsappService.reglaParaVer`.
+
+Debe comprobar:
+- [ ] `pideEseArticulo` → true: «me gusta, me la podrías apartar», «me la apartas», «pásame esa», «lo quiero», «dame ese», «me la llevo», «sí, lo quiero». → false: «quiero 2 bolsas», «quiero la bolsa roja», «no me la apartes», «dame 2», «quiero esa bolsa», «me gusta la roja», «sí», «quiero 827».
+- [ ] Con «¿Es este?» de la BOLSA CARTERA CAFE esperando: «me gusta, me la podrías apartar» → «¿Cuántas piezas quieres?» (no «¿Estás buscando *gusta podrias*?»). Luego «solo quiero 2» (artículo de stock 1) → «Me pediste 2, pero solo tengo 1 pieza… ¿Te llevo esa pieza?» de inmediato (sin un segundo «¿Es este?» y sin gastar tokens de IA).
+- [ ] Con una lista de 2 opciones a la vista: «me gusta, me la podrías apartar» → «Para no equivocarme, ¿cuál de estas quieres?» + las 2 opciones (no «No encontré «gusta»»); «solo quiero 2» → «Para no equivocarme: «2» puede ser la opción 2 o 2 piezas…» (no «No encontré «solo»»).
+- [ ] Con una lista de 1 sola opción a la vista: «me la apartas» → «¿Es este el que quieres?» de esa opción (nunca se agrega sin el «sí»).
+- [ ] `cantidadDicha`: «solo quiero 2», «quiero solo 2», «solamente 2», «nomas quiero 2», «solo 2» → 2.
+- [ ] F6: tras una lista de la que quedan más (hayMas), «sí, muéstramelas» / «enséñamelos» / «quiero verlas» → la página siguiente (5 más). Sin más páginas → la IA le muestra. «sí» / «ok» solos con lista a la vista siguen repitiendo las opciones (no cambia).
+- [ ] F7: con la tienda de QA, «¿tendrás bolsas?» → una lista de **5** (con «Dime el número…» y «¿Quieres ver más?») que mezcla la categoría BOLSAS (CROSS BODY ROJO, si hay stock/foto) y los «Bolsa …» de otras categorías; todos con stock, foto y habilitados; sin repetidos; «ver más» muestra los siguientes sin repetir los anteriores.
+- [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
+- [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
+
 ### 2026-12-10 F2 — Bot WhatsApp: «quítame esa» ya no se toma como «sí» y siempre se pregunta antes de quitar
 
 Dónde vive: `LecturaDeCompra.esConfirmacion` (+ `PIDE_OTRA_COSA_CON_SU_SI`, `empiezaAfirmando`, `SIN_VALOR_AL_QUITAR`); `PedidoPorWhatsappService.quitarLineaNombrada`,
