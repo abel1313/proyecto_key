@@ -23,6 +23,15 @@ Debe comprobar:
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
 
+### 2026-12-10 F10 — Bot WhatsApp: con 4 o más coincidencias por nombre la lista la arma el sistema
+
+Dónde vive: `PedidoPorWhatsappService.resolverPorNombre` (rama `encontrados.size() > 3` → `paginaParaVer(clienteId, null, termino, 0)`).
+Debe comprobar:
+- [ ] «tienes bolsa cartera?» (hay 4 o más con ese nombre) → lista numerada del sistema (hasta 5, «ver más»), 0 tokens de IA en ese mensaje; luego «el 2» → «¿Es este?» de esa opción.
+- [ ] Tras esa lista, «me gusta, me la podrías apartar» → repite las opciones («¿cuál de estas?»); «solo quiero 2» → aclara opción 2 o 2 piezas (nunca propone otro artículo).
+- [ ] Con 2 o 3 coincidencias sigue como antes (elección corta con «¿cuál de estas?»); con 1, «¿Es este?».
+- [ ] «quiero 3 bolsas» (muchas coincidencias, una palabra) sigue llevándolo la IA/regla de categoría, sin romper las 3 piezas dichas.
+
 ### 2026-12-10 F2 — Bot WhatsApp: «quítame esa» ya no se toma como «sí» y siempre se pregunta antes de quitar
 
 Dónde vive: `LecturaDeCompra.esConfirmacion` (+ `PIDE_OTRA_COSA_CON_SU_SI`, `empiezaAfirmando`, `SIN_VALOR_AL_QUITAR`); `PedidoPorWhatsappService.quitarLineaNombrada`,

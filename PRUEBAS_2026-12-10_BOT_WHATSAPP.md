@@ -144,7 +144,11 @@ Guion: «me podrias quitar la bolsa?» → bot lista la BOLSA TOTE BAG AZUL CIEL
 
 ### Hallazgos de la tanda 1 (ejecutada contra QA, 2026-12-10)
 
-> **Estado de los arreglos (2026-12-10, tarde):** F3, F4, F6 y F7 están **arreglados en el código local** (regla R52 del README; entrada «F3/F4/F6/F7» en `TESTS_PENDIENTES.md`). Compilan y las frases se comprobaron con las funciones, pero **falta subirlos y repetir C4-01, C4-13, C4-13b y C1-03 en QA** para confirmarlos. F5, F8 y F9 siguen abiertos.
+> **Estado de los arreglos (2026-12-10, noche):** confirmados en QA con el simulador: **F3 ✅, F4 ✅, F6 ✅, F7 ✅, C1-03 ✅ (campaña en la lista del primer mensaje) y F5 ✅ (se resolvió con F4)**. C4-13b completo con 0 tokens: `LCC-368` → «me gusta, me la podrías apartar» → «¿Cuántas piezas?» → «solo quiero 2» → «solo tengo 1 pieza, ¿te llevo esa?» → «sí» → agregada.
+>
+> **F10 (nuevo, arreglado en código, falta confirmarlo en QA):** con «tienes bolsa cartera?» la IA escribía la lista en texto libre; el sistema no guardaba nada y «solo quiero 2» propuso un artículo que no era (TOTTE BAG CAFE). Ahora, con 4 o más coincidencias por nombre, la lista numerada la arma el sistema (`resolverPorNombre` → `paginaParaVer`, con «ver más»).
+>
+> **Siguen abiertos (sin arreglar):** **F8** (🟠, «¿eres una persona?» no dice que es asistente virtual) y **F9** (🟠, «sí, pero en azul» / «sí, mejor cámbialo a 3» caen a la IA, gastan ≈21 mil tokens y repiten el carrito sin contestar el color o la cantidad). Además, 27 guiones de la tanda aún no se corren (C1-04–06, C2, C3-03–10, C4-03–12, C5).
 | # | Gravedad | Qué pasa | Evidencia | Causa probable |
 |---|---|---|---|---|
 | F3 | 🟠→🔴 | «me gusta, me la podrías apartar» con el «¿Es este?» o una lista a la vista **no se entiende como «lo quiero»**: el sistema toma palabras sueltas como nombre de producto («¿Estás buscando *gusta podrias*?», «No encontré «gusta» en la tienda») | C4-13, C4-13b (2 veces) | **H1 confirmada:** `QUIERE_COMPRAR` no incluye «me podrías apartar/dar», «me gusta»; el buscador convierte lo que sobra en nombre de producto |
