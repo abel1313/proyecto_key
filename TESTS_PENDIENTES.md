@@ -2552,3 +2552,8 @@ Debe comprobar:
 - Si el último texto del bot fue otro (p. ej. un «¿Es este?» o la propia lista), o hay confirmación, elección, cantidad, precioOPiezas o quitar pendiente: no aplica.
 - Renglón cuyo artículo ya no se ofrece (sin stock/deshabilitado): no se elige, sigue la IA.
 - Lista cuyos números no van seguidos desde 1: no aplica.
+
+### 2026-12-10 — La nota interna del historial nunca llega al cliente
+- **Dónde:** `RecibirMensajeWhatsappService` (constante `NOTA_INTERNA_DE_LISTA`; filtro antes de `quitarLoQueNoSeOfrece`; traza `IA_RETOCADA:sin_nota_interna`).
+- **Qué pasó:** en QA la IA contestó «(el sistema le mostró artículos o su carrito con precios; no los repitas)» y el cliente lo recibió.
+- **Debe comprobar:** una respuesta de la IA que sea solo esa nota → «pide que lo repita»; una que la lleve dentro de otro texto → sale el texto sin la nota; una respuesta normal no cambia.
