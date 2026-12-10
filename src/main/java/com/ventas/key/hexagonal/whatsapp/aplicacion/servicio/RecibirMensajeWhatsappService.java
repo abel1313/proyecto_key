@@ -872,8 +872,20 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TextosDePedido.cantidadInvalida() + " " + TextosDePedido.cuantasPiezasSinArticulo());
             return;
         }
-        if (pedidos != null && atenderMarcasDePedido(cliente, cruda, mensaje.texto())) {
-            return;
+        if (pedidos != null) {
+            // C1-03 (2026-12-10): «Hola, ¿tienes bolsas?» se contesta con la lista del sistema (##LISTAR##), que no pasa por el anexo de abajo:
+            // la línea de la campaña se pone aquí para que el primer mensaje no la pierda.
+            if (cruda != null && InterpreteDeMarcas.contieneMarcaDeListar(cruda)) {
+                String anuncioLista = anuncioDeCampana(cliente, mensaje, esPrimeraVez, "", cruda.contains(MARCA_SALUDO));
+                ANUNCIO_PARA_LA_LISTA.set(anuncioLista.isEmpty() ? null : anuncioLista);
+            }
+            try {
+                if (atenderMarcasDePedido(cliente, cruda, mensaje.texto())) {
+                    return;
+                }
+            } finally {
+                ANUNCIO_PARA_LA_LISTA.remove();
+            }
         }
 
         RespuestaDelBot respuesta = PoliticaDeRespuestaWhatsapp.interpretar(cruda, esPrimeraVez);
@@ -1018,6 +1030,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      * no la IA: el modelo a veces ignoraba la instrucción y el cliente nunca se enteraba. Solo dice nombre y fechas (nada inventado);
      * si la respuesta del bot ya habla de la campaña, no se repite. Vacío si no toca o si no se pudo consultar.
      */
+    /** Línea de campaña que acompaña a la lista del sistema (##LISTAR##) en este turno; solo vive durante atenderMarcasDePedido. */
+    private static final ThreadLocal<String> ANUNCIO_PARA_LA_LISTA = new ThreadLocal<>();
+
     /** La IA la escribe cuando el cliente saluda (aunque lo escriba mal); el sistema la quita y con ella anuncia la campaña. */
     static final String MARCA_SALUDO = "##SALUDO##";
     /** E05: saludo normal cuando la IA solo había preguntado un dato de identidad o del pedido. */
@@ -1626,7 +1641,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return;
         }
         TrazaDeTurno.marcar("SISTEMA:pedido");
-        MensajeWhatsapp enviado = envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, respuesta.texto());
+        String anexo = ANUNCIO_PARA_LA_LISTA.get();
+        if (anexo != null) {
+            TrazaDeTurno.marcar("SISTEMA_ANEXO:campana");
+        }
+        MensajeWhatsapp enviado = envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, respuesta.texto() + (anexo == null ? "" : anexo));
         boolean salio = enviado != null && enviado.estado() == EstadoMensaje.ENVIADO;
         if (respuesta.borradorPendiente() != null) {
             if (salio) {
