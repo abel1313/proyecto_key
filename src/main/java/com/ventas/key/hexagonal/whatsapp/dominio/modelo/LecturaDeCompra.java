@@ -152,7 +152,11 @@ public final class LecturaDeCompra {
         if (texto == null) {
             return null;
         }
-        String t = paraLeerCantidad(texto, codigoUsado);
+        return cantidadEn(paraLeerCantidad(texto, codigoUsado));
+    }
+
+    /** La cantidad de un texto ya preparado ({@link #paraLeerCantidad}): el primer número (sin medidas) o, si no hay, la primera palabra. */
+    private static Integer cantidadEn(String t) {
         if (cantidadNoValidaEn(t)) {
             return null;
         }
@@ -167,6 +171,31 @@ public final class LecturaDeCompra {
             }
         }
         return null;
+    }
+
+    // ─────────────── Ronda 2 (R2-A, 2026-12-10): UNA sola lectura de «N <artículo>» ───────────────
+
+    /** «el 2», «la 3», «opción 2», «#2»: el número de una opción de la lista (o «para el 24»), no las piezas. «Las 2», «los 3» sí son piezas. */
+    private static final Pattern NUMERO_DE_OPCION = Pattern.compile(
+            "(?<![a-z0-9])(?:(?:el|la|opcion|opciones)\\s+#?\\s*|#\\s*)\\d{1,2}(?![a-z0-9]|[.,]\\d)");
+    /** «medida 2», «tamaño 3»: la medida del artículo (igual que «talla 2»), no las piezas. */
+    private static final Pattern MEDIDA_DEL_ARTICULO = Pattern.compile("\\b(?:medidas?|tamanos?)\\b\\s*:?\\s*#?\\s*[a-z0-9.,/-]+");
+
+    /**
+     * Ronda 2 (R2-A, 2026-12-10): LA lectura de las piezas cuando el cliente nombra un artículo («quiero 2 moto caja», «2 moto caja», «quiero
+     * cien moto caja», «dame una bolsa roja», «quiero 3 del 201701000249»). Es la MISMA en todas las ramas: la búsqueda por nombre
+     * ({@link BusquedaDeArticulos#extraer}), la lista a la vista (elegir por nombre y el uno por uno), el artículo que ya se le mostró (con su
+     * código), el «¿Es este?» que espera y la cantidad que escribió la IA; así ninguna pierde la cantidad (antes, con la lista del sistema a la
+     * vista, «quiero 2 moto caja» elegía la moto caja SIN las 2 piezas). No son piezas: el código usado, un precio, «talla 2», «medida 2»,
+     * «3 años», el número de una opción («el 2», «la 2», «opción 2») ni una cantidad que no sirve («0», «-3», «1.5», «un montón»: null).
+     * Más del tope (1000, «mil») sí se devuelve: quien la usa avisa que no hay esa cantidad. null si no dijo cuántas.
+     */
+    public static Integer piezasConElArticulo(String texto, String codigoUsado) {
+        if (texto == null) {
+            return null;
+        }
+        String t = MEDIDA_DEL_ARTICULO.matcher(paraLeerCantidad(texto, codigoUsado)).replaceAll(" ");
+        return cantidadEn(NUMERO_DE_OPCION.matcher(t).replaceAll(" "));
     }
 
     private static final Pattern PIDE_DATOS_PARA_PAGAR = Pattern.compile(
@@ -1200,6 +1229,22 @@ public final class LecturaDeCompra {
     }
 
     /**
+     * Ronda 2 (R2-A): TODO el mensaje elige por su número en la lista («2», «la 2», «opción 2», «quiero el 3», «la segunda»). Ahí el número es
+     * la opción, no las piezas: no se lee una cantidad nueva. «quiero 2 moto caja» NO (elige por el nombre y dice 2 piezas).
+     */
+    public static boolean eligePorNumero(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        Matcher m = ELIGE_NUMERO.matcher(normalizar(texto));
+        if (!m.matches()) {
+            return false;
+        }
+        String dicho = m.group(1);
+        return dicho.chars().allMatch(Character::isDigit) || ORDINALES.containsKey(dicho);
+    }
+
+    /**
      * Cuál de varias opciones nombró el cliente por lo que la distingue (la talla o el color: las palabras que NO comparten todas):
      * «quiero la bolsa tote bag rosa» → la rosa. -1 si no nombró ninguna o sirve para más de una. No lee números (ahí el «1» es la cantidad).
      */
@@ -2111,5 +2156,226 @@ public final class LecturaDeCompra {
         }
         return normalizar(texto).matches("(?:no )?(?:ninguno|ninguna)(?: (?:de los dos|de las dos|de los tres|de las tres|de esos|de esas|gracias))?"
                 + "|no gracias|(?:no )?(?:(?:quiero|busco|es|era) )?(?:otra cosa|otras cosas)");
+    }
+
+    // ─────────────── Ronda 2 (R2-B, 2026-12-10): «quiero ese carro» con la lista de la IA a la vista ───────────────
+    // QA: «quiero 1 carro de niño» → la IA lista Hot Wheels amarillo, Hot Wheels azul (mismo código) y Lancha carros → «quiero ese carro» → el
+    // sistema escogía LANCHA CARROS directo: era el ÚNICO cuyo NOMBRE dice «carro» (codigoDeLoMostrado), y con su «no» ya no había siguiente.
+    // La lista se le presentó COMO carros: «ese carro» es cualquiera de los tres, en el orden en que se le mostraron.
+
+    /**
+     * Ronda 2 (R2-B): un artículo de una lista que vio el cliente, en el orden en que se le mostró: nombre, código de barras y TODO lo que trae
+     * en la lista (color, talla, descripción…). Con {@code detalle} se sabe cuál de las opciones de un código (dos colores con el mismo código)
+     * es la de ese renglón.
+     */
+    public record EnLaLista(String nombre, String codigo, String detalle) {
+    }
+
+    /** Lo que se leyó de UN texto del bot: sus artículos en orden y lo que dice antes del primero («Aquí tienes las opciones de carros…»). */
+    private record ListaLeida(List<EnLaLista> articulos, String encabezado) {
+    }
+
+    /** Renglones de detalle de un artículo en una lista («Precio: $60», «Color: Azul», «Descripción: …»): no son su nombre. */
+    private static final Pattern RENGLON_DE_DETALLE = Pattern.compile(
+            "(?:precio|precios|color|colores|talla|tallas|descripcion|marca|medida|medidas|tamano|material|contenido|categoria|disponible"
+                    + "|disponibles|existencia|existencias|stock|pieza|piezas|http|https)\\b.*");
+
+    /**
+     * Ronda 2 (R2-B): los artículos de UNA respuesta del bot, en su orden, con el renglón completo de cada uno. Lee los mismos formatos que
+     * {@link #articulosMostrados} (el nombre en el renglón del código o hasta 3 renglones arriba, sin tomar «Precio:», «Color:»… como nombre).
+     * El detalle de cada uno va del renglón de su nombre hasta antes del siguiente artículo, o hasta el primer renglón en blanco después de su
+     * código.
+     */
+    public static List<EnLaLista> articulosDeLaLista(String textoDelBot) {
+        return leerLista(textoDelBot).articulos();
+    }
+
+    private static ListaLeida leerLista(String textoDelBot) {
+        List<EnLaLista> r = new ArrayList<>();
+        if (textoDelBot == null || textoDelBot.isBlank()) {
+            return new ListaLeida(r, "");
+        }
+        String[] lineas = limpiarInvisibles(textoDelBot).split("\\n");
+        List<int[]> renglones = new ArrayList<>();   // por artículo: {renglón del nombre, renglón del código}
+        List<String[]> datos = new ArrayList<>();    // por artículo: {nombre, código}
+        for (int i = 0; i < lineas.length; i++) {
+            Matcher m = CODIGO_EN_RENGLON.matcher(lineas[i]);
+            if (!m.find()) {
+                continue;
+            }
+            String nombre = nombreAntesDelCodigo(lineas[i].substring(0, m.start()));
+            int delNombre = i;
+            for (int j = i - 1; nombre == null && j >= 0 && j >= i - 3; j--) {
+                String arriba = lineas[j].trim();
+                if (CODIGO_EN_RENGLON.matcher(arriba).find()) {
+                    break;   // ya es el artículo de arriba
+                }
+                String sinVineta = sinAcentos(arriba).replaceAll("^[\\s\\p{So}\\p{Pd}\\u2022\\u00b7*>_]+", "");
+                if (sinVineta.isEmpty() || RENGLON_DE_DETALLE.matcher(sinVineta).matches()) {
+                    continue;
+                }
+                nombre = nombreAntesDelCodigo(arriba);
+                delNombre = j;
+            }
+            if (nombre != null) {
+                renglones.add(new int[]{delNombre, i});
+                datos.add(new String[]{nombre, m.group(1)});
+            }
+        }
+        for (int k = 0; k < renglones.size(); k++) {
+            int desde = renglones.get(k)[0];
+            int hasta = k + 1 < renglones.size() ? renglones.get(k + 1)[0] - 1 : lineas.length - 1;
+            for (int j = renglones.get(k)[1] + 1; j <= hasta; j++) {
+                if (lineas[j].trim().isEmpty()) {
+                    hasta = j - 1;   // el renglón en blanco cierra lo de este artículo
+                    break;
+                }
+            }
+            StringBuilder detalle = new StringBuilder();
+            for (int j = desde; j <= hasta; j++) {
+                detalle.append(lineas[j].trim()).append('\n');
+            }
+            r.add(new EnLaLista(datos.get(k)[0], datos.get(k)[1], detalle.toString().trim()));
+        }
+        StringBuilder encabezado = new StringBuilder();
+        for (int j = 0; !renglones.isEmpty() && j < renglones.get(0)[0]; j++) {
+            encabezado.append(lineas[j]).append('\n');
+        }
+        return new ListaLeida(r, encabezado.toString().trim());
+    }
+
+    /** «Ese/esa/este/esos…»: señala algo que ya se le enseñó. */
+    private static final java.util.Set<String> DEMOSTRATIVOS = java.util.Set.of(
+            "ese", "esa", "este", "esta", "eso", "esto", "esos", "esas", "estos", "estas", "aquel", "aquella", "aquellos", "aquellas");
+
+    /** R2-B: ¿señala algo que ya vio («ese», «esa», «esos», «aquellas»…)? Sin eso no se busca a qué lista se refiere. */
+    public static boolean senalaAlgoQueVio(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        for (String w : normalizar(texto).split(" ")) {
+            if (DEMOSTRATIVOS.contains(w)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Ronda 2 (R2-B): «quiero ese carro» y la ÚLTIMA lista con artículos que vio el cliente se le presentó COMO carros: él la pidió así justo
+     * antes («quiero 1 carro de niño») o lo dice el texto de arriba de la lista («Aquí tienes las opciones de carros de niño»). Entonces «ese
+     * carro» es cualquiera de esa lista (aunque el nombre de alguno no diga «carro»: «Hot Wheels») y se devuelven TODOS, en el orden en que se
+     * le mostraron. Lista vacía (sigue lo de siempre) si:
+     * <ul>
+     *   <li>no señala lo que vio («ese/esa/este/esos…») o no nombra nada («quiero ese»: eso sigue como antes);</li>
+     *   <li>nombra algo que distingue a uno («ese carro amarillo», «ese hot wheels»): eso lo decide el nombre, como antes;</li>
+     *   <li>él había pedido otras cosas además («quiero 1 muñeca y 1 carro», «muñecas o carros»): no toda la lista es eso;</li>
+     *   <li>la lista no se presentó como eso.</li>
+     * </ul>
+     *
+     * @param mensajeCliente lo que escribió ahora
+     * @param ultimaLista    el texto del bot con la última lista que vio (o null)
+     * @param pedidoAntes    lo que él escribió justo antes de esa lista (o null)
+     */
+    public static List<EnLaLista> listaQueSenala(String mensajeCliente, String ultimaLista, String pedidoAntes) {
+        if (mensajeCliente == null || ultimaLista == null || !senalaAlgoQueVio(mensajeCliente)) {
+            return List.of();
+        }
+        // Lo que nombra, sin «quiero», la cantidad ni «ese/esa»: «quiero ese carro» → «carro».
+        StringBuilder sb = new StringBuilder();
+        for (String w : BusquedaDeArticulos.extraer(mensajeCliente).texto().split(" ")) {
+            if (!w.isBlank() && !DEMOSTRATIVOS.contains(w)) {
+                sb.append(sb.length() > 0 ? " " : "").append(w);
+            }
+        }
+        String nombra = sb.toString();
+        if (nombra.replace(" ", "").length() < 4) {
+            return List.of();
+        }
+        ListaLeida lista = leerLista(ultimaLista);
+        if (lista.articulos().isEmpty()) {
+            return List.of();
+        }
+        String encabezado = BusquedaDeArticulos.normalizar(lista.encabezado());
+        String pedido = pedidoAntes == null ? "" : BusquedaDeArticulos.extraer(pedidoAntes).texto();
+        String anclaDelPedido = BusquedaDeArticulos.ancla(pedido);
+        // Él la pidió así: lo que nombra ahora abarca TODO lo que pidió («carro» ⊇ «carro de niño», sin el «de niño») y no agrega nada que
+        // no estuviera en lo que pidió o en lo que dijo el bot (un color, una marca: eso distingue a uno).
+        boolean comoLoPidio = !anclaDelPedido.isBlank()
+                && BusquedaDeArticulos.puntaje(anclaDelPedido, nombra) >= BusquedaDeArticulos.MINIMO
+                && BusquedaDeArticulos.puntaje(nombra, (pedido + " " + encabezado).trim()) >= BusquedaDeArticulos.MINIMO;
+        boolean pidioVariasCosas = pedidoAntes != null && (BusquedaDeArticulos.variosTerminos(pedidoAntes).size() >= 2
+                || normalizar(pedidoAntes).matches(".*\\b[a-z]{3,} o [a-z]{3,}\\b.*"));
+        boolean comoLaPresento = !encabezado.isBlank() && !pidioVariasCosas
+                && BusquedaDeArticulos.puntaje(nombra, encabezado) >= BusquedaDeArticulos.MINIMO
+                && !laNombraJuntoConOtraCosa(lista.encabezado(), nombra);
+        return comoLoPidio || comoLaPresento ? lista.articulos() : List.of();
+    }
+
+    /**
+     * R2-B: el texto de arriba de la lista nombra eso JUNTO con otra cosa («Tengo estas muñecas y carros», «carros, muñecas o peluches»): la
+     * lista no es toda de eso. «Opciones de carros de niño y niña» sí es toda de carros (lo de junto no es otra cosa que se venda: es para
+     * quién).
+     */
+    private static boolean laNombraJuntoConOtraCosa(String encabezado, String nombra) {
+        String[] t = sinAcentos(encabezado).replace(",", " , ").replaceAll("[^a-z0-9, ]", " ").trim().split("\\s+");
+        java.util.Set<String> juntan = java.util.Set.of("y", "e", "o", "u", ",");
+        for (String palabra : nombra.split(" ")) {
+            if (palabra.length() < 3) {
+                continue;
+            }
+            for (int i = 0; i < t.length; i++) {
+                if (t[i].length() < 3 || BusquedaDeArticulos.puntaje(palabra, t[i]) < 1.0) {
+                    continue;
+                }
+                boolean antes = i >= 1 && juntan.contains(t[i - 1]) && i >= 2 && !BusquedaDeArticulos.ancla(t[i - 2]).isBlank()
+                        && !",".equals(t[i - 2]);
+                boolean despues = i + 1 < t.length && juntan.contains(t[i + 1]) && i + 2 < t.length && !BusquedaDeArticulos.ancla(t[i + 2]).isBlank()
+                        && !",".equals(t[i + 2]);
+                if (antes || despues) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static final Pattern NUMERO_EN_LA_LISTA = Pattern.compile(
+            "(?:(?:si|no|ok|va|mejor|entonces|pues|y|oye|quiero|quisiera|dame|deme|me llevo|muestrame|ensename|ponme|mandame|prefiero) )*"
+                    + "(?:(?:el|la) (?:(?:opcion|numero) )?(\\d{1,2}|uno|dos|tres|cuatro|cinco)"
+                    + "|(?:la )?(?:opcion|numero) (\\d{1,2}|uno|dos|tres|cuatro|cinco)"
+                    + "|(?:(?:el|la) )?(primero|primera|primer|segundo|segunda|tercero|tercera|tercer|cuarto|cuarta|quinto|quinta)"
+                    + "(?: (?!(?:tampoco|nunca|jamas)\\b)[a-z]{3,})?)"
+                    + "(?: (?:por favor|porfa|porfavor|plis|gracias))*");
+
+    /**
+     * Ronda 2 (R2-B): TODO el mensaje elige por su lugar en la lista: «el 2», «la 2», «opción 2», «número 3», «el segundo», «la segunda»,
+     * «no, el tercero», «quiero el segundo carro». Devuelve ese número (desde 1); null si no. «2», «quiero 2», «dos» o «2 piezas» NO: con un
+     * «¿Es este?» esperando, eso es la cantidad.
+     */
+    public static Integer numeroEnLaLista(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher m = NUMERO_EN_LA_LISTA.matcher(normalizar(texto));
+        if (!m.matches()) {
+            return null;
+        }
+        String dicho = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+        if (dicho.chars().allMatch(Character::isDigit)) {
+            return Integer.valueOf(dicho);
+        }
+        Integer ordinal = ORDINALES.get(dicho);
+        if (ordinal != null) {
+            return ordinal;
+        }
+        return switch (dicho) {
+            case "uno" -> 1;
+            case "dos" -> 2;
+            case "tres", "tercer" -> 3;
+            case "cuatro" -> 4;
+            case "cinco" -> 5;
+            default -> null;
+        };
     }
 }

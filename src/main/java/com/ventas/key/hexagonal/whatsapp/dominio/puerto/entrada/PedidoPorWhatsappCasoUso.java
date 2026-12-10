@@ -273,6 +273,16 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /**
+     * Ronda 2 (R2-B, 2026-12-10): «quiero ese carro» y la última lista que vio se le presentó como carros ({@code deLaLista}: TODOS sus
+     * artículos, en el orden en que se le mostraron; ver {@code LecturaDeCompra.listaQueSenala}). 1 → «¿Es este?»; 2 o 3 → se le proponen
+     * de uno en uno en ese orden. Vacío si no aplica (sigue lo de siempre).
+     */
+    default java.util.Optional<RespuestaDePedido> ofrecerDeLaLista(long clienteId, String texto,
+                                                                  java.util.List<com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra.EnLaLista> deLaLista) {
+        return java.util.Optional.empty();
+    }
+
     /** Fase E: quiere cambiar un pedido que ya se confirmó (ya no se modifica por aquí; se le ofrece pasar con un administrador). */
     default java.util.Optional<RespuestaDePedido> alQuererCambiarUnPedidoConfirmado(long clienteId, String telefonoWhatsapp, String texto) {
         return java.util.Optional.empty();
