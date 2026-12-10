@@ -596,3 +596,9 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - **Bandera:** `whatsapp.bot.ahorro.historial-max` (`WHATSAPP_BOT_AHORRO_HISTORIAL_MAX`): `6` en dev y qa, `0` (apagado, 12 turnos) en docker (prod) hasta validar.
 - **Riesgo:** el modelo puede no recordar algo dicho hace más de 6 turnos (p. ej. un dato suelto); lo estructurado (carrito, lo que espera el sistema, categoría, artículos) no se pierde.
 
+### R51 — Quitar un artículo: siempre se pregunta antes y «sí, quítame esa» no es un «sí» al carrito (F2, 2026-12-10, conversación del dueño en QA)
+- **Qué pasó:** «me podrías quitar la bolsa?» no quitó nada (el sistema solo quitaba con el código o el nombre COMPLETO, y lo demás caía en la IA) y «si, quitame esa» se tomó como el «sí» al carrito: arrancó la captura de datos del pedido.
+- **Arreglo 1 — `LecturaDeCompra.esConfirmacion`:** un «sí» que trae otra orden (quitar, borrar, sacar, eliminar, cambiar, cancelar o un «pero») ya NO es confirmación; se atiende como la orden. El «sí» sin revisar quedó en `empiezaAfirmando` y solo se usa donde la pregunta pendiente admite «sí, quítamelo».
+- **Arreglo 2 — `PedidoPorWhatsappService.preguntarCualQuitar`:** si pide quitar sin nombrar completo («la bolsa», «esa», «el rojo»): con un «¿Es este?» esperando y sin nombrar otro artículo del carrito, se suelta esa propuesta; con un solo posible, «¿Quito esto de tu pedido? sí o no»; con varios, lista numerada. Nunca se quita sin su respuesta. Con nombre completo o código sigue quitando directo (como antes); «quita N» sigue quitando piezas.
+- **Estado:** `QuitarPendiente.piezas == 0` significa «quitar el artículo completo» (con piezas > 0 es lo de siempre: «quita 2»). «quita todo/todos/todas» no entra aquí.
+- **No cambia:** `Confirmacion.evaluar` (el resumen del Apartado), el resto de las reglas de quitar piezas (O3), ni el contrato con el front.

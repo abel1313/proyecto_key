@@ -1375,6 +1375,28 @@ public final class LecturaDeCompra {
         if (esAfirmacion(texto)) {
             return true;
         }
+        // F2 (2026-12-10): «sí, quítame esa», «sí, mejor cámbialo», «sí pero en azul» NO son un «sí»: traen otra orden y se atienden como tal.
+        return empiezaAfirmando(texto) && !PIDE_OTRA_COSA_CON_SU_SI.matcher(normalizar(texto)).find();
+    }
+
+    /**
+     * Palabras que, junto a un «sí», cambian lo que el cliente pide: quitar, borrar, sacar, cambiar, cancelar o un «pero». «Sí, quítame esa»
+     * es una orden de quitar (no «sí, es todo»); «sí, pero en azul» es un cambio. Se leen como orden nueva, no como confirmación.
+     */
+    private static final Pattern PIDE_OTRA_COSA_CON_SU_SI = Pattern.compile(
+            "\\b(?:quit\\w*|elimin\\w*|borr\\w*|sac(?:a|ar|ale|alo|ala|ame|amelo|amela)|cambi\\w*|cancel\\w*|pero)\\b");
+
+    /**
+     * Empieza con un «sí» (o equivalente: «claro», «ese mismo», «agrégalo»…), mide hasta 60 letras y no trae la palabra «no». Es el «sí» sin
+     * revisar si pide otra cosa: úsese solo donde ya se sabe que la pregunta pendiente admite «sí, quítamelo» (ej. «¿Quito X?»).
+     */
+    public static boolean empiezaAfirmando(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        if (esAfirmacion(texto)) {
+            return true;
+        }
         String t = normalizar(texto);
         return !t.isEmpty() && t.length() <= 60 && EMPIEZA_AFIRMANDO.matcher(t).matches()
                 && !java.util.Arrays.asList(t.split(" ")).contains("no");
@@ -1676,7 +1698,10 @@ public final class LecturaDeCompra {
             "resta", "restale", "restame", "articulo", "articulos", "producto", "productos", "cosa", "cosas", "carrito", "pedido", "compra",
             "llevaba", "par", "unidad", "unidades", "pzas", "ahorita", "ahora", "mejor", "entonces", "pues", "solamente", "porfis", "todo",
             "todas", "todos", "total", "tus", "oye", "oiga", "hey", "xfa", "mmm", "perdon", "perdona", "disculpa", "equivoque", "equivocacion",
-            "error", "okey", "vale", "listo", "dale", "claro");
+            "error", "okey", "vale", "listo", "dale", "claro",
+            // F2: cortesías de «me podrías quitar…» («podrías» no es el nombre de un artículo)
+            "podrias", "podria", "puedes", "puede", "pudieras", "pudiera", "quisieras", "ayudas", "favor", "porfavor", "favorcito", "nomas",
+            "gracias", "hola", "buenas");
 
     /** O3 (caso 3): lo que nombra al pedir quitar piezas («quita 2 de la moto» → «moto»), sin verbos, números, códigos ni relleno. */
     public static String loQueNombraAlQuitar(String texto) {

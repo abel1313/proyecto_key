@@ -3645,10 +3645,59 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 candidatos.add(l.articuloId());
             }
         }
-        if (candidatos.size() != 1) {
-            return Optional.empty();   // no se adivina cuál: sigue el flujo normal (la IA lo pregunta)
+        if (candidatos.size() == 1) {
+            return Optional.of(quitarArticulo(clienteId, candidatos.get(0)));   // lo nombró completo (código o todas las palabras): se quita
         }
-        return Optional.of(quitarArticulo(clienteId, candidatos.get(0)));
+        return preguntarCualQuitar(clienteId, texto);
+    }
+
+    /**
+     * F2 (2026-12-10): «me podrías quitar la bolsa», «quita esa», «quítame el rojo»: pidió quitar un artículo sin nombrarlo completo. Antes
+     * el sistema «no adivinaba» y soltaba el mensaje a la IA, que a veces solo mostraba el artículo (y un «sí, quítame esa» se tomaba como el
+     * «sí» al carrito y seguía con los datos). Ahora SIEMPRE se pregunta antes de quitar:
+     * <ul>
+     * <li>con un «¿Es este?» esperando y sin nombrar otro artículo del carrito: «quita esa» suelta esa propuesta;</li>
+     * <li>un solo posible (el único del carrito, o el único que comparte una palabra con lo que dijo): «¿Quito X? sí o no»;</li>
+     * <li>varios posibles: lista numerada. Nunca se adivina ni se quita sin su respuesta.</li>
+     * </ul>
+     * Vacío (sigue el flujo normal) si nombró algo que no está en su carrito o si el carrito está vacío y no hay propuesta.
+     */
+    private Optional<RespuestaDePedido> preguntarCualQuitar(long clienteId, String texto) {
+        if ((" " + TextosDePedido.clave(texto) + " ").matches(".* (todo|todos|todas) .*")) {
+            return Optional.empty();   // «quita todo» no es «quita uno»: lo atiende cancelar/vaciar o la IA
+        }
+        String loQueNombra = LecturaDeCompra.loQueNombraAlQuitar(texto);
+        ConfirmacionPendiente propuesta = confirmacionPendiente.get(clienteId);
+        if (propuesta != null && propuesta.articulo() != null) {
+            boolean esEsta = loQueNombra.isBlank() || comparteUnaPalabra(loQueNombra, propuesta.articulo().nombre());
+            boolean nombraOtroDelCarrito = false;
+            if (!loQueNombra.isBlank()) {
+                for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
+                    Optional<ArticuloParaPedido> a = leerArticulo(l.articuloId());
+                    nombraOtroDelCarrito |= a.isPresent() && a.get().id() != propuesta.articulo().id() && comparteUnaPalabra(loQueNombra, a.get().nombre());
+                }
+            }
+            if (esEsta && !nombraOtroDelCarrito) {
+                return Optional.of(noAgregarEste(clienteId, limpiar(propuesta.articulo().nombre(), MAX_NOMBRE), "QUITAR_PROPUESTA"));
+            }
+        }
+        List<ArticuloParaPedido> enCarrito = new ArrayList<>();
+        for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
+            leerArticulo(l.articuloId()).ifPresent(enCarrito::add);
+        }
+        if (enCarrito.isEmpty()) {
+            return Optional.empty();
+        }
+        List<ArticuloParaPedido> posibles = loQueNombra.isBlank()
+                ? enCarrito
+                : enCarrito.stream().filter(a -> comparteUnaPalabra(loQueNombra, a.nombre())).toList();
+        if (posibles.isEmpty()) {
+            return Optional.empty();   // nombró algo que no lleva: sigue el flujo normal
+        }
+        quitarPendiente.put(clienteId, new QuitarPendiente(posibles.stream().map(ArticuloParaPedido::id).toList(), 0, 0));
+        log.info("WhatsApp cliente {}: guardian=DE_CUAL_QUITAR pidió quitar un artículo sin nombrarlo completo; {} posible(s), se le pregunta antes de quitar",
+                clienteId, posibles.size());
+        return Optional.of(new RespuestaDePedido(TextosDePedido.cualQuitar(renglonesParaQuitar(clienteId, posibles)), false));
     }
 
     /**
@@ -3785,13 +3834,17 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 i = k;
             }
         }
-        if (i < 0 && opciones.size() == 1 && LecturaDeCompra.esConfirmacion(texto)) {
+        // F2: con «¿Quito X?» esperando, «sí, quítamelo» / «sí, quítame esa» ES el sí (aquí sí aplica: la pregunta era justo esa).
+        if (i < 0 && opciones.size() == 1 && (LecturaDeCompra.esConfirmacion(texto) || LecturaDeCompra.empiezaAfirmando(texto))) {
             i = 0;
         }
         if (i >= 0) {
             quitarPendiente.remove(clienteId);
-            log.info("WhatsApp cliente {}: guardian=DE_CUAL_QUITAR eligió el artículo {} para quitar {} pieza(s)", clienteId, opciones.get(i).id(), qp.piezas());
-            return Optional.of(conLoPendiente(clienteId, quitarPiezas(clienteId, opciones.get(i).id(), qp.piezas())));
+            log.info("WhatsApp cliente {}: guardian=DE_CUAL_QUITAR eligió el artículo {} para quitar {}", clienteId, opciones.get(i).id(),
+                    qp.piezas() > 0 ? qp.piezas() + " pieza(s)" : "el artículo completo");
+            return Optional.of(conLoPendiente(clienteId, qp.piezas() > 0
+                    ? quitarPiezas(clienteId, opciones.get(i).id(), qp.piezas())
+                    : quitarArticulo(clienteId, opciones.get(i).id())));
         }
         if (LecturaDeCompra.noLoQuiere(texto) || LecturaDeCompra.esNegacion(texto)) {
             quitarPendiente.remove(clienteId);
