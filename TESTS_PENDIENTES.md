@@ -2535,3 +2535,8 @@ Debe comprobar:
 - Número nuevo, «quiero cien cecy» como primer mensaje → solo «¿Estás buscando *cecy*?» (sin saludo largo ni oferta de campaña); «sí» → «No tengo *cecy*… ¿quieres que te los muestre?»; «sí» → opciones reales.
 - «quiero 1 carro de niño» → no pregunta «¿cuántas piezas?»; con un solo carro «¿Quieres 1 *NOMBRE*…?»; con varios, opciones y luego propone el elegido por 1.
 - Un saludo normal («hola») sigue anunciando la campaña.
+
+### 2026-12-10 R2-B (ajuste) — «ese carro» con una lista de la IA cuyo renglón no dice el color
+- **Dónde:** `PedidoPorWhatsappService.ofrecerDeLaLista`.
+- **Qué cambió:** si un renglón de la lista tiene un código con varias opciones a la venta (Hot Wheels amarillo y azul, mismo código) y el renglón no dice cuál, antes se rendía (vacío → LANCHA CARROS directo). Ahora se proponen todas sus opciones, una por una, en el orden de la tienda; si el total pasa de 3, sigue lo de siempre.
+- **Debe comprobar:** «tienes juguetes?» → «quiero 1 carro de niño» (la IA lista lancha carros y hot wheels sin color) → «quiero ese carro» → «Tengo 3 que coinciden… (1 de 3)» con 1 pieza; «no» → siguiente; el último «no» → «¿qué otro te gustaría?»; «el segundo»/«el 2» elige ese. Con renglones que sí dicen el color, cada uno es su artículo (sin cambio).

@@ -3072,9 +3072,20 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 if (seOfrecen.size() > 1) {
                     este = unaSolaOpcion(renglon.detalle(), seOfrecen);
                     if (este == null) {
-                        log.info("WhatsApp cliente {}: guardian=UNO_POR_UNO el renglón «{}» (código {}) no dice cuál de sus {} opciones es; sigue lo de "
-                                + "siempre", clienteId, limpiar(renglon.nombre(), MAX_NOMBRE), renglon.codigo(), seOfrecen.size());
-                        return Optional.empty();
+                        // QA 2026-12-10: la IA listó «Hot Wheels» sin decir el color y su código tiene 2 a la venta. No se rinde ni se escoge uno:
+                        // se proponen TODAS sus opciones (cada color es su propio artículo), una por una, en el orden de la tienda.
+                        log.info("WhatsApp cliente {}: guardian=UNO_POR_UNO el renglón «{}» (código {}) no dice cuál de sus {} opciones es; se "
+                                + "ofrecen todas", clienteId, limpiar(renglon.nombre(), MAX_NOMBRE), renglon.codigo(), seOfrecen.size());
+                        comoLaLista = false;
+                        for (ArticuloParaPedido opcion : seOfrecen) {
+                            if (candidatos.stream().noneMatch(c -> c.id() == opcion.id())) {
+                                candidatos.add(opcion);
+                            }
+                        }
+                        if (candidatos.size() > MAX_UNO_POR_UNO) {
+                            return Optional.empty();
+                        }
+                        continue;
                     }
                 }
                 ArticuloParaPedido elDelRenglon = este;
