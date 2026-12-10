@@ -1231,6 +1231,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             // «carro». Va ANTES de buscar por el nombre: así ya no gana el único cuyo nombre sí lo dice (LANCHA CARROS directo, sin siguiente).
             // Solo con lo que el cliente sí vio (no con la respuesta que la IA acaba de redactar y no salió: {@code ademas}).
             if (ademas.isEmpty()) {
+                // QA 2026-12-10: las piezas que dijo («quiero 1 carro de niño») se guardan aquí también: este camino no pasa por la búsqueda por
+                // nombre, y sin ellas un «el 3» después de sus «no» volvía a preguntar «¿Cuántas piezas quieres?».
+                pedidos.recordarPiezasQueDijo(cliente.id(), mensaje.texto());
+            }
+            if (ademas.isEmpty()) {
                 Optional<RespuestaDePedido> deLaLista = alSenalarLaUltimaLista(cliente, mensaje);
                 if (deLaLista.isPresent()) {
                     return deLaLista;
