@@ -2557,3 +2557,25 @@ Debe comprobar:
 - **Dónde:** `RecibirMensajeWhatsappService` (constante `NOTA_INTERNA_DE_LISTA`; filtro antes de `quitarLoQueNoSeOfrece`; traza `IA_RETOCADA:sin_nota_interna`).
 - **Qué pasó:** en QA la IA contestó «(el sistema le mostró artículos o su carrito con precios; no los repitas)» y el cliente lo recibió.
 - **Debe comprobar:** una respuesta de la IA que sea solo esa nota → «pide que lo repita»; una que la lleve dentro de otro texto → sale el texto sin la nota; una respuesta normal no cambia.
+
+### 2026-12-10 — Se recuerda la cantidad al elegir por número tras sus «no»
+- **Dónde:** `PedidoPorWhatsappService.alElegirDeLaListaNumerada` y `alElegirDeLaRondaTerminada` (método nuevo `piezasDeLaListaQuePidio`; usa el estado `piezasDichas`).
+- **Qué pasó:** lista numerada → «quiero 1 carro de niño» → «¿Es este? LANCHA CARROS 1 × $500» → «no» → «¿qué otro te gustaría?» → «no» → «Está bien 😊…» → «el 3» ofrecía HOT WHEELS AZUL sin «1 ×» y luego preguntaba «¿Cuántas piezas quieres?».
+- **Debe comprobar:**
+  - Esa misma conversación → «el 3» → «¿Es este? HOT WHEELS AZUL 1 × $60»; con «sí» se agrega 1 y NO pregunta cuántas piezas; después `piezasDichas` queda limpio.
+  - Lo mismo por la ruta de ronda terminada (dijo «no» a los 3 de uno en uno y luego «el 2»): el elegido sale con la cantidad dicha.
+  - Si pidió «quiero 1 muñeca» y la lista (sin ninguna muñeca) es de carros → «el 3» NO usa el 1: pregunta cuántas piezas como hoy.
+  - Si nunca dijo piezas («quiero carros de niño»): sigue preguntando cuántas.
+  - Si el elegido sí es de lo que pidió, sigue valiendo `piezasDichasPara` como antes (sin cambio).
+
+### 2026-12-10 — «el 3» después de la lista de la campaña (viñetas) elige el 3.º renglón
+- **Dónde:** `PedidoPorWhatsappService.alElegirDeLaListaDeCampana`, gancho en `RecibirMensajeWhatsappService` (traza `SISTEMA:lista_campana`, justo antes del código de barras), constante `ContextoDeCampana.ENCABEZADO_LISTA`.
+- **Qué pasó:** tras «Estos son los juguetes de la campaña: • *MOCHILA NACIONAL* (código de barras: …)…» el cliente escribía «el 3» y la IA contestaba con una lista nueva.
+- **Debe comprobar:**
+  - Lista de campaña (pide «los juguetes de la campaña») → «el 3» → «¿Es este? hot wheels … $60» (3.er renglón de ESA página); «el segundo» y «la 3» igual.
+  - Tras «ver más» (página 2), «el 1» es el 1.º de la página que está a la vista, no de la primera.
+  - Código con varias opciones que el renglón no distingue (2–3 colores): se proponen de una en una; con más de 3, sigue la IA.
+  - «el 15» con 10 renglones, «3», «3 piezas», «ver más», o cualquier texto que no sea solo número/ordinal (o de más de 40 caracteres): no cambian (sigue la IA / ver más como hoy).
+  - Si lo último del bot NO fue la lista de campaña (p. ej. otro «¿Es este?»), o hay confirmación, elección, cantidad, precioOPiezas o quitar pendiente: no aplica.
+  - Artículo ya sin stock o deshabilitado: no se elige, sigue la IA.
+  - Con piezas ya dichas de lo que es el artículo elegido, se propone con esa cantidad (piezasDichasPara).
