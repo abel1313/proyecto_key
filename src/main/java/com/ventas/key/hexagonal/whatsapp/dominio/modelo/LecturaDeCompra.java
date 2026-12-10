@@ -21,7 +21,9 @@ public final class LecturaDeCompra {
             Map.entry("nueve", 9), Map.entry("diez", 10), Map.entry("once", 11), Map.entry("doce", 12), Map.entry("trece", 13), Map.entry("catorce", 14), Map.entry("quince", 15),
             Map.entry("veinte", 20), Map.entry("treinta", 30), Map.entry("cuarenta", 40), Map.entry("cincuenta", 50), Map.entry("cien", 100),
             Map.entry("ciento", 100), Map.entry("mil", 1000));
-    private static final Pattern AFIRMACION = Pattern.compile("(si|ok|okay|claro|dale|va|listo|de acuerdo|esta bien|por favor|sale)");
+    private static final Pattern AFIRMACION = Pattern.compile("(si|ok|okay|claro|dale|va|listo|de acuerdo|esta bien|por favor|sale"
+            // C4-06 (2026-12-10): «ándale», «pues sí» y otras formas de decir sí se quedaban en «no entendí si lo quieres»
+            + "|andale|orale|simon|sip|pues si|correcto|exacto|asi es|eso es|eso mismo|vale|adelante)");
 
     private LecturaDeCompra() {
     }
@@ -1268,20 +1270,25 @@ public final class LecturaDeCompra {
                 comunes.retainAll(p);
             }
         }
+        // C4-05 (2026-12-10): «pásame la bolsa guess» con «bolsa» en 4 de 5 opciones coincidía con todas y se repetía la lista. Ahora gana la
+        // opción con MÁS palabras propias nombradas, si es una sola; con empate se sigue preguntando.
         int elegida = -1;
+        int mejor = 0;
+        boolean empate = false;
         for (int i = 0; i < porOpcion.size(); i++) {
             java.util.Set<String> propias = new java.util.HashSet<>(porOpcion.get(i));
             propias.removeAll(comunes);
             propias.removeIf(p -> p.length() < 2 || p.equals("tall"));   // «talla» sola no distingue
-            boolean nombrada = propias.stream().anyMatch(dichas::contains);
-            if (nombrada) {
-                if (elegida >= 0) {
-                    return -1;   // lo que dijo sirve para dos opciones: se pregunta
-                }
+            int coinciden = (int) propias.stream().filter(dichas::contains).count();
+            if (coinciden > mejor) {
+                mejor = coinciden;
                 elegida = i;
+                empate = false;
+            } else if (coinciden == mejor && coinciden > 0) {
+                empate = true;   // lo que dijo sirve igual para dos opciones: se pregunta
             }
         }
-        return elegida;
+        return empate ? -1 : elegida;
     }
 
     /** «negra» y «negro», «roja» y «rojo» cuentan igual al elegir una opción. */

@@ -23,6 +23,15 @@ Debe comprobar:
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
 
+### 2026-12-10 F11/F12 — Bot WhatsApp: nombrar una opción de la lista con un verbo y más formas de decir «sí»
+
+Dónde vive: `LecturaDeCompra.eleccionPorNombre` (gana la opción con más palabras propias nombradas) y `LecturaDeCompra.AFIRMACION`.
+Debe comprobar:
+- [ ] Con la lista [CROSS BODY ROJO, ESCURRIDOR BOLSA, BOLSA CORAZON NEGRA, BOLSA GUESS, BOLSA ROSITA]: «pásame la bolsa guess», «ponme 1 bolsa guess», «me gustaría la bolsa guess» → opción 4 (BOLSA GUESS) → «¿Es este?». «bolsa» sola → -1 (repite la lista). «la roja» → opción 1. «la bolsa negra» → opción 3. «2» → opción 2.
+- [ ] Empate real (dos opciones con las mismas palabras propias nombradas) → se sigue preguntando cuál.
+- [ ] Con «¿Es este?» esperando: «ándale», «pues sí», «simón», «sip», «correcto», «exacto», «así es», «eso es», «vale», «adelante» → confirman; «ándale no» y «pues no» NO.
+- [ ] Efecto lateral a vigilar: con una pregunta de cantidad esperando, estas palabras sueltas cuentan como 1 pieza (igual que «sí» y «ok»).
+
 ### 2026-12-10 F10 — Bot WhatsApp: con 4 o más coincidencias por nombre la lista la arma el sistema
 
 Dónde vive: `PedidoPorWhatsappService.resolverPorNombre` (rama `encontrados.size() > 3` → `paginaParaVer(clienteId, null, termino, 0)`).
