@@ -2660,7 +2660,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     public Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
         // «¿tienes la bolsa cartera café?» y «¿cuánto cuesta la bolsa guess?» (A1/F16): las contesta el sistema, no la IA
         boolean pregunta = LecturaDeCompra.preguntaSiHay(texto) || LecturaDeCompra.preguntaElPrecioDe(texto);
-        if (texto == null || !(LecturaDeCompra.quiereComprar(texto) || pregunta) || LecturaDeCompra.estaNavegando(texto)
+        // «cuánto cuesta» y «precio» están en NAVEGANDO (solo está mirando); aquí sí se resuelven por nombre (A1/F16)
+        boolean navegando = LecturaDeCompra.estaNavegando(texto) && !LecturaDeCompra.preguntaElPrecioDe(texto);
+        if (texto == null || !(LecturaDeCompra.quiereComprar(texto) || pregunta) || navegando
                 || LecturaDeCompra.pideEseArticulo(texto)) {   // F3: «me gusta, me la podrías apartar» no nombra un producto: sigue lo de siempre
             return Optional.empty();
         }
