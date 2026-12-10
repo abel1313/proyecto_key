@@ -1695,6 +1695,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 // número: ese número es la opción, no las piezas. Una cantidad que no sirve («quiero 0 moto caja») se avisa y no se supone.
                 boolean porSuNumero = LecturaDeCompra.eligePorNumero(texto);
                 boolean cantidadQueNoSirve = !porSuNumero && LecturaDeCompra.cantidadNoValida(texto);
+                // QA 2026-12-10: con la lista del sistema a la vista («Dime el número del que te guste» deja una elección pendiente), «quiero 1
+                // carro de niño» se resuelve AQUÍ y el mensaje ya no llega a RecibirMensajeWhatsappService.alNombrarUnArticuloMostrado, que era
+                // el único que guardaba las piezas dichas: tras sus «no», «el 3» volvía a preguntar «¿Cuántas piezas quieres?». Se guardan aquí.
+                if (!porSuNumero && sinPrecioNiCantidadRara) {
+                    recordarPiezasQueDijo(clienteId, texto);
+                }
                 Integer cantidad = cantidadQueNoSirve ? null : pendiente.cantidad();
                 if (!porSuNumero && sinPrecioNiCantidadRara) {
                     Integer dichaAhora = LecturaDeCompra.piezasConElArticulo(texto, null);
