@@ -125,6 +125,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         this.piezasDichas = new EstadoPorCliente<>(estado, "piezasDichas", PiezasDichas.class, reloj);
         this.busquedaDudosa = new EstadoPorCliente<>(estado, "busquedaDudosa", BusquedaDudosa.class, reloj);
         this.unoPorUno = new EstadoPorCliente<>(estado, "unoPorUno", UnoPorUno.class, reloj);
+        this.rondaTerminada = new EstadoPorCliente<>(estado, "unoPorUnoTerminado", UnoPorUno.class, reloj);
         this.catalogo = catalogo;
         this.lugares = lugares;
         this.borradores = borradores;
@@ -2701,6 +2702,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     private final EstadoPorCliente<UnoPorUno> unoPorUno;
+    /** R2-B (ajuste): la lista que se le enseñó de uno en uno y dijo «no» a todos: «el 2» justo después todavía es el 2 de ESA lista. */
+    private final EstadoPorCliente<UnoPorUno> rondaTerminada;
     /** D: con más de estos no se proponen de uno en uno (sigue la lista de siempre). */
     private static final int MAX_UNO_POR_UNO = 3;
 
@@ -3200,6 +3203,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         ofertaDeStock.remove(clienteId);
         precioOPiezas.remove(clienteId);
         if (ninguno || (no && u.actual() >= total - 1)) {
+            if (!ninguno && u.comoLaLista()) {
+                rondaTerminada.put(clienteId, u);   // «¿qué otro te gustaría?» y contesta «el 2»: ver alElegirDeLaRondaTerminada
+            }
             unoPorUno.remove(clienteId);
             colaPorNombre.remove(clienteId);
             log.info("WhatsApp cliente {}: guardian=UNO_POR_UNO no quiso ninguno de los {} que se le enseñaron; se le pregunta cuál quiere", clienteId, total);
@@ -3208,6 +3214,44 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         int siguiente = elOtro ? (u.actual() + 1) % total : u.actual() + 1;
         log.info("WhatsApp cliente {}: guardian=UNO_POR_UNO no es el {} de {}; se le enseña el {}", clienteId, u.actual() + 1, total, siguiente + 1);
         return Optional.of(proponerUnoPorUno(clienteId, new UnoPorUno(u.articulos(), u.cantidad(), siguiente, u.comoLaLista()), false, elOtro));
+    }
+
+    /**
+     * R2-B (ajuste, QA 2026-12-10): ya le enseñó de uno en uno TODOS los de la lista, dijo «no» a todos y el bot le preguntó «¿qué otro te
+     * gustaría?»: «el 2», «el segundo», «la tercera» eligen ese de ESA lista (con su «¿Es este?» y su color). Solo si lo último que le dijo el
+     * bot fue esa pregunta y no hay otra cosa pendiente; si no, vacío y sigue lo de siempre (la IA).
+     */
+    @Override
+    public Optional<RespuestaDePedido> alElegirDeLaRondaTerminada(long clienteId, String texto, String ultimoDelBot) {
+        try {
+            UnoPorUno u = rondaTerminada.get(clienteId);
+            if (u == null) {
+                return Optional.empty();
+            }
+            if (ultimoDelBot == null || !ultimoDelBot.contains(TextosDePedido.entoncesCual())
+                    || confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                    || articuloEsperandoCantidad.containsKey(clienteId) || precioOPiezas.containsKey(clienteId)
+                    || quitarPendiente.containsKey(clienteId)) {
+                rondaTerminada.remove(clienteId);
+                return Optional.empty();
+            }
+            Integer numero = LecturaDeCompra.numeroEnLaLista(texto);
+            if (numero == null || u.articulos() == null || numero < 1 || numero > u.articulos().size()) {
+                return Optional.empty();   // sigue como antes; la ronda se conserva mientras el bot no diga otra cosa
+            }
+            rondaTerminada.remove(clienteId);
+            int k = numero - 1;
+            Optional<ArticuloParaPedido> elegido = leerArticulo(u.articulos().get(k));
+            if (elegido.isEmpty() || !elegido.get().seOfrece()) {
+                return Optional.empty();
+            }
+            log.info("WhatsApp cliente {}: guardian=UNO_POR_UNO tras sus «no», eligió el {} de {} por su número; se le propone ese", clienteId,
+                    numero, u.articulos().size());
+            return Optional.of(proponerUnoPorUno(clienteId, new UnoPorUno(u.articulos(), u.cantidad(), k, true), false, false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la elección tras la ronda ({}); sigue lo de siempre", clienteId, e.toString());
+            return Optional.empty();
+        }
     }
 
     /**

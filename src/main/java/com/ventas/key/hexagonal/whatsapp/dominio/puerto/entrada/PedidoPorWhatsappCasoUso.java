@@ -265,6 +265,11 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /** R2-B (ajuste): «el 2» justo después de «¿qué otro te gustaría?» (tras decir «no» a todos los de una lista que se le enseñó de uno en uno). */
+    default java.util.Optional<RespuestaDePedido> alElegirDeLaRondaTerminada(long clienteId, String texto, String ultimoDelBot) {
+        return java.util.Optional.empty();
+    }
+
     /**
      * 2026-12-09 (flujo guiado, D): «quiero ese carro» cuando se le enseñaron 2 o 3 que coinciden: el sistema no escoge uno, se los
      * propone uno por uno («¿Quieres el 1…?», si dice que no, el siguiente). {@code codigos}: los códigos de barras de los que coinciden.

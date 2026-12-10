@@ -655,6 +655,19 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: falló la respuesta a «¿Estás buscando…?» ({}); sigue el flujo normal", cliente.id(), e.toString());
                 }
             }
+            // R2-B (ajuste): «el 2» justo después de «¿qué otro te gustaría?» (dijo «no» a toda la lista que se le enseñó de uno en uno).
+            if (corto != null && corto.length() <= 40) {
+                try {
+                    Optional<RespuestaDePedido> deLaRonda = pedidos.alElegirDeLaRondaTerminada(cliente.id(), corto, ultimoTextoDelBot(cliente.id()));
+                    if (deLaRonda.isPresent()) {
+                        TrazaDeTurno.marcar("SISTEMA:uno_por_uno_ronda");
+                        enviarRespuestaDePedido(cliente, deLaRonda.get());
+                        return;
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la elección tras la ronda ({}); sigue el flujo normal", cliente.id(), e.toString());
+                }
+            }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {

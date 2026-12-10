@@ -2540,3 +2540,7 @@ Debe comprobar:
 - **Dónde:** `PedidoPorWhatsappService.ofrecerDeLaLista`.
 - **Qué cambió:** si un renglón de la lista tiene un código con varias opciones a la venta (Hot Wheels amarillo y azul, mismo código) y el renglón no dice cuál, antes se rendía (vacío → LANCHA CARROS directo). Ahora se proponen todas sus opciones, una por una, en el orden de la tienda; si el total pasa de 3, sigue lo de siempre.
 - **Debe comprobar:** «tienes juguetes?» → «quiero 1 carro de niño» (la IA lista lancha carros y hot wheels sin color) → «quiero ese carro» → «Tengo 3 que coinciden… (1 de 3)» con 1 pieza; «no» → siguiente; el último «no» → «¿qué otro te gustaría?»; «el segundo»/«el 2» elige ese. Con renglones que sí dicen el color, cada uno es su artículo (sin cambio).
+
+### 2026-12-10 R2-B (ajuste 2) — «el 2» después de decir «no» a todos
+- **Dónde:** `PedidoPorWhatsappService.alElegirDeLaRondaTerminada` (estado `unoPorUnoTerminado`, solo si la lista se enseñó «como la lista»), gancho en `RecibirMensajeWhatsappService` (traza `SISTEMA:uno_por_uno_ronda`).
+- **Debe comprobar:** «quiero ese carro» (3 de 3) → «no», «no», «no» → «¿qué otro te gustaría?» → «el 2» → «¿Es este?» del 2.º (con su color) y «sí» lo agrega; «el 5» (fuera de la lista) y cualquier otro texto siguen a la IA como antes; si pasó otro mensaje del bot entre el «no» y el «el 2», no aplica; «el 2» sin ronda terminada, igual que antes.
