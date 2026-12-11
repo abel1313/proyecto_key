@@ -473,6 +473,11 @@ public final class TextosDePedido {
                 + "o dime «mi carrito» para ver lo que llevas.";
     }
 
+    /** Pide con verbo («pásame la bolsa guess») el MISMO artículo que espera su «sí»: no se toma como «sí»; se pregunta claro si lo agrega. */
+    public static String quieresQueAgregue(String nombre) {
+        return "¿Quieres que agregue *" + producto(corto(nombre, 80)) + "* a tu pedido? Responde *sí* o *no* 😊";
+    }
+
     /** Saludo con un «¿Es este?» pendiente: se saluda y se repite la pregunta (no es un intento fallido). */
     public static String saludoConPendiente(String nombre) {
         return "¡Hola! 😊 Sigo esperando tu respuesta sobre *" + producto(corto(nombre, 80)) + "*: escribe *sí* para agregarlo o *no* si es otro.";

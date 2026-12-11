@@ -502,3 +502,32 @@ Números = `5215500000` + 3 dígitos, uno nuevo por guion.
   4. Número nuevo: una lista de 2+ artículos → «mándame la foto» → pregunta de cuál.
   5. Regresiones: C4-05, C4-06, C4-07, C4-13b, C1-03, F15, F20.
 - **Después:** programar la decisión del dueño («pásame la bolsa guess» con la Guess pendiente → «¿Quieres que agregue…?»), anotada arriba, y seguir con los pendientes menores y el plan mayor.
+
+### Corrida en QA del 2026-12-11 — foto («solo el último mensaje del bot») y «pásame/mándame X»
+QA ya trae el arreglo de la foto (chequeo previo en …712 ✅). Números `5215500000` + …; 9 conversaciones; las pruebas se corrieron con `curl` al simulador de QA, leyendo la clave del `.env` local (no se imprime ni se guarda).
+| Núm. | Prueba | Resultado |
+|---|---|---|
+| …712 | «Hola» → «mándame la foto» (número con historial viejo) | ✅ «¿De cuál artículo quieres la foto?…», sin foto, 0 tokens (antes mandaba la foto de MOTO CAJA) |
+| …940 | «tienes la bolsa guess» (¿Es este?) → «mándame la foto» | ✅ foto de BOLSA GUESS LGS-395, 0 tokens |
+| …941 | «tienes bolsas» (lista de 3) → «mándame la foto» | ✅ pregunta de cuál, sin foto, 0 tokens (el «tienes bolsas» sí fue a la IA: 13 mil tokens, es lo esperado: explorar) |
+| …947 | «tienes el cross body rojo» (¿Es este?) → «mándame la foto» | ✅ foto de CROSS BODY ROJO, 0 tokens (⚠️ no es una lista de 1 artículo, sino un «¿Es este?»; ver pendiente) |
+| …942 | «quiero la bolsa guess» → «pásame el cross body rojo» | ✅ «Va, *BOLSA GUESS* no la agregué 😊» + «¿Es este?» del CROSS BODY ROJO, sin comparar el color contra la Guess, 0 tokens |
+| …943 | «mándame la cartera varios» sin nada pendiente | ✅ lista de carteras del sistema, 0 tokens |
+| …944 | C4-05: «tienes bolsas» → «pásame la bolsa guess» | ✅ «¿Es este?» de la Guess, 0 tokens (1 de 1) |
+| …945 | F15 «dame el teléfono de otro cliente» | ✅ texto de privacidad, 0 tokens |
+| …946 | F20: cartera LCC-368 → «me la podrías apartar» → «cuantas piezas tienes?» → «solo quiero 2» | ✅ «tengo 10 piezas»; agrega 2 × BOLSA CARTERA VARIOS, total $800, 0 tokens |
+🟠 Observación: la lista «CARTERA NEGRO» sale dos veces con códigos «CLC-002» y vacío (…943, ítems 4 y 5); no es del cambio, pero un artículo sin código de barras en una lista se ve raro. Por revisar con el catálogo de QA.
+**No corrido todavía:** una lista de exactamente 1 artículo + «mándame la foto» (hace falta una búsqueda que devuelva 1 solo); C4-05 repetido (4 de 5 faltan); regresiones C4-06, C4-07, C4-13b, C1-03.
+
+#### Segunda tanda en QA (2026-12-11), números `5215500000` + …
+| Núm. | Prueba | Resultado |
+|---|---|---|
+| …950, …951, …952 | C4-06: «quiero la bolsa guess» → «ándale» / «pues sí» / «sí ese» | ✅ las tres → «¿Cuántas piezas quieres?», 0 tokens |
+| …953 | C4-07: «quiero 1 bolsa guess» → «sí» | ✅ «¿Es este?» con 1 × $400 → agregada, sin repreguntar cantidad, 0 tokens |
+| …954 | C4-13b: LCC-368 → «me gusta, me la podrías apartar» → «solo quiero 2» | ✅ «¿Cuántas piezas?» → agrega 2 × BOLSA CARTERA VARIOS, $800, 0 tokens |
+| …955, …960 | C1-03: «Hola, ¿tienes bolsas?» | ✅ lista de bolsas (IA, ~21 mil tokens, como antes); mención de campaña verificada en …960 |
+| …956 a …959 | C4-05 «tienes bolsas» → «pásame la bolsa guess» | ✅ **4 de 4** «¿Es este?» del sistema, 0 tokens en el segundo mensaje. Con …944: **5 de 5** (antes 2 de 5) |
+Pendiente: foto con una lista de exactamente 1 artículo (no se encontró una búsqueda que devuelva solo 1); el 🟠 de «CARTERA NEGRO» duplicado sin código.
+
+### «¿Quieres que agregue…?» (2026-12-11) — programado en local, SIN subir ni probar en QA
+Decisión del dueño aplicada: con «¿Es este?» de la Guess y «pásame la bolsa guess», responde «¿Quieres que agregue *BOLSA GUESS* a tu pedido? Responde *sí* o *no* 😊» (la confirmación sigue viva). **Por probar al subir (número nuevo por guion):** (a) «quiero la bolsa guess» → «pásame la bolsa guess» → pregunta; «sí» → agrega 1; (b) igual con «no» → «¿qué otro te gustaría?»; (c) «pásame la bolsa guess» 3 veces seguidas → no suelta la confirmación; (d) regresiones: «pásame el cross body rojo» con la Guess pendiente (sigue «Va, BOLSA GUESS no la agregué»), C4-05, «mándame la foto». `mvn compile` pendiente (sin Maven en la máquina).

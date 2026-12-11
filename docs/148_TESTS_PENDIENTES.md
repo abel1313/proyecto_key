@@ -2726,9 +2726,34 @@ Debe comprobar:
   - Con «¿Es este?» pendiente → foto del pendiente; con código o nombre ya mostrado escrito → foto de ese.
   - Sin mensajes del bot (lista vacía) → pregunta de cuál, sin error.
 
-### 2026-12-11 — (por programar) Mismo artículo pendiente + «pásame/mándame X» pide confirmar
+### 2026-12-11 — Mismo artículo pendiente + «pásame/mándame X» pide confirmar (programado, sin probar en QA)
+- **Dónde:** `PedidoPorWhatsappService` (rama de la confirmación pendiente, antes del conteo de reintentos; guardián `MISMO_ARTICULO_CON_VERBO`) y `TextosDePedido.quieresQueAgregue`. No cambia ningún contrato del front.
+- **Pendiente:** `mvn -q compile` no se pudo correr (no hay Maven en esta máquina); compilar antes de subir.
 - **Decisión del dueño:** con «¿Es este?» de un artículo pendiente y un mensaje que pide ese mismo artículo con verbo («pásame la bolsa guess»), el bot pregunta si quiere agregarlo, sin tomarlo como «sí».
-- **Debe comprobar:** «¿Es este?» Guess → «pásame la bolsa guess» → «¿Quieres que agregue BOLSA GUESS?»; «sí» agrega 1; «no» → «Va, no la agregué 😊»; con otro artículo distinto sigue como hoy («Va, X no la agregué» + lo pedido); no gasta tokens.
+- **Debe comprobar:** «¿Es este?» Guess → «pásame la bolsa guess» → «¿Quieres que agregue *BOLSA GUESS* a tu pedido? Responde *sí* o *no* 😊» (no cuenta como intento fallido: repetirlo 3 veces no suelta la confirmación); «sí» agrega 1; «no» → el texto de siempre de «no» («¿qué otro te gustaría?», `entoncesCual`; el doc decía «Va, no la agregué», no se cambió); NO se activa con «mándame la foto», con un código de barras escrito, ni con otro artículo (sigue `PIDIO_OTRO_CON_CONFIRMACION`); con otro artículo distinto sigue como hoy («Va, X no la agregué» + lo pedido); no gasta tokens.
 
 ### ⏳ 2026-12-11 — Nota para mañana (2026-12-12)
 Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) ya subidas por el dueño; detalle y guiones en `docs/095…` sección «PENDIENTE PARA MAÑANA». Aún sin probar.
+
+### 2026-12-11 — «Pásame/mándame X» con otro artículo esperando: huecos que no tenían entrada (commits `5e836e9c`, `7ef25ad9`, `9f0651d0`)
+- **Dónde:**
+  - `PedidoPorWhatsappService.nombraOtroArticuloConColor` (nuevo) y su uso en la rama «Sí quiero esa bolsa guess azul» de la confirmación.
+  - Excepción de `esPreguntaLibre` con `pideConVerbo` de otro artículo (rama de la confirmación pendiente).
+  - `pideOtroArticulo` ahora incluye `LecturaDeCompra.pideConVerbo` y suelta la confirmación con el aviso `TextosDePedido.noAgregueElAnterior`.
+  - `PedidoPorWhatsappService.alBuscarArticuloPorNombre`: `pregunta` incluye `pideConVerbo`; la regla de «explorar» (1 palabra) no aplica con verbo.
+  - `RecibirMensajeWhatsappService`: las dos compuertas por nombre (`alNombrarUnArticuloMostrado` y `alBuscarArticuloPorNombre`) aceptan `pideConVerbo`.
+  - `PedidoPorWhatsappService.alBuscarParaAlguien`: sugerencias sin repetir singular/plural y máximo 4.
+- **Debe comprobar:**
+  - **Color de otro artículo:** «¿Es este?» de la Guess → «pásame el cross body rojo» → «Va, *BOLSA GUESS* no la agregué 😊» + «¿Es este?» del CROSS BODY ROJO; NO dice «BOLSA GUESS no es rojo».
+  - **Mismo artículo con color:** «¿Es este?» de la Guess → «sí quiero esa bolsa guess azul» → sigue comprobando el color de la Guess (aviso de que no tiene color anotado). No debe soltar la confirmación.
+  - **`nombraOtroArticuloConColor` (unitaria):**
+    - sin verbo de compra → false;
+    - verbo + nombre del artículo que espera → false;
+    - verbo + otro nombre + color («pásame el cross body rojo») → true;
+    - verbo + solo un color («quiero en azul») → false (queda texto vacío tras quitar el color).
+  - **Pregunta libre ≠ pedir otro:** con la Guess pendiente, «¿tienen termos rosas?» sigue contestándola la IA y la confirmación SIGUE viva (un «sí» agrega la Guess); «mándame la cartera varios» NO cuenta como pregunta libre.
+  - **Sin nada pendiente:** «mándame la cartera varios» / «pásame la cartera varios» → lista de carteras del sistema, 0 tokens (antes la IA, 13 mil tokens y foto). «tienes bolsas» (1 palabra, sin verbo) sigue a la IA (explorar).
+  - **C4-05:** «tienes bolsas» → «pásame la bolsa guess» → «¿Es este?» de la Guess del sistema, 5 de 5 con números nuevos (antes 2 de 5).
+  - **Compuertas:** «ponme / tráeme / enséñame / muéstrame X» y «me mandas / me pasas X» pasan por el sistema igual que «quiero X».
+  - **«Mándame la foto» no cuenta como verbo de pedido:** `pideConVerbo("mándame la foto")` = false → sigue la rama de foto.
+  - **«Algo de hombre» sin repetidos:** si el catálogo tiene PANTALON y PANTALONES, solo sale uno; nunca más de 4 sugerencias; «algo para mujer» con catálogo sin tipos típicos → mensaje sin «por ejemplo».
