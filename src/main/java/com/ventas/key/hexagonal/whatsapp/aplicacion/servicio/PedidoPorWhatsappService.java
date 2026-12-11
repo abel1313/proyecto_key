@@ -2871,7 +2871,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         List<ArticuloParaPedido> deEseColor = catalogo.buscarParaVer(null, termino.texto() + " " + String.join(" ", colores), 0, TAMANO_DE_LISTA + 1)
                 .stream().filter(ArticuloParaPedido::seOfrece).limit(TAMANO_DE_LISTA).toList();
         if (deEseColor.isEmpty()) {
-            return Optional.empty();
+            // Ninguno es de ese color: se dice claro y se muestran los que sí hay (la IA escribía la lista ella).
+            List<ArticuloParaPedido> todos = buscarPorNombreQueSeOfrece(termino.texto()).stream().limit(TAMANO_DE_LISTA).toList();
+            RespuestaDePedido todosLista = entregarLista(clienteId, todos, null, false);
+            return Optional.of(new RespuestaDePedido("No tengo «" + termino.texto() + "» en " + String.join(" ", colores) + " 😕 Estos son los que sí tengo 👇\n\n"
+                    + todosLista.texto(), todosLista.requiereAtencion(), todosLista.borradorPendiente()));
         }
         log.info("WhatsApp cliente {}: guardian=PREGUNTA_DE_COLOR hay varios «{}»; se muestran los de color {}", clienteId, termino.texto(), colores);
         RespuestaDePedido lista = entregarLista(clienteId, deEseColor, null, false);

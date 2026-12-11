@@ -376,3 +376,7 @@ Arreglo en local (sin subir): `alPreguntarElColor`, el sistema comprueba con los
 #### «¿la guess es azul?» — prueba en QA (commit `alPreguntarElColor`)
 ✅ H1 «la bolsa guess es azul?» → «No tengo anotado que BOLSA GUESS sea azul… No la agregué. 📸 foto… Mira las que sí son azul» + bolsas azules (0 tokens; antes listaba Vivian y gastaba 14 mil); ✅ H2 con «¿Es este?» pendiente; ✅ H3 con la Guess en el carrito → «Ya llevas 1 pieza… quita BOLSA GUESS; si sí, la dejo ahí» (antes la IA inventaba «es de color negra»); ✅ H4 «de qué color es la bolsa guess?» → «No tengo anotado el color… 📸 foto… sí para agregarla»; ✅ regresiones R1–R5 (tienes la bolsa azul, quiero la bolsa guess azul, C4-05, A1, F20).
 ❌ H5 «el cross body es rojo?» → hay VARIOS cross body: el sistema no adivina y lo contestó la IA (21 mil tokens) con otro artículo ($450, código 1064). Arreglo en local: con varios y un color, el sistema muestra los que sí son de ese color (`variosConEseColor`).
+
+#### Varios «cross body» — prueba en QA ✅/🟠
+✅ H5 «el cross body es rojo?» → «Tengo varios «cross body»; estos son rojo 👇» + CROSS BODY ROJO (0 tokens); ✅ H6 «1» → «¿Es este?»; ✅ regresiones (guess azul, color de la guess, tienes la bolsa azul, C4-05, C4-07, F20, F15).
+🟠 H7 «el cross body es verde?» (ninguno lo es) → la IA escribió una lista con «Cross body (COACH)…» (21 mil tokens). Arreglo en local: el sistema dice «No tengo «cross body» en verde 😕 Estos son los que sí tengo» + lista.
