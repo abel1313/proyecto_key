@@ -2726,11 +2726,11 @@ Debe comprobar:
   - Con «¿Es este?» pendiente → foto del pendiente; con código o nombre ya mostrado escrito → foto de ese.
   - Sin mensajes del bot (lista vacía) → pregunta de cuál, sin error.
 
-### 2026-12-11 — Mismo artículo pendiente + «pásame/mándame X» pide confirmar (programado, sin probar en QA)
+### 2026-12-11 — Mismo artículo pendiente + «pásame/mándame X» pide confirmar (programado; probado en QA 2026-12-11)
 - **Dónde:** `PedidoPorWhatsappService` (rama de la confirmación pendiente, antes del conteo de reintentos; guardián `MISMO_ARTICULO_CON_VERBO`) y `TextosDePedido.quieresQueAgregue`. No cambia ningún contrato del front.
 - **Pendiente:** `mvn -q compile` no se pudo correr (no hay Maven en esta máquina); compilar antes de subir.
 - **Decisión del dueño:** con «¿Es este?» de un artículo pendiente y un mensaje que pide ese mismo artículo con verbo («pásame la bolsa guess»), el bot pregunta si quiere agregarlo, sin tomarlo como «sí».
-- **Debe comprobar:** «¿Es este?» Guess → «pásame la bolsa guess» → «¿Quieres que agregue *BOLSA GUESS* a tu pedido? Responde *sí* o *no* 😊» (no cuenta como intento fallido: repetirlo 3 veces no suelta la confirmación); «sí» agrega 1; «no» → el texto de siempre de «no» («¿qué otro te gustaría?», `entoncesCual`; el doc decía «Va, no la agregué», no se cambió); NO se activa con «mándame la foto», con un código de barras escrito, ni con otro artículo (sigue `PIDIO_OTRO_CON_CONFIRMACION`); con otro artículo distinto sigue como hoy («Va, X no la agregué» + lo pedido); no gasta tokens.
+- **Debe comprobar:** «¿Es este?» Guess → «pásame la bolsa guess» → «¿Quieres que agregue *BOLSA GUESS* a tu pedido? Responde *sí* o *no* 😊» (no cuenta como intento fallido: repetirlo 3 veces no suelta la confirmación); «sí» sigue al flujo normal («¿Cuántas piezas quieres?»; NO agrega 1 directo); «no» → el texto de siempre de «no» («¿qué otro te gustaría?», `entoncesCual`; el doc decía «Va, no la agregué», no se cambió); NO se activa con «mándame la foto», con un código de barras escrito, ni con otro artículo (sigue `PIDIO_OTRO_CON_CONFIRMACION`); con otro artículo distinto sigue como hoy («Va, X no la agregué» + lo pedido); no gasta tokens.
 
 ### ⏳ 2026-12-11 — Nota para mañana (2026-12-12)
 Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) ya subidas por el dueño; detalle y guiones en `docs/095…` sección «PENDIENTE PARA MAÑANA». Aún sin probar.
