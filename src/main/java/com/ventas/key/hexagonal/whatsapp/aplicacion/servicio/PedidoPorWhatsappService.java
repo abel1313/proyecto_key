@@ -2805,6 +2805,83 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
     }
 
+    /**
+     * 2026-12-10 (pedido del dueño): «¿la bolsa guess es azul?», «¿de qué color es la bolsa guess?», «¿la guess que agregué es azul?». El SISTEMA
+     * comprueba con el color y la descripción del artículo (la IA inventaba el color), y según donde esté el artículo (por agregar, esperando su
+     * «sí» o ya en el carrito) le dice qué hacer con él. Vacío si no se sabe de qué artículo habla.
+     */
+    @Override
+    public Optional<RespuestaDePedido> alPreguntarElColor(long clienteId, String texto) {
+        if (!LecturaDeCompra.preguntaPorElColor(texto) || eleccionPendiente.containsKey(clienteId) || articuloEsperandoCantidad.containsKey(clienteId)) {
+            return Optional.empty();
+        }
+        try {
+            ArticuloParaPedido articulo = articuloDeLaPreguntaDeColor(clienteId, texto);
+            if (articulo == null) {
+                return Optional.empty();
+            }
+            List<String> pedidos = LecturaDeCompra.coloresEnElTexto(texto);
+            int enElCarrito = piezasEnElCarrito(clienteId, articulo.id());
+            log.info("WhatsApp cliente {}: guardian=PREGUNTA_DE_COLOR pregunta por el color del artículo {} ({}); lo contesta el sistema", clienteId, articulo.id(), pedidos);
+            if (!pedidos.isEmpty()) {
+                Optional<RespuestaDePedido> noEs = comprobarLoQuePidio(clienteId, articulo, pedidos, false);
+                if (noEs.isPresent()) {
+                    return noEs;
+                }
+                // Sí es de ese color.
+                if (enElCarrito == 0) {
+                    confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(articulo, 1));
+                }
+                String nombre = limpiar(articulo.nombre(), MAX_NOMBRE);
+                String texto1 = enElCarrito > 0
+                        ? "Sí, *" + TextosDePedido.producto(nombre) + "* es " + String.join(" ", pedidos) + " 😊 Ya la llevas en tu carrito (" + enElCarrito + ")."
+                        : TextosDePedido.siEsDeEso(nombre, String.join(" ", pedidos));
+                return Optional.of(new RespuestaDePedido(texto1, false));
+            }
+            // «¿de qué color es?»: se dice el color que tiene anotado.
+            Optional<com.ventas.key.hexagonal.whatsapp.dominio.modelo.DetalleDelArticulo> detalle = leerDetalle(articulo.id());
+            String nombre = limpiar(articulo.nombre(), MAX_NOMBRE);
+            if (enElCarrito == 0) {
+                confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(articulo, 1));
+            }
+            if (detalle.isPresent() && detalle.get().color() != null && !detalle.get().color().isBlank()) {
+                return Optional.of(new RespuestaDePedido(TextosDePedido.colorDelArticulo(nombre, detalle.get().color(), enElCarrito), false));
+            }
+            return Optional.of(new RespuestaDePedido(TextosDePedido.colorNoAnotado(nombre, enElCarrito, articulo.tieneImagen() ? articulo.codigoBarras() : null), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la respuesta sobre el color ({}); sigue lo de siempre", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /** De qué artículo habla la pregunta de color: el del «¿Es este?» pendiente, uno del carrito que nombra, o el único que encuentra por nombre. */
+    private ArticuloParaPedido articuloDeLaPreguntaDeColor(long clienteId, String texto) {
+        ConfirmacionPendiente pendiente = confirmacionPendiente.get(clienteId);
+        String nombreDicho = LecturaDeCompra.nombreEnLaPreguntaDeColor(texto);
+        if (pendiente != null && (nombreDicho.isBlank() || LineaSolicitada.mencionaAlgoDe(nombreDicho, pendiente.articulo().nombre()))) {
+            return pendiente.articulo();
+        }
+        List<ArticuloParaPedido> delCarrito = new ArrayList<>();
+        for (LineaEnCurso linea : ventasEnCurso.lineas(clienteId)) {
+            leerArticulo(linea.articuloId()).ifPresent(delCarrito::add);
+        }
+        if (!nombreDicho.isBlank()) {
+            List<ArticuloParaPedido> nombrados = delCarrito.stream().filter(a -> LineaSolicitada.mencionaAlgoDe(nombreDicho, a.nombre())).toList();
+            if (nombrados.size() == 1) {
+                return nombrados.get(0);
+            }
+            var termino = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(nombreDicho);
+            if (termino.texto().length() >= 3) {
+                List<ArticuloParaPedido> encontrados = buscarPorNombreQueSeOfrece(termino.texto());
+                if (encontrados.size() == 1) {
+                    return encontrados.get(0);
+                }
+            }
+            return null;
+        }
+        return delCarrito.size() == 1 ? delCarrito.get(0) : null;
+    }
+
     @Override
     public Optional<RespuestaDePedido> alPedirConUnColor(long clienteId, String texto) {
         List<String> colores = LecturaDeCompra.coloresEnElTexto(texto);

@@ -227,6 +227,23 @@ public final class TextosDePedido {
         return sb.append("Dime el número 😊 o mándame el nombre o código de barras de otro artículo.").toString();
     }
 
+    /** «¿de qué color es X?» con el color conocido: se dice y se pregunta qué hace con ella (carrito o por agregar). */
+    public static String colorDelArticulo(String nombre, String color, int piezasEnElCarrito) {
+        String base = "*" + producto(corto(nombre, 80)) + "* es de color " + color.trim().toLowerCase(java.util.Locale.ROOT) + " 😊";
+        return base + (piezasEnElCarrito > 0 ? " Ya la llevas en tu carrito (" + piezasEnElCarrito + "): si ya no la quieres, dime «quita " + producto(corto(nombre, 80)) + "»."
+                : " Escribe *sí* para agregarla o *no* si buscas otra.");
+    }
+
+    /** «¿de qué color es X?» sin color anotado: no se inventa; se ofrece la foto solo si la tiene. */
+    public static String colorNoAnotado(String nombre, int piezasEnElCarrito, String codigoConFoto) {
+        StringBuilder sb = new StringBuilder("No tengo anotado el color de *").append(producto(corto(nombre, 80))).append("*, así que no te lo puedo asegurar 😕\n");
+        if (codigoConFoto != null && !codigoConFoto.isBlank()) {
+            sb.append("📸 Si quieres verla, escríbeme «foto» (código de barras: ").append(codigoConFoto.trim()).append(").\n");
+        }
+        return sb.append(piezasEnElCarrito > 0 ? "Ya la llevas en tu carrito (" + piezasEnElCarrito + "): dime si la dejo o la quito."
+                : "Escribe *sí* para agregarla o *no* si buscas otra.").toString();
+    }
+
     /** F15: pidió datos o pedidos de otra persona: no se dan (privacidad) y se ofrece pasar con una persona del equipo. */
     public static String noDoyDatosDeOtraPersona() {
         return "Por privacidad no puedo dar datos, pedidos ni avances de otras personas 😊 Si necesitas algo de ese tema, escríbeme *persona* y te paso con alguien del equipo. "

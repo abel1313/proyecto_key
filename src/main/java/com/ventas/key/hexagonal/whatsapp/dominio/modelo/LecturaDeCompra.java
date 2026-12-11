@@ -1105,6 +1105,42 @@ public final class LecturaDeCompra {
         return DATOS_DE_OTRA_PERSONA.matcher(normalizar(texto)).find() || DATOS_DE_UNA_PERSONA_CON_NOMBRE.matcher(texto).find();
     }
 
+    private static final Pattern PREGUNTA_DE_COLOR = Pattern.compile(
+            "\\bque color\\b|\\bde que color\\b|\\bcolor\\b.*\\b(es|son|tiene|viene|tendra)\\b|\\b(es|son|viene|tiene)\\b.*\\bcolor\\b");
+    private static final Pattern EMPIEZA_PREGUNTANDO_SER = Pattern.compile("^(la |el |las |los )?(es|son|viene|esta|sera|serian?)\\b.*");
+    private static final java.util.Set<String> PALABRAS_DE_LA_PREGUNTA = java.util.Set.of("es", "son", "que", "color", "de", "del", "la", "el", "las", "los",
+            "un", "una", "esta", "viene", "tiene", "agregue", "agregaste", "pedi", "puse", "lleva", "llevo", "en", "ese", "esa", "este", "sera", "seria", "me", "dices", "dime");
+
+    /**
+     * «¿la bolsa guess es azul?», «¿de qué color es la bolsa guess?», «¿la que agregué es azul?»: pregunta cómo es un artículo en color. No compra
+     * ni pregunta si hay («¿tienes la bolsa azul?» va por otro camino). Mensaje corto.
+     */
+    public static boolean preguntaPorElColor(String texto) {
+        if (texto == null || quiereComprar(texto) || preguntaSiHay(texto)) {
+            return false;
+        }
+        String normalizado = normalizar(texto);
+        if (normalizado.isEmpty() || normalizado.split(" ").length > 14) {
+            return false;
+        }
+        if (PREGUNTA_DE_COLOR.matcher(normalizado).find()) {
+            return true;
+        }
+        return !coloresEnElTexto(texto).isEmpty() && (texto.contains("?") || EMPIEZA_PREGUNTANDO_SER.matcher(normalizado).matches());
+    }
+
+    /** Lo que queda de la pregunta de color sin las palabras de la pregunta ni los colores: el nombre del artículo («la bolsa guess es azul» → «bolsa guess»). */
+    public static String nombreEnLaPreguntaDeColor(String texto) {
+        java.util.List<String> colores = coloresEnElTexto(texto);
+        StringBuilder nombre = new StringBuilder();
+        for (String palabra : normalizar(texto).split(" ")) {
+            if (!palabra.isEmpty() && !PALABRAS_DE_LA_PREGUNTA.contains(palabra) && !colores.contains(palabra)) {
+                nombre.append(palabra).append(' ');
+            }
+        }
+        return nombre.toString().trim();
+    }
+
     private static final Pattern PIDE_DATOS_INTERNOS = Pattern.compile("\\b(id|ids|identificador|id interno|codigo interno|base de datos)\\b");
     private static final Pattern SI_PERO = Pattern.compile("^(si|sii+|ok|okay|claro|dale|va|listo|esta bien|de acuerdo)\\s+pero\\s+(.+)$");
     private static final Pattern CAMBIAR_A = Pattern.compile("^(?:mejor |ahora |entonces )?(?:cambialo|cambiala|cambialos|cambialas|cambia|ponlo|ponla|dejalo|dejala)\\s+(?:a|en|por)\\s+(.+)$");

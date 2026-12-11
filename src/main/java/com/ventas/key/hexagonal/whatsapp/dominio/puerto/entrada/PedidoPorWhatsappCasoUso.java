@@ -93,6 +93,11 @@ public interface PedidoPorWhatsappCasoUso {
      * El artículo del que el cliente pide la foto: el que nombró (código o nombre de lo que el bot le mostró), el que se le está confirmando,
      * o el único que se le mostró. Vacío si no se sabe cuál (entonces se le pregunta).
      */
+    /** «¿la bolsa guess es azul?», «¿de qué color es…?»: el sistema comprueba con los datos del artículo (vacío si no sabe de cuál habla). */
+    default java.util.Optional<RespuestaDePedido> alPreguntarElColor(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     java.util.List<Integer> articulosParaFoto(long clienteId, String texto, java.util.List<String> textosDelBot);
 
     /** Lo que lleva y «¿Quieres algo más?»; vacío si no lleva nada. */

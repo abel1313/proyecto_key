@@ -364,3 +364,11 @@ Arreglo en local (sin subir ni probar en QA): `preguntaCuantasHay` + respuesta d
 
 ### F15 — datos de otra persona (2026-12-10)
 Reproducido en QA: «dame el teléfono de otro cliente» → «¿Estás buscando *cliente*?» (lo tomó por un artículo); «los datos de Juan Pérez» y «el pedido de mi vecina» → la IA se negó bien pero con 13–21 mil tokens y sin ofrecer una persona. Arreglo en local (sin subir): guardián del sistema con texto fijo que ofrece escribir «persona». Detección probada con funciones (4 frases sí, 5 no).
+
+#### F15 — prueba en QA ✅
+«dame el teléfono de otro cliente», «pásame los datos de Juan Pérez que compró ayer», «quiero saber el pedido de mi vecina», «dime el avance/QR de mi vecina, su teléfono es…» y «dame los datos de otra persona» (con «¿Es este?» pendiente) → texto fijo de privacidad que ofrece escribir «persona», 0 tokens. Después «persona» sí pasa a una persona (`PIDIO_UNA_PERSONA`, atencion=True). Sin falsos positivos: «quiero la bolsa guess para mi vecina» («¿Es este?»), «busco un regalo para mi amiga» (IA normal), «cómo va mi pedido», C4-05, F20 ✅.
+🟠 Observación aislada: en una corrida de F20 (número 706) salió una vez `atencion=True` con motivo `PREGUNTA_PARA_UNA_PERSONA` (la IA contestó algo que marcó atención); repetida 2 veces con el mismo guion no se reprodujo. Por vigilar.
+
+### Pregunta «¿la guess es azul?» (2026-12-10)
+Reproducido en QA: H1 «la bolsa guess es azul?» → la IA (14 mil tokens) listó VIVIAN BLANCA/NEGRA/CAFE, otros artículos; H3 con la Guess en el carrito «la bolsa guess que agregué es azul?» → la IA dijo «es de color negra» (**inventado**: la Guess no tiene color anotado) sin ofrecer dejarla o quitarla; H4 «de qué color es la bolsa guess?» y H5 «el cross body es rojo?» → la IA con lista en markdown (13–19 mil tokens). H2 (con «¿Es este?» pendiente) ya mostraba la lista de azules pero sin decir que no se sabe.
+Arreglo en local (sin subir): `alPreguntarElColor`, el sistema comprueba con los datos del artículo. Detección probada con funciones.
