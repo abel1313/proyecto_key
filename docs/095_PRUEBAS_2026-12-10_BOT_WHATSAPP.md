@@ -342,3 +342,19 @@ Nota: los números del simulador reutilizados traen estado viejo (salió `PIDIO_
 ✅ «quiero la bolsa guess azul» (sin nada pendiente) → «no es azul» + lista de BOLSAS azules (BOLSA AZUL, BOLSA TOTE BAG AZUL CIELO), 0 tokens; ✅ con la Guess ya en el carrito → «Ya llevas 1 pieza… «quita BOLSA GUESS»; si sí, la dejo ahí» + lista; ✅ con «¿Es este?» pendiente + «sí quiero esa bolsa guess azul»; ✅ «sí, pero en azul»; ✅ «quiero el cross body rojo» (sí es rojo) → «¿Es este?».
 🟠 «quiero la bolsa guess negra» → decía «no es negra», pero **la BOLSA GUESS no tiene color capturado en la base** (no salió «(es …)»): afirmaba algo que no se sabe (la IA había dicho «negro», probablemente inventado). Corregido en local: «No tengo anotado que BOLSA GUESS sea negra, así que no te lo puedo asegurar».
 Regresiones ✅: C4-05, C4-06 (ándale / pues no), C4-07, C4-13b, A1, A2 (termo; el guardián de listas descartó una lista de la IA), C1-03, «ver más», F21, F9 «cámbialo a 2». Guardián de listas «¿tienes carteras?»: 6 de 6 del sistema (1 de 3 en una corrida anterior con número reutilizado).
+
+### Color sin dato + foto — prueba en QA (commit `ae2dfe20`) ✅
+| Caso | Resultado |
+|---|---|
+| «quiero la bolsa guess azul» | ✅ «No tengo anotado que *BOLSA GUESS* sea azul, así que no te lo puedo asegurar 😕 No la agregué. 📸 Si quieres ver cómo es… (código de barras: LGS-395), escríbeme «foto». Mira las que sí son azul» + bolsas azules; 0 tokens |
+| …y luego «foto» | ✅ manda la foto de la BOLSA GUESS (no la de otra de la lista), 0 tokens |
+| Con «¿Es este?» pendiente + «sí quiero esa bolsa guess azul» | ✅ mismo aviso |
+| Guess ya en el carrito + azul | ✅ aviso + «Ya llevas 1 pieza… «quita BOLSA GUESS»; si sí, la dejo ahí» + oferta de foto |
+| «quiero el cross body rojo» (sí es rojo) | ✅ «¿Es este?» |
+| «quiero la bolsa azul» (varias) | ✅ lista de bolsas azules |
+Regresiones ✅: C4-05, C4-06, C4-07, C4-13b, A1, A2 (termo), C1-03, quitar (1 pieza, 3 piezas → «cuántas», algo que no lleva), F21, C2-05; guardián de listas 4 de 4 del sistema.
+No probado: artículo SIN foto (en QA todo lo que se ofrece tiene foto, así que ese caso no se puede reproducir con el catálogo actual).
+
+### F20 — «¿cuántas piezas tienes?» con la cantidad esperando (2026-12-10)
+Reproducido en QA (commit `ae2dfe20`): «tienes la cartera LCC-368» → «me la podrias apartar» → «cuantas piezas tienes?» → **la IA** (13 mil tokens) contesta «hay disponibilidad… ¿cuántas piezas?» sin decir el número y **se pierde la espera**; luego «solo quiero 2» (y «quiero 2», «dame 2», «solo 2», «2 piezas») ya no se leen como cantidad: caen a la IA, o salía «La cantidad debe ser un número entero…». Sin la pregunta intermedia, el «2» sí funciona.
+Arreglo en local (sin subir ni probar en QA): `preguntaCuantasHay` + respuesta del sistema con el stock real, la espera sigue. Detección probada con funciones (7 frases sí, 4 no).

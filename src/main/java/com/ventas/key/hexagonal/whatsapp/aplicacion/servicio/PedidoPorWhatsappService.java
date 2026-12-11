@@ -1498,6 +1498,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 ofertaDeStock.remove(clienteId);
                 oferta = null;
             }
+            // F20: «¿cuántas piezas tienes?» con «¿Es este?» esperando: el sistema dice el stock y la confirmación sigue viva.
+            if (sinCodigo && LecturaDeCompra.preguntaCuantasHay(texto)) {
+                log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} con su «¿Es este?» esperando", clienteId, elDeLaConfirmacion.id());
+                return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasHayYSiLoQuiere(limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE),
+                        elDeLaConfirmacion.stock()), false));
+            }
             // O3 (caso 2): con «¿Es este?» esperando, una pregunta de OTRA cosa («¿y si compro 5 me la dejas más barata?», «dime cuántas hay
             // exactamente», «¿cuánto cuesta el envío?») la contesta la IA y la confirmación SIGUE viva: no cuenta como intento ni se vuelve a
             // proponer el artículo (ver RecibirMensajeWhatsappService, guardian=ARTICULO_YA_ESPERANDO).
@@ -1923,6 +1929,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         if (sinCodigo && LecturaDeCompra.quiereComprar(texto) && nombraOtroArticulo(texto, a)) {
             soltarEsperaDeCantidad(clienteId);
             return Optional.empty();
+        }
+        // F20: «¿cuántas piezas tienes?» la contesta el sistema con el stock real y la espera de cantidad SIGUE (antes se perdía).
+        if (sinCodigo && LecturaDeCompra.preguntaCuantasHay(texto)) {
+            log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} esperando sus piezas; se le dice el stock", clienteId, esperando);
+            reintentosDeCantidad.remove(clienteId);
+            return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasHayYCuantasQuiere(nombre, a.stock()), false));
         }
         LecturaDeCompra.CantidadDicha dicha = sinCodigo ? LecturaDeCompra.cantidadDicha(texto) : null;
         if (dicha != null) {

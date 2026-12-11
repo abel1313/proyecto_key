@@ -1069,6 +1069,24 @@ public final class LecturaDeCompra {
         return codigosDelRenglon;
     }
 
+    private static final Pattern CUANTAS_HAY = Pattern.compile(
+            "\\b(cuantas|cuantos)\\b.*\\b(tienes|tienen|hay|quedan|tendras|manejas|manejan|disponibles?|existencias?|me puedes dar|puedo llevar)\\b"
+                    + "|\\b(existencias?|disponibilidad)\\b");
+
+    /**
+     * F20 (2026-12-10): «¿cuántas piezas tienes?», «¿cuántas hay?», «dime cuántas quedan»: pregunta cuántas hay del artículo que se está
+     * hablando. Lo contesta el SISTEMA con el stock real (la IA decía «hay disponibilidad» sin el número y la espera de cantidad se perdía).
+     * Un mensaje con números o de más de 10 palabras no cuenta.
+     */
+    public static boolean preguntaCuantasHay(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String normalizado = normalizar(texto);
+        return !normalizado.isEmpty() && normalizado.split(" ").length <= 10 && normalizado.chars().noneMatch(Character::isDigit)
+                && CUANTAS_HAY.matcher(normalizado).find();
+    }
+
     private static final Pattern PIDE_DATOS_INTERNOS = Pattern.compile("\\b(id|ids|identificador|id interno|codigo interno|base de datos)\\b");
     private static final Pattern SI_PERO = Pattern.compile("^(si|sii+|ok|okay|claro|dale|va|listo|esta bien|de acuerdo)\\s+pero\\s+(.+)$");
     private static final Pattern CAMBIAR_A = Pattern.compile("^(?:mejor |ahora |entonces )?(?:cambialo|cambiala|cambialos|cambialas|cambia|ponlo|ponla|dejalo|dejala)\\s+(?:a|en|por)\\s+(.+)$");

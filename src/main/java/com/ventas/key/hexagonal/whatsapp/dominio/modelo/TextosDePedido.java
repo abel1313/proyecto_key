@@ -227,6 +227,18 @@ public final class TextosDePedido {
         return sb.append("Dime el número 😊 o mándame el nombre o código de barras de otro artículo.").toString();
     }
 
+    /** F20: preguntó cuántas hay del artículo que espera sus piezas: se le dice el stock real y se vuelve a preguntar cuántas quiere. */
+    public static String cuantasHayYCuantasQuiere(String nombre, int stock) {
+        String hay = stock == 1 ? "solo tengo 1 pieza" : "tengo " + stock + " piezas";
+        return "De *" + producto(corto(nombre, 80)) + "* " + hay + " 😊 ¿Cuántas quieres? Escríbeme solo el número.";
+    }
+
+    /** F20: lo mismo con el «¿Es este?» esperando: se dice el stock y se sigue esperando su sí. */
+    public static String cuantasHayYSiLoQuiere(String nombre, int stock) {
+        String hay = stock == 1 ? "solo tengo 1 pieza" : "tengo " + stock + " piezas";
+        return "De *" + producto(corto(nombre, 80)) + "* " + hay + " 😊 Escribe *sí* para agregarlo (o dime cuántas quieres) o *no* si es otro.";
+    }
+
     /** F21: con una lista a la vista dijo una pregunta o comentario (no un nombre): no se busca como producto; se recuerda el paso y las salidas. */
     public static String noEntendiConListaALaVista(java.util.List<String> renglones) {
         StringBuilder sb = new StringBuilder("No entendí bien 😅 Seguimos con la lista:\n");
