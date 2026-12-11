@@ -90,3 +90,12 @@ F14f	Hola ;; jaja quiero la bolsa guess	¿Es este.*BOLSA GUESS	0	De nada|En qué
 F14g	Hola ;; hijo	.	ia	De nada
 IA-01	tienes bolsas	Esto tengo para ti|bolsa	ia	-
 F8	¿eres una persona?	asistente virtual|Jade	ia	-
+# --- Pedir una persona y cortesía con pedido (2026-12-11)
+PE-02	Hola ;; pásame con un administrador	En un momento te atendemos	0	-
+PE-03	Hola ;; quiero hablar con un humano	En un momento te atendemos	0	-
+PE-04	Hola ;; necesito un asesor por favor	En un momento te atendemos	0	-
+PE-05	Hola ;; comunícame con alguien del negocio	En un momento te atendemos	0	-
+PE-06	Hola ;; ya no quiero al robot, quiero hablar con el dueño	En un momento te atendemos	0	-
+PE-07	Hola ;; quiero la bolsa guess ;; sí ;; quiero 2 ;; quiero hablar con una persona	En un momento te atendemos	0	-
+PE-08	Hola ;; quiero la bolsa guess ;; sí ;; quiero 2 ;; gracias	De nada.*algo más a tu pedido	0	-
+PE-09	Hola ;; quiero hacer un pedido	¿Qué|busc|nombre|código	ia	Con gusto.*Sobre tu pedido

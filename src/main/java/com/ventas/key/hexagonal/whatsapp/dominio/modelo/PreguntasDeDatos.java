@@ -84,8 +84,13 @@ public final class PreguntasDeDatos {
             return false;
         }
         String n = PreguntasDeIdentidad.normalizar(texto);
-        return PreguntasDeIdentidad.esNo(n) && n.split("\\s+").length <= 4;
+        // «no» corto («no», «no está bien», «nel») o un «no» que dice que quiere cambiar algo aunque sea más largo
+        // («no, quiero cambiar otra cosa», «no, me equivoqué»): el sistema pregunta qué quiere cambiar, no la IA.
+        return PreguntasDeIdentidad.esNo(n) && (n.split("\\s+").length <= 4 || QUIERE_CAMBIAR_ALGO.matcher(n).find());
     }
+
+    private static final Pattern QUIERE_CAMBIAR_ALGO = Pattern.compile(
+            "\\b(?:cambiar|cambiarlo|cambiarla|cambio|modificar|corregir|me equivoque|otra cosa|algo mas|algo diferente|otro dato)\\b");
 
     /** Pregunta de nuevo un dato que el cliente quiere cambiar; al terminar ese paso se arma el resumen otra vez. */
     public static Preguntar paraCambiar(DatosDelPedido d, PasoDeDatos paso, Instant ahora, List<LugarDeEntrega> lugares) {
@@ -132,6 +137,14 @@ public final class PreguntasDeDatos {
         return new Preguntar(d.esperandoA(paso, ahora), (intro == null ? "" : intro) + pregunta(paso, d, lugares));
     }
 
+    /** «No tengo», «no tengo correo», «no uso email», «sin correo», «ninguno» (ya sin acentos ni mayúsculas). */
+    private static final Pattern NO_TIENE_CORREO = Pattern.compile(
+            "(?:no|nop|nel|ahorita no)\\s+(?:tengo|uso|cuento con|hay)(?:\\s+(?:un\\s+|ningun\\s+|ninguna\\s+)?(?:correo|email|mail|gmail)(?:\\s+electronico)?|\\s+ninguno)?"
+                    + "|sin\\s+(?:correo|email|mail)|ninguno|no\\s+(?:se|me acuerdo)\\s+(?:cual es\\s+)?(?:mi\\s+)?(?:correo|email)");
+    /** «No acepto», «no quiero», «no estoy de acuerdo»: rechaza el aviso de privacidad (ya sin acentos ni mayúsculas). */
+    private static final Pattern NO_ACEPTA_LA_PRIVACIDAD = Pattern.compile(
+            "(?:no|nel)\\s+(?:lo\\s+)?(?:acepto|quiero|estoy de acuerdo)(?:\\s+el aviso(?:\\s+de privacidad)?)?|no gracias");
+
     /** El cliente contestó mientras la máquina esperaba {@code d.esperando()}. */
     public static Resultado responder(DatosDelPedido d, String texto, Instant ahora, List<LugarDeEntrega> lugares) {
         PasoDeDatos paso = d.esperando();
@@ -161,6 +174,13 @@ public final class PreguntasDeDatos {
         }
         if (PreguntasDeIdentidad.esEspera(n)) {
             return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.identidadTeEspero() + pregunta(paso, d, lugares));
+        }
+        if (paso == PasoDeDatos.CORREO && NO_TIENE_CORREO.matcher(n).matches()) {
+            // «No tengo correo»: es obligatorio (ahí llega el ticket). Se explica y se ofrece una salida; la pregunta sigue esperando.
+            return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.sinCorreoQueHacer());
+        }
+        if (paso == PasoDeDatos.PRIVACIDAD && (PreguntasDeIdentidad.esNo(n) || NO_ACEPTA_LA_PRIVACIDAD.matcher(n).matches())) {
+            return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.noAceptaLaPrivacidad());
         }
         DatosDelPedido nuevo = aplicar(d, paso, t, n, ahora, lugares);
         if (nuevo == null) {

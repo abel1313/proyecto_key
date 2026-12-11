@@ -1806,7 +1806,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         String texto = fueraDeHorario
                 ? PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministradorFueraDeHorario(esPrimeraVez, h.get(), yaSeLeDijoElHorario(cliente.id()))
                 : PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministrador(esPrimeraVez,
-                        ultimoSalienteContiene(cliente.id(), PoliticaDeRespuestaWhatsapp.MARCA_PEDIDO_A_UN_ADMINISTRADOR));
+                        ultimoSalienteContiene(cliente.id(), PoliticaDeRespuestaWhatsapp.MARCA_PEDIDO_A_UN_ADMINISTRADOR,
+                                PoliticaDeRespuestaWhatsapp.MARCA_PEDIDO_YA_AVISADO));
         boolean yaEstabaMarcada = cliente.requiereAtencion();
         envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, texto);
         // Como en el escalado: la marca y el correo NO dependen de que el texto haya salido al cliente.

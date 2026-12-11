@@ -1133,13 +1133,18 @@ public final class LecturaDeCompra {
             "\\bque color\\b|\\bde que color\\b|\\bcolor\\b.*\\b(es|son|tiene|viene|tendra)\\b|\\b(es|son|viene|tiene)\\b.*\\bcolor\\b");
     private static final Pattern EMPIEZA_PREGUNTANDO_SER = Pattern.compile("^(la |el |las |los )?(es|son|viene|esta|sera|serian?)\\b.*");
     private static final java.util.Set<String> PALABRAS_DE_LA_PREGUNTA = java.util.Set.of("es", "son", "que", "color", "de", "del", "la", "el", "las", "los",
-            "un", "una", "esta", "viene", "tiene", "agregue", "agregaste", "pedi", "puse", "lleva", "llevo", "en", "ese", "esa", "este", "sera", "seria", "me", "dices", "dime");
+            "un", "una", "esta", "viene", "tiene", "agregue", "agregaste", "pedi", "puse", "lleva", "llevo", "en", "ese", "esa", "este", "sera", "seria", "me", "dices", "dime",
+            // «sí, pero en azul», «mejor en rojo», «que sea en negro por favor»: lo que rodea al color no es el nombre de un artículo.
+            "si", "sii", "pero", "mejor", "ahora", "sea", "quiero", "lo", "por", "favor", "claro", "ok", "va", "gustaria");
 
     /**
      * «¿la bolsa guess es azul?», «¿de qué color es la bolsa guess?», «¿la que agregué es azul?»: pregunta cómo es un artículo en color. No compra
      * ni pregunta si hay («¿tienes la bolsa azul?» va por otro camino). Mensaje corto.
      */
     public static boolean preguntaPorElColor(String texto) {
+        if (pideOtroColor(texto)) {
+            return true;
+        }
         if (texto == null || quiereComprar(texto) || preguntaSiHay(texto)) {
             return false;
         }
@@ -1306,6 +1311,19 @@ public final class LecturaDeCompra {
     private static final java.util.Set<String> COLORES = java.util.Set.of("azul", "rojo", "roja", "negro", "negra", "blanco", "blanca", "verde",
             "rosa", "rosado", "rosada", "morado", "morada", "amarillo", "amarilla", "naranja", "gris", "cafe", "beige", "dorado", "dorada",
             "plateado", "plateada", "turquesa", "vino", "lila", "celeste", "fucsia", "guinda", "crema");
+
+    private static final Pattern PIDE_OTRO_COLOR = Pattern.compile(
+            "^(?:(?:si|sii|ok|va|claro)\\s+)?(?:pero\\s+|mejor\\s+|ahora\\s+|y\\s+)?(?:que sea\\s+|la quiero\\s+|lo quiero\\s+|las quiero\\s+|los quiero\\s+)?"
+                    + "(?:en|de)\\s+(?:color\\s+)?(?:" + String.join("|", COLORES) + ")(?:\\s+por favor)?$");
+
+    /**
+     * «Sí, pero en azul», «pero en rojo», «mejor en negro», «la quiero en verde»: dice SOLO un color, sin nombrar el artículo (habla del que acaba de ver
+     * o de agregar). Se lee como una pregunta de color para que el sistema compruebe el color real del artículo en vez de la IA (que inventaba:
+     * «llevas 2 bolsas Guess en rojo»). Si el cliente nombra el artículo («la bolsa guess en azul») va por su camino de siempre.
+     */
+    public static boolean pideOtroColor(String texto) {
+        return texto != null && PIDE_OTRO_COLOR.matcher(normalizar(texto)).matches();
+    }
 
     /** Los colores que nombró el cliente («quiero la bolsa guess azul» → [azul]), tal como los escribió y sin repetir. */
     public static List<String> coloresEnElTexto(String texto) {

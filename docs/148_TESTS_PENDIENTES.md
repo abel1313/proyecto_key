@@ -2818,3 +2818,34 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
   - El bot NO se pausa: después, «tienes bolsas?» se contesta normal.
   - NO avisa: con compra en curso (carrito, datos, resumen) sus preguntas siguen su camino; «quiero hacer otro pedido», «cómo hago un pedido», «cuánto cuesta», «cuánto falta para la campaña»; ni quien nunca ha hecho un pedido («cuánto debo?» sin pedido sigue como antes).
   - Probado en local con 22 frases que sí y 20 que no avisan (javac, prueba desechable): 0 fallos. Falta QA tras subir.
+
+### 2026-12-11 — Salidas para «no tengo correo» y «no» al aviso de privacidad (hallazgo 3 de las conversaciones completas)
+- **Dónde:** `PreguntasDeDatos.responder` (dos ramas nuevas antes de `aplicar`, patrones `NO_TIENE_CORREO` y `NO_ACEPTA_LA_PRIVACIDAD`), `TextosDePedido.sinCorreoQueHacer`, `noAceptaLaPrivacidad` y la línea nueva en `datosNoEntendi(CORREO)`.
+- **Qué pasaba:** «no tengo correo», «no tengo» o «no» a la privacidad repetían la misma pregunta sin fin, sin salida. Los dos datos son obligatorios para crear el pedido (`ValidadorDeSolicitud`), así que no se pueden saltar: se explica y se ofrece una persona.
+- **Debe comprobar:**
+  - En el paso del correo: «no tengo correo», «no tengo», «No tengo correo electrónico», «sin correo», «no uso email», «ninguno», «no sé cuál es mi correo» → «Sin problema 😊 El correo es necesario para mandarte el ticket de tu pedido. Puedes escribir el de un familiar o amigo, o dime *quiero hablar con una persona* y un administrador te ayuda a terminar tu pedido 💖». La pregunta del correo sigue esperando (0 tokens).
+  - Un correo mal escrito («ana@») sigue diciendo «Ese correo no parece válido…» y ahora añade «Si no tienes correo, dime *quiero hablar con una persona*…». Un correo válido sigue su camino («¿está bien?»).
+  - En el paso de la privacidad: «no», «no acepto», «no quiero», «no estoy de acuerdo», «no gracias» → «Entiendo 😊 Sin aceptar el aviso de privacidad no puedo crear tu pedido. Si cambias de opinión responde *sí*, o dime *quiero hablar con una persona*…». «sí» / «acepto» siguen aceptando.
+  - Después de esa salida, escribir «quiero hablar con una persona» sí pasa a un administrador (aviso y pausa de siempre) y la compra queda guardada.
+  - Probado en local con la máquina de datos real (prueba desechable): 8 frases de «sin correo», 6 de «no acepto», y las que siguen igual: 0 fallos en lo que cambió. Falta QA tras subir.
+- **Pendiente, lo prueba el dueño a mano (2026-12-11):** que el correo y el aviso en pantalla lleguen al administrador (pedir una persona, preguntar por un pedido hecho, llegar al tope de mensajes), y el texto de fuera de horario. El simulador no los muestra.
+
+### 2026-12-11 — Tres arreglos del tramo del pedido: «no, quiero cambiar otra cosa», «es todo» con piezas pendientes y la etiqueta «A nombre de» (hallazgos 2, 4 y 5)
+- **Dónde:** `PreguntasDeDatos.esNegativa` (nuevo patrón `QUIERE_CAMBIAR_ALGO`), `TextosDePedido.sinAgregarEsTodo` y `TextosDePedido.resumen` (README R35 actualizado).
+- **Qué pasaba:** (2) «no, quiero cambiar otra cosa» al resumen tenía 5 palabras y `esNegativa` solo aceptaba «no» de hasta 4: caía a la IA (21,007 tokens) y el siguiente «sí» repetía el resumen. (4) «es todo» con un artículo esperando sus piezas lo soltaba diciendo solo «dejo X sin agregar». (5) el resumen decía «Contacto: Juan Pérez López» (el nombre) y luego «Teléfono», que se confundía.
+- **Debe comprobar:**
+  - (2) Con el resumen esperando: «no, quiero cambiar otra cosa», «no, quiero cambiar algo», «no, me equivoqué en un dato» → «Sin problema 😊 ¿Qué quieres cambiar?…» (0 tokens, traza `SISTEMA:pedido`), el resumen sigue vivo y un «sí» posterior lo confirma. NO cuentan: «no sé cuánto cuesta el envío a Tejupilco» (sigue su camino), «sí, pero quiero cambiar el correo» (cambia el correo), «quiero cambiar otra cosa» sin «no».
+  - (4) Con «¿Cuántas piezas quieres?» esperando y otro artículo ya en el carrito, «es todo» → «Va, dejo *X* sin agregar porque no me dijiste cuántas piezas 😊 Si lo quieres, pídemelo otra vez y dime cuántas.» + el carrito; el artículo NO queda en el carrito.
+  - (5) El resumen dice «*A nombre de:* Juan Pérez López» (ya no «Contacto:»), seguido de «Teléfono» y «Correo». Lo demás del resumen igual.
+  - Probado en local (javac, prueba desechable de `esNegativa`: 9 casos que sí, 6 que no). Falta QA tras subir; lo prueba el dueño desde cero.
+
+### 2026-12-11 — «Sí, pero en azul» / «pero en rojo» después de agregar lo contesta el sistema (F9)
+- **Dónde:** `LecturaDeCompra.pideOtroColor` y su patrón `PIDE_OTRO_COLOR` (nuevos; `preguntaPorElColor` los revisa primero), y más palabras de relleno en `PALABRAS_DE_LA_PREGUNTA` («si», «pero», «mejor», «quiero», «por favor»…) para que no se tomen por el nombre del artículo. Usa la compuerta que ya existía: `PedidoPorWhatsappService.alPreguntarElColor`.
+- **Qué pasaba (medido en QA, …550):** con 2 × BOLSA GUESS en el carrito, «sí, pero en azul» (13,814 tokens) la IA contestó «tengo la bolsa Guess en color negro…» y «pero en rojo» (13,245) **inventó** «Llevas 2 bolsas Guess en rojo». Ninguna comprobó el color real.
+- **Debe comprobar:**
+  - Con un solo artículo en el carrito (BOLSA GUESS), «sí, pero en azul», «pero en rojo», «mejor en negro», «en azul», «la quiero en azul», «que sea en rojo por favor» → el sistema comprueba el color del artículo (0 tokens, traza `SISTEMA:pedido`): si no es de ese color dice «No tengo anotado que BOLSA GUESS sea azul…», que sigue en su carrito y muestra los que sí son de ese color; si sí lo es, «Sí, BOLSA GUESS es … Ya la llevas en tu carrito (2)». Nunca afirma un color que el artículo no tiene.
+  - NO cambia: «quiero la bolsa guess en azul», «mándame la bolsa guess en azul» y «tienes bolsas en azul?» (llevan nombre o pregunta si hay: siguen su camino de siempre), «quiero 2», «mejor 3», «pero en 3», «sí».
+  - Con 2 o más artículos en el carrito y sin nombrar cuál, el sistema no adivina: sigue lo de siempre (hoy la IA). Por mejorar: preguntar «¿de cuál de tus artículos?».
+  - Con un «¿Es este?» o una lista esperando no cambia (esas compuertas contestan antes).
+  - Probado en local (javac, prueba desechable): 12 frases que sí, 11 que no, y que el nombre en «sí, pero en azul» queda vacío y en «¿la bolsa guess es azul?» sigue siendo «bolsa guess». Falta QA tras subir.
+- **Sigue abierto de F9:** «mejor cámbialo a 3» (cambiar la cantidad de lo ya agregado) la IA lo toma por una pregunta («¿Te gustaría que anotara 3?»), gasta ≈ 13 mil tokens y no cambia nada. Hace falta una compuerta propia de «cambia a N».

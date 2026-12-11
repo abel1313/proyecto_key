@@ -398,7 +398,7 @@ segundo nombre y apellidos). Ahora es una máquina de estados por cliente (`Preg
 - **El sistema manda en la marca:** en `proponer`, con la identidad completa, `nombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno` y `recibe` se
   sobrescriben con los del sistema (`SolicitudDePedido.conIdentidad`): la IA no los puede cambiar ni borrar. Si la IA manda `##PEDIDO##` sin la identidad
   completa: venta vacía → «primero elegimos tus artículos»; sin carrito mostrado → se muestra el carrito; con carrito → arranca/retoma la identidad. Nunca sale
-  un resumen sin identidad. El resumen muestra «Contacto:» con el nombre completo.
+  un resumen sin identidad. El resumen muestra «A nombre de:» con el nombre completo (antes decía «Contacto:», que se confundía con el teléfono).
 - **Candado sobre la IA:** si la IA pregunta un nombre, apellidos o quién recibe (oraciones con «?»), esa oración se quita (`PreguntasDeIdentidad.sinPreguntasDeIdentidad`);
   si no queda nada, sale «Tu nombre y quién lo recibe ya quedaron anotados 💖 ¿Seguimos con lo que falta de tu pedido?». La IA ya no ve el nombre de un pedido
   anterior (solo el correo enmascarado).

@@ -573,3 +573,16 @@ Nota de método: en …510 y …511 me faltó un «sí» de la privacidad y el p
 ✅ …530: con 2 × BOLSA GUESS en el carrito lo pide igual (0 tokens) y el siguiente mensaje («quiero la bolsa guess») no recibe respuesta (`bot_pausado`).
 🟡 …531: mientras espera, «tienes bolsas?», «hola??» y «ya quiero volver con el bot» → silencio total (`bot_pausado(PIDIO_UNA_PERSONA, faltan 59 s)`); el cliente no recibe ni un «ya vienen». «ya quiero volver con el bot» NO lo saca de la pausa (probar «sigue tú» / «seguir con el bot», frases que usa `quiereSeguirConElBot`). En QA la pausa dura ≈ 60 s (el README dice 5 min; revisar qué valor tiene prod).
 Sin comprobar: que llegue el correo y el aviso en pantalla al administrador (no se ve desde el simulador).
+
+#### Preguntas por un pedido ya hecho — prueba en QA (2026-12-11, commit 0233f1eb), número `5215500000541`
+✅ Compra completa → **pedido #243** → «cuánto debo?», «dónde está mi pedido», «cuándo me lo entregan», «quiero cancelar mi pedido», «cuánto debo?» → las cinco con traza `SISTEMA:pregunta_de_pedido_hecho`, **0 tokens** (antes ≈ 21 mil cada una, con respuestas equivocadas). Texto: «Con gusto 😊 Sobre tu pedido, en un momento un administrador se comunica contigo por aquí 💖 Mientras tanto, si necesitas otra cosa, aquí estoy.» ✅ «tienes bolsas?» después SÍ se contesta (el bot no se pausa; ≈ 21 mil tokens de la IA, es la búsqueda de siempre).
+🟡 El texto alternaba largo / corto («Ya le avisé al administrador sobre tu pedido…») porque la marca de «ya se le dijo» solo reconocía el largo. Corregido en local (`MARCA_PEDIDO_YA_AVISADO`, compila); falta subirlo y probarlo: el 2.º, 3.º… «cuánto debo?» seguidos deben dar siempre el corto.
+Sin comprobar: correo y marca en la pantalla (el simulador no los muestra); el texto de fuera de horario.
+**Nota de método:** en …540 y …541 el «SÍ» que confirma el resumen mandado en el mismo instante en que sale el resumen contesta «Para confirmar tu pedido responde solo *SÍ*» y no crea el pedido; mandado en una llamada aparte sí lo crea. Es la protección contra una confirmación anterior al resumen; con una persona real no se nota. El corredor debe dejar pasar unos segundos antes del «SÍ» final.
+
+#### Salidas del correo y la privacidad (2026-12-11): hecho en local, falta QA
+Arreglado el hallazgo 3 de «Conversaciones completas del pedido» (ver `148_TESTS_PENDIENTES.md`): «no tengo correo» y «no» a la privacidad ahora explican que son obligatorios y ofrecen «quiero hablar con una persona». Probado solo en local (javac). **Lo prueba el dueño desde cero a mano**, igual que el correo/aviso al administrador y pedir una persona.
+Quedan abiertos de las conversaciones completas: hallazgo 2 («no, quiero cambiar otra cosa» en el resumen cae a la IA), 4 («es todo» suelta sin avisar el artículo sin cantidad) y 5 (texto «Contacto: nombre» del resumen).
+
+#### Hallazgos 2, 4 y 5 de las conversaciones completas: arreglados en local (2026-12-11), falta QA
+2 → «no, quiero cambiar otra cosa» ya lo lee el sistema (`esNegativa` acepta un «no» largo si dice que quiere cambiar algo). 4 → el texto de «es todo» con piezas pendientes ahora dice por qué se dejó el artículo y cómo pedirlo otra vez. 5 → «Contacto:» pasó a «A nombre de:». Detalle y casos en `148_TESTS_PENDIENTES.md`. Pendiente de probar desde cero por el dueño.

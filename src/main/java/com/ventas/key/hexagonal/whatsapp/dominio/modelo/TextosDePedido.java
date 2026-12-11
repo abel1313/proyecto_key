@@ -747,7 +747,8 @@ public final class TextosDePedido {
 
     /** «Es todo» mientras se esperaban las piezas de un artículo (y ya lleva otros): ese no se agrega; va antes de su carrito. */
     public static String sinAgregarEsTodo(String nombre) {
-        return "Va, dejo *" + producto(corto(nombre, 80)) + "* sin agregar 😊";
+        return "Va, dejo *" + producto(corto(nombre, 80)) + "* sin agregar porque no me dijiste cuántas piezas 😊 "
+                + "Si lo quieres, pídemelo otra vez y dime cuántas.";
     }
 
     /** Saludo con «¿cuántas piezas?» esperando: se saluda y se vuelve a preguntar (no cuenta como intento). */
@@ -902,7 +903,7 @@ public final class TextosDePedido {
             }
         }
         sb.append("*Recibe:* ").append(b.recibe()).append('\n');
-        sb.append("*Contacto:* ").append(b.nombreCompleto()).append('\n');
+        sb.append("*A nombre de:* ").append(b.nombreCompleto()).append('\n');
         sb.append("*Teléfono:* ").append(b.telefono()).append('\n');
         sb.append("*Correo:* ").append(b.correo()).append('\n');
         if (b.observacionesCliente() != null && !b.observacionesCliente().isBlank()) {
@@ -1022,12 +1023,28 @@ public final class TextosDePedido {
         return "Ese número tiene " + digitos + " dígitos 🙈 Necesito exactamente 10 (sin el +52 ni espacios).\n";
     }
 
+    /**
+     * «No tengo correo» en el paso del correo. El correo es obligatorio (ahí llega el ticket), así que el bot no lo salta: explica por qué y
+     * ofrece usar el de alguien más o pasar con un administrador (2026-12-11, hallazgo de las conversaciones completas).
+     */
+    public static String sinCorreoQueHacer() {
+        return "Sin problema 😊 El correo es necesario para mandarte el ticket de tu pedido. Puedes escribir el de un familiar o amigo, "
+                + "o dime *quiero hablar con una persona* y un administrador te ayuda a terminar tu pedido 💖";
+    }
+
+    /** «No» al aviso de privacidad: es obligatorio para crear el pedido; se explica y se ofrece pasar con un administrador. */
+    public static String noAceptaLaPrivacidad() {
+        return "Entiendo 😊 Sin aceptar el aviso de privacidad no puedo crear tu pedido. Si cambias de opinión responde *sí*, "
+                + "o dime *quiero hablar con una persona* y un administrador te ayuda 💖";
+    }
+
     public static String datosNoEntendi(PasoDeDatos paso) {
         return switch (paso) {
             case LUGAR -> "No encontré ese lugar en la lista 🙈 Respóndeme con el número de la opción.\n";
             case FORMA_DE_PAGO -> "Perdón, no te entendí 🙈 Respóndeme *1* para Apartado o *2* para Ir pagando.\n";
             case TELEFONO -> "Ese número no me sirve 🙈 Necesito 10 dígitos (o responde *sí* para usar este mismo WhatsApp).\n";
-            case CORREO -> "Ese correo no parece válido 🙈 Debe llevar @ y un dominio, como nombre@correo.com.\n";
+            case CORREO -> "Ese correo no parece válido 🙈 Debe llevar @ y un dominio, como nombre@correo.com. "
+                    + "Si no tienes correo, dime *quiero hablar con una persona* y un administrador te ayuda 💖\n";
             case CONFIRMAR_CORREO -> "Perdón, no te entendí 🙈 Responde *sí* si el correo está bien o *no* para escribirlo otra vez.\n";
             case NOTA -> "Perdón, no te entendí 🙈 Escribe tu nota o responde *no* si no quieres dejar ninguna.\n";
             case PRIVACIDAD -> "Para hacer tu pedido necesito que aceptes el aviso de privacidad 🙏 Si estás de acuerdo responde *sí*.\n";

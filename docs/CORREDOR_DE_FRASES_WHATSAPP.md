@@ -44,3 +44,9 @@ Filas F14a–F14f del corredor. Antes: F14a y F14b ❌ (13,483 y 20,900 tokens).
 ### Corrida limpia del 2026-12-11 (QA estable)
 
 75 de 75 bien, 0 mal, sin errores 502. Tokens del último turno sumados: 76,148. Solo usaron IA (por diseño): F14e, F14g, IA-01 y F8. Esto cierra el pendiente de "falta una corrida completa limpia".
+
+### Corrida del 2026-12-11 (noche, QA con el commit 0233f1eb) — 83 de 83 ✅
+Se agregaron las filas PE-02 a PE-09 (pedir una persona de seis formas, pedirla con carrito, «gracias» con pedido en curso y «quiero hacer un pedido»). El corredor admite 79 filas por corrida, así que se corrió en dos tandas: **74 de 74 ✅** (76,106 tokens del último turno, solo las 4 filas de IA por diseño) y **9 de 9 ✅** (PE-01 a PE-09; PE-09 usó la IA, 20,972 tokens).
+Hallazgo: «quiero hacer un pedido» (sin nada pendiente) cae a la IA (≈ 21 mil tokens); lo contesta bien pero conviene una respuesta fija del sistema («¿Qué artículo quieres? Dime el nombre o el código de barras»).
+**No cubierto por el corredor** (por la protección contra un «SÍ» demasiado rápido al resumen): el pedido completo con preguntas de postventa; se probó a mano (pedidos #241, #242 y #243).
+**Los cambios locales sin subir** (correo/privacidad, «no, quiero cambiar otra cosa», «es todo» con piezas pendientes, «A nombre de», texto corto de «ya le avisé» y color «pero en azul») NO están en esta corrida: QA todavía no los tiene (comprobado: «pero en rojo» después de agregar sigue yendo a la IA).
