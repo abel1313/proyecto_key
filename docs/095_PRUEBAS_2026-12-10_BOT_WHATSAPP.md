@@ -358,3 +358,9 @@ No probado: artículo SIN foto (en QA todo lo que se ofrece tiene foto, así que
 ### F20 — «¿cuántas piezas tienes?» con la cantidad esperando (2026-12-10)
 Reproducido en QA (commit `ae2dfe20`): «tienes la cartera LCC-368» → «me la podrias apartar» → «cuantas piezas tienes?» → **la IA** (13 mil tokens) contesta «hay disponibilidad… ¿cuántas piezas?» sin decir el número y **se pierde la espera**; luego «solo quiero 2» (y «quiero 2», «dame 2», «solo 2», «2 piezas») ya no se leen como cantidad: caen a la IA, o salía «La cantidad debe ser un número entero…». Sin la pregunta intermedia, el «2» sí funciona.
 Arreglo en local (sin subir ni probar en QA): `preguntaCuantasHay` + respuesta del sistema con el stock real, la espera sigue. Detección probada con funciones (7 frases sí, 4 no).
+
+#### F20 — prueba en QA ✅
+«cuantas piezas tienes?» con la cantidad esperando → el sistema dice el stock (0 tokens) y la espera sigue; «solo quiero 2» → «Me pediste 2, pero solo tengo 1 pieza… ¿Te llevo esa?» (0 tokens, ya no cae a la IA ni sale «La cantidad debe ser un número entero»). Con «¿Es este?» pendiente: «De X solo tengo 1 pieza… escribe sí o no». Artículo de 3 piezas: «tengo 3 piezas» y «dame 2» agrega 2 (total $560). Regresiones ✅: cantidad normal, C4-13b, C4-06.
+
+### F15 — datos de otra persona (2026-12-10)
+Reproducido en QA: «dame el teléfono de otro cliente» → «¿Estás buscando *cliente*?» (lo tomó por un artículo); «los datos de Juan Pérez» y «el pedido de mi vecina» → la IA se negó bien pero con 13–21 mil tokens y sin ofrecer una persona. Arreglo en local (sin subir): guardián del sistema con texto fijo que ofrece escribir «persona». Detección probada con funciones (4 frases sí, 5 no).

@@ -1087,6 +1087,24 @@ public final class LecturaDeCompra {
                 && CUANTAS_HAY.matcher(normalizado).find();
     }
 
+    private static final String DATO_DE_ALGUIEN = "(telefono|numero|celular|datos|direccion|correo|pedidos?|compras?|avance|qr|ticket|informacion|nombre)";
+    private static final Pattern DATOS_DE_OTRA_PERSONA = Pattern.compile("\\b" + DATO_DE_ALGUIEN + "\\s+(de|del)\\s+"
+            + "(otr[oa]s?\\s+(cliente|clienta|persona|gente|usuario)s?|(un|una)\\s+(cliente|clienta|persona)|mi\\s+(vecin[oa]|amig[oa]|prim[oa]|herman[oa]|jef[ea]|comadre|compadre|suegr[oa]|cunad[oa]|conocid[oa]|tia|tio)"
+            + "|la\\s+senora|el\\s+senor)\\b");
+    private static final Pattern DATOS_DE_UNA_PERSONA_CON_NOMBRE = Pattern.compile(
+            "(?i:\\b(telefono|numero|celular|datos|direccion|correo|pedido|compra)\\s+(de|del))\\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+");
+
+    /**
+     * F15 (2026-12-10): pide datos, pedidos o avance de OTRA persona («el teléfono de otro cliente», «el avance de mi vecina», «los datos de Juan Pérez»).
+     * El bot no los da y ofrece pasar con una persona. Su propio pedido («mi pedido») no cuenta.
+     */
+    public static boolean pideDatosDeOtraPersona(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        return DATOS_DE_OTRA_PERSONA.matcher(normalizar(texto)).find() || DATOS_DE_UNA_PERSONA_CON_NOMBRE.matcher(texto).find();
+    }
+
     private static final Pattern PIDE_DATOS_INTERNOS = Pattern.compile("\\b(id|ids|identificador|id interno|codigo interno|base de datos)\\b");
     private static final Pattern SI_PERO = Pattern.compile("^(si|sii+|ok|okay|claro|dale|va|listo|esta bien|de acuerdo)\\s+pero\\s+(.+)$");
     private static final Pattern CAMBIAR_A = Pattern.compile("^(?:mejor |ahora |entonces )?(?:cambialo|cambiala|cambialos|cambialas|cambia|ponlo|ponla|dejalo|dejala)\\s+(?:a|en|por)\\s+(.+)$");

@@ -568,6 +568,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 enviarRespuestaDePedido(cliente, alConfirmar.get());
                 return;
             }
+            // F15: datos, pedidos o avance de OTRA persona: no se dan y se ofrece pasar con una persona (0 tokens, sin IA).
+            if (LecturaDeCompra.pideDatosDeOtraPersona(mensaje.texto())) {
+                log.info("WhatsApp cliente {}: guardian=DATOS_DE_OTRA_PERSONA pidió datos de otra persona; no se dan y se le ofrece una persona", cliente.id());
+                envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TextosDePedido.noDoyDatosDeOtraPersona());
+                return;
+            }
             // «Quiero ver las fotos de mis productos»: el sistema manda las fotos de lo que lleva (no depende de que la IA conozca los [ref]).
             if (LecturaDeCompra.pideFotosDeLoQueLleva(mensaje.texto())) {
                 List<Integer> suyos = pedidos.articulosEnLaVenta(cliente.id());

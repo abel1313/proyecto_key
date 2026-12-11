@@ -227,6 +227,12 @@ public final class TextosDePedido {
         return sb.append("Dime el número 😊 o mándame el nombre o código de barras de otro artículo.").toString();
     }
 
+    /** F15: pidió datos o pedidos de otra persona: no se dan (privacidad) y se ofrece pasar con una persona del equipo. */
+    public static String noDoyDatosDeOtraPersona() {
+        return "Por privacidad no puedo dar datos, pedidos ni avances de otras personas 😊 Si necesitas algo de ese tema, escríbeme *persona* y te paso con alguien del equipo. "
+                + "O dime qué artículo quieres ver y seguimos 💖";
+    }
+
     /** F20: preguntó cuántas hay del artículo que espera sus piezas: se le dice el stock real y se vuelve a preguntar cuántas quiere. */
     public static String cuantasHayYCuantasQuiere(String nombre, int stock) {
         String hay = stock == 1 ? "solo tengo 1 pieza" : "tengo " + stock + " piezas";
