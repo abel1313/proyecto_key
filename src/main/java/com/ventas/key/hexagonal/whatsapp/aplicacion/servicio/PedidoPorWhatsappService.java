@@ -1709,6 +1709,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // Decisión del dueño (2026-12-11): «pásame la bolsa guess» con la Guess esperando su «sí» NO es un «sí»: se pregunta claro si la agrega.
             // La confirmación sigue viva (un «sí» agrega 1) y no cuenta como intento fallido.
             if (!pideOtroArticulo && sinCodigo && LecturaDeCompra.pideConVerbo(texto) && mencionaElArticulo(claro, nombreConfirmado)) {
+                // «pásame el precio de la bolsa guess» pide un DATO, no el artículo: lo contesta la IA y la confirmación sigue viva (igual que sin verbo).
+                if (LecturaDeCompra.preguntaElPrecioDe(texto)) {
+                    return Optional.empty();
+                }
                 log.info("WhatsApp cliente {}: guardian=MISMO_ARTICULO_CON_VERBO pidió {} con verbo; se le pregunta si lo agrega", clienteId, nombreConfirmado);
                 return Optional.of(new RespuestaDePedido(TextosDePedido.quieresQueAgregue(limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE)), false));
             }
