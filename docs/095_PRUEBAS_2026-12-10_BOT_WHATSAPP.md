@@ -559,3 +559,17 @@ Estado de las trazas: todo `SISTEMA:pedido`, nunca la IA.
 4. 🟡 «es todo» con la cantidad del último artículo pendiente (cross body sin «cuántas piezas») **suelta ese artículo** («Va, dejo CROSS BODY ROJO sin agregar») sin preguntar. Es el diseño actual; el cliente puede no darse cuenta si lee rápido.
 5. 🟡 El resumen muestra «Contacto: Juan Pérez López» (el nombre, no un teléfono) y luego «Teléfono»: confuso, revisar texto.
 Sin probar todavía: ticket real recibido, QR, cambiar un pedido ya confirmado (el bot manda con una persona), tarjeta/meses, datos bancarios con pedido, tope de 3 pedidos abiertos, retomar una venta tras 12 h.
+
+#### Tope de 20 sin venta y 40 con venta — prueba en QA ✅ (2026-12-11, commit c4b67f82 ya desplegado), números `5215500000` + …
+✅ …512 compra completa (17 mensajes) → «SÍ» → **pedido #242 creado** → 25 mensajes más de postventa («gracias», «dónde está mi pedido»): el bot siguió contestando pasados los 20 y cortó solo después del 40 («Por ahora ya no puedo seguir atendiéndote…», traza `limite_del_dia(40 mensajes en 12 h)`, y los siguientes sin respuesta, «ya se le avisó»). Antes (conversación A, …501) cortaba al pasar de 20 justo después de crear el pedido.
+✅ …513 sin compra («Hola» y luego «gracias»/«jaja» alternados): contesta 20 y el 21 recibe el corte; traza `limite_del_dia(20 mensajes en 12 h)`.
+Sin comprobar: que el correo al administrador llegue con la línea «Venía en medio de una compra» (el simulador no deja ver el correo); falta confirmarlo en la bandeja del administrador o en el log de QA.
+
+**Hallazgo nuevo de la postventa (…510, …511):** «cuánto debo?» y «cuándo me lo entregan» caen a la **IA (≈21 mil tokens cada una)** y contestan mal: «No puedo darte esa información…» y una lista de lugares sin día. «dónde está mi pedido» sí lo contesta el sistema, pero con «Llevas: 2 × BOLSA GUESS…» (el carrito) en vez de decir el estado del pedido recién creado. Es decir, después de crear el pedido el bot ya contesta, pero **no sabe hablar del pedido ya hecho**: falta una compuerta de postventa (estado, saldo, entrega).
+Nota de método: en …510 y …511 me faltó un «sí» de la privacidad y el pedido no se creó; el cliente real tampoco ve un «sí» de más como error: el bot lo toma como respuesta al siguiente paso.
+
+#### Pedir una persona (QA, 2026-12-11), números `5215500000` + …520–531
+✅ …520–525: «quiero hablar con una persona», «pásame con un administrador», «quiero hablar con un humano», «necesito un asesor por favor», «comunícame con alguien del negocio» y «ya no quiero al robot, quiero hablar con el dueño» → todas «En un momento te atendemos por aquí mismo 😊», traza `pidio_una_persona` + `escalado(PIDIO_UNA_PERSONA)`, `requiereAtencion=true`, `botPausado=true`, 0 tokens.
+✅ …530: con 2 × BOLSA GUESS en el carrito lo pide igual (0 tokens) y el siguiente mensaje («quiero la bolsa guess») no recibe respuesta (`bot_pausado`).
+🟡 …531: mientras espera, «tienes bolsas?», «hola??» y «ya quiero volver con el bot» → silencio total (`bot_pausado(PIDIO_UNA_PERSONA, faltan 59 s)`); el cliente no recibe ni un «ya vienen». «ya quiero volver con el bot» NO lo saca de la pausa (probar «sigue tú» / «seguir con el bot», frases que usa `quiereSeguirConElBot`). En QA la pausa dura ≈ 60 s (el README dice 5 min; revisar qué valor tiene prod).
+Sin comprobar: que llegue el correo y el aviso en pantalla al administrador (no se ve desde el simulador).

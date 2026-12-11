@@ -51,6 +51,14 @@ public interface PedidoPorWhatsappCasoUso {
      */
     boolean hayVentaEnProgreso(long clienteId);
 
+    /**
+     * ¿Pregunta por un pedido que YA hizo y el bot no sabe contestarlo (saldo, entrega, cancelarlo)? Solo si de verdad tiene un pedido hecho (apartados
+     * abiertos o el que acaba de crear) y NO va armando una compra: en medio de una compra sus preguntas siguen su camino. Por omisión, no.
+     */
+    default boolean preguntaPorUnPedidoYaHecho(long clienteId, String telefonoWhatsapp, String texto) {
+        return false;
+    }
+
     /** ¿Ya puede pedírsele sus datos? Solo si vio su carrito y lo aceptó, o si ya hay un resumen esperando su «sí» (R34). */
     boolean puedePedirDatos(long clienteId);
 

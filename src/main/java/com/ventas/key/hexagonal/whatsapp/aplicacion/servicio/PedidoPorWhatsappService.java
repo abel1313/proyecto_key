@@ -166,6 +166,22 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
     }
 
+    @Override
+    public boolean preguntaPorUnPedidoYaHecho(long clienteId, String telefonoWhatsapp, String texto) {
+        if (!LecturaDeCompra.preguntaPorUnPedidoYaHecho(texto)) {
+            return false;
+        }
+        try {
+            if (hayVentaEnProgreso(clienteId)) {
+                return false;
+            }
+            return contarAbiertos(telefonoWhatsapp) > 0 || ultimoPedido.containsKey(clienteId);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo revisar si tiene un pedido hecho ({}); sigue el flujo normal", clienteId, e.toString());
+            return false;
+        }
+    }
+
     private com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.PreciosDeCampanaParaPedidoPort preciosDeCampana;
 
     /** Opción A (2026-12-01): con esto el carrito muestra el precio de campaña a quien ya cumplió la meta. Sin esto se muestra el de venta. */

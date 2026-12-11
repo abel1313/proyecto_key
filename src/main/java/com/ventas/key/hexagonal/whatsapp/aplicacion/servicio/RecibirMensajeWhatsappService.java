@@ -541,6 +541,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return;
         }
 
+        // 2026-12-11 (pedido del dueño): el bot no sabe nada de un pedido ya hecho. Si pregunta por él («cuánto debo», «dónde está mi pedido»,
+        // «quiero cancelar mi pedido»), texto cordial fijo y se avisa al administrador (pantalla y correo); la IA no contesta (0 tokens).
+        if (pedidos != null && pedidos.preguntaPorUnPedidoYaHecho(cliente.id(), cliente.telefono(), mensaje.texto())) {
+            abuso.registrarEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            avisarQueUnAdministradorVeSuPedido(cliente, esPrimeraVez, textoParaLista(mensaje));
+            return;
+        }
+
         if (pedidos != null) {
             // Retomar: la compra caduca a las 12 h; si el cliente regresa con artículos guardados, primero se revalida el stock y la campaña de hoy.
             try {
@@ -1787,6 +1796,27 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     }
 
     /**
+     * Preguntó por un pedido que ya hizo: texto fijo cordial (o el de fuera de horario), la conversación queda marcada con su motivo y sale el
+     * correo (una vez mientras siga marcada). El bot NO se aparta: sigue con lo demás.
+     */
+    private void avisarQueUnAdministradorVeSuPedido(ClienteWhatsapp cliente, boolean esPrimeraVez, String ultimoMensaje) {
+        TrazaDeTurno.marcar("SISTEMA:pregunta_de_pedido_hecho");
+        Optional<HorarioDeAtencion> h = consultarHorario();
+        boolean fueraDeHorario = h.isPresent() && !h.get().abiertoEn(reloj.instant());
+        String texto = fueraDeHorario
+                ? PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministradorFueraDeHorario(esPrimeraVez, h.get(), yaSeLeDijoElHorario(cliente.id()))
+                : PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministrador(esPrimeraVez,
+                        ultimoSalienteContiene(cliente.id(), PoliticaDeRespuestaWhatsapp.MARCA_PEDIDO_A_UN_ADMINISTRADOR));
+        boolean yaEstabaMarcada = cliente.requiereAtencion();
+        envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, texto);
+        // Como en el escalado: la marca y el correo NO dependen de que el texto haya salido al cliente.
+        clientes.marcarAtencion(cliente.id(), MotivoDeEscalada.PREGUNTO_POR_SU_PEDIDO.name(), reloj.instant());
+        if (!yaEstabaMarcada) {
+            avisarPorCorreo(cliente, MotivoDeEscalada.PREGUNTO_POR_SU_PEDIDO, ultimoMensaje, fueraDeHorario);
+        }
+    }
+
+    /**
      * Un «sí» solo («sí», «claro», «sí, por favor») cuando lo ÚLTIMO que le escribió el bot fue una pregunta que le ofrece una persona
      * («¿Te gustaría que te atienda una persona?»): es pedirla. Estricto a propósito, porque aparta al bot (ver {@link LecturaDeCompra#ofreceUnaPersona}).
      */
@@ -1964,6 +1994,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     : PoliticaDeRespuestaWhatsapp.fueraDeHorario(esPrimeraVez, h);
             // Hoy no llega por aquí (lo atiende avisarQueLoRevisaUnaPersona, que no aparta al bot); se deja por si algún día se escala con él.
             case PREGUNTA_PARA_UNA_PERSONA -> PoliticaDeRespuestaWhatsapp.loRevisaUnaPersonaFueraDeHorario(esPrimeraVez, h,
+                    yaSeLeDijoElHorario(cliente.id()));
+            case PREGUNTO_POR_SU_PEDIDO -> PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministradorFueraDeHorario(esPrimeraVez, h,
                     yaSeLeDijoElHorario(cliente.id()));
         };
     }

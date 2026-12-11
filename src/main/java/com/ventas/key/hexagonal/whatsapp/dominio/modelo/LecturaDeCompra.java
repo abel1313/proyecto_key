@@ -948,6 +948,30 @@ public final class LecturaDeCompra {
         return texto != null && PEDIDO_HECHO.matcher(normalizar(texto)).find();
     }
 
+    private static final Pattern PREGUNTA_DE_PEDIDO_HECHO = Pattern.compile(
+            "\\bcuanto\\s+(?:debo|llevo\\s+(?:pagado|abonado)|me\\s+falta|falta\\s+(?:de|por)\\s+pagar|he\\s+(?:pagado|abonado)|queda)\\b"
+                    + "|\\bya\\s+(?:pague|abone|deposite|transferi|hice\\s+(?:el|mi)\\s+(?:pago|deposito|transferencia|abono))\\b"
+                    + "|\\b(?:cuando|que\\s+dia|a\\s+que\\s+hora)\\s+(?:me\\s+)?(?:lo|la|los|las)\\s+(?:entregan|entregas|entrega|llega|llegan|traen|mandan|envian|pasan|dan)\\b"
+                    + "|\\b(?:mi|mis)\\s+(?:ultimo\\s+|primer\\s+)?(?:pedido|pedidos|orden|ordenes|apartado|apartados|abono|abonos|saldo|adeudo|deuda|comprobante|ticket|qr)\\b"
+                    + "|\\b(?:el|la)\\s+(?:pedido|orden|apartado)\\s+(?:que\\s+)?(?:hice|hicimos|levante|aparte|de\\s+ayer|de\\s+hoy)\\b"
+                    + "|\\b(?:pedido|orden|apartado)\\s*(?:numero\\s*|no\\.?\\s*|#\\s*)?\\d+\\b");
+    private static final Pattern QUIERE_UN_PEDIDO_NUEVO = Pattern.compile(
+            "\\b(?:quiero|quisiera|voy|vamos|puedo|deseo|necesito)\\s+(?:a\\s+)?(?:hacer|levantar|armar|crear|realizar|generar)\\s+(?:un|otro|mi|el)\\s+(?:nuevo\\s+)?pedido\\b"
+                    + "|\\b(?:otro|nuevo)\\s+pedido\\b");
+
+    /**
+     * ¿Pregunta por un pedido que YA hizo? («cuánto debo», «ya pagué», «cuándo me lo entregan», «mi pedido», «pedido 242»). El bot no sabe de pedidos
+     * hechos: el sistema avisa a un administrador. «Quiero hacer otro pedido» NO cuenta (es una compra nueva). Solo mira el texto: quién decide si de
+     * verdad tiene un pedido hecho es {@code PedidoPorWhatsappCasoUso.preguntaPorUnPedidoYaHecho}.
+     */
+    public static boolean preguntaPorUnPedidoYaHecho(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return false;
+        }
+        String normalizado = normalizar(texto);
+        return !QUIERE_UN_PEDIDO_NUEVO.matcher(normalizado).find() && PREGUNTA_DE_PEDIDO_HECHO.matcher(normalizado).find();
+    }
+
     /** Qué contestó a «¿te refieres al precio de $N o quieres N piezas?». */
     public enum SentidoDelNumero {
         PRECIO, PIEZAS, SOLO_EL_NUMERO, NO_SE_SABE
