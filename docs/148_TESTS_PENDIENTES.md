@@ -2757,3 +2757,24 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
   - **Compuertas:** «ponme / tráeme / enséñame / muéstrame X» y «me mandas / me pasas X» pasan por el sistema igual que «quiero X».
   - **«Mándame la foto» no cuenta como verbo de pedido:** `pideConVerbo("mándame la foto")` = false → sigue la rama de foto.
   - **«Algo de hombre» sin repetidos:** si el catálogo tiene PANTALON y PANTALONES, solo sale uno; nunca más de 4 sugerencias; «algo para mujer» con catálogo sin tipos típicos → mensaje sin «por ejemplo».
+
+### 2026-12-11 — Cortesías con respuesta fija (F14, paso D del plan de estabilización)
+- **Dónde:** `LecturaDeCompra.esSoloCortesia` y `esSoloRisa` (nuevos), `TextosDePedido.alAgradecerOReir`, y la compuerta `SISTEMA:cortesia_fija` en `RecibirMensajeWhatsappService` (antes de `sin_sentido_fijo`). Usa la MISMA bandera `whatsapp.bot.ahorro.saludo-fijo` (apagada = todo sigue a la IA). Un primer mensaje («jaja» de alguien nuevo) entra por el saludo fijo (presentación + campaña).
+- **Qué pasaba:** «gracias» tras agregar costaba 13,483 tokens y «jaja» 20,900 (y repetía la presentación); medido con el corredor de frases (`docs/CORREDOR_DE_FRASES_WHATSAPP.md`).
+- **Debe comprobar:**
+  - Sí son cortesía (0 tokens): «gracias», «Gracias!», «muchas gracias», «mil gracias», «ok gracias», «perfecto, gracias», «gracias por todo», «jaja», «jajaja», «jeje», «jsjs», «xd», «haha», «jaja jeje», «lol».
+  - NO son cortesía (siguen su camino): «gracias, ¿y envían?», «gracias quiero bolsas», «jaja quiero una bolsa», «ok», «listo», «sí», un emoji solo, «ese», «sea», «he», «no gracias», «gracias 2 piezas», «jaja asdfgh», «es todo gracias», «gracias, es todo».
+  - Con algo en el pedido: «¡De nada! 😊 ¿Quieres agregar algo más a tu pedido? Si ya es todo, dime «es todo» 💖». Sin pedido: «¡De nada! 😊 ¿En qué te puedo ayudar?…». «jaja» usa 😄 en lugar de «¡De nada!».
+  - Con «¿Es este?», cantidad o lista esperando, «gracias» NO se traga la pregunta pendiente (esas compuertas contestan antes): el pendiente sigue vivo.
+  - Cuenta como mensaje entendido (no suma al bloqueo anti-abuso); con la bandera apagada no cambia nada.
+  - Probado en local con 38 frases (javac sobre `LecturaDeCompra`): 0 fallos. Falta probarlo en QA con el corredor (filas F14a–F14f).
+
+### 2026-12-11 — El «no» a «¿Es este?» avisa qué no se agregó y pregunta qué otro (pedido del dueño)
+- **Dónde:** `PedidoPorWhatsappService`, rama `esNegacion` de la confirmación pendiente (≈ línea 1598); usa `TextosDePedido.noAgregueElAnterior` + `entoncesCual()`.
+- **Antes:** «Claro 😊 cuéntame, ¿qué otro te gustaría? Puedes decirme su nombre o su código de barras 💖». **Ahora:** «Va, *BOLSA GUESS* no la agregué 😊» + línea en blanco + el texto de antes completo (otras compuertas buscan «qué otro te gustaría» en el último mensaje del bot).
+- **Debe comprobar:**
+  - «quiero la bolsa guess» → «no» → «Va, *BOLSA GUESS* no la agregué 😊 … ¿qué otro te gustaría?…»; no agrega nada; 0 tokens.
+  - «pásame la bolsa guess» (pregunta «¿Quieres que agregue…?») → «no» → el mismo texto.
+  - Tras ese «no», «el cross body rojo» / un código de barras siguen funcionando (las compuertas que buscan `entoncesCual()` en el último mensaje del bot).
+  - NO cambia: el «no» de la ronda «uno por uno» (los 3 que se le enseñaron) ni «no» sin nada pendiente: siguen con `entoncesCual()` solo.
+  - Corredor de frases: filas C4-06j y Q-05 (ya con el texto nuevo).

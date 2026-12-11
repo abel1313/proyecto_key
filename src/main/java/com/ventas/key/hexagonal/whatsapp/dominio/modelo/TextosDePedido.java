@@ -261,6 +261,17 @@ public final class TextosDePedido {
         return "Va, *" + producto(corto(nombre, 80)) + "* no la agregué 😊";
     }
 
+    /**
+     * F14: respuesta fija a «gracias» / «jaja» (0 tokens). Con algo ya en su pedido se le pregunta si quiere algo más; sin pedido se le ofrece ayuda.
+     * {@code agradecio}: true = dio las gracias; false = se rió.
+     */
+    public static String alAgradecerOReir(boolean agradecio, boolean tienePedidoEnCurso) {
+        String inicio = agradecio ? "¡De nada! 😊" : "😄";
+        return tienePedidoEnCurso
+                ? inicio + " ¿Quieres agregar algo más a tu pedido? Si ya es todo, dime «es todo» 💖"
+                : inicio + " ¿En qué te puedo ayudar? Dime el nombre o el código de barras del artículo que te interesa 💖";
+    }
+
     /** F15: pidió datos o pedidos de otra persona: no se dan (privacidad) y se ofrece pasar con una persona del equipo. */
     public static String noDoyDatosDeOtraPersona() {
         return "Por privacidad no puedo dar datos, pedidos ni avances de otras personas 😊 Si necesitas algo de ese tema, escríbeme *persona* y te paso con alguien del equipo. "

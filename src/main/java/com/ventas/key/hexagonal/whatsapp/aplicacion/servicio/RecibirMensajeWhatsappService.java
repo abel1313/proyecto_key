@@ -814,7 +814,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
         // Ahorro de tokens (O2): «Hola», «buenas tardes»… solos (sin pregunta) y sin compra en curso: texto fijo del sistema, 0 tokens.
         // «Hola, ¿tienes bolsas?» NO es saludo puro y sigue a la IA. El resto de candados (abuso, tope, horario, 24 h) ya corrieron arriba.
-        if (saludoFijo && ContextoDeCampana.esSaludoPuro(mensaje.texto()) && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
+        if (saludoFijo && (ContextoDeCampana.esSaludoPuro(mensaje.texto()) || (esPrimeraVez && LecturaDeCompra.esSoloCortesia(mensaje.texto()))) && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
             String saludo = esPrimeraVez
                     ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + " ¿En qué te puedo ayudar? 😊"
                     : TEXTO_SALUDO_SIN_PREGUNTAS;
@@ -826,6 +826,18 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 TrazaDeTurno.marcar("SISTEMA_ANEXO:campana");
             }
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, saludo + anuncio);
+            return;
+        }
+
+        // Ahorro de tokens (F14, 2026-12-11): «gracias», «ok gracias», «jaja»… SOLOS: texto fijo, 0 tokens (antes la IA: 13 a 21 mil). Se activa con la
+        // misma bandera del saludo fijo. Con «¿Es este?», cantidad o lista esperando, esas compuertas ya contestaron arriba. Un primer mensaje
+        // («jaja» de alguien nuevo) se trata como saludo (arriba): lleva la presentación y la campaña.
+        if (saludoFijo && !esPrimeraVez && LecturaDeCompra.esSoloCortesia(mensaje.texto())) {
+            boolean conPedido = pedidos != null && pedidos.hayVentaEnProgreso(cliente.id());
+            abuso.registrarEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            TrazaDeTurno.marcar("SISTEMA:cortesia_fija");
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TextosDePedido.alAgradecerOReir(!LecturaDeCompra.esSoloRisa(mensaje.texto()), conPedido));
             return;
         }
 

@@ -1599,7 +1599,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 confirmacionPendiente.remove(clienteId);
                 ofertaDeStock.remove(clienteId);
                 colaPorNombre.remove(clienteId);
-                return Optional.of(new RespuestaDePedido(TextosDePedido.entoncesCual(), false));
+                // Pedido del dueño (2026-12-11): el «no» avisa QUÉ no se agregó y luego pregunta qué otro quiere. El texto lleva entoncesCual() completo
+                // porque otras compuertas reconocen «qué otro te gustaría» en el último mensaje del bot.
+                return Optional.of(new RespuestaDePedido(TextosDePedido.noAgregueElAnterior(nombreConfirmado) + "\n\n" + TextosDePedido.entoncesCual(), false));
             }
             // O3 (caso 4): «claro que no», «ya no lo quiero», «cancelar», «olvídalo»: se suelta ESE artículo sin despedirse (antes se iba a la IA
             // y a veces se despedía). «No, gracias» o «nada» con artículos en el carrito siguen siendo «es todo».

@@ -1178,6 +1178,46 @@ public final class LecturaDeCompra {
         return quien.startsWith("nina") ? "niña" : "niño";
     }
 
+    /** Una risa de verdad: «jaja», «jajaja», «jeje», «jsjs», «haha», «xd», «lol». No acepta «ese», «sea» ni «he» (a diferencia de {@code esMuletillaORisa}). */
+    private static final Pattern PALABRA_DE_RISA = Pattern.compile("(?:[jh][aeiou]){2,}[jh]?|j[aeiou]?(?:s[jaeiou]?)+j?|xd+|lol");
+    /** «gracias», «muchas gracias», «mil gracias», «ok gracias», «perfecto, gracias», «gracias por todo»: solo el agradecimiento, sin pedir nada. */
+    private static final Pattern SOLO_AGRADECE = Pattern.compile(
+            "^(?:(?:ok|okay|vale|perfecto|excelente|genial|super|listo|muy bien|entendido|sale|va|esta bien|de acuerdo|claro)\\s+)?"
+                    + "(?:(?:muchas|mil|muchisimas|muchas muchas|un millon de)\\s+)?gracias(?:\\s+(?:por todo|por la ayuda|por tu ayuda|por su ayuda|de antemano|igualmente))?$");
+
+    /**
+     * F14 (2026-12-11): «gracias», «muchas gracias», «ok gracias», «jaja», «jsjs»: SOLO cortesía, sin pedir ni preguntar nada. Lo contesta el
+     * sistema con texto fijo (0 tokens) en lugar de la IA (13 a 21 mil). «gracias, ¿y envían?», «jaja quiero bolsas», «ok» solo, «listo» solo o un
+     * emoji solo NO cuentan (pueden ser un «sí» o un «es todo»): siguen su camino de siempre.
+     */
+    public static boolean esSoloCortesia(String texto) {
+        if (texto == null || texto.isBlank() || texto.contains("?") || texto.contains("¿")) {
+            return false;
+        }
+        String n = normalizar(texto);
+        if (n.isEmpty() || n.length() > 40 || n.matches(".*\\d.*")) {
+            return false;
+        }
+        if (SOLO_AGRADECE.matcher(n).matches()) {
+            return true;
+        }
+        String[] palabras = n.split(" ");
+        if (palabras.length > 3) {
+            return false;
+        }
+        for (String palabra : palabras) {
+            if (!PALABRA_DE_RISA.matcher(palabra).matches()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** ¿Lo que escribió es una risa («jaja»…) y no un agradecimiento? Cambia el texto de la respuesta fija. */
+    public static boolean esSoloRisa(String texto) {
+        return esSoloCortesia(texto) && !SOLO_AGRADECE.matcher(normalizar(texto)).matches();
+    }
+
     private static final Pattern PIDE_DATOS_INTERNOS = Pattern.compile("\\b(id|ids|identificador|id interno|codigo interno|base de datos)\\b");
     private static final Pattern SI_PERO = Pattern.compile("^(si|sii+|ok|okay|claro|dale|va|listo|esta bien|de acuerdo)\\s+pero\\s+(.+)$");
     private static final Pattern CAMBIAR_A = Pattern.compile("^(?:mejor |ahora |entonces )?(?:cambialo|cambiala|cambialos|cambialas|cambia|ponlo|ponla|dejalo|dejala)\\s+(?:a|en|por)\\s+(.+)$");

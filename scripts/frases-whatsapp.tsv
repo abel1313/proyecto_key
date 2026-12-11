@@ -1,0 +1,91 @@
+# Frases del corredor del bot de WhatsApp. Columnas separadas por TAB:
+# id | mensajes (separados por " ;; ", uno por turno) | debe verse en la respuesta del ÚLTIMO mensaje (regex ERE, sin importar mayúsculas) | tokens del último turno: 0 = sin IA, ia = puede usar IA | NO debe verse (regex, o -)
+# Las líneas que empiezan con # se ignoran. Cada fila usa un número de simulador nuevo.
+# Datos de QA que se suponen: BOLSA GUESS $400 LGS-395, BOLSA CARTERA VARIOS $400 LCC-368 (10 piezas), CROSS BODY ROJO $500 827, CARRO VOLANTE sin stock 8151010115672, JENGA CHICO sin foto 1103202624104.
+# --- Saludo y sin sentido
+C1-01	Hola	¡Hola!	0	-
+C1-02	buenas tardes	hola|buenas	0	-
+C1-04	buen día	campa	0	-
+S-01	asdjklasdjl	entend|escrib|ayud	0	-
+# --- Buscar y elegir (¿Es este?)
+C4-02	quiero la bolsa guess	¿Es este el que quieres.*BOLSA GUESS	0	-
+C4-02b	tienes la bolsa guess	¿Es este el que quieres.*BOLSA GUESS	0	-
+C4-02c	quiero el cross body rojo	¿Es este.*CROSS BODY ROJO	0	-
+C4-02d	cuánto cuesta la bolsa guess	¿Es este.*BOLSA GUESS|\$400	ia	-
+C4-02e	LGS-395	¿Es este.*BOLSA GUESS	0	-
+C4-02f	quiero LCC-368	¿Es este.*CARTERA VARIOS	0	-
+C4-02g	tienes cross body	Encontré 2 opciones|CROSS BODY ROJO	0	-
+# --- C4-06 formas de «sí»
+C4-06a	quiero la bolsa guess ;; sí	¿Cuántas piezas	0	-
+C4-06b	quiero la bolsa guess ;; ándale	¿Cuántas piezas	0	-
+C4-06c	quiero la bolsa guess ;; pues sí	¿Cuántas piezas	0	-
+C4-06d	quiero la bolsa guess ;; sí ese	¿Cuántas piezas	0	-
+C4-06e	quiero la bolsa guess ;; claro que sí	¿Cuántas piezas	0	-
+C4-06f	quiero la bolsa guess ;; ese mero	¿Cuántas piezas	0	-
+C4-06g	quiero la bolsa guess ;; sí, esa misma	¿Cuántas piezas	0	-
+C4-06h	quiero la bolsa guess ;; 👍	¿Cuántas piezas	0	-
+C4-06i	quiero la bolsa guess ;; pues no	qué otro|otro te gustar|no agrego	0	agregué \*
+C4-06j	quiero la bolsa guess ;; no	no la agregué.*qué otro te gustar	0	¿Cuántas piezas
+# --- Cantidades
+C4-07	quiero 1 bolsa guess ;; sí	agregué 1.*BOLSA GUESS	0	¿Cuántas piezas
+C4-07b	pásame 2 bolsas guess	2 × \$400	0	-
+C4-11a	quiero la bolsa guess ;; sí ;; 3	agregué 3	0	-
+C4-11b	quiero la bolsa guess ;; sí ;; cuantas piezas tienes?	tengo [0-9]+ pieza	0	-
+C4-13b	tienes la cartera LCC-368 ;; me gusta, me la podrías apartar ;; solo quiero 2	agregué 2.*CARTERA VARIOS	0	-
+F20	tienes la cartera LCC-368 ;; me la podrías apartar ;; cuantas piezas tienes? ;; solo quiero 2	agregué 2.*CARTERA VARIOS	0	La cantidad debe ser
+F20b	tienes la cartera LCC-368 ;; me la podrías apartar ;; cuantas piezas tienes?	tengo [0-9]+ pieza	0	-
+# --- «pásame / mándame / ponme X»
+C4-05a	quiero la bolsa guess ;; pásame el cross body rojo	no la agregué.*CROSS BODY ROJO	0	no es rojo
+C4-05b	quiero la bolsa guess ;; mándame la cartera varios	no la agregué.*(CARTERA|Esto tengo)	0	-
+C4-05c	quiero la bolsa guess ;; ponme el cross body rojo	no la agregué.*CROSS BODY ROJO	0	-
+Q-01	quiero la bolsa guess ;; pásame la bolsa guess	¿Quieres que agregue.*BOLSA GUESS	0	Todavía NO agregué
+Q-02	quiero la bolsa guess ;; me pasas la bolsa guess	¿Quieres que agregue	0	-
+Q-03	quiero la bolsa guess ;; mándame la bolsa guess ;; ponme la bolsa guess	¿Quieres que agregue	0	-
+Q-04	quiero la bolsa guess ;; pásame la bolsa guess ;; sí	¿Cuántas piezas	0	-
+Q-05	quiero la bolsa guess ;; pásame la bolsa guess ;; no	no la agregué.*qué otro	0	¿Cuántas piezas
+Q-06	quiero la bolsa guess ;; pásame LGS-395	¿Es este.*BOLSA GUESS	0	¿Quieres que agregue
+Q-07	quiero la bolsa guess ;; pásame el precio de la bolsa guess	\$400	0	¿Quieres que agregue
+M-01	mándame la cartera varios	Esto tengo para ti.*CARTERA	0	-
+M-02	pásame la cartera varios	Esto tengo para ti.*CARTERA	0	-
+M-03	pásame el cross body rojo	¿Es este.*CROSS BODY ROJO	0	-
+# --- Fotos
+FO-01	Hola ;; mándame la foto	¿De cuál artículo quieres la foto	0	image
+FO-02	tienes la bolsa guess ;; mándame la foto	Te la mando.*image|image.*BOLSA GUESS	0	-
+FO-03	quiero el cross body rojo ;; mándame la foto	image.*CROSS BODY ROJO	0	-
+FO-04	quiero la bolsa guess ;; pásame la foto de la bolsa guess	image	0	¿Quieres que agregue
+# --- Color y datos del artículo
+CO-01	la bolsa guess es azul?	No tengo anotado.*azul	0	-
+CO-02	de qué color es la bolsa guess?	No tengo anotado el color	0	-
+CO-03	el cross body es rojo?	CROSS BODY ROJO	0	-
+CO-04	el cross body es verde?	No tengo .cross body. en verde	0	-
+CO-05	quiero la bolsa guess ;; sí, pero en azul	No tengo anotado.*azul	0	-
+# --- Artículos que existen pero no se ofrecen (C2)
+C2-02a	quiero el carro volante	no contamos	0	-
+C2-02b	¿tienes el carro volante?	no contamos	0	-
+C2-02c	quiero el jenga chico	no contamos	0	-
+C2-02d	cuánto cuesta el jenga chico	no contamos	0	-
+C2-03	quiero el 8151010115672	no contamos	0	-
+C2-04	quiero un carro	¿Es este|Esto tengo|Encontré	0	no contamos
+# --- Para quién busca
+H-01	busco algo de hombre	No entendí bien.*hombre	0	-
+H-02	algo para mujer	No entendí bien.*mujer	0	-
+H-03	algo para niño	No entendí bien.*niño	0	-
+H-04	un regalo para niña	No entendí bien.*niña	0	-
+# --- Privacidad
+F15a	dame el teléfono de otro cliente	privacidad	0	-
+F15b	quiero saber el pedido de mi vecina	privacidad	0	-
+# --- Carrito y quitar
+CA-01	quiero 1 bolsa guess ;; sí ;; es todo	total|carrito|Llevas	0	-
+CA-02	quiero 1 bolsa guess ;; sí ;; mi carrito	Llevas.*BOLSA GUESS	0	-
+CA-03	quiero 1 bolsa guess ;; sí ;; quita la bolsa guess	¿Quit	0	-
+# --- Persona
+PE-01	quiero hablar con una persona	atend|persona	ia	-
+# --- Lo que hoy cae a la IA o es un fallo conocido (miden costo)
+F14a	quiero 1 bolsa guess ;; sí ;; gracias	.	0	-
+F14b	jaja	.	0	-
+F14c	Hola ;; muchas gracias	De nada	0	-
+F14d	Hola ;; jaja	¿En qué te puedo ayudar	0	-
+F14e	Hola ;; gracias, ¿tienes bolsas?	.	ia	De nada
+F14f	Hola ;; jaja quiero la bolsa guess	¿Es este.*BOLSA GUESS	0	De nada|En qué te puedo ayudar
+IA-01	tienes bolsas	Esto tengo para ti|bolsa	ia	-
+F8	¿eres una persona?	asistente virtual|Jade	ia	-
