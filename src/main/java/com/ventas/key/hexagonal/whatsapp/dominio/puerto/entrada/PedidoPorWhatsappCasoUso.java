@@ -98,6 +98,11 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /** «busco algo de hombre»: no dice qué busca; el sistema sugiere tipos que sí hay (vacío si el mensaje dice qué quiere). */
+    default java.util.Optional<RespuestaDePedido> alBuscarParaAlguien(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     java.util.List<Integer> articulosParaFoto(long clienteId, String texto, java.util.List<String> textosDelBot);
 
     /** Lo que lleva y «¿Quieres algo más?»; vacío si no lleva nada. */

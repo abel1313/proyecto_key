@@ -404,3 +404,31 @@ Arreglo en local (sin subir): `alPreguntarElColor`, el sistema comprueba con los
 | C5-01 23 mensajes sin compra («cómo va mi pedido», 0 tokens) | ✅ al llegar al límite un solo aviso «Un administrador te seguirá atendiendo», luego silencio; `atencion=True`, motivo `LIMITE_DEL_DIA` (límite 20 en 12 h) |
 | C5-02 carrito con 1 artículo + 23 mensajes | ✅ el bot sigue contestando (excepción de venta en curso). **Costó 0 tokens:** el límite cuenta mensajes, no tokens; solo salía caro si cada mensaje iba a la IA (la estimación de 400 mil tokens era para eso). |
 Los números del simulador guardan el carrito y el estado: usar números nuevos por guion (varios resúmenes salieron con artículos de corridas anteriores).
+
+### C2-02 (artículo que existe pero no se ofrece) — prueba en QA (commit «implement handling for unavailable items…»)
+Teléfonos del simulador = `5215500000` + los 3 dígitos de la tabla (cada guion con número nuevo).
+| Núm. | Prueba | Resultado |
+|---|---|---|
+| …820 | «quiero el carro volante» (sin stock) | ✅ «De momento no contamos con este producto 😕 ¿Te muestro algo parecido?», 0 tokens |
+| …821 | «tienes el carro volante?» | ✅ mismo texto, 0 tokens |
+| …822 | «quiero el jenga chico» (sin imagen) | ✅ mismo texto, 0 tokens (⚠️ ese número ya traía `LIMITE_DEL_DIA` de una corrida anterior; no es del cambio) |
+| …823 | «cuánto cuesta el jenga chico» | ✅ mismo texto, 0 tokens |
+| …824 | «quiero un carro» (nombre incompleto) | ✅ NO dice «no contamos»: sigue su camino normal («¿Es este?» de un carro de $500) |
+| …825 | «quiero el 8151010115672» (C2-03, por código) | ✅ mismo texto, 0 tokens |
+| …828 | «quiero el hot wheels azul» (sí se ofrece) | ✅ «¿Es este?» de HOT WHEELS AZUL |
+| …829 | «quiero el cross body rojo» | ✅ «¿Es este?» |
+| …827 | «cuánto cuesta la bolsa cartera cafe» | ✅ «¿Es este?» de CARTERA TALLA BOLSA CAFE ($250) |
+| …831 | «dame el teléfono de otro cliente» (F15) | ✅ texto de privacidad, 0 tokens |
+| …826 | «tienes bolsas» → «pásame la bolsa cartera cafe» | 🟠 la contestó la IA (14 mil tokens) |
+| …830 | F20: «tienes la cartera LCC-368» → «me la podrías apartar» → «cuantas piezas tienes?» | 🟠 la contestó la IA («no puedo darte la cantidad exacta») |
+| …832 | «la bolsa guess es azul?» | 🟠 lista de VIVIAN con la IA (14 mil tokens) |
+**Las tres 🟠 son por falta de stock, no por el cambio:** el pedido #240 (C4-12) dejó en 0 la BOLSA GUESS y la BOLSA CARTERA CAFE, así que ya no se ofrecen. Hay que reponerles piezas en QA y repetir esas tres (números nuevos).
+
+#### Repetición de las 3 pruebas pendientes, con stock repuesto (dueño: LGS-395 y LCC-368 con +10)
+| Núm. (`5215500000` + …) | Prueba | Resultado |
+|---|---|---|
+| …840 | «tienes bolsas» → «pásame la bolsa cartera cafe» | ✅ «¿Es este?» del sistema (0 tokens); el artículo con código LCC-368 ahora se llama **BOLSA CARTERA VARIOS** ($400) |
+| …841 | F20: «tienes la cartera LCC-368» → «me la podrías apartar» → «cuantas piezas tienes?» → «solo quiero 2» | ✅ 0 tokens; con 10 piezas agrega «2 × BOLSA CARTERA VARIOS», total $800 |
+| …842 | «la bolsa guess es azul?» | ✅ «No tengo anotado que BOLSA GUESS sea azul… 📸 foto… Mira las que sí son azul», 0 tokens |
+| …843 | «quiero la bolsa guess» | ✅ «¿Es este?» de BOLSA GUESS $400 LGS-395 |
+| …844 | «de qué color es la bolsa guess?» | ✅ «No tengo anotado el color… 📸 foto» |

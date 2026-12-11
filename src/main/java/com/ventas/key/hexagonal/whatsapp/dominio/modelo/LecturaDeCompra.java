@@ -1141,6 +1141,43 @@ public final class LecturaDeCompra {
         return nombre.toString().trim();
     }
 
+    private static final Pattern PIDE_CON_VERBO = Pattern.compile(
+            "\\b(mandame|pasame|ponme|traeme|ensename|muestrame|me mandas|me pasas|me pones|me traes|me ensenas|me muestras)\\b");
+    private static final Pattern PARA_QUIEN_BUSCA = Pattern.compile(
+            "^(?:(?:hola|busco|buscando|quiero|quisiera|necesito|ver|me interesa|tienes|tienen|hay|que|algo|alguna|cosa|cosas|articulos?|productos?|ropa|"
+                    + "un regalo|regalo|regalos)\\s+)*(?:de|para)\\s+(?:un\\s+|una\\s+)?"
+                    + "(hombres?|caballeros?|senor(?:es)?|mujer(?:es)?|damas?|senoras?|ninos?|ninas?)$");
+
+    /**
+     * «mándame la cartera», «pásame la bolsa», «ponme el termo»: pide un artículo con otro verbo que «quiero». No cuenta si pide una foto
+     * («mándame la foto»).
+     */
+    public static boolean pideConVerbo(String texto) {
+        return texto != null && !pideFoto(texto) && PIDE_CON_VERBO.matcher(normalizar(texto)).find();
+    }
+
+    /**
+     * «busco algo de hombre», «algo para mujer», «un regalo para niña»: dice para QUIÉN busca pero no QUÉ. Devuelve hombre / mujer / niño / niña,
+     * o null si el mensaje nombra otra cosa («carros para niño» no cuenta: ahí ya dijo qué quiere).
+     */
+    public static String paraQuienBusca(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher coincidencia = PARA_QUIEN_BUSCA.matcher(normalizar(texto));
+        if (!coincidencia.matches()) {
+            return null;
+        }
+        String quien = coincidencia.group(1);
+        if (quien.startsWith("hombre") || quien.startsWith("caballero") || quien.startsWith("senor")) {
+            return "hombre";
+        }
+        if (quien.startsWith("mujer") || quien.startsWith("dama") || quien.startsWith("senora")) {
+            return "mujer";
+        }
+        return quien.startsWith("nina") ? "niña" : "niño";
+    }
+
     private static final Pattern PIDE_DATOS_INTERNOS = Pattern.compile("\\b(id|ids|identificador|id interno|codigo interno|base de datos)\\b");
     private static final Pattern SI_PERO = Pattern.compile("^(si|sii+|ok|okay|claro|dale|va|listo|esta bien|de acuerdo)\\s+pero\\s+(.+)$");
     private static final Pattern CAMBIAR_A = Pattern.compile("^(?:mejor |ahora |entonces )?(?:cambialo|cambiala|cambialos|cambialas|cambia|ponlo|ponla|dejalo|dejala)\\s+(?:a|en|por)\\s+(.+)$");

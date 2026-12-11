@@ -709,7 +709,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
             // «Quiero la bolsa guess azul»: el sistema comprueba el color del artículo antes de seguir (si no lo tiene, se lo dice).
-            Optional<RespuestaDePedido> delColor = pedidos.alPreguntarElColor(cliente.id(), mensaje.texto());
+            Optional<RespuestaDePedido> paraAlguien = pedidos.alBuscarParaAlguien(cliente.id(), mensaje.texto());
+        if (paraAlguien.isPresent()) {
+            enviarRespuestaDePedido(cliente, paraAlguien.get());
+            return;
+        }
+        Optional<RespuestaDePedido> delColor = pedidos.alPreguntarElColor(cliente.id(), mensaje.texto());
         if (delColor.isPresent()) {
             enviarRespuestaDePedido(cliente, delColor.get());
             return;

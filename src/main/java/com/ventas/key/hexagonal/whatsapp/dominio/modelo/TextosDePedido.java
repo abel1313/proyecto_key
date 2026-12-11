@@ -244,6 +244,23 @@ public final class TextosDePedido {
                 : "Escribe *sí* para agregarla o *no* si buscas otra.").toString();
     }
 
+    /**
+     * «algo de hombre»: se dice que no se entendió QUÉ busca y se le sugieren tipos de artículo que SÍ hay (vienen del catálogo, ya filtrados).
+     * {@code quien}: hombre / mujer / niño / niña; {@code tiposQueHay}: nombres de categorías que existen hoy (puede venir vacío).
+     */
+    public static String noEntendiParaQuienBusca(String quien, java.util.List<String> tiposQueHay) {
+        String sugerencia = tiposQueHay == null || tiposQueHay.isEmpty() ? ""
+                : ", por ejemplo: " + String.join(", ", tiposQueHay.subList(0, Math.max(0, tiposQueHay.size() - 1)))
+                + (tiposQueHay.size() > 1 ? " o " : "") + tiposQueHay.get(tiposQueHay.size() - 1);
+        return "No entendí bien 😅 ¿Qué artículo buscas para " + (quien.equals("niño") ? "un niño" : quien.equals("niña") ? "una niña" : quien.equals("mujer") ? "mujer" : "hombre")
+                + "? Dime qué tipo quieres ver" + sugerencia + ". O escribe otra cosa que quieras ver 💖";
+    }
+
+    /** La Guess (o la que esperaba su «sí») NO se agregó porque pidió otra cosa: se avisa antes de mostrar lo nuevo. */
+    public static String noAgregueElAnterior(String nombre) {
+        return "Va, *" + producto(corto(nombre, 80)) + "* no la agregué 😊";
+    }
+
     /** F15: pidió datos o pedidos de otra persona: no se dan (privacidad) y se ofrece pasar con una persona del equipo. */
     public static String noDoyDatosDeOtraPersona() {
         return "Por privacidad no puedo dar datos, pedidos ni avances de otras personas 😊 Si necesitas algo de ese tema, escríbeme *persona* y te paso con alguien del equipo. "

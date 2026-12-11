@@ -1668,7 +1668,19 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             String claro = TextosDePedido.clave(texto);
             // Ronda QA 2026-12-09: «quiero veinte moto caja» con OTRO artículo esperando su «sí»: es un pedido nuevo, no una respuesta fallida.
             // Se suelta la confirmación y sigue la lectura normal (antes se atoraba repitiendo «todavía NO agregué…»).
-            boolean pideOtroArticulo = LecturaDeCompra.quiereComprar(texto) && !mencionaElArticulo(claro, nombreConfirmado);
+            boolean pideOtroArticulo = (LecturaDeCompra.quiereComprar(texto) || LecturaDeCompra.pideConVerbo(texto)) && !mencionaElArticulo(claro, nombreConfirmado);
+            if (pideOtroArticulo && sinCodigo) {
+                // «mándame la cartera» con «¿Es este?» de la Guess esperando: la Guess NO se agrega; se muestra lo que pidió y se avisa.
+                reintentosDeConfirmacion.remove(clienteId);
+                confirmacionPendiente.remove(clienteId);
+                ofertaDeStock.remove(clienteId);
+                Optional<RespuestaDePedido> loNuevo = alBuscarArticuloPorNombre(clienteId, texto);
+                if (loNuevo.isPresent()) {
+                    log.info("WhatsApp cliente {}: guardian=PIDIO_OTRO_CON_CONFIRMACION no agregó {} porque pidió otro artículo; se le muestra el nuevo", clienteId, nombreConfirmado);
+                    return Optional.of(new RespuestaDePedido(TextosDePedido.noAgregueElAnterior(nombreConfirmado) + "\n\n" + loNuevo.get().texto(),
+                            loNuevo.get().requiereAtencion(), loNuevo.get().borradorPendiente()));
+                }
+            }
             if (!pideOtroArticulo && !claro.isBlank() && claro.split(" ").length <= 12 && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
                     && !LecturaDeCompra.esFinDeCompra(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto)) {
                 String nombre = limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE);
@@ -2911,6 +2923,43 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return delCarrito.size() == 1 ? delCarrito.get(0) : null;
     }
 
+    /** Palabras con las que se reconocen los tipos de artículo que suelen buscarse para cada quien; solo se sugieren los que EXISTEN en el catálogo. */
+    private static final java.util.Map<String, List<String>> TIPOS_PARA = java.util.Map.of(
+            "hombre", List.of("camisa", "cartera", "cinturon", "pantalon", "playera", "mochila", "gorra", "bandolera", "jeans", "chamarra", "reloj"),
+            "mujer", List.of("bolsa", "cartera", "blusa", "vestido", "pantalon", "jeans", "falda", "mochila", "bandolera", "cangurera"),
+            "niño", List.of("carro", "juguete", "pantalon", "jeans", "playera", "mochila", "hot wheels"),
+            "niña", List.of("muneca", "juguete", "vestido", "blusa", "falda", "mochila", "jeans", "pantalon"));
+
+    /**
+     * 2026-12-10 (pedido del dueño): «busco algo de hombre», «algo para mujer», «un regalo para niña»: no dice QUÉ busca. El sistema dice que no
+     * entendió y le sugiere tipos de artículo que SÍ hay hoy en el catálogo (nunca uno que no exista). Con algo esperando (confirmación, lista,
+     * cantidad) no se mete.
+     */
+    @Override
+    public Optional<RespuestaDePedido> alBuscarParaAlguien(long clienteId, String texto) {
+        String quien = LecturaDeCompra.paraQuienBusca(texto);
+        if (quien == null || confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId)
+                || articuloEsperandoCantidad.containsKey(clienteId)) {
+            return Optional.empty();
+        }
+        try {
+            List<String> hoy = catalogo.categoriasDisponibles();
+            List<String> sugeridos = new ArrayList<>();
+            for (String categoria : hoy) {
+                String clave = TextosDePedido.clave(categoria);
+                boolean esDeEsos = TIPOS_PARA.get(quien).stream().anyMatch(tipo -> clave.startsWith(tipo) || clave.contains(" " + tipo));
+                if (esDeEsos && !sugeridos.contains(categoria.toLowerCase(java.util.Locale.ROOT)) && sugeridos.size() < 4) {
+                    sugeridos.add(categoria.toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+            log.info("WhatsApp cliente {}: guardian=PARA_QUIEN_SIN_QUE busca algo para {} sin decir qué; se le sugieren {} tipos que sí hay", clienteId, quien, sugeridos.size());
+            return Optional.of(new RespuestaDePedido(TextosDePedido.noEntendiParaQuienBusca(quien, sugeridos), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la respuesta de «para quién busca» ({}); sigue la IA", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
     @Override
     public Optional<RespuestaDePedido> alPedirConUnColor(long clienteId, String texto) {
         List<String> colores = LecturaDeCompra.coloresEnElTexto(texto);
@@ -2947,7 +2996,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
         // «¿tienes la bolsa cartera café?» y «¿cuánto cuesta la bolsa guess?» (A1/F16): las contesta el sistema, no la IA
-        boolean pregunta = LecturaDeCompra.preguntaSiHay(texto) || LecturaDeCompra.preguntaElPrecioDe(texto);
+        boolean pregunta = LecturaDeCompra.preguntaSiHay(texto) || LecturaDeCompra.preguntaElPrecioDe(texto) || LecturaDeCompra.pideConVerbo(texto);
         // «cuánto cuesta» y «precio» están en NAVEGANDO (solo está mirando); aquí sí se resuelven por nombre (A1/F16)
         boolean navegando = LecturaDeCompra.estaNavegando(texto) && !LecturaDeCompra.preguntaElPrecioDe(texto);
         if (texto == null || !(LecturaDeCompra.quiereComprar(texto) || pregunta) || navegando
