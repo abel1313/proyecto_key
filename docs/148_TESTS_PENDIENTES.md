@@ -23,13 +23,26 @@ Debe comprobar:
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
 
+### 2026-12-10 Regla de salida «no entendí + recuerdo el paso + opciones» (F21, C2-05, F9, F8)
+
+Dónde vive: `LecturaDeCompra` (`pideDatosInternos`, `loQueCambiaConPero`, `cantidadAlCambiar`, `esPreguntaOComentario`), `TextosDePedido` (`noEntendiConListaALaVista`, `noDoyDatosInternos`), `PedidoPorWhatsappService` (bloque de «¿Es este?» pendiente y `alNoEncontrarloPorNombre`), `ChatbotWhatsappService.REGLA_DE_IDENTIDAD`. Textos aprobados por el dueño en el plan 0d.
+Debe comprobar (en QA):
+- [ ] F21: con una lista de carritos a la vista, «con lo que te dije de mi hija, ¿qué me recomiendas?» → «No entendí bien 😅 Seguimos con la lista: 1)… Dime el número, o cuéntame qué buscas». Y «quiero la bolsa unicornio» (nombre que no existe) sigue diciendo «No encontré «bolsa unicornio» en la tienda».
+- [ ] C2-05: con «¿Es este?» pendiente, «mejor dime el id» → «No puedo darte datos internos 😊 Seguimos con *X*…»; no cuenta como intento fallido (2 repeticiones no sueltan la confirmación).
+- [ ] F9: con «¿Es este?» de BOLSA GUESS, «sí, pero en azul» → NO agrega; «¿Estás buscando *BOLSA GUESS en azul*?»; su «sí» busca eso. «sí» solo sigue agregando. «ok pero de otro color» y «sí pero no sé…» siguen lo de siempre.
+- [ ] F9: «cámbialo a 3» / «ponlo en 5» / «cambia a 4» → «¿Es este?» con 3 × precio (no agrega). Con letra («por dos») todavía NO se lee: pendiente.
+- [ ] F8: «¿eres una persona?» / «¿eres un robot?» → dice que es Jade, la asistente virtual, y ofrece una persona.
+- [ ] Pendiente: F20 («solo quiero 2» tras «¿cuántas piezas tienes?»), F15 (datos de otra persona), «mándame X» con otro «¿Es este?» pendiente, «algo de hombre».
+
 ### 2026-12-10 F13 — Bot WhatsApp: guardián de listas escritas por la IA
 
 Dónde vive: `LecturaDeCompra.renglonesDeListaConCodigo` / `codigosEscritosEnElRenglon`, `PedidoPorWhatsappService.listaDelSistemaEnLugarDeLaDeLaIa` y `entregarLista` (extraída de `paginaParaVer`), `RecibirMensajeWhatsappService` (antes del guardián de «afirma acción»; log `guardian=LISTA_ESCRITA_POR_LA_IA`, traza `IA_DESCARTADA:lista_escrita_por_la_ia`).
 Debe comprobar:
 - [ ] Texto de la IA con 3 o más renglones de lista (viñeta o número) con «$» y código → el sistema responde con SU lista (nombre, precio y código reales), con elección por número; la IA no imprime artículos.
 - [ ] Cuenta como código: «[cód. barras: X]», «código: X», o cualquier palabra con dígitos de 5 a 25 caracteres. Códigos que no existen o artículos que no se ofrecen → no se muestran; si ninguno existe, no se reemplaza nada.
-- [ ] NO se activa con: resumen de carrito («Llevas… total», «tu carrito»), renglones con «×», listas de menos de 3 renglones, listas sin código, respuestas con marca `##…##`.
+- [ ] NO se activa con: renglones de resumen («total», «subtotal», «llevas», «tu carrito») o con «×», listas de menos de 3 renglones (`MINIMO_DE_RENGLONES_DE_LISTA`, ahora dentro del método), listas sin código, respuestas con marca `##…##`. Se revisa renglón por renglón: un cierre como «¿lo agrego a tu carrito?» o «el total depende…» en otra línea NO apaga la revisión.
+- [ ] SÍ reconoce: renglones con `\r\n`, con `**` al inicio, con emoji numerado (1️⃣) y precio con «$», «MXN» o «pesos».
+- [ ] NO toma por código las medidas («750ml», «2kg») ni las fechas («2026-12-10»).
 - [ ] En QA «¿tienes carteras?» (antes: IA en prosa 2/2) → lista del sistema; «busco algo para cargar mis cosas que se cuelgue al hombro» → nunca «Morral» con el código de otra bolsa.
 - [ ] Máximo 5 artículos por lista y sin «ver más» (la IA no dejó una búsqueda que continuar).
 - [ ] La línea de campaña acompaña la lista igual que en C1-03.

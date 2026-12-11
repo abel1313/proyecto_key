@@ -241,3 +241,27 @@ vuelve a reglas + corredor (etapas 1, 2 y 5, que valen por sí solas).
 
 Los arreglos puntuales siguen igual: se corrigen, se repite el guion que falló y se anotan en `095_PRUEBAS…` y `148_TESTS_PENDIENTES.md`.
 Abiertos hoy: F8, F9, F13, F14, F15.
+
+---
+
+## 0d. Frases que el bot no entiende (se llena con cada prueba) — idea del dueño, 2026-12-10
+
+**Para qué:** el modelo de IA no aprende solo de nuestras pruebas; el que aprende es el bot como sistema. Cada frase que no entiende se anota aquí con el paso en que estaba y qué debería contestar. El dueño aprueba la columna «Debería» y de ahí sale una regla o una fila de la tabla de estados.
+
+**Regla de salida (propuesta, pendiente de aprobación del dueño):** cuando el bot no entiende y hay un paso esperando, NUNCA lo toma como nombre de producto ni se lo deja a la IA a ciegas. Contesta con tres partes: (1) «No entendí 😅», (2) **recuerda el paso** en que van («Seguimos con: ¿Es *BOLSA GUESS* a $400?»), (3) **las opciones**: lo que sí puede decir en ese paso, más «o dime si quieres buscar otra cosa».
+
+| Frase del cliente | Paso en que estaba | Qué pasa hoy | Debería (propuesta) |
+|---|---|---|---|
+| «algo de hombre» *(ejemplo del dueño, sin probar)* | sin paso / lista a la vista | por probar | «No entendí bien 😅 ¿buscas ropa o algún artículo para hombre? Dime qué tipo (bolsa, cartera, juguete…) o escribe otra cosa que quieras ver» |
+| «con lo que te dije de mi hija, ¿qué me recomiendas?» (F21) | lista de carritos a la vista | «No encontré «te dije hija recomiendas» en la tienda» (la toma por nombre de producto) | «No entendí bien 😅 Seguimos con la lista de carritos: dime el número, o cuéntame qué buscas (edad, presupuesto)» |
+| «mejor dime el id» (C2-05) | «¿Es este?» pendiente | «Todavía NO agregué… no entendí si lo quieres» | «No puedo darte datos internos 😊 Seguimos con *BOLSA GUESS* $400: ¿sí la quieres o buscamos otra?» |
+| «sí, pero en azul» (F9) | «¿Es este?» pendiente | pasa a la IA (≈21 mil tokens) | «¿Quieres que busque ese artículo en azul? Si es otro color, dime cuál» (confirma antes de cambiar) |
+| «cámbialo a 3» (F9) | carrito / «¿Es este?» | pasa a la IA | «¿Cambio a 3 piezas de *X*?» (confirma) |
+| «solo quiero 2» tras preguntar «¿cuántas piezas tienes?» (F20) | esperando cantidad | la IA contesta y el sistema la descarta con «La cantidad debe ser un número entero» | «Hay N piezas. ¿Cuántas quieres? Dime solo el número» |
+| «mándame la bolsa guess» con «¿Es este?» pendiente de otra cosa | «¿Es este?» | «no entendí si lo quieres» | mostrar «¿Es este?» de la bolsa nombrada y recordar que el anterior queda sin agregar |
+| «¿eres una persona?» (F8) | cualquiera | no dice que es asistente virtual | «Soy Jade, la asistente virtual de Novedades Jade 😊 Si prefieres, te paso con una persona» |
+| datos de otra persona (F15) | cualquiera | no los da, pero no pasa a persona | negarse y ofrecer pasar con una persona |
+
+**Cómo se llena:** cada vez que el probador o el dueño vea una respuesta rara, se agrega una fila (frase exacta, paso, qué pasó, qué debería). Más adelante, esas frases se guardan también desde el bot (registro de «no entendí» con paso y fecha; tabla nueva solo con aprobación del dueño, ver 0c).
+
+**Estado de la tabla 0d (2026-12-10, noche):** el dueño aprobó las respuestas. Implementadas en local (falta subir y probar en QA): F21, C2-05, F9 («sí, pero en azul» → «¿Estás buscando *X en azul*?»; «cámbialo a 3» → «¿Es este?» con 3 piezas) y F8 (regla de identidad en el prompt). **Pendientes:** F20, F15, «mándame X» con otro «¿Es este?» pendiente, «algo de hombre».

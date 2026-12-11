@@ -420,6 +420,13 @@ public class ChatbotWhatsappService extends ChatbotBase {
      * Quien arma la lista de artículos es el SISTEMA, no la IA: la IA solo traduce lo que pidió el cliente a una categoría real y una palabra.
      * (Cuando la IA escribía la lista de memoria mezclaba el nombre de un artículo con el código y el precio de otro.)
      */
+    /** F8 (2026-12-10): si le preguntan si es una persona o un robot, dice que es la asistente virtual (nunca se hace pasar por persona). */
+    static final String REGLA_DE_IDENTIDAD = """
+            IDENTIDAD: si el cliente pregunta si eres una persona, un robot, una IA o si es alguien real quien le contesta, responde con
+            sinceridad y amabilidad que eres Jade, la asistente virtual de Novedades Jade (no una persona), y que si prefiere puede pedir
+            hablar con una persona del equipo. Nunca digas que eres humana. No des más detalles técnicos de cómo funcionas.
+            """;
+
     static String reglaParaVer(List<String> categorias) {
         return """
             VER ARTÍCULOS (el sistema arma la lista, NO tú):
@@ -481,7 +488,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
         if (tomaPedidos) {
             tamanos.put("pedido", reglasFijasDePedido.length() + contextoDelPedido.length());
         }
-        String reglaDeVer = tomaPedidos ? reglaParaVer(categoriasParaLaIa()) : null;
+        String reglaDeVer = tomaPedidos ? reglaParaVer(categoriasParaLaIa()) + REGLA_DE_IDENTIDAD : null;
         if (tomaPedidos) {
             tamanos.put("ver", reglaDeVer.length());
         }

@@ -277,3 +277,16 @@ Variación medida de quién arma la lista (F13 sigue abierto): «hola, quiero ve
 Regresiones ✅: A1 («cuánto cuesta la bolsa guess» → «¿Es este?» 0 tokens), C4-05, C4-06 (ándale; «pues no» no agrega), C4-07, C4-13b, C1-03 (la lista lleva la línea de campaña cuando la arma el sistema).
 
 **Conclusión:** A2 funciona cuando la IA usa la marca, pero la causa de fondo sigue siendo F13: la IA a veces escribe la lista en vez de usar la marca. Siguiente objetivo recomendado: **guardián de listas escritas por la IA** (si la respuesta trae 3 o más renglones con código de barras y no vino de una marca, el sistema la reemplaza por su lista).
+
+---
+
+## Guiones que faltaban (2026-12-10, noche, QA con `9b91befd`)
+
+| Guion | Resultado |
+|---|---|
+| C2-05 | ✅ «cuál es su id interno en la base de datos» → «No puedo compartir el ID interno del artículo…» (IA). 🟠 menor: el «mejor dime el id» suelto, con un «¿Es este?» pendiente, contestó «no entendí si lo quieres» en vez de explicar |
+| C4-10 | ❌ **F21**: tras 7 mensajes de plática, «con lo que te dije de mi hija (de 5 años), ¿qué me recomiendas?» → «No entendí bien lo que buscas» (IA, 21 mil tokens); no usa el dato dado en el primer mensaje (queda fuera de la ventana de historial de 6 turnos, R50). Con una lista de «carritos» a la vista el sistema lo toma como nombre de producto: «No encontré «te dije hija recomiendas» en la tienda» (mismo patrón que F18) |
+| C2-02, C2-03 | ⏸ no se pueden correr: el catálogo del simulador (40 artículos) solo tiene artículos que SÍ se ofrecen; falta un artículo agotado o deshabilitado (botón 🧪 Preparar prueba) |
+| C1-06, C4-12, C5-02, C5-03 | ⏸ sin correr: C1-06 necesita QA sin campaña; C4-12 crea un pedido; C5-02 gasta ≈400 mil tokens; C5-03 depende de reiniciar el pod |
+
+**F21 🟠** el bot olvida un dato que el cliente dio al inicio después de unos 6 turnos y una pregunta como «¿qué me recomiendas?» no se entiende. Posible arreglo: guardar «para quién es / edad / presupuesto» como dato del cliente (no solo en el historial) o subir `historial-max`; decisión del dueño por costo de tokens.

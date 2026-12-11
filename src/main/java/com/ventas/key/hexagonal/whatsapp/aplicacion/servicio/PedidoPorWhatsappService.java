@@ -1513,6 +1513,23 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (porSuNumero.isPresent()) {
                 return porSuNumero;
             }
+            // F9 (2026-12-10): «sí, pero en azul» NO es un «sí» a este artículo: se suelta la confirmación y se le pregunta si busca ese cambio
+            // (su «sí» siguiente lo busca el sistema, igual que «¿Estás buscando X?»). «Cámbialo a 3»: se vuelve a confirmar con 3 piezas.
+            String cambioConPero = sinCodigo ? LecturaDeCompra.loQueCambiaConPero(texto) : null;
+            if (cambioConPero != null) {
+                log.info("WhatsApp cliente {}: guardian=SI_PERO acepta pero cambia «{}»; no se agrega, se pregunta si busca eso", clienteId, cambioConPero);
+                reintentosDeConfirmacion.remove(clienteId);
+                confirmacionPendiente.remove(clienteId);
+                ofertaDeStock.remove(clienteId);
+                String buscada = limpiar(nombreConfirmado + " " + cambioConPero, MAX_NOMBRE);
+                busquedaDudosa.put(clienteId, new BusquedaDudosa(buscada, PREGUNTADO));
+                return Optional.of(new RespuestaDePedido(TextosDePedido.estasBuscando(buscada), false));
+            }
+            Integer cantidadAlCambiar = sinCodigo ? LecturaDeCompra.cantidadAlCambiar(texto) : null;
+            if (cantidadAlCambiar != null && cantidadAlCambiar >= 1 && cantidadAlCambiar <= ValidadorDeSolicitud.MAX_CANTIDAD) {
+                reintentosDeConfirmacion.remove(clienteId);
+                return Optional.of(conArticuloElegido(clienteId, porConfirmar.articulo(), cantidadAlCambiar));
+            }
             if (confirma) {
                 reintentosDeConfirmacion.remove(clienteId);
                 confirmacionPendiente.remove(clienteId);
@@ -1637,6 +1654,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (!pideOtroArticulo && !claro.isBlank() && claro.split(" ").length <= 12 && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
                     && !LecturaDeCompra.esFinDeCompra(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto)) {
                 String nombre = limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE);
+                if (LecturaDeCompra.pideDatosInternos(texto)) {
+                    return Optional.of(new RespuestaDePedido(TextosDePedido.noDoyDatosInternos(nombre), false));   // C2-05: no cuenta como intento
+                }
                 Integer previos = reintentosDeConfirmacion.get(clienteId);
                 int intentos = (previos == null ? 0 : previos) + 1;
                 reintentosDeConfirmacion.put(clienteId, intentos);
@@ -3587,6 +3607,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 Optional<PreciosDeCampana> pc = preciosDe(clienteId);
                 List<String> renglones = pendiente.opciones().stream()
                         .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o) + codigoEnOpcion(o)).toList();
+                if (LecturaDeCompra.esPreguntaOComentario(texto)) {
+                    // F21: «con lo que te dije de mi hija, ¿qué me recomiendas?» no es el nombre de un artículo: no se busca como tal
+                    return Optional.of(new RespuestaDePedido(TextosDePedido.noEntendiConListaALaVista(renglones), false));
+                }
                 return Optional.of(new RespuestaDePedido(
                         TextosDePedido.noEncontreOtroArticulo(limpiar(termino.texto(), MAX_NOMBRE), renglones), false));
             }

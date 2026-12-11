@@ -1012,49 +1012,103 @@ public final class LecturaDeCompra {
         return !n.isEmpty() && n.split(" ").length <= 12 && PREGUNTA_SI_HAY.matcher(n).find();
     }
 
-    private static final Pattern RENGLON_DE_LISTA = Pattern.compile("^\\s*(\\d+[.)]|[-•*])\\s+.*");
+    /** Inicio de un renglón de lista: «1.», «2)», «-», «•», «*» o un número con emoji (1️⃣), con o sin negritas (**) delante. */
+    private static final Pattern RENGLON_DE_LISTA = Pattern.compile("^(?:\\d+\\s*[.)]|\\d\\uFE0F?\\u20E3|[-•*])\\s*\\S.*");
+    private static final Pattern PRECIO_ESCRITO = Pattern.compile("\\$|\\d\\s*(mxn|pesos)\\b", Pattern.CASE_INSENSITIVE);
+    /** Palabras que delatan un resumen de carrito o de cobro (no una lista de artículos). Se miran RENGLÓN por renglón. */
+    private static final Pattern RENGLON_DE_RESUMEN = Pattern.compile("(^| )(total|subtotal|llevas|tu carrito)( |$)");
     private static final Pattern CODIGO_ESCRITO = Pattern.compile("c[oó]d(?:igo)?\\.?(?:\\s*de)?(?:\\s*barras)?\\s*:?\\s*([A-Za-z0-9#\\-]{3,25})",
             Pattern.CASE_INSENSITIVE);
+    /** Lo que parece código pero es una medida («750ml», «2kg») o una fecha («2026-12-10»). */
+    private static final Pattern NO_ES_CODIGO = Pattern.compile("\\d+(ml|lt|kg|cm|mm|gr|pzas?|piezas?|mts?)|\\d{4}-\\d{2}-\\d{2}", Pattern.CASE_INSENSITIVE);
+
+    /** Con menos renglones que estos no se considera que la IA escribió una lista. */
+    public static final int MINIMO_DE_RENGLONES_DE_LISTA = 3;
+
+    private static boolean pareceCodigo(String c) {
+        return c != null && c.chars().anyMatch(Character::isDigit) && !NO_ES_CODIGO.matcher(c).matches();
+    }
 
     /**
-     * F13 (2026-12-10): los renglones de LISTA (con viñeta o número) donde la IA puso un precio y un código de barras. Con 3 o más, la IA escribió
-     * ella una lista de artículos (a veces con nombres que no son los del código): el sistema la rehace con los datos reales. Un resumen del
-     * carrito («Llevas… total») o renglones con cantidad («1 ×») no cuentan.
+     * F13 (2026-12-10): los renglones de LISTA (con viñeta, número o emoji; con o sin negritas) donde la IA puso un precio ($, MXN o pesos) y un
+     * código de barras. Si salen {@link #MINIMO_DE_RENGLONES_DE_LISTA} o más, la IA escribió ella una lista de artículos (a veces con nombres
+     * que no son los del código) y el sistema la rehace con los datos reales; con menos, devuelve vacío. Cada renglón se revisa por separado:
+     * los de resumen («total», «llevas», «tu carrito») o con cantidad («1 ×») no cuentan, y un cierre como «¿lo agrego a tu carrito?» en
+     * otra línea no apaga la revisión.
      */
     public static List<String> renglonesDeListaConCodigo(String texto) {
-        List<String> r = new ArrayList<>();
+        List<String> renglonesDeLista = new ArrayList<>();
         if (texto == null) {
-            return r;
+            return renglonesDeLista;
         }
-        String n = normalizar(texto);
-        if (n.contains("total") || n.contains("tu carrito") || n.contains("llevas")) {
-            return r;
-        }
-        for (String linea : texto.split("\n")) {
-            if (RENGLON_DE_LISTA.matcher(linea).matches() && linea.contains("$") && !linea.contains("×")
-                    && (CODIGO_ESCRITO.matcher(linea).find() || !candidatosDeCodigo(linea).isEmpty())) {
-                r.add(linea);
+        for (String cruda : texto.split("\\R")) {
+            String linea = cruda.strip().replaceFirst("^\\*{2}", "");
+            if (RENGLON_DE_LISTA.matcher(linea).matches() && PRECIO_ESCRITO.matcher(linea).find() && !linea.contains("×")
+                    && !RENGLON_DE_RESUMEN.matcher(normalizar(linea)).find() && !codigosEscritosEnElRenglon(linea).isEmpty()) {
+                renglonesDeLista.add(linea);
             }
         }
-        return r;
+        return renglonesDeLista.size() >= MINIMO_DE_RENGLONES_DE_LISTA ? renglonesDeLista : new ArrayList<>();
     }
 
     /** Los códigos de barras que la IA escribió en un renglón de lista (con o sin la palabra «código»), sin repetir y en orden. */
     public static List<String> codigosEscritosEnElRenglon(String linea) {
-        List<String> r = new ArrayList<>();
-        Matcher m = CODIGO_ESCRITO.matcher(linea == null ? "" : linea);
-        while (m.find()) {
-            String c = m.group(1).replaceAll("[.,;]+$", "");
-            if (!c.isEmpty() && !r.contains(c)) {
-                r.add(c);
+        List<String> codigosDelRenglon = new ArrayList<>();
+        Matcher coincidencia = CODIGO_ESCRITO.matcher(linea == null ? "" : linea);
+        while (coincidencia.find()) {
+            String codigo = coincidencia.group(1).replaceAll("[.,;]+$", "");
+            if (pareceCodigo(codigo) && !codigosDelRenglon.contains(codigo)) {
+                codigosDelRenglon.add(codigo);
             }
         }
-        for (String c : candidatosDeCodigo(linea)) {
-            if (!r.contains(c)) {
-                r.add(c);
+        for (String codigo : candidatosDeCodigo(linea)) {
+            if (pareceCodigo(codigo) && !codigosDelRenglon.contains(codigo)) {
+                codigosDelRenglon.add(codigo);
             }
         }
-        return r;
+        return codigosDelRenglon;
+    }
+
+    private static final Pattern PIDE_DATOS_INTERNOS = Pattern.compile("\\b(id|ids|identificador|id interno|codigo interno|base de datos)\\b");
+    private static final Pattern SI_PERO = Pattern.compile("^(si|sii+|ok|okay|claro|dale|va|listo|esta bien|de acuerdo)\\s+pero\\s+(.+)$");
+    private static final Pattern CAMBIAR_A = Pattern.compile("^(?:mejor |ahora |entonces )?(?:cambialo|cambiala|cambialos|cambialas|cambia|ponlo|ponla|dejalo|dejala)\\s+(?:a|en|por)\\s+(.+)$");
+    private static final Pattern DE_PREGUNTA_O_COMENTARIO = Pattern.compile(
+            "\\b(recomiend\\w*|sugier\\w*|aconsej\\w*|te dije|te conte|dijiste|ayudame|ayuda|cual es mejor|que me)\\b");
+
+    /** F21 / C2-05 (2026-12-10): pide el ID o datos internos del sistema («mejor dime el id», «su id en la base de datos»). */
+    public static boolean pideDatosInternos(String texto) {
+        return texto != null && PIDE_DATOS_INTERNOS.matcher(normalizar(texto)).find();
+    }
+
+    /**
+     * F9: «sí, pero en azul», «ok pero de otro color»: acepta, pero cambia algo. Devuelve lo que quiere cambiar («en azul») o null si no es esa frase.
+     * No se agrega nada: se busca de nuevo con el cambio.
+     */
+    public static String loQueCambiaConPero(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher coincidencia = SI_PERO.matcher(normalizar(texto));
+        if (!coincidencia.matches()) {
+            return null;
+        }
+        String cambio = coincidencia.group(2).trim();
+        // Solo «en azul», «en talla chica»: con «de otro color» o «no sé…» no hay qué buscar, y sigue lo de siempre.
+        return cambio.startsWith("en ") && cambio.split(" ").length <= 5 ? cambio : null;
+    }
+
+    /** F9: «cámbialo a 3», «ponlo en 5», «mejor cámbialo por 2»: la cantidad nueva, o null si no es esa frase. */
+    public static Integer cantidadAlCambiar(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher coincidencia = CAMBIAR_A.matcher(normalizar(texto));
+        return coincidencia.matches() ? cantidadSola(coincidencia.group(1)) : null;
+    }
+
+    /** F21: una pregunta o comentario («¿qué me recomiendas?», «lo que te dije de mi hija»), no el nombre de un artículo. */
+    public static boolean esPreguntaOComentario(String texto) {
+        return texto != null && (texto.contains("?") || texto.contains("¿") || DE_PREGUNTA_O_COMENTARIO.matcher(normalizar(texto)).find());
     }
 
     private static final Pattern PREGUNTA_EL_PRECIO = Pattern.compile(

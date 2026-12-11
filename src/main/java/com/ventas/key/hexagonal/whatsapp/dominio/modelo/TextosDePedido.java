@@ -227,6 +227,20 @@ public final class TextosDePedido {
         return sb.append("Dime el número 😊 o mándame el nombre o código de barras de otro artículo.").toString();
     }
 
+    /** F21: con una lista a la vista dijo una pregunta o comentario (no un nombre): no se busca como producto; se recuerda el paso y las salidas. */
+    public static String noEntendiConListaALaVista(java.util.List<String> renglones) {
+        StringBuilder sb = new StringBuilder("No entendí bien 😅 Seguimos con la lista:\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("Dime el número, o cuéntame qué buscas (nombre, edad, presupuesto) 😊").toString();
+    }
+
+    /** C2-05: pidió el ID o datos internos con un «¿Es este?» esperando. */
+    public static String noDoyDatosInternos(String nombre) {
+        return "No puedo darte datos internos 😊 Seguimos con *" + producto(corto(nombre, 80)) + "*: escribe *sí* para agregarlo o *no* si buscamos otra cosa.";
+    }
+
     public static String repiteOpciones(java.util.List<String> renglones) {
         StringBuilder sb = new StringBuilder("Para no equivocarme, ¿cuál de estas quieres? 💖\n");
         for (int i = 0; i < renglones.size(); i++) {
