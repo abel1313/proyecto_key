@@ -71,6 +71,11 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
 
     @Override
     public void clienteLlegoAlLimiteDelDia(String telefono, String nombre, String ultimoMensaje, int limiteDiario) {
+        clienteLlegoAlLimiteDelDia(telefono, nombre, ultimoMensaje, limiteDiario, false);
+    }
+
+    @Override
+    public void clienteLlegoAlLimiteDelDia(String telefono, String nombre, String ultimoMensaje, int limiteDiario, boolean conVentaEnCurso) {
         if (destinatario == null || destinatario.isBlank()) {
             log.warn("WhatsApp: no hay correo de administrador configurado (chat.admin-email), no se manda el aviso del límite diario");
             return;
@@ -79,6 +84,9 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
         String html = "<p><strong>" + esc(quien) + "</strong> (+" + esc(telefono) + ") ya usó sus " + limiteDiario
                 + " mensajes de hoy con el asistente de WhatsApp y volvió a escribir.</p>"
                 + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
+                + (conVentaEnCurso
+                        ? "<p><strong>Venía en medio de una compra</strong> (tenía artículos en su pedido o iba dando sus datos): retómala tú para no perder la venta.</p>"
+                        : "")
                 + "<p>El asistente <strong>ya no le contesta</strong> hasta mañana. Si no es spam, atiéndelo tú.</p>"
                 + "<p><strong>Su último mensaje:</strong><br>" + esc(recortar(ultimoMensaje)) + "</p>"
                 + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";

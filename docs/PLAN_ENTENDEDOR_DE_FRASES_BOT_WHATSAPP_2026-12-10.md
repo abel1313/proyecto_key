@@ -53,7 +53,7 @@ tras bandera (false en prod). Si un /goal no cumple su criterio, se detiene ahí
 | /goal | Qué | Estado |
 |---|---|---|
 | **G1** | Anotar este análisis y enlazarlo desde `087` | ✅ 2026-12-10 |
-| **G2** | Pedido de punta a punta en QA + C4-12 (doble «sí») | ⏳ |
+| **G2** | Pedido de punta a punta en QA + C4-12 (doble «sí») | 🟡 2026-12-11: pedido #241 creado en QA con 0 tokens y doble «sí» sin duplicar; hallazgos en `095` (límite de 20 mensajes, «cambiar otra cosa» a la IA, correo/privacidad sin salida) |
 | **G3** | Formas de pago: Ir pagando, datos bancarios con pedido, tarjeta/meses | ⏳ |
 | **G4** | Datos mal escritos y salidas (correo, teléfono, lugar, nota, privacidad, E17) | ⏳ |
 | **G5** | Post-venta y límites (cambiar/cancelar pedido, tope 3, retomar 12 h, C5-02/03, C1-06, C2-02/03/05, C4-10, fotos) | ⏳ |

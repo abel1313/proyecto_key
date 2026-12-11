@@ -34,3 +34,13 @@ Filas F14a–F14f del corredor. Antes: F14a y F14b ❌ (13,483 y 20,900 tokens).
 - Error mío del paso D: «hijo»/«hoja»/«hojo» pasaban por cortesía (regla de risa demasiado amplia). Corregido; fila nueva F14g.
 - F14f («jaja quiero la bolsa guess») corregido en `BusquedaDeArticulos.extraer`; la fila vuelve a exigir «¿Es este?» con 0 tokens (fallará en QA hasta que se suba).
 - «CARTERA NEGRO sin código» ya no se reproduce en QA (el artículo 5 trae `CLC-002` y se puede elegir y agregar); el nombre repetido con el mismo código es un dato del catálogo (dos variantes), no del bot.
+
+### Corrida del 2026-12-11 (tarde, con las correcciones de risa/F14f ya desplegadas en QA)
+- Corrida completa: **65 de 75**. Los 10 ❌: 8 por **502** (QA se redesplegó a mitad de la corrida) y 2 (C4-02g «tienes cross body» con 21 mil tokens de IA y CO-04 «el cross body es verde?» con la lista de azules) que ocurrieron durante ese redeploy.
+- Repetidas con teléfonos nuevos, ya con QA estable: **las 12 filas pasan** (C1-0x, S-01, C4-02 a C4-02g, CO-04), todas en 0 tokens. C4-02g y CO-04 no se reprodujeron.
+- **F14f ✅** («jaja quiero la bolsa guess» → «¿Es este?» en 0 tokens) y **F14g ✅** («hijo» no recibe «¡De nada!»). F14a–F14e siguen ✅.
+- Aviso: no hay una corrida completa limpia de 75 de 75 de una sola vez; faltaría repetirla con QA estable (≈55–95 mil tokens según cuántas filas permiten IA).
+
+### Corrida limpia del 2026-12-11 (QA estable)
+
+75 de 75 bien, 0 mal, sin errores 502. Tokens del último turno sumados: 76,148. Solo usaron IA (por diseño): F14e, F14g, IA-01 y F8. Esto cierra el pendiente de "falta una corrida completa limpia".

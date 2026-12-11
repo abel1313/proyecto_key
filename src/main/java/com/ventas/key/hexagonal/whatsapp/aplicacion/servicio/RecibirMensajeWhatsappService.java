@@ -453,10 +453,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     /** R11: el bot ya no contesta hoy a este número. Queda marcada en la pantalla y se avisa por correo una vez al día. */
     private void limiteDelDia(ClienteWhatsapp cliente, MensajeEntrante mensaje, String clave) {
         clientes.marcarAtencion(cliente.id(), TextoDeAtencion.LIMITE_DEL_DIA, reloj.instant());
-        log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo=LIMITE_DEL_DIA (llegó a {} mensajes en 12 h), el bot no contesta hasta que pase la ventana",
-                cliente.id(), abuso.limiteDiario());
+        int limiteQueAplica = abuso.limiteDiario(clave);
+        boolean teniaVenta = abuso.tuvoVentaEnCurso(clave);
+        log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo=LIMITE_DEL_DIA (llegó a {} mensajes en 12 h{}), el bot no contesta hasta que pase la ventana",
+                cliente.id(), limiteQueAplica, teniaVenta ? ", con venta en curso" : "");
         if (!abuso.primerAvisoDeLimiteDelDia(clave)) {
-            TrazaDeTurno.marcar("SIN_RESPUESTA:limite_del_dia(" + abuso.limiteDiario() + " mensajes en 12 h, ya se le avisó)");
+            TrazaDeTurno.marcar("SIN_RESPUESTA:limite_del_dia(" + limiteQueAplica + " mensajes en 12 h, ya se le avisó)");
             return;
         }
         TrazaDeTurno.marcar("SISTEMA:limite_del_dia");
@@ -467,7 +469,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             log.warn("WhatsApp cliente {}: no se pudo avisar al cliente del límite del día ({})", cliente.id(), e.toString());
         }
         try {
-            aviso.clienteLlegoAlLimiteDelDia(cliente.telefono(), cliente.nombre(), textoParaLista(mensaje), abuso.limiteDiario());
+            aviso.clienteLlegoAlLimiteDelDia(cliente.telefono(), cliente.nombre(), textoParaLista(mensaje), limiteQueAplica, teniaVenta);
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: no se pudo avisar al administrador del límite diario ({})", cliente.id(), e.toString());
         }
@@ -498,14 +500,14 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
             return;
         }
-        if (abuso.limiteExcedido(clave)) {
-            // R11: gastó los mensajes del día. Si está en medio de una venta (resumen esperando su «sí») el bot sigue; si no, se
-            // detiene hasta mañana, la conversación queda marcada y el administrador recibe UN correo por número y por día.
-            if (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id())) {
-                limiteDelDia(cliente, mensaje, clave);
-                return;
-            }
-            log.info("WhatsApp cliente {}: pasó el límite del día pero está en medio de una venta, el bot sigue", cliente.id());
+        // R11 (cambiado 2026-12-11): ya no hay exención total en medio de una venta (se podía platicar sin fin con algo en el
+        // carrito). Con venta en curso el número pasa a un tope más alto (whatsapp.bot.max-mensajes-con-venta, 40) y se queda
+        // con él toda la ventana de 12 h, así después de crear o cancelar el pedido todavía puede preguntar por él.
+        // Al llegar al tope el bot se detiene, la conversación queda marcada y el administrador recibe UN correo por número y por día.
+        boolean conVentaEnCurso = pedidos != null && pedidos.hayVentaEnProgreso(cliente.id());
+        if (abuso.limiteExcedido(clave, conVentaEnCurso)) {
+            limiteDelDia(cliente, mensaje, clave);
+            return;
         }
         abuso.registrarMensaje(clave);
 

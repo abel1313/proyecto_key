@@ -2784,3 +2784,24 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
 - **Qué pasaba (error mío del paso D, ya desplegado en QA):** «hijo», «hoja» y «hojo» solos se leían como cortesía y recibían «¡De nada!». Y «jaja quiero la bolsa guess» buscaba «jaja bolsa guess» y caía a la IA (13.5 mil tokens).
 - **Debe comprobar:** «hijo», «hoja», «hojo», «hoja de papel» → NO cortesía; «jaja», «jajaja», «jajaj», «jeje», «haha», «hehe», «jiji», «jsjs», «xd», «lol» → sí. `extraer("jaja quiero la bolsa guess")` = «bolsa guess»; `extraer("quiero una hoja de papel")` = «hoja papel» (la «hoja» del artículo se conserva). En QA: «Hola» → «jaja quiero la bolsa guess» → «¿Es este?» de la BOLSA GUESS, 0 tokens (fila F14f del corredor); «Hola» → «hijo» no responde «De nada» (fila F14g).
 - Probado en local con javac (15 palabras + 4 extracciones); falta QA tras subir.
+
+### 2026-12-11 — Tramo del pedido: lo que salió de las conversaciones completas en QA (solo hallazgos; aún sin cambio de código)
+- **Dónde:** `ControlDeAbusoWhatsappAdapter.limiteExcedido` / `RecibirMensajeWhatsappService` (≈ línea 450, `limite_del_dia`), `PedidoPorWhatsappService` (resumen: «qué quieres cambiar»), `TextosDePedido` (correo, privacidad, resumen). Detalle y conversaciones: `docs/095_PRUEBAS_2026-12-10_BOT_WHATSAPP.md`, sección «Conversaciones completas del pedido».
+- **Debe comprobar (cuando se arreglen):**
+  - Una compra normal de ≈ 30 mensajes llega a crear el pedido y después «cuánto debo?» / «dónde está mi pedido» / «cancela mi pedido» **reciben respuesta** (no «Por ahora ya no puedo seguir atendiéndote»), y el tope diario sigue frenando a quien solo manda spam.
+  - El segundo «sí» seguido tras confirmar (C4-12) NO crea otro pedido (ya ✅ en QA: pedido #241, un solo pedido).
+  - «no, quiero cambiar otra cosa» en el resumen lo atiende el sistema (0 tokens), no la IA; y el «sí» siguiente no repite el resumen sin confirmar.
+  - «no tengo correo» / «no» a la privacidad ofrecen una salida (escribir *persona* o seguir sin correo, según decida el dueño) y no repiten la pregunta sin fin.
+  - Tokens por conversación completa (saludo → pedido creado): meta 0 tokens (conversación A medida: 0; la B con un error del cliente: 21,007 por un solo mensaje).
+
+### 2026-12-11 — Tope de mensajes: 20 sin venta y 40 con venta en curso (pedido del dueño)
+- **Dónde:** `ControlDeAbusoWhatsappPort.limiteExcedido(clave, conVentaEnCurso)` / `limiteDiario(clave)` / `tuvoVentaEnCurso(clave)`, `ControlDeAbusoWhatsappAdapter` (variable `whatsapp.bot.max-mensajes-con-venta`, 40, en dev/qa/docker), la compuerta del tope en `RecibirMensajeWhatsappService` y `limiteDelDia`, y `AvisoAdministradorCorreoAdapter.clienteLlegoAlLimiteDelDia(…, conVentaEnCurso)`. Texto en `README.md` (R11).
+- **Qué pasaba:** con algo en el carrito el bot no tenía tope (se podía platicar sin fin y gastar IA); y al crear o cancelar el pedido el tope de 20 se aplicaba de golpe, así que quien acababa de comprar no podía preguntar «cuánto debo?» (visto en QA, conversaciones A y B del 2026-12-11).
+- **Debe comprobar:**
+  - Sin venta: el mensaje 21 recibe «Por ahora ya no puedo seguir atendiéndote…», la conversación queda marcada «límite del día» y llega UN correo (sin la línea de compra).
+  - Con venta en curso (carrito, resumen, datos): sigue contestando pasados los 20, hasta el 40; el mensaje 41 se detiene, un solo aviso al cliente, y el correo trae «Venía en medio de una compra».
+  - Quien ya tuvo venta en la ventana de 12 h conserva el tope de 40 después de crear o cancelar el pedido: «cuánto debo?» / «dónde está mi pedido» a los 25–30 mensajes reciben respuesta.
+  - Un número que llega a 25 mensajes SIN tener nunca venta queda cortado (spam o juego).
+  - Pasadas 12 h desde su primer mensaje el contador y el tope alto se reinician.
+  - Si `max-mensajes-con-venta` se configura menor que `max-mensajes-por-dia`, se respeta el normal.
+  - Probado en local con una prueba desechable de la lógica del adaptador (no está en el repo): 20/21 sin venta, 40/41 con venta, venta terminada con 25 mensajes sigue, 25 sin venta corta, tope mal configurado. Falta QA con el simulador tras subir (los contadores viven en memoria: un redeploy los reinicia).
