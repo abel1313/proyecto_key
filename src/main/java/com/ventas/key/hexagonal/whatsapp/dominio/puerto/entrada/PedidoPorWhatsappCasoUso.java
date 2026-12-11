@@ -242,6 +242,14 @@ public interface PedidoPorWhatsappCasoUso {
         return java.util.Optional.empty();
     }
 
+    /**
+     * «Quiero la bolsa guess azul»: pidió un artículo CON un color. El sistema busca el artículo sin el color y comprueba si lo tiene: si no, se
+     * lo dice y le muestra los que sí; si sí, sigue con su «¿Es este?». Vacío si no pidió color, o si no es un solo artículo claro.
+     */
+    default java.util.Optional<RespuestaDePedido> alPedirConUnColor(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     default java.util.Optional<RespuestaDePedido> alPedirVerMas(long clienteId, String texto) {
         return java.util.Optional.empty();
     }

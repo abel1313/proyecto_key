@@ -2695,8 +2695,17 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         reintentosDeConfirmacion.remove(clienteId);
         confirmacionPendiente.remove(clienteId);
         ofertaDeStock.remove(clienteId);
-        List<ArticuloParaPedido> deEso = catalogo.buscarParaVer(null, loQuePidio, 0, TAMANO_DE_LISTA + 1).stream()
-                .filter(a -> a.id() != articulo.id() && a.seOfrece()).limit(TAMANO_DE_LISTA).toList();
+        // Primero las del mismo tipo («bolsa azul» si era una bolsa); si no hay, cualquier artículo de ese color.
+        String tipo = TextosDePedido.clave(articulo.nombre()).split(" ")[0];
+        boolean tipoSirve = tipo.length() >= 4 && tipo.chars().noneMatch(Character::isDigit);
+        List<ArticuloParaPedido> deEso = tipoSirve
+                ? catalogo.buscarParaVer(null, tipo + " " + loQuePidio, 0, TAMANO_DE_LISTA + 1).stream()
+                        .filter(a -> a.id() != articulo.id() && a.seOfrece()).limit(TAMANO_DE_LISTA).toList()
+                : List.of();
+        if (deEso.isEmpty()) {
+            deEso = catalogo.buscarParaVer(null, loQuePidio, 0, TAMANO_DE_LISTA + 1).stream()
+                    .filter(a -> a.id() != articulo.id() && a.seOfrece()).limit(TAMANO_DE_LISTA).toList();
+        }
         String explicacion = TextosDePedido.noEsDeEso(nombreCorto, loQuePidio, detalle.get().color(), piezasEnElCarrito(clienteId, articulo.id()), !deEso.isEmpty());
         if (deEso.isEmpty()) {
             return Optional.of(new RespuestaDePedido(explicacion, false));
@@ -2777,6 +2786,39 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             return catalogo.porCodigoDeBarras(codigo);
         } catch (RuntimeException e) {
             log.warn("WhatsApp: no se pudo buscar el código de barras ({})", e.toString());
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public Optional<RespuestaDePedido> alPedirConUnColor(long clienteId, String texto) {
+        List<String> colores = LecturaDeCompra.coloresEnElTexto(texto);
+        if (colores.isEmpty() || !(LecturaDeCompra.quiereComprar(texto) || LecturaDeCompra.preguntaSiHay(texto))) {
+            return Optional.empty();
+        }
+        try {
+            // Con algo esperando (confirmación, lista, cantidad) cada flujo comprueba el color por su cuenta.
+            if (confirmacionPendiente.containsKey(clienteId) || eleccionPendiente.containsKey(clienteId) || articuloEsperandoCantidad.containsKey(clienteId)) {
+                return Optional.empty();
+            }
+            StringBuilder sinColor = new StringBuilder();
+            for (String palabra : texto.split("\\s+")) {
+                if (!colores.contains(TextosDePedido.clave(palabra))) {
+                    sinColor.append(palabra).append(' ');
+                }
+            }
+            var termino = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(sinColor.toString().trim());
+            if (termino.texto().length() < 3) {
+                return Optional.empty();
+            }
+            List<ArticuloParaPedido> encontrados = buscarPorNombreQueSeOfrece(termino.texto());
+            if (encontrados.size() != 1) {
+                return Optional.empty();   // varios o ninguno: sigue lo de siempre (el color puede ser parte del nombre)
+            }
+            log.info("WhatsApp cliente {}: guardian=PIDIO_CON_COLOR «{}» con color {}; el sistema comprueba si el artículo lo tiene", clienteId, termino.texto(), colores);
+            return resolverPorNombre(clienteId, termino, encontrados, texto);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la comprobación del color ({}); sigue lo de siempre", clienteId, e.toString());
             return Optional.empty();
         }
     }

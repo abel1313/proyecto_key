@@ -308,3 +308,32 @@ Regresiones ✅: A1 («cuánto cuesta la bolsa guess» → «¿Es este?» 0 toke
 
 **Observación F9 🟠:** tras «sí, pero en azul» y su «sí», el sistema volvió a mostrar BOLSA GUESS ($400), que NO es azul, aunque existe una «BOLSA AZUL» ($500). La búsqueda toma el nombre completo («Bolsa guess en azul») y gana el nombre que ya conocía. Propuesta: cuando el cambio es un color o talla, buscar el color por separado y decir «no tengo la Bolsa Guess en azul, pero tengo estas en azul».
 Pendientes: F20, F15, «mándame X» con otro «¿Es este?» pendiente, «algo de hombre», C2-02/03 (falta un artículo agotado en QA).
+
+---
+
+## Quitar con confirmación y color pedido — prueba en QA (2026-12-10, noche, commit `653b0bf3`)
+
+**Quitar: ✅ todo lo probado**
+| Caso | Resultado |
+|---|---|
+| 1 pieza, «me puedes quitar la bolsa guess» | ✅ «¿Quito esto de tu pedido? … Tu carrito: 1 × BOLSA GUESS»; «sí» quita; «no» → «Va, no quité nada. Llevas: …» |
+| 3 piezas del mismo, «quita la jeans…» | ✅ «Llevas 3 de X… ¿Cuántas quieres quitar? (1 a 3, «todas»)»; «1» quita 1 y muestra «ahora llevas 2»; «5» → «Solo llevas 3… no puedo quitar 5» (no quita) |
+| «me quitas uno» (3 piezas) | ✅ «¿Quito 1 pieza de X? Llevas 3» → «sí» quita 1 |
+| «quítame 5» (lleva 3) | ✅ «Solo llevas 3 de X, no puedo quitar 5» (antes quitaba las 3) |
+| 2 artículos, «me quitas algo» | ✅ lista numerada con «llevas N» (SISTEMA, 0 tokens; antes la IA sin mostrar carrito); «2» quita el segundo y muestra lo que queda |
+| 2 artículos, «quita la guess» | ✅ «¿Quito esto? … Tu carrito: 1 × BOLSA GUESS, 1 × BOLSA CARTERA CAFE» |
+| «quita la cartera» (no la lleva) | ✅ «No encontré «cartera» en tu carrito 😕 Esto es lo que llevas: 1)…» (antes la IA proponía quitar la Guess) |
+| «quita todo» (regresión) | ✅ |
+
+**Color: 🟠 parcial**
+| Caso | Resultado |
+|---|---|
+| Con «¿Es este?» pendiente, «sí quiero esa bolsa guess azul» | ✅ no agrega; «no es azul» + lista de azules. 🟠 la lista traía TERMO AZUL, MINI PLANCHA AZUL… (otros tipos de artículo) |
+| «sí, pero en azul» | ✅ misma lista |
+| «quiero el cross body rojo» (sí es rojo) | ✅ «¿Es este?» normal |
+| «quiero la bolsa guess azul» sin nada pendiente | ❌ la IA escribió una lista en prosa (con otros artículos «Vivian…»): el color estorba la búsqueda por nombre y cae a la IA |
+| «quiero la bolsa guess negra» (sí es negra) | 🟠 la contestó la IA (14 mil tokens), no el «¿Es este?» del sistema |
+| Ya con la Guess en el carrito, «quiero la bolsa guess azul» | ❌ «¿Es este?» de la Guess sin avisar que no es azul (el camino de «artículo ya mostrado» se saltaba la comprobación) |
+
+Arreglo en local (siguiente subida): `alPedirConUnColor` — paso previo que busca el artículo SIN el color y luego comprueba el color; y la lista de «otras en azul» busca primero el mismo tipo (bolsa azul).
+Nota: los números del simulador reutilizados traen estado viejo (salió `PIDIO_UNA_PERSONA` y `LIMITE_DEL_DIA` sin motivo actual); usar números nuevos por guion.
