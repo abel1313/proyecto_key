@@ -492,3 +492,13 @@ Números = `5215500000` + 3 dígitos, uno nuevo por guion.
 2. Programar la decisión de arriba («¿Quieres que agregue…?»).
 3. «sí, pero en azul» tras agregar; F21; F13 multilínea sin viñeta; «por dos» con letra; texto de tallas; C1-06; C5-03; artículo sin foto (no reproducible); vigilar F20 `PREGUNTA_PARA_UNA_PERSONA`.
 4. Plan mayor: A2 y O1–O15; corredor de frases y línea base.
+
+## ⏳ PENDIENTE PARA MAÑANA (2026-12-12): correr las pruebas del arreglo de la foto
+- **Situación:** el dueño ya subió el cambio (la foto solo usa el último mensaje del bot) a `dev` y `qa`, pero el deploy tarda. **No se probó todavía.** Antes de probar, confirmar que QA ya tiene el cambio (por ejemplo, que «Hola» → «mándame la foto» en el número …712, que traía historial, ya pregunte de cuál).
+- **Pruebas a correr (número de simulador NUEVO por guion, `5215500000` + 3 dígitos):**
+  1. En …712 (con historial viejo): «Hola» → «mándame la foto» → debe responder «¿De cuál artículo quieres la foto?…» (sin foto, 0 tokens).
+  2. Número nuevo: «tienes la bolsa guess» (¿Es este?) → «mándame la foto» → foto de la BOLSA GUESS.
+  3. Número nuevo: una lista de 1 solo artículo → «mándame la foto» → foto de ese.
+  4. Número nuevo: una lista de 2+ artículos → «mándame la foto» → pregunta de cuál.
+  5. Regresiones: C4-05, C4-06, C4-07, C4-13b, C1-03, F15, F20.
+- **Después:** programar la decisión del dueño («pásame la bolsa guess» con la Guess pendiente → «¿Quieres que agregue…?»), anotada arriba, y seguir con los pendientes menores y el plan mayor.

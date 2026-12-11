@@ -2729,3 +2729,6 @@ Debe comprobar:
 ### 2026-12-11 — (por programar) Mismo artículo pendiente + «pásame/mándame X» pide confirmar
 - **Decisión del dueño:** con «¿Es este?» de un artículo pendiente y un mensaje que pide ese mismo artículo con verbo («pásame la bolsa guess»), el bot pregunta si quiere agregarlo, sin tomarlo como «sí».
 - **Debe comprobar:** «¿Es este?» Guess → «pásame la bolsa guess» → «¿Quieres que agregue BOLSA GUESS?»; «sí» agrega 1; «no» → «Va, no la agregué 😊»; con otro artículo distinto sigue como hoy («Va, X no la agregué» + lo pedido); no gasta tokens.
+
+### ⏳ 2026-12-11 — Nota para mañana (2026-12-12)
+Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) ya subidas por el dueño; detalle y guiones en `docs/095…` sección «PENDIENTE PARA MAÑANA». Aún sin probar.
