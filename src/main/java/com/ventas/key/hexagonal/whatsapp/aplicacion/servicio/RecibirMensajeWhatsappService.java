@@ -723,12 +723,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             if (porCodigo.isEmpty()) {
                 porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
             }
-            if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
+            if (porCodigo.isEmpty() && (LecturaDeCompra.quiereComprar(mensaje.texto()) || LecturaDeCompra.pideConVerbo(mensaje.texto()))) {
                 // Pidió por NOMBRE un artículo que el bot acaba de mostrar («quiero 1 bolsa tote bag»): se resuelve con su código de barras.
                 porCodigo = alNombrarUnArticuloMostrado(cliente, mensaje, List.of());
             }
             if (porCodigo.isEmpty() && (LecturaDeCompra.quiereComprar(mensaje.texto()) || LecturaDeCompra.preguntaSiHay(mensaje.texto())
-                    || LecturaDeCompra.preguntaElPrecioDe(mensaje.texto()))) {
+                    || LecturaDeCompra.preguntaElPrecioDe(mensaje.texto()) || LecturaDeCompra.pideConVerbo(mensaje.texto()))) {
                 // Fase E: pidió un artículo por NOMBRE (aunque lo escriba mal: «hotweels») sin que se le haya mostrado: el sistema lo busca.
                 try {
                     porCodigo = pedidos.alBuscarArticuloPorNombre(cliente.id(), mensaje.texto());
