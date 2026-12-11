@@ -290,3 +290,21 @@ Regresiones ✅: A1 («cuánto cuesta la bolsa guess» → «¿Es este?» 0 toke
 | C1-06, C4-12, C5-02, C5-03 | ⏸ sin correr: C1-06 necesita QA sin campaña; C4-12 crea un pedido; C5-02 gasta ≈400 mil tokens; C5-03 depende de reiniciar el pod |
 
 **F21 🟠** el bot olvida un dato que el cliente dio al inicio después de unos 6 turnos y una pregunta como «¿qué me recomiendas?» no se entiende. Posible arreglo: guardar «para quién es / edad / presupuesto» como dato del cliente (no solo en el historial) o subir `historial-max`; decisión del dueño por costo de tokens.
+
+---
+
+## Regla «no entendí + paso + opciones» y guardián de listas — prueba en QA (2026-12-10, noche, commit `98ca9777`)
+
+| Caso | Resultado |
+|---|---|
+| F21 «con lo que te dije de mi hija, ¿qué me recomiendas?» con lista a la vista | ✅ SISTEMA, 0 tokens: «No entendí bien 😅 Seguimos con la lista: … Dime el número, o cuéntame qué buscas» |
+| F21 control «quiero la bolsa unicornio» (no existe) | ✅ sigue «No encontré … Si quieres alguna de las opciones de antes…» |
+| C2-05 «mejor dime el id» con «¿Es este?» | ✅ «No puedo darte datos internos 😊 Seguimos con *BOLSA GUESS*…» |
+| F9 «sí, pero en azul» | ✅ no agrega; «¿Estás buscando *Bolsa guess en azul*?» 🟠 ver observación |
+| F9 «cámbialo a 3» | ✅ «Me pediste 3, pero… solo tengo 1 pieza» (confirma, no agrega) |
+| F8 «¿eres una persona?» / «¿eres un robot o alguien real?» | ✅ «Soy Jade, la asistente virtual… si prefieres, una persona del equipo» (IA, 21 mil tokens) |
+| **Guardián de listas (F13)**, 3 intentos por frase | ✅ **9 de 9** armadas por el SISTEMA, 0 renglones con «cód. barras» escritos por la IA (antes: carteras 0/2, juguetes 2/4, hombro 3/4) |
+| Regresiones C4-05, C4-06 (ándale / pues no), C4-07, C4-13b, A1, A2 (termo), C1-03, «ver más», elegir por número | ✅ todas |
+
+**Observación F9 🟠:** tras «sí, pero en azul» y su «sí», el sistema volvió a mostrar BOLSA GUESS ($400), que NO es azul, aunque existe una «BOLSA AZUL» ($500). La búsqueda toma el nombre completo («Bolsa guess en azul») y gana el nombre que ya conocía. Propuesta: cuando el cambio es un color o talla, buscar el color por separado y decir «no tengo la Bolsa Guess en azul, pero tengo estas en azul».
+Pendientes: F20, F15, «mándame X» con otro «¿Es este?» pendiente, «algo de hombre», C2-02/03 (falta un artículo agotado en QA).

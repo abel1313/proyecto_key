@@ -46,6 +46,11 @@ public interface CatalogoParaPedidoPort {
         return java.util.List.of();
     }
 
+    /** Cómo es el artículo según la base (color, talla, presentación, marca, descripción), para comprobar lo que el cliente pide de él. */
+    default Optional<com.ventas.key.hexagonal.whatsapp.dominio.modelo.DetalleDelArticulo> detalleDelArticulo(int id) {
+        return Optional.empty();
+    }
+
     /** ¿Algún artículo de ese producto se ofrece hoy (habilitado, con stock, con imagen y no interno)? El mismo filtro de la tienda. */
     boolean productoSeOfrece(int productoId);
 }

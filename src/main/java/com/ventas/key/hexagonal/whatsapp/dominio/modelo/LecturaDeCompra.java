@@ -1097,6 +1097,52 @@ public final class LecturaDeCompra {
         return cambio.startsWith("en ") && cambio.split(" ").length <= 5 ? cambio : null;
     }
 
+    private static final java.util.Set<String> RELLENO_DEL_CAMBIO = java.util.Set.of("en", "de", "del", "la", "el", "color", "talla", "tamano", "otro", "otra");
+
+    /** F9: lo que pide cambiar, sin relleno: «en azul» → [azul]; «en talla chica» → [chica]. */
+    public static List<String> palabrasDelCambio(String cambio) {
+        List<String> palabras = new ArrayList<>();
+        for (String palabra : normalizar(cambio).split(" ")) {
+            if (!palabra.isBlank() && !RELLENO_DEL_CAMBIO.contains(palabra)) {
+                palabras.add(palabra);
+            }
+        }
+        return palabras;
+    }
+
+    /** ¿Aparecen todas las palabras en el texto (sin acentos ni mayúsculas, como palabra completa)? */
+    public static boolean tieneTodasLasPalabras(List<String> palabras, String texto) {
+        if (palabras == null || palabras.isEmpty() || texto == null) {
+            return false;
+        }
+        String conEspacios = " " + normalizar(texto) + " ";
+        return palabras.stream().allMatch(palabra -> {
+            String clave = normalizar(palabra);
+            // «negro» y «negra» son el mismo color: se acepta el otro género (o/a)
+            String otroGenero = clave.length() > 3 && (clave.endsWith("o") || clave.endsWith("a"))
+                    ? clave.substring(0, clave.length() - 1) + (clave.endsWith("o") ? "a" : "o") : clave;
+            return conEspacios.contains(" " + clave + " ") || conEspacios.contains(" " + otroGenero + " ");
+        });
+    }
+
+    private static final java.util.Set<String> COLORES = java.util.Set.of("azul", "rojo", "roja", "negro", "negra", "blanco", "blanca", "verde",
+            "rosa", "rosado", "rosada", "morado", "morada", "amarillo", "amarilla", "naranja", "gris", "cafe", "beige", "dorado", "dorada",
+            "plateado", "plateada", "turquesa", "vino", "lila", "celeste", "fucsia", "guinda", "crema");
+
+    /** Los colores que nombró el cliente («quiero la bolsa guess azul» → [azul]), tal como los escribió y sin repetir. */
+    public static List<String> coloresEnElTexto(String texto) {
+        List<String> colores = new ArrayList<>();
+        if (texto == null) {
+            return colores;
+        }
+        for (String palabra : normalizar(texto).split(" ")) {
+            if (COLORES.contains(palabra) && !colores.contains(palabra)) {
+                colores.add(palabra);
+            }
+        }
+        return colores;
+    }
+
     /** F9: «cámbialo a 3», «ponlo en 5», «mejor cámbialo por 2»: la cantidad nueva, o null si no es esa frase. */
     public static Integer cantidadAlCambiar(String texto) {
         if (texto == null) {
@@ -1831,7 +1877,9 @@ public final class LecturaDeCompra {
             "error", "okey", "vale", "listo", "dale", "claro",
             // F2: cortesías de «me podrías quitar…» («podrías» no es el nombre de un artículo)
             "podrias", "podria", "puedes", "puede", "pudieras", "pudiera", "quisieras", "ayudas", "favor", "porfavor", "favorcito", "nomas",
-            "gracias", "hola", "buenas");
+            "gracias", "hola", "buenas",
+            // 2026-12-10: «me quitas algo», «quita uno»: no nombran ningún artículo
+            "algo", "alguno", "alguna", "otro", "otra", "eso", "esa", "ese", "esto", "esta", "este");
 
     /** O3 (caso 3): lo que nombra al pedir quitar piezas («quita 2 de la moto» → «moto»), sin verbos, números, códigos ni relleno. */
     public static String loQueNombraAlQuitar(String texto) {

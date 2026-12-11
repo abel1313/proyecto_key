@@ -39,6 +39,17 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<com.ventas.key.hexagonal.whatsapp.dominio.modelo.DetalleDelArticulo> detalleDelArticulo(int id) {
+        return variantes.findById(id).map(v -> {
+            String descripcion = v.getDescripcion() != null && !v.getDescripcion().isBlank() ? v.getDescripcion()
+                    : v.getProducto() == null ? null : v.getProducto().getDescripcion();
+            return new com.ventas.key.hexagonal.whatsapp.dominio.modelo.DetalleDelArticulo(v.getColor(), v.getTalla(), v.getPresentacion(),
+                    v.getMarca(), descripcion);
+        });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<ArticuloParaPedido> porCodigoDeBarras(String codigo) {
         if (codigo == null || codigo.isBlank() || codigo.length() > 40) {
             return Optional.empty();

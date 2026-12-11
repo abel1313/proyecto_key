@@ -23,13 +23,31 @@ Debe comprobar:
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
 
+### 2026-12-10 Quitar del carrito SIEMPRE con confirmación + color pedido que el artículo no tiene (pedido del dueño)
+
+Dónde vive: `PedidoPorWhatsappService` (`confirmarQuitarUnico`, `resumenSinTotal`, `quitarLineaNombrada`, `quitarPiezasDe`, `preguntarCualQuitar`, `contestaDeCualQuitar`, `QuitarPendiente.pideCantidad`, `comprobarLoQuePidio`), `TextosDePedido` (`confirmarQuitarArticulo`, `cuantasQuitar`, `confirmarQuitarPiezas`, `masDeLasQueLleva`, `noLlevaEso`, `noEsDeEso`, `siEsDeEso`), `LecturaDeCompra` (`coloresEnElTexto`, `tieneTodasLasPalabras` con género o/a), `CatalogoParaPedidoPort.detalleDelArticulo` + `DetalleDelArticulo`.
+Antes (QA, 98ca9777): «me puedes quitar la bolsa guess» quitaba directo; «quítame uno» quitaba 1 directo; «quítame 5» con 3 quitaba las 3 y avisaba después; «me quitas algo» → IA sin mostrar carrito; «quita la cartera» (no la lleva) → la IA proponía quitar la Guess; «sí quiero esa bolsa guess azul» ignoraba «azul» y pasaba a «¿cuántas piezas?».
+Debe comprobar (en QA):
+- [ ] 1 artículo (1 pieza): «me puedes quitar la bolsa guess» → «¿Quito esto de tu pedido? … Tu carrito: 1 × BOLSA GUESS. Responde sí o no»; «sí» quita y muestra lo que queda; «no» → «Va, no quité nada».
+- [ ] 1 artículo con 3 piezas: «quita la jeans» → «Llevas 3 de … ¿Cuántas quieres quitar? (1 a 3, «todas»)»; «1» → quita 1 y muestra carrito; «todas»/«sí» → lo quita completo; «5» → «Solo llevas 3… dime cuántas (1 a 3)» sin quitar nada.
+- [ ] «quítame uno» / «quita 2» con ese artículo → «¿Quito 1 pieza de X? Llevas 3. Tu carrito…»; «sí» quita. «Quítame 5» con 3 → «Solo llevas 3 de X, no puedo quitar 5» (no quita).
+- [ ] 2 o más artículos: «me quitas algo» / «quita uno» → lista numerada con «llevas N» de cada uno (SISTEMA, 0 tokens); «quita la guess» → «¿Quito esto?» con su carrito.
+- [ ] «quita la cartera» sin tenerla → «No encontré «cartera» en tu carrito 😕 Esto es lo que llevas: 1)…» (nunca propone quitar otra cosa por su cuenta).
+- [ ] Color: con «¿Es este?» de BOLSA GUESS (negra), «sí quiero esa bolsa guess azul» → «*BOLSA GUESS* no es azul (es negro) 😕 No la agregué. Mira las que sí son azul 👇» + lista; ya con piezas en carrito → «Ya llevas N piezas… «quita…»; si sí, la dejo ahí».
+- [ ] Color al buscar por nombre sin nada pendiente: «quiero la bolsa guess azul» → igual aviso. Si el artículo SÍ es de ese color (p. ej. «cross body rojo» o «bolsa negra» pidiendo «negro») → sigue normal («¿Es este?»).
+- [ ] «negro»/«negra» y «rojo»/«roja» cuentan como el mismo color; «azul» NO coincide con «azulado».
+- [ ] Regresión: F2 («quita esa» con «¿Es este?» esperando), O3 («quita 2» baja la propuesta), «no le quites nada», «quita todo».
+- [ ] Pendiente: «¿la bolsa guess es azul?» como PREGUNTA (hoy la IA contesta bien pero no ofrece dejarla/quitarla), y «sí, pero en azul» DESPUÉS de haberla agregado.
+
 ### 2026-12-10 Regla de salida «no entendí + recuerdo el paso + opciones» (F21, C2-05, F9, F8)
 
 Dónde vive: `LecturaDeCompra` (`pideDatosInternos`, `loQueCambiaConPero`, `cantidadAlCambiar`, `esPreguntaOComentario`), `TextosDePedido` (`noEntendiConListaALaVista`, `noDoyDatosInternos`), `PedidoPorWhatsappService` (bloque de «¿Es este?» pendiente y `alNoEncontrarloPorNombre`), `ChatbotWhatsappService.REGLA_DE_IDENTIDAD`. Textos aprobados por el dueño en el plan 0d.
 Debe comprobar (en QA):
 - [ ] F21: con una lista de carritos a la vista, «con lo que te dije de mi hija, ¿qué me recomiendas?» → «No entendí bien 😅 Seguimos con la lista: 1)… Dime el número, o cuéntame qué buscas». Y «quiero la bolsa unicornio» (nombre que no existe) sigue diciendo «No encontré «bolsa unicornio» en la tienda».
 - [ ] C2-05: con «¿Es este?» pendiente, «mejor dime el id» → «No puedo darte datos internos 😊 Seguimos con *X*…»; no cuenta como intento fallido (2 repeticiones no sueltan la confirmación).
-- [ ] F9: con «¿Es este?» de BOLSA GUESS, «sí, pero en azul» → NO agrega; «¿Estás buscando *BOLSA GUESS en azul*?»; su «sí» busca eso. «sí» solo sigue agregando. «ok pero de otro color» y «sí pero no sé…» siguen lo de siempre.
+- [ ] F9 (corregido 2026-12-10 por observación del dueño): con «¿Es este?» de BOLSA GUESS (color negro), «sí, pero en azul» → el SISTEMA comprueba color/talla/descripción del artículo (`detalleDelArticulo`): si NO es azul → «*BOLSA GUESS* no es azul (es negro) 😕 No la agregué. Mira las que sí son azul 👇» + lista del sistema con elección por número (sin repetir la Guess); si ya llevaba piezas en el carrito → «Ya llevas N piezas… si ya no la quieres, dime «quita…»; si sí, la dejo ahí»; si no hay otras azules → «No tengo otros artículos azul por ahora…». Si SÍ es azul → «Sí, *X* es azul 😊 Escribe *sí* para agregarlo» y la confirmación sigue. Sin dato del artículo → «¿Estás buscando…?» como antes. «ok pero de otro color» y «sí pero no sé…» siguen lo de siempre.
+- [ ] Limitación: el «¿Estás buscando X?» descarta colores («bolsa azul» → «bolsa»); por eso ahora se busca directo. Frases de talla («en talla chica») dicen «no es chica» (texto mejorable).
+- [ ] Pendiente: «sí pero en azul» DESPUÉS de haber agregado la Guess (sin «¿Es este?» pendiente): hoy lo atiende la IA.
 - [ ] F9: «cámbialo a 3» / «ponlo en 5» / «cambia a 4» → «¿Es este?» con 3 × precio (no agrega). Con letra («por dos») todavía NO se lee: pendiente.
 - [ ] F8: «¿eres una persona?» / «¿eres un robot?» → dice que es Jade, la asistente virtual, y ofrece una persona.
 - [ ] Pendiente: F20 («solo quiero 2» tras «¿cuántas piezas tienes?»), F15 (datos de otra persona), «mándame X» con otro «¿Es este?» pendiente, «algo de hombre».

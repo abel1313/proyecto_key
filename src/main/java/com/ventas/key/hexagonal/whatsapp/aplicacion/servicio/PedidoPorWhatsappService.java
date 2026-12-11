@@ -1518,12 +1518,24 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             String cambioConPero = sinCodigo ? LecturaDeCompra.loQueCambiaConPero(texto) : null;
             if (cambioConPero != null) {
                 log.info("WhatsApp cliente {}: guardian=SI_PERO acepta pero cambia «{}»; no se agrega, se pregunta si busca eso", clienteId, cambioConPero);
+                // El sistema YA conoce el artículo (color, talla, descripción): comprueba si cumple lo que pide y lo dice claro.
+                Optional<RespuestaDePedido> comprobado = comprobarLoQuePidio(clienteId, elDeLaConfirmacion, LecturaDeCompra.palabrasDelCambio(cambioConPero), true);
+                if (comprobado.isPresent()) {
+                    return comprobado;
+                }
                 reintentosDeConfirmacion.remove(clienteId);
                 confirmacionPendiente.remove(clienteId);
                 ofertaDeStock.remove(clienteId);
                 String buscada = limpiar(nombreConfirmado + " " + cambioConPero, MAX_NOMBRE);
                 busquedaDudosa.put(clienteId, new BusquedaDudosa(buscada, PREGUNTADO));
                 return Optional.of(new RespuestaDePedido(TextosDePedido.estasBuscando(buscada), false));
+            }
+            // «Sí quiero esa bolsa guess azul»: si el artículo que espera NO es de ese color, no se sigue a la cantidad: se le avisa.
+            if (sinCodigo && !LecturaDeCompra.coloresEnElTexto(texto).isEmpty()) {
+                Optional<RespuestaDePedido> deOtroColor = comprobarLoQuePidio(clienteId, elDeLaConfirmacion, LecturaDeCompra.coloresEnElTexto(texto), false);
+                if (deOtroColor.isPresent()) {
+                    return deOtroColor;
+                }
             }
             Integer cantidadAlCambiar = sinCodigo ? LecturaDeCompra.cantidadAlCambiar(texto) : null;
             if (cantidadAlCambiar != null && cantidadAlCambiar >= 1 && cantidadAlCambiar <= ValidadorDeSolicitud.MAX_CANTIDAD) {
@@ -2450,7 +2462,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private final EstadoPorCliente<Integer> reintentosDeCantidad;
 
     /** O3 (caso 3): «quita 2» con varios artículos y sin decir de cuál: las opciones, las piezas y cuántas veces se le volvió a preguntar. */
-    record QuitarPendiente(List<Integer> articulos, int piezas, int intentos) {
+    record QuitarPendiente(List<Integer> articulos, int piezas, int intentos, boolean pideCantidad) {
+
+        QuitarPendiente(List<Integer> articulos, int piezas, int intentos) {
+            this(articulos, piezas, intentos, false);
+        }
     }
 
     private final EstadoPorCliente<QuitarPendiente> quitarPendiente;
@@ -2654,6 +2670,48 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     private static String normalizarNombre(String n) {
         return n == null ? "" : n.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * 2026-12-10 (pedido del dueño): el cliente pidió un artículo CON una característica («bolsa guess azul», «sí, pero en azul») y el sistema ya
+     * conoce cómo es ese artículo. Si NO la tiene: se lo dice claro (con su color si lo conoce), no lo agrega, avisa si ya lo lleva y le muestra los
+     * que sí la tienen. Si SÍ la tiene: con {@code avisarSiLoEs} se lo confirma y espera su «sí»; sin él, devuelve vacío y sigue lo normal.
+     * Vacío también cuando no hay nada que comprobar o el sistema no conoce al artículo.
+     */
+    private Optional<RespuestaDePedido> comprobarLoQuePidio(long clienteId, ArticuloParaPedido articulo, List<String> pedidas, boolean avisarSiLoEs) {
+        if (pedidas == null || pedidas.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<com.ventas.key.hexagonal.whatsapp.dominio.modelo.DetalleDelArticulo> detalle = leerDetalle(articulo.id());
+        if (detalle.isEmpty()) {
+            return Optional.empty();
+        }
+        String loQuePidio = String.join(" ", pedidas);
+        String nombreCorto = limpiar(articulo.nombre(), MAX_NOMBRE);
+        if (LecturaDeCompra.tieneTodasLasPalabras(pedidas, detalle.get().textoParaComparar() + " " + articulo.nombre())) {
+            return avisarSiLoEs ? Optional.of(new RespuestaDePedido(TextosDePedido.siEsDeEso(nombreCorto, loQuePidio), false)) : Optional.empty();
+        }
+        log.info("WhatsApp cliente {}: guardian=NO_ES_DE_ESO el artículo {} no es «{}»; se le dice y se le muestran los que sí", clienteId, articulo.id(), loQuePidio);
+        reintentosDeConfirmacion.remove(clienteId);
+        confirmacionPendiente.remove(clienteId);
+        ofertaDeStock.remove(clienteId);
+        List<ArticuloParaPedido> deEso = catalogo.buscarParaVer(null, loQuePidio, 0, TAMANO_DE_LISTA + 1).stream()
+                .filter(a -> a.id() != articulo.id() && a.seOfrece()).limit(TAMANO_DE_LISTA).toList();
+        String explicacion = TextosDePedido.noEsDeEso(nombreCorto, loQuePidio, detalle.get().color(), piezasEnElCarrito(clienteId, articulo.id()), !deEso.isEmpty());
+        if (deEso.isEmpty()) {
+            return Optional.of(new RespuestaDePedido(explicacion, false));
+        }
+        RespuestaDePedido lista = entregarLista(clienteId, deEso, null, false);
+        return Optional.of(new RespuestaDePedido(explicacion + "\n\n" + lista.texto(), lista.requiereAtencion(), lista.borradorPendiente()));
+    }
+
+    private Optional<com.ventas.key.hexagonal.whatsapp.dominio.modelo.DetalleDelArticulo> leerDetalle(int articuloId) {
+        try {
+            return catalogo.detalleDelArticulo(articuloId);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp: no se pudo leer el detalle del artículo {} ({})", articuloId, e.toString());
+            return Optional.empty();
+        }
     }
 
     private List<ArticuloParaPedido> leerOpcionesPorCodigo(String codigo) {
@@ -3545,6 +3603,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         boolean cantidadQueNoSirve = LecturaDeCompra.cantidadNoValida(texto);
         if (encontrados.size() == 1) {
             ArticuloParaPedido a = encontrados.get(0);
+            // «quiero la bolsa guess azul» y la Guess no es azul: se le dice antes de proponerla (el color no se descarta en silencio).
+            Optional<RespuestaDePedido> deOtroColor = comprobarLoQuePidio(clienteId, a, LecturaDeCompra.coloresEnElTexto(texto), false);
+            if (deOtroColor.isPresent()) {
+                return deOtroColor;
+            }
             // «agrega 1 más del teléfono licencia»: son piezas DE MÁS sobre las que ya lleva (el carrito guarda el total). Sin esto se proponía
             // «1 ×» y el «sí» dejaba el carrito en 1: perdía las que ya llevaba (QA 2026-12-09, 8 → 1).
             Integer cantidad = termino.cantidad();
@@ -3685,7 +3748,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     private static final java.util.regex.Pattern QUITAR = java.util.regex.Pattern.compile(
-            "\\b(quita|quitar|quitale|quitalo|quitala|quitalos|quitalas|quitales|quitame|elimina|eliminar|eliminalo|eliminala|eliminale"
+            "\\b(quita|quitas|quitar|quitale|quitalo|quitala|quitalos|quitalas|quitales|quitame|elimina|eliminar|eliminalo|eliminala|eliminale"
                     + "|borra|borrar|borralo|borrala|borrale|saca|sacar)\\b");
     /** «No le quites nada», «no me borres 2»: con un «no» delante NO pide quitar (forma negativa, no la orden). */
     private static final java.util.regex.Pattern NO_QUITES = java.util.regex.Pattern.compile(
@@ -3751,9 +3814,38 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
         }
         if (candidatos.size() == 1) {
-            return Optional.of(quitarArticulo(clienteId, candidatos.get(0)));   // lo nombró completo (código o todas las palabras): se quita
+            // Lo nombró completo (código o todas las palabras): NUNCA se quita sin confirmar (2026-12-10, pedido del dueño).
+            Optional<ArticuloParaPedido> unico = leerArticulo(candidatos.get(0));
+            if (unico.isPresent()) {
+                return Optional.of(confirmarQuitarUnico(clienteId, unico.get()));
+            }
+            return Optional.of(quitarArticulo(clienteId, candidatos.get(0)));
         }
         return preguntarCualQuitar(clienteId, texto);
+    }
+
+    /**
+     * Un solo artículo por quitar, sin piezas dichas: con 1 pieza se confirma («¿Quito esto?» + su carrito); con varias se pregunta cuántas
+     * quiere quitar (puede decir 1, 2… o «todas»).
+     */
+    private RespuestaDePedido confirmarQuitarUnico(long clienteId, ArticuloParaPedido articulo) {
+        int llevas = piezasEnElCarrito(clienteId, articulo.id());
+        String resumen = resumenSinTotal(clienteId);
+        if (llevas > 1) {
+            quitarPendiente.put(clienteId, new QuitarPendiente(List.of(articulo.id()), 0, 0, true));
+            return new RespuestaDePedido(TextosDePedido.cuantasQuitar(limpiar(articulo.nombre(), MAX_NOMBRE), llevas, resumen), false);
+        }
+        quitarPendiente.put(clienteId, new QuitarPendiente(List.of(articulo.id()), 0, 0));
+        return new RespuestaDePedido(TextosDePedido.confirmarQuitarArticulo(renglonesParaQuitar(clienteId, List.of(articulo)).get(0), resumen), false);
+    }
+
+    /** Lo que lleva, en una línea y sin el total: «1 × BOLSA GUESS, 2 × CARTERA». */
+    private String resumenSinTotal(long clienteId) {
+        List<String> partes = new ArrayList<>();
+        for (LineaEnCurso l : ventasEnCurso.lineas(clienteId)) {
+            leerArticulo(l.articuloId()).ifPresent(a -> partes.add(l.cantidad() + " × " + TextosDePedido.producto(limpiar(a.nombre(), MAX_NOMBRE))));
+        }
+        return String.join(", ", partes);
     }
 
     /**
@@ -3797,7 +3889,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 ? enCarrito
                 : enCarrito.stream().filter(a -> comparteUnaPalabra(loQueNombra, a.nombre())).toList();
         if (posibles.isEmpty()) {
-            return Optional.empty();   // nombró algo que no lleva: sigue el flujo normal
+            // Nombró algo que no lleva: se le dice y se le muestra lo que sí lleva para que elija (antes lo contestaba la IA a ciegas).
+            quitarPendiente.put(clienteId, new QuitarPendiente(enCarrito.stream().map(ArticuloParaPedido::id).toList(), 0, 0));
+            return Optional.of(new RespuestaDePedido(TextosDePedido.noLlevaEso(limpiar(loQueNombra, MAX_NOMBRE),
+                    renglonesParaQuitar(clienteId, enCarrito)), false));
+        }
+        if (posibles.size() == 1 && loQueNombra.isBlank() == false) {
+            return Optional.of(confirmarQuitarUnico(clienteId, posibles.get(0)));
         }
         quitarPendiente.put(clienteId, new QuitarPendiente(posibles.stream().map(ArticuloParaPedido::id).toList(), 0, 0));
         log.info("WhatsApp cliente {}: guardian=DE_CUAL_QUITAR pidió quitar un artículo sin nombrarlo completo; {} posible(s), se le pregunta antes de quitar",
@@ -3867,7 +3965,16 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             candidatos = enCarrito;
         }
         if (candidatos.size() == 1) {
-            return Optional.of(conLoPendiente(clienteId, quitarPiezas(clienteId, candidatos.get(0).id(), piezas)));
+            // Se confirma antes de quitar (2026-12-10); si pide más de las que lleva, se le dice cuántas lleva.
+            ArticuloParaPedido unico = candidatos.get(0);
+            int llevas = piezasEnElCarrito(clienteId, unico.id());
+            String nombreUnico = limpiar(unico.nombre(), MAX_NOMBRE);
+            if (piezas > llevas) {
+                quitarPendiente.put(clienteId, new QuitarPendiente(List.of(unico.id()), 0, 0, true));
+                return Optional.of(new RespuestaDePedido(TextosDePedido.masDeLasQueLleva(piezas, nombreUnico, llevas, resumenSinTotal(clienteId)), false));
+            }
+            quitarPendiente.put(clienteId, new QuitarPendiente(List.of(unico.id()), piezas, 0));
+            return Optional.of(new RespuestaDePedido(TextosDePedido.confirmarQuitarPiezas(piezas, nombreUnico, llevas, resumenSinTotal(clienteId)), false));
         }
         // Varios (o nombró algo que no se reconoce): se pregunta de cuál, con lo que lleva de cada uno.
         List<ArticuloParaPedido> opciones = candidatos.size() > 1 ? candidatos : enCarrito;
@@ -3930,6 +4037,24 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         if (opciones.isEmpty()) {
             quitarPendiente.remove(clienteId);
             return Optional.empty();
+        }
+        if (qp.pideCantidad() && opciones.size() == 1) {
+            // «¿Cuántas quieres quitar?»: su número es la respuesta (y la confirmación); «sí» o «todas» = todas las que lleva.
+            ArticuloParaPedido unico = opciones.get(0);
+            int llevas = piezasEnElCarrito(clienteId, unico.id());
+            Integer cuantas = LecturaDeCompra.cantidadSola(texto);
+            boolean todas = LecturaDeCompra.esConfirmacion(texto) || LecturaDeCompra.pideTodas(texto);
+            if (cuantas == null && !todas && !LecturaDeCompra.noLoQuiere(texto) && !LecturaDeCompra.esNegacion(texto)) {
+                return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasQuitar(limpiar(unico.nombre(), MAX_NOMBRE), llevas, resumenSinTotal(clienteId)), false));
+            }
+            if (cuantas != null && cuantas > llevas) {
+                return Optional.of(new RespuestaDePedido(TextosDePedido.masDeLasQueLleva(cuantas, limpiar(unico.nombre(), MAX_NOMBRE), llevas, resumenSinTotal(clienteId)), false));
+            }
+            if (cuantas != null || todas) {
+                quitarPendiente.remove(clienteId);
+                int aQuitar = todas && cuantas == null ? llevas : cuantas;
+                return Optional.of(conLoPendiente(clienteId, aQuitar >= llevas ? quitarArticulo(clienteId, unico.id()) : quitarPiezas(clienteId, unico.id(), aQuitar)));
+            }
         }
         int i = LecturaDeCompra.eleccion(texto, opciones.stream().map(ArticuloParaPedido::nombre).toList());
         String claveTexto = " " + TextosDePedido.clave(texto) + " ";
