@@ -404,6 +404,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             for (String candidato : LecturaDeCompra.candidatosDeCodigo(texto)) {
                 List<ArticuloParaPedido> o = leerOpcionesPorCodigo(candidato);
                 if (!o.isEmpty()) {
+                    log.info("WhatsApp cliente {}: FOTO elegida por el código escrito «{}» → artículo {}", clienteId, candidato, o.get(0).id());
                     return java.util.List.of(o.get(0).id());
                 }
             }
@@ -411,18 +412,22 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (porNombre != null) {
                 List<ArticuloParaPedido> o = leerOpcionesPorCodigo(porNombre);
                 if (!o.isEmpty()) {
+                    log.info("WhatsApp cliente {}: FOTO elegida por el nombre que nombró y ya se le mostró (código {}) → artículo {}", clienteId, porNombre, o.get(0).id());
                     return java.util.List.of(o.get(0).id());
                 }
             }
             ConfirmacionPendiente c = confirmacionPendiente.get(clienteId);
             if (c != null) {
+                log.info("WhatsApp cliente {}: FOTO elegida por su «¿Es este?» pendiente → artículo {}", clienteId, c.articulo().id());
                 return java.util.List.of(c.articulo().id());
             }
             List<String> codigos = LecturaDeCompra.articulosMostrados(textosDelBot).stream()
                     .map(m -> m.codigo().toUpperCase(java.util.Locale.ROOT)).distinct().toList();
+            log.info("WhatsApp cliente {}: FOTO sin código escrito ni confirmación; artículos que ya vio el cliente: {} (textos del bot revisados: {})", clienteId, codigos, textosDelBot.size());
             if (codigos.size() == 1) {
                 List<ArticuloParaPedido> o = leerOpcionesPorCodigo(codigos.get(0));
                 if (!o.isEmpty()) {
+                    log.info("WhatsApp cliente {}: FOTO elegida por el único artículo que ya vio (código {}) → artículo {}", clienteId, codigos.get(0), o.get(0).id());
                     return java.util.List.of(o.get(0).id());
                 }
             }
