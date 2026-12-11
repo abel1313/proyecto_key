@@ -2818,7 +2818,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         try {
             ArticuloParaPedido articulo = articuloDeLaPreguntaDeColor(clienteId, texto);
             if (articulo == null) {
-                return Optional.empty();
+                return variosConEseColor(clienteId, texto);
             }
             List<String> pedidos = LecturaDeCompra.coloresEnElTexto(texto);
             int enElCarrito = piezasEnElCarrito(clienteId, articulo.id());
@@ -2852,6 +2852,31 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             log.warn("WhatsApp cliente {}: falló la respuesta sobre el color ({}); sigue lo de siempre", clienteId, e.toString());
             return Optional.empty();
         }
+    }
+
+    /**
+     * «¿el cross body es rojo?» cuando hay VARIOS «cross body»: no se adivina cuál; el sistema muestra los que sí son de ese color (si hay).
+     * Vacío si no preguntó por un color, no hay un nombre claro o ninguno es de ese color (entonces sigue lo de siempre).
+     */
+    private Optional<RespuestaDePedido> variosConEseColor(long clienteId, String texto) {
+        List<String> colores = LecturaDeCompra.coloresEnElTexto(texto);
+        String nombreDicho = LecturaDeCompra.nombreEnLaPreguntaDeColor(texto);
+        if (colores.isEmpty() || nombreDicho.isBlank()) {
+            return Optional.empty();
+        }
+        var termino = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(nombreDicho);
+        if (termino.texto().length() < 3 || buscarPorNombreQueSeOfrece(termino.texto()).size() < 2) {
+            return Optional.empty();
+        }
+        List<ArticuloParaPedido> deEseColor = catalogo.buscarParaVer(null, termino.texto() + " " + String.join(" ", colores), 0, TAMANO_DE_LISTA + 1)
+                .stream().filter(ArticuloParaPedido::seOfrece).limit(TAMANO_DE_LISTA).toList();
+        if (deEseColor.isEmpty()) {
+            return Optional.empty();
+        }
+        log.info("WhatsApp cliente {}: guardian=PREGUNTA_DE_COLOR hay varios «{}»; se muestran los de color {}", clienteId, termino.texto(), colores);
+        RespuestaDePedido lista = entregarLista(clienteId, deEseColor, null, false);
+        return Optional.of(new RespuestaDePedido("Tengo varios «" + termino.texto() + "»; estos son " + String.join(" ", colores) + " 👇\n\n" + lista.texto(),
+                lista.requiereAtencion(), lista.borradorPendiente()));
     }
 
     /** De qué artículo habla la pregunta de color: el del «¿Es este?» pendiente, uno del carrito que nombra, o el único que encuentra por nombre. */
