@@ -246,17 +246,35 @@ public final class TextosDePedido {
      * hacer con él) y, enseguida, el sistema le muestra los que SÍ lo son (o le dice que no hay).
      */
     public static String noEsDeEso(String nombre, String loQuePidio, String comoEs, int piezasEnElCarrito, boolean hayOtros) {
-        StringBuilder sb = new StringBuilder("*").append(producto(corto(nombre, 80))).append("* no es ").append(loQuePidio);
+        return noEsDeEso(nombre, loQuePidio, comoEs, piezasEnElCarrito, hayOtros, null);
+    }
+
+    /**
+     * Igual, y además: si el sistema NO sabe cómo es el artículo ({@code comoEs} vacío) y tiene su foto, se le ofrece verla para que lo juzgue él.
+     * {@code codigoConFoto}: el código de barras del artículo SOLO si tiene foto (null = no se menciona la foto). El código va en el texto porque
+     * así el sistema sabe de cuál artículo es el «foto» siguiente.
+     */
+    public static String noEsDeEso(String nombre, String loQuePidio, String comoEs, int piezasEnElCarrito, boolean hayOtros, String codigoConFoto) {
+        StringBuilder sb = new StringBuilder();
         if (comoEs != null && !comoEs.isBlank()) {
-            sb.append(" (es ").append(comoEs.trim().toLowerCase(java.util.Locale.ROOT)).append(')');
+            sb.append("*").append(producto(corto(nombre, 80))).append("* no es ").append(loQuePidio)
+                    .append(" (es ").append(comoEs.trim().toLowerCase(java.util.Locale.ROOT)).append(") 😕\n");
+        } else {
+            // El sistema no tiene anotado su color: no se afirma que «no es» (sería inventar); se dice que no se puede asegurar.
+            sb.append("No tengo anotado que *").append(producto(corto(nombre, 80))).append("* sea ").append(loQuePidio)
+                    .append(", así que no te lo puedo asegurar 😕\n");
         }
-        sb.append(" 😕\n");
         if (piezasEnElCarrito > 0) {
             sb.append("Ya llevas ").append(piezasEnElCarrito).append(piezasEnElCarrito == 1 ? " pieza" : " piezas")
                     .append(" en tu carrito: si ya no la quieres, dime «quita ").append(producto(corto(nombre, 40)))
                     .append("»; si sí, la dejo ahí.\n");
         } else {
             sb.append("No la agregué.\n");
+        }
+        boolean noSabeComoEs = comoEs == null || comoEs.isBlank();
+        if (noSabeComoEs && codigoConFoto != null && !codigoConFoto.isBlank()) {
+            sb.append("📸 Si quieres ver cómo es *").append(producto(corto(nombre, 80))).append("* (código de barras: ").append(codigoConFoto.trim())
+                    .append("), escríbeme «foto».\n");
         }
         return sb.append(hayOtros ? "Mira las que sí son " + loQuePidio + " 👇"
                 : "No tengo otros artículos " + loQuePidio + " por ahora. ¿Quieres ver otra cosa, o seguimos con lo que llevas? 😊").toString();

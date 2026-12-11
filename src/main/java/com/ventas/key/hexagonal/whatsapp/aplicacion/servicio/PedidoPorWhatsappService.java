@@ -2706,7 +2706,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             deEso = catalogo.buscarParaVer(null, loQuePidio, 0, TAMANO_DE_LISTA + 1).stream()
                     .filter(a -> a.id() != articulo.id() && a.seOfrece()).limit(TAMANO_DE_LISTA).toList();
         }
-        String explicacion = TextosDePedido.noEsDeEso(nombreCorto, loQuePidio, detalle.get().color(), piezasEnElCarrito(clienteId, articulo.id()), !deEso.isEmpty());
+        // La foto solo se ofrece si el artículo la tiene (sin foto no se menciona).
+        String codigoConFoto = articulo.tieneImagen() ? articulo.codigoBarras() : null;
+        String explicacion = TextosDePedido.noEsDeEso(nombreCorto, loQuePidio, detalle.get().color(), piezasEnElCarrito(clienteId, articulo.id()),
+                !deEso.isEmpty(), codigoConFoto);
         if (deEso.isEmpty()) {
             return Optional.of(new RespuestaDePedido(explicacion, false));
         }

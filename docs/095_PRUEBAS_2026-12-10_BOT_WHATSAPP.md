@@ -337,3 +337,8 @@ Pendientes: F20, F15, «mándame X» con otro «¿Es este?» pendiente, «algo d
 
 Arreglo en local (siguiente subida): `alPedirConUnColor` — paso previo que busca el artículo SIN el color y luego comprueba el color; y la lista de «otras en azul» busca primero el mismo tipo (bolsa azul).
 Nota: los números del simulador reutilizados traen estado viejo (salió `PIDIO_UNA_PERSONA` y `LIMITE_DEL_DIA` sin motivo actual); usar números nuevos por guion.
+
+### Repetición con `alPedirConUnColor` (QA, commit `90a0ca78`)
+✅ «quiero la bolsa guess azul» (sin nada pendiente) → «no es azul» + lista de BOLSAS azules (BOLSA AZUL, BOLSA TOTE BAG AZUL CIELO), 0 tokens; ✅ con la Guess ya en el carrito → «Ya llevas 1 pieza… «quita BOLSA GUESS»; si sí, la dejo ahí» + lista; ✅ con «¿Es este?» pendiente + «sí quiero esa bolsa guess azul»; ✅ «sí, pero en azul»; ✅ «quiero el cross body rojo» (sí es rojo) → «¿Es este?».
+🟠 «quiero la bolsa guess negra» → decía «no es negra», pero **la BOLSA GUESS no tiene color capturado en la base** (no salió «(es …)»): afirmaba algo que no se sabe (la IA había dicho «negro», probablemente inventado). Corregido en local: «No tengo anotado que BOLSA GUESS sea negra, así que no te lo puedo asegurar».
+Regresiones ✅: C4-05, C4-06 (ándale / pues no), C4-07, C4-13b, A1, A2 (termo; el guardián de listas descartó una lista de la IA), C1-03, «ver más», F21, F9 «cámbialo a 2». Guardián de listas «¿tienes carteras?»: 6 de 6 del sistema (1 de 3 en una corrida anterior con número reutilizado).
