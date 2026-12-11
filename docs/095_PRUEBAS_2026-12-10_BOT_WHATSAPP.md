@@ -460,3 +460,35 @@ Números = `5215500000` + 3 dígitos, uno nuevo por guion.
 #### «mándame X» — repetición en QA con el arreglo de las compuertas (commit «…verb-based item r…»), números `5215500000` + …
 ✅ C4-05 («tienes bolsas» → «pásame la bolsa guess») **5 de 5** con números …920–…924 (sistema, 0 tokens; antes salía bien 2 de 5); ✅ …925 «mándame la cartera varios» sin nada pendiente → lista de carteras del sistema (0 tokens); ✅ …926 «pásame el cross body rojo» → «¿Es este?» de CROSS BODY ROJO; ✅ …928 «tienes bolsas» (explorar, sigue a la IA); ✅ …929 C4-13b; ✅ …930 quitar con confirmación.
 🟠 **Hallazgo nuevo (sin arreglar):** «mándame la foto» sin haber visto ningún artículo. Sin «Hola» antes (números …6xx) responde bien: «¿De cuál artículo quieres la foto?». Con «Hola» antes (…927, …931, …932, …701, …702) **manda la foto de un artículo al azar** (BOLSA CARTERA VARIOS o BOLSA GUESS), sin que se le haya mostrado nada. El código de `articulosParaFoto` no explica de dónde sale; hace falta el log de QA del turno para saber qué estado lo provoca.
+
+### «Mándame la foto» sin haber visto artículo — causa encontrada y arreglo (2026-12-11)
+| Núm. (`5215500000` + …) | Prueba | Resultado |
+|---|---|---|
+| …927, 931, 932, 701, 702, 710, 711 | «Hola» → «mándame la foto» | ❌ mandaba la foto de BOLSA CARTERA VARIOS / BOLSA GUESS |
+| …712 | igual, con los logs nuevos (commit `463e0c1f`) | ❌ foto de MOTO CAJA. Log: «FOTO sin código escrito ni confirmación; artículos que ya vio el cliente: [201701000249] (textos del bot revisados: 6)» → «elegida por el único artículo que ya vio» |
+| …861 | igual, cliente realmente nuevo | ✅ «¡Claro! 📸 ¿De cuál artículo quieres la foto?…», 0 tokens |
+**Causa:** `PedidoPorWhatsappService.articulosParaFoto` tomaba «el único artículo que aparece en TODO el historial reciente» (6 mensajes del bot), aunque lo hubiera visto hace rato. Los números de las pruebas traían historial de corridas anteriores. **Arreglo (local, sin subir):** solo cuenta lo que trae el ÚLTIMO mensaje del bot. **Por probar al subir:** repetir con números nuevos (a) «Hola» → «mándame la foto» en un número con historial viejo (p. ej. …712) → debe preguntar de cuál; (b) «tienes la bolsa guess» (¿Es este?) → «mándame la foto» → foto de la Guess; (c) ver una lista de 1 artículo → «mándame la foto» → foto de ese.
+
+## Resumen de la jornada 2026-12-11 (para seguir después)
+**Aciertos (probados ✅ en QA, 0 tokens casi todos):** color sin dato + foto solo si hay foto; F20 «¿cuántas piezas tienes?»; F15 datos de otra persona; pregunta de color («¿la guess es azul?», varios cross body, «verde»); C2-02/C2-03 artículo que existe pero no se ofrece; C4-12 doble «sí» (un solo pedido #240); C5-01/C5-02 límite de mensajes (cuenta mensajes, no tokens); «algo de hombre/mujer/niño/niña»; «mándame/pásame/ponme X» con «¿Es este?» pendiente; C4-05 5/5; regresiones C4-06/07/13b, A1, C1-03, «ver más», quitar, guardián de listas.
+**Errores que salieron y ya se arreglaron:** teléfonos de más de 13 dígitos (400); regex `mujeres?` no cubría «mujer»; compuertas que solo miraban `quiereComprar` (ahora también `pideConVerbo`); «varios» descartado dejaba 1 palabra y la IA contestaba; carritos viejos en números reutilizados; pedido #240 dejó sin stock la Guess y la Cartera (el dueño repuso +10); foto con «único artículo del historial» (arreglo de hoy, por subir).
+**Lo que nos falta:**
+1. Subir y probar el arreglo de la foto (guiones a/b/c de arriba).
+2. Decisión del dueño: «pásame la bolsa guess» con la Guess ya esperando su «sí» (¿tomarlo como «sí» o seguir pidiendo confirmación?). Hoy: «Todavía NO agregué… no entendí».
+3. «sí, pero en azul» después de agregar; F21 (guardar para quién es/edad/presupuesto); F13 listas multilínea sin viñeta; «por dos» con letra; texto de tallas; C1-06 (QA sin campaña); C5-03 (reiniciar pod); artículo SIN foto que no ofrece foto (en QA nada sin foto se ofrece, no reproducible); vigilar F20 con `PREGUNTA_PARA_UNA_PERSONA` (visto una vez en …706, no se repite).
+4. Plan mayor: A2/O1–O15 (ver `PLAN_ENTENDEDOR_DE_FRASES…`), corredor de frases y línea base.
+5. Regla de trabajo: un número de simulador nuevo por guion; reutilizar solo si se necesita el estado viejo.
+
+### Decisión del dueño (2026-12-11): «pásame la bolsa guess» con la Guess ya esperando su «sí»
+- **Decisión:** NO se toma como «sí» por su cuenta. El bot debe **pedir confirmación clara de si quiere que se agregue el artículo que pidió** (p. ej. «¿Quieres que agregue *BOLSA GUESS* a tu pedido? Responde *sí* o *no* 😊»), en vez de «Todavía NO agregué… no entendí si lo quieres».
+- **Estado:** SOLO ANOTADA, sin programar (el dueño dijo «solo anótala, luego seguimos»). Hoy (prueba …869) sigue respondiendo «Todavía NO agregué… no entendí».
+- **Dónde tocar después:** `PedidoPorWhatsappService`, rama de la confirmación pendiente cuando el mensaje nombra el MISMO artículo (`pideConVerbo`/`quiereComprar` + `mencionaElArticulo`). Prueba a repetir con número nuevo: «quiero la bolsa guess» → «pásame la bolsa guess» → debe preguntar «¿Quieres que agregue…?»; «sí» → agrega 1; «no» → «Va, no la agregué».
+
+### Estado general para seguir (2026-12-11)
+**Hecho y probado ✅ en QA:** color sin dato + foto solo si hay foto; F20; F15; pregunta de color; C2-02/C2-03; C4-12; C5-01/C5-02; «algo de hombre/mujer/niño/niña»; «mándame/pásame/ponme X» con «¿Es este?» pendiente; C4-05 5/5; regresiones.
+**Hecho en local, por subir y probar:** «mándame la foto» solo usa el último mensaje del bot (logs `FOTO elegida por…` ya en QA).
+**Falta:**
+1. Subir («sube») y probar la foto (3 guiones de arriba).
+2. Programar la decisión de arriba («¿Quieres que agregue…?»).
+3. «sí, pero en azul» tras agregar; F21; F13 multilínea sin viñeta; «por dos» con letra; texto de tallas; C1-06; C5-03; artículo sin foto (no reproducible); vigilar F20 `PREGUNTA_PARA_UNA_PERSONA`.
+4. Plan mayor: A2 y O1–O15; corredor de frases y línea base.

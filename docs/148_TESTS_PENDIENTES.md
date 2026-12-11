@@ -2715,3 +2715,17 @@ Debe comprobar:
   - «quiero carros de niño» (sin cantidad) → «el 3»: sigue preguntando cuántas piezas.
   - Pedir «quiero 0 de…» o con precio («a $10»): no guarda piezas.
   - Con la lista numerada del SISTEMA a la vista (elección pendiente), no solo con la de la IA: «quiero 1 carro de niño» → «no» → «no» → «el 3» → «1 × $60 = $60»; «quiero 2 carro de niño» → «el 3» → «2 × $60 = $120»; «el 2» (por número) tras la lista no guarda piezas y «el 3» después sigue sin cantidad.
+
+### 2026-12-11 — «Mándame la foto» solo usa el último mensaje del bot
+- **Dónde:** `PedidoPorWhatsappService.articulosParaFoto` (rama «único artículo que ya vio»; ahora revisa solo el último texto del bot) y logs `FOTO elegida por…` en cada rama.
+- **Causa:** tomaba el único artículo de todo el historial reciente, aunque se hubiera visto hace rato (cliente con historial + «Hola» + «mándame la foto» → foto de MOTO CAJA).
+- **Debe comprobar:**
+  - Historial viejo con 1 artículo + «Hola» + «mándame la foto» → «¿De cuál artículo quieres la foto?» (sin foto).
+  - Último mensaje del bot con 1 solo artículo → «mándame la foto» → foto de ese.
+  - Último mensaje con 2+ artículos (lista) → pregunta de cuál.
+  - Con «¿Es este?» pendiente → foto del pendiente; con código o nombre ya mostrado escrito → foto de ese.
+  - Sin mensajes del bot (lista vacía) → pregunta de cuál, sin error.
+
+### 2026-12-11 — (por programar) Mismo artículo pendiente + «pásame/mándame X» pide confirmar
+- **Decisión del dueño:** con «¿Es este?» de un artículo pendiente y un mensaje que pide ese mismo artículo con verbo («pásame la bolsa guess»), el bot pregunta si quiere agregarlo, sin tomarlo como «sí».
+- **Debe comprobar:** «¿Es este?» Guess → «pásame la bolsa guess» → «¿Quieres que agregue BOLSA GUESS?»; «sí» agrega 1; «no» → «Va, no la agregué 😊»; con otro artículo distinto sigue como hoy («Va, X no la agregué» + lo pedido); no gasta tokens.

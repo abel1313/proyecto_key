@@ -421,7 +421,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 log.info("WhatsApp cliente {}: FOTO elegida por su «¿Es este?» pendiente → artículo {}", clienteId, c.articulo().id());
                 return java.util.List.of(c.articulo().id());
             }
-            List<String> codigos = LecturaDeCompra.articulosMostrados(textosDelBot).stream()
+            // QA 2026-12-11: «mándame la foto» mandaba el único artículo que aparecía en TODO el historial (aunque lo vio hace rato).
+            // Ahora solo cuenta lo que trae el ÚLTIMO mensaje del bot; si no, se le pregunta de cuál quiere la foto.
+            List<String> ultimoMensajeDelBot = textosDelBot.isEmpty()
+                    ? List.<String>of() : List.of(textosDelBot.get(textosDelBot.size() - 1));
+            List<String> codigos = LecturaDeCompra.articulosMostrados(ultimoMensajeDelBot).stream()
                     .map(m -> m.codigo().toUpperCase(java.util.Locale.ROOT)).distinct().toList();
             log.info("WhatsApp cliente {}: FOTO sin código escrito ni confirmación; artículos que ya vio el cliente: {} (textos del bot revisados: {})", clienteId, codigos, textosDelBot.size());
             if (codigos.size() == 1) {
