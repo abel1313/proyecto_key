@@ -448,3 +448,7 @@ Números = `5215500000` + 3 dígitos, uno nuevo por guion.
 | …868 | ¿Es este? + «mándame la foto» | ✅ manda la foto de la Guess (no la confunde con pedir otro artículo) |
 | …869 | ¿Es este? de la Guess + «pásame la bolsa guess» (mismo artículo) | 🟠 «Todavía NO agregué… no entendí si lo quieres» (no lo toma como «sí»; sin decidir) |
 | …870, …871, …872 | C4-05, C4-13b, F15 | ✅ |
+
+#### Repetición (commit «…ambiguous requests and improve…»), números `5215500000` + …
+✅ …880 «busco algo de hombre» (ahora sin repetidos: «por ejemplo: cartera o pantalon»); ✅ …881 «algo para mujer»; ✅ …882 «algo para niño»; ✅ …883 «un regalo para niña»; ✅ …885 ¿Es este? de la Guess + «pásame el cross body rojo» → «Va, *BOLSA GUESS* no la agregué 😊 ¿Es este el que quieres? CROSS BODY ROJO» (0 tokens); ✅ …886 y luego «1»; ✅ …887 «mándame la foto» (manda la foto); ✅ …888 «sí quiero esa bolsa guess azul» y …889 «sí, pero en azul» (siguen comprobando el color de la pendiente); ✅ …890 «carros para niño», …891 C4-05, …892 «quiero la bolsa guess azul».
+❌ …884 ¿Es este? de la Guess + «mándame la cartera varios» → la IA (13 mil tokens) y mandó foto. Causa: «varios» se descarta como cantidad, queda la búsqueda «cartera» (1 palabra) y la regla de «explorar» la manda a la IA. Corregido en local: esa regla no aplica con «mándame/pásame…».

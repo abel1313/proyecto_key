@@ -3028,7 +3028,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return Optional.empty();
             }
             // Preguntar «¿tienes bolsas?» (una sola palabra) es explorar, no pedir un artículo: sigue la IA con su catálogo.
-            if (pregunta && !LecturaDeCompra.quiereComprar(texto) && termino.texto().split(" ").length < 2) {
+            if (pregunta && !LecturaDeCompra.quiereComprar(texto) && !LecturaDeCompra.pideConVerbo(texto) && termino.texto().split(" ").length < 2) {
                 return Optional.empty();
             }
             // no se pisa lo que el sistema ya está preguntando (confirmación, elección, cantidad)
