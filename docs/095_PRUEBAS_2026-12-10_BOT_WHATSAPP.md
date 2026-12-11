@@ -432,3 +432,19 @@ Teléfonos del simulador = `5215500000` + los 3 dígitos de la tabla (cada guion
 | …842 | «la bolsa guess es azul?» | ✅ «No tengo anotado que BOLSA GUESS sea azul… 📸 foto… Mira las que sí son azul», 0 tokens |
 | …843 | «quiero la bolsa guess» | ✅ «¿Es este?» de BOLSA GUESS $400 LGS-395 |
 | …844 | «de qué color es la bolsa guess?» | ✅ «No tengo anotado el color… 📸 foto» |
+
+### «Algo de hombre» y «mándame X» — prueba en QA (commit «implement handling for ambiguous requests…»)
+Números = `5215500000` + 3 dígitos, uno nuevo por guion.
+| Núm. | Prueba | Resultado |
+|---|---|---|
+| …860 | «busco algo de hombre» | ✅ sistema, 0 tokens: «No entendí bien 😅 ¿Qué artículo buscas para hombre?… por ejemplo: cartera, pantalon o pantalones» (🟠 sugerencias repetidas → corregido en local: se quita el plural repetido) |
+| …861 | «algo para mujer» | ✅ «…para mujer… blusas, bolsa, cartera o pantalon» |
+| …862 | «algo para niño» | ✅ «…para un niño… juguetes, pantalon o pantalones» |
+| …863 | «un regalo para niña» | ✅ «…para una niña… blusas, juguetes, pantalon o pantalones» |
+| …864 | «carros para niño» | ✅ no cambió: lista de la IA como antes |
+| …865 | «bolsa para mujer» | ✅ no cambió |
+| …866 | ¿Es este? de la Guess + «mándame la cartera varios» | ❌ lo contestó la IA (13 mil tokens) y mandó la foto; la tomaba por «pregunta libre». Corregido en local |
+| …867 y …873 | ¿Es este? de la Guess + «pásame el cross body rojo» | ❌ comparaba el rojo contra la Guess («BOLSA GUESS no es rojo») en vez de tratarlo como artículo nuevo. Corregido en local |
+| …868 | ¿Es este? + «mándame la foto» | ✅ manda la foto de la Guess (no la confunde con pedir otro artículo) |
+| …869 | ¿Es este? de la Guess + «pásame la bolsa guess» (mismo artículo) | 🟠 «Todavía NO agregué… no entendí si lo quieres» (no lo toma como «sí»; sin decidir) |
+| …870, …871, …872 | C4-05, C4-13b, F15 | ✅ |

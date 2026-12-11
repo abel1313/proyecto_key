@@ -873,6 +873,21 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 && com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(nombrado, a.nombre()) < 1.0;
     }
 
+    /** «pásame el cross body rojo» con la Guess esperando su «sí»: nombra OTRO artículo (el rojo es de ese, no de la Guess). */
+    private static boolean nombraOtroArticuloConColor(String texto, String nombreEsperando) {
+        if (!(LecturaDeCompra.quiereComprar(texto) || LecturaDeCompra.pideConVerbo(texto)) || mencionaElArticulo(TextosDePedido.clave(texto), nombreEsperando)) {
+            return false;
+        }
+        java.util.List<String> colores = LecturaDeCompra.coloresEnElTexto(texto);
+        StringBuilder sinColores = new StringBuilder();
+        for (String palabra : texto.split("\\s+")) {
+            if (!colores.contains(TextosDePedido.clave(palabra))) {
+                sinColores.append(palabra).append(' ');
+            }
+        }
+        return !com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(sinColores.toString().trim()).texto().isBlank();
+    }
+
     /** ¿El texto (ya normalizado) nombra alguna palabra de 4+ letras del artículo? */
     private static boolean mencionaElArticulo(String claro, String nombre) {
         for (String w : TextosDePedido.clave(nombre).split(" ")) {
@@ -1537,7 +1552,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return Optional.of(new RespuestaDePedido(TextosDePedido.estasBuscando(buscada), false));
             }
             // «Sí quiero esa bolsa guess azul»: si el artículo que espera NO es de ese color, no se sigue a la cantidad: se le avisa.
-            if (sinCodigo && !LecturaDeCompra.coloresEnElTexto(texto).isEmpty()) {
+            if (sinCodigo && !LecturaDeCompra.coloresEnElTexto(texto).isEmpty() && !nombraOtroArticuloConColor(texto, nombreConfirmado)) {
                 Optional<RespuestaDePedido> deOtroColor = comprobarLoQuePidio(clienteId, elDeLaConfirmacion, LecturaDeCompra.coloresEnElTexto(texto), false);
                 if (deOtroColor.isPresent()) {
                     return deOtroColor;
@@ -1655,7 +1670,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             // Una pregunta libre («¿tienen termos rosas?», «¿cuánto cuesta el envío?») la contesta la IA y la confirmación SIGUE viva:
             // un «sí» después agrega el artículo original. No cuenta como intento fallido.
             if (esPreguntaLibre(texto) && !LecturaDeCompra.esFinDeCompra(texto) && !LecturaDeCompra.pideVerCampanaOCarrito(texto)
-                    && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()) {
+                    && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()
+                    && !(LecturaDeCompra.pideConVerbo(texto) && !mencionaElArticulo(TextosDePedido.clave(texto), nombreConfirmado))) {
                 return Optional.empty();
             }
             // «Es todo» con la confirmación esperando y el carrito VACÍO: todavía no hay nada que cerrar. No se suelta la confirmación (antes se
@@ -2948,7 +2964,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             for (String categoria : hoy) {
                 String clave = TextosDePedido.clave(categoria);
                 boolean esDeEsos = TIPOS_PARA.get(quien).stream().anyMatch(tipo -> clave.startsWith(tipo) || clave.contains(" " + tipo));
-                if (esDeEsos && !sugeridos.contains(categoria.toLowerCase(java.util.Locale.ROOT)) && sugeridos.size() < 4) {
+                // «pantalon» y «pantalones» son lo mismo: solo se sugiere uno (se compara sin la «s» / «es» final).
+                String raiz = clave.replaceAll("(es|s)$", "");
+                boolean repetido = sugeridos.stream().anyMatch(yaSugerido -> TextosDePedido.clave(yaSugerido).replaceAll("(es|s)$", "").equals(raiz));
+                if (esDeEsos && !repetido && sugeridos.size() < 4) {
                     sugeridos.add(categoria.toLowerCase(java.util.Locale.ROOT));
                 }
             }
