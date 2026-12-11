@@ -234,6 +234,14 @@ public interface PedidoPorWhatsappCasoUso {
     }
 
     /** «Ver más» / «otros» después de una lista que armó el sistema: la página siguiente. Vacío si no hay una búsqueda reciente. */
+    /**
+     * F13: si la IA escribió ella una lista de artículos (3 o más renglones con precio y código), el sistema busca esos códigos en el catálogo y
+     * la rehace con los datos reales (nombre, precio, código) y con elección por número. Vacío si no es una lista o no se reconoce ningún artículo.
+     */
+    default java.util.Optional<RespuestaDePedido> listaDelSistemaEnLugarDeLaDeLaIa(long clienteId, String textoDeLaIa) {
+        return java.util.Optional.empty();
+    }
+
     default java.util.Optional<RespuestaDePedido> alPedirVerMas(long clienteId, String texto) {
         return java.util.Optional.empty();
     }

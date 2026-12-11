@@ -23,6 +23,18 @@ Debe comprobar:
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
 
+### 2026-12-10 F13 — Bot WhatsApp: guardián de listas escritas por la IA
+
+Dónde vive: `LecturaDeCompra.renglonesDeListaConCodigo` / `codigosEscritosEnElRenglon`, `PedidoPorWhatsappService.listaDelSistemaEnLugarDeLaDeLaIa` y `entregarLista` (extraída de `paginaParaVer`), `RecibirMensajeWhatsappService` (antes del guardián de «afirma acción»; log `guardian=LISTA_ESCRITA_POR_LA_IA`, traza `IA_DESCARTADA:lista_escrita_por_la_ia`).
+Debe comprobar:
+- [ ] Texto de la IA con 3 o más renglones de lista (viñeta o número) con «$» y código → el sistema responde con SU lista (nombre, precio y código reales), con elección por número; la IA no imprime artículos.
+- [ ] Cuenta como código: «[cód. barras: X]», «código: X», o cualquier palabra con dígitos de 5 a 25 caracteres. Códigos que no existen o artículos que no se ofrecen → no se muestran; si ninguno existe, no se reemplaza nada.
+- [ ] NO se activa con: resumen de carrito («Llevas… total», «tu carrito»), renglones con «×», listas de menos de 3 renglones, listas sin código, respuestas con marca `##…##`.
+- [ ] En QA «¿tienes carteras?» (antes: IA en prosa 2/2) → lista del sistema; «busco algo para cargar mis cosas que se cuelgue al hombro» → nunca «Morral» con el código de otra bolsa.
+- [ ] Máximo 5 artículos por lista y sin «ver más» (la IA no dejó una búsqueda que continuar).
+- [ ] La línea de campaña acompaña la lista igual que en C1-03.
+- [ ] Pendiente: listas escritas por la IA SIN código (nombres y precios solamente) no se detectan todavía.
+
 ### 2026-12-10 A2 / F19 — Bot WhatsApp: búsqueda por necesidad con `palabras` relacionadas
 
 Dónde vive: `BusquedaPedida` (campo `palabras`), `InterpreteDeMarcas.leerBusqueda`, `PedidoPorWhatsappService.alQuererVer` / `paginaParaVer`, `CatalogoParaPedidoJpaAdapter.buscarParaVer` (varias palabras separadas por «|»), `ChatbotWhatsappService.reglaParaVer`.

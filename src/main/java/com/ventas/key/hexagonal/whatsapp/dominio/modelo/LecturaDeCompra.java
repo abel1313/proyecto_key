@@ -1012,6 +1012,51 @@ public final class LecturaDeCompra {
         return !n.isEmpty() && n.split(" ").length <= 12 && PREGUNTA_SI_HAY.matcher(n).find();
     }
 
+    private static final Pattern RENGLON_DE_LISTA = Pattern.compile("^\\s*(\\d+[.)]|[-•*])\\s+.*");
+    private static final Pattern CODIGO_ESCRITO = Pattern.compile("c[oó]d(?:igo)?\\.?(?:\\s*de)?(?:\\s*barras)?\\s*:?\\s*([A-Za-z0-9#\\-]{3,25})",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * F13 (2026-12-10): los renglones de LISTA (con viñeta o número) donde la IA puso un precio y un código de barras. Con 3 o más, la IA escribió
+     * ella una lista de artículos (a veces con nombres que no son los del código): el sistema la rehace con los datos reales. Un resumen del
+     * carrito («Llevas… total») o renglones con cantidad («1 ×») no cuentan.
+     */
+    public static List<String> renglonesDeListaConCodigo(String texto) {
+        List<String> r = new ArrayList<>();
+        if (texto == null) {
+            return r;
+        }
+        String n = normalizar(texto);
+        if (n.contains("total") || n.contains("tu carrito") || n.contains("llevas")) {
+            return r;
+        }
+        for (String linea : texto.split("\n")) {
+            if (RENGLON_DE_LISTA.matcher(linea).matches() && linea.contains("$") && !linea.contains("×")
+                    && (CODIGO_ESCRITO.matcher(linea).find() || !candidatosDeCodigo(linea).isEmpty())) {
+                r.add(linea);
+            }
+        }
+        return r;
+    }
+
+    /** Los códigos de barras que la IA escribió en un renglón de lista (con o sin la palabra «código»), sin repetir y en orden. */
+    public static List<String> codigosEscritosEnElRenglon(String linea) {
+        List<String> r = new ArrayList<>();
+        Matcher m = CODIGO_ESCRITO.matcher(linea == null ? "" : linea);
+        while (m.find()) {
+            String c = m.group(1).replaceAll("[.,;]+$", "");
+            if (!c.isEmpty() && !r.contains(c)) {
+                r.add(c);
+            }
+        }
+        for (String c : candidatosDeCodigo(linea)) {
+            if (!r.contains(c)) {
+                r.add(c);
+            }
+        }
+        return r;
+    }
+
     private static final Pattern PREGUNTA_EL_PRECIO = Pattern.compile(
             "\\b(cuanto (cuesta|cuestan|vale|valen|cobran|sale|salen)|que precio (tiene|tienen)|precio (de|del|de la|de los|de las)|cual es el precio"
                     + "|a cuanto (esta|estan|sale|salen|lo|la))\\b");

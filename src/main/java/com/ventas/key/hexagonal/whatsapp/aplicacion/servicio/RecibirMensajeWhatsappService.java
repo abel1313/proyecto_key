@@ -925,6 +925,26 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     enviarRespuestaDePedido(cliente, enLugarDeLaIa.get());
                     return;
                 }
+                // F13 (2026-12-10): la IA no escribe listas de artículos (mezclaba nombres con códigos de otros): si lo hizo sin usar la marca, el
+                // sistema busca los códigos que escribió y manda su lista con los datos reales.
+                try {
+                    if (cruda != null && !cruda.contains("##")) {
+                        Optional<RespuestaDePedido> listaReal = pedidos.listaDelSistemaEnLugarDeLaDeLaIa(cliente.id(), textoBot);
+                        if (listaReal.isPresent()) {
+                            TrazaDeTurno.marcar("IA_DESCARTADA:lista_escrita_por_la_ia");
+                            String anuncioLista = anuncioDeCampana(cliente, mensaje, esPrimeraVez, "", false);
+                            ANUNCIO_PARA_LA_LISTA.set(anuncioLista.isEmpty() ? null : anuncioLista);
+                            try {
+                                enviarRespuestaDePedido(cliente, listaReal.get());
+                            } finally {
+                                ANUNCIO_PARA_LA_LISTA.remove();
+                            }
+                            return;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló el guardián de listas ({}); sigue el resto de filtros", cliente.id(), e.toString());
+                }
                 // Guardián: la IA no afirma que agregó algo ni habla de meta/campaña: eso lo dice solo el sistema.
                 try {
                     if (GuardianDeRespuestaIa.afirmaUnaAccionSobreElCarrito(textoBot)) {

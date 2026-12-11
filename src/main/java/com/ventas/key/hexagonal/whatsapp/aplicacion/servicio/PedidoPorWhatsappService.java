@@ -2317,6 +2317,17 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             boolean hayMas = encontrados.size() > TAMANO_DE_LISTA;
             List<ArticuloParaPedido> pagina = hayMas ? encontrados.subList(0, TAMANO_DE_LISTA) : encontrados;
+            return entregarLista(clienteId, pagina, hayMas ? new UltimaBusqueda(categoria, palabra, desde + pagina.size()) : null, sinLoExacto);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la lista para ver ({}); se le pide que lo intente de nuevo", clienteId, e.toString());
+            return new RespuestaDePedido(TextosDePedido.nadaParaVer(), false);
+        }
+    }
+
+    /** Guarda la elección por número y el «ver más» (si hay) y arma el texto de la lista del sistema con los datos reales de cada artículo. */
+    private RespuestaDePedido entregarLista(long clienteId, List<ArticuloParaPedido> pagina, UltimaBusqueda siguiente, boolean sinLoExacto) {
+        boolean hayMas = siguiente != null;
+        {
             borradores.descartar(clienteId);
             soltarEsperaDeCantidad(clienteId);
             confirmacionPendiente.remove(clienteId);
@@ -2327,7 +2338,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             unoPorUno.remove(clienteId);
             eleccionPendiente.put(clienteId, new EleccionPendiente(new java.util.ArrayList<>(pagina), null));
             if (hayMas) {
-                ultimaBusqueda.put(clienteId, new UltimaBusqueda(categoria, palabra, desde + pagina.size()));
+                ultimaBusqueda.put(clienteId, siguiente);
             } else {
                 ultimaBusqueda.remove(clienteId);
             }
@@ -2335,9 +2346,36 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             List<String> renglones = pagina.stream()
                     .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o) + codigoEnOpcion(o)).toList();
             return new RespuestaDePedido(TextosDePedido.listaParaVer(renglones, hayMas, sinLoExacto), false);
+        }
+    }
+
+    @Override
+    public Optional<RespuestaDePedido> listaDelSistemaEnLugarDeLaDeLaIa(long clienteId, String textoDeLaIa) {
+        try {
+            List<String> renglones = LecturaDeCompra.renglonesDeListaConCodigo(textoDeLaIa);
+            if (renglones.size() < 3) {
+                return Optional.empty();
+            }
+            java.util.LinkedHashMap<Integer, ArticuloParaPedido> reales = new java.util.LinkedHashMap<>();
+            for (String renglon : renglones) {
+                for (String codigo : LecturaDeCompra.codigosEscritosEnElRenglon(renglon)) {
+                    for (ArticuloParaPedido a : leerOpcionesPorCodigo(codigo)) {
+                        if (a.seOfrece()) {
+                            reales.putIfAbsent(a.id(), a);
+                        }
+                    }
+                }
+            }
+            if (reales.isEmpty()) {
+                return Optional.empty();   // ningún código existe: no se inventa una lista; siguen los otros candados
+            }
+            List<ArticuloParaPedido> pagina = reales.values().stream().limit(TAMANO_DE_LISTA).toList();
+            log.info("WhatsApp cliente {}: guardian=LISTA_ESCRITA_POR_LA_IA la IA escribió {} renglones; el sistema muestra {} artículos reales",
+                    clienteId, renglones.size(), pagina.size());
+            return Optional.of(entregarLista(clienteId, pagina, null, false));
         } catch (RuntimeException e) {
-            log.warn("WhatsApp cliente {}: falló la lista para ver ({}); se le pide que lo intente de nuevo", clienteId, e.toString());
-            return new RespuestaDePedido(TextosDePedido.nadaParaVer(), false);
+            log.warn("WhatsApp cliente {}: falló el guardián de listas escritas por la IA ({})", clienteId, e.toString());
+            return Optional.empty();
         }
     }
 

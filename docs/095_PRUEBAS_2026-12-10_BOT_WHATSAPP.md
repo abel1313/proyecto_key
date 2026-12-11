@@ -259,3 +259,21 @@ Observaciones nuevas (no son del cambio A1, se anotan para su objetivo):
 - **F20 🟠** C4-13b con una pregunta intermedia: «cuantas piezas tienes?» va a la IA (13 mil tokens) y el siguiente «solo quiero 2» vuelve a la IA y el sistema la descarta con «La cantidad debe ser un número entero de 1 o más». Sin la pregunta intermedia funciona. → objetivo O4 (cantidad y stock).
 - **F13 se repitió** en la prueba con «mándame la bolsa guess» tras «tienes bolsas»: el primer mensaje lo contestó la IA (13 mil tokens) y no el sistema; el «mándame» cayó en «no entendí si lo quieres». → O2.
 - Números del simulador `…996`/`…997` traen estado de pruebas viejas (uno marcó `PIDIO_UNA_PERSONA` sin motivo actual); usar números no repetidos para cada guion.
+
+---
+
+## A2 / F19 — prueba en QA (2026-12-10, noche, commit `9b91befd`)
+
+| Frase | Resultado |
+|---|---|
+| «algo que guarde el agua caliente o fría» | ✅ SISTEMA: TERMO POSTRES (la IA puso `palabras`; 13 mil tokens, solo la marca) |
+| «quiero algo para guardar mi comida y llevarla al trabajo» | ✅ SISTEMA: termos |
+| «algo que haga ruido para mi bebé» | 🟠 SISTEMA: 1 resultado, TELEFONO LICENCIA (juguete plausible; no se pudo verificar si hay más con sonido) |
+| «algo para peinarme el cabello» | ✅ no hay nada: lo dice sin inventar |
+| «busco algo para cargar mis cosas que se cuelgue al hombro» (4 intentos) | 🟠 3 de 4 SISTEMA: lista de 5 con CROSS BODY ROJO primero, pero mezcla ESCURRIDOR BOLSA ($35) y BOLSA GUESS; **1 de 4 la IA escribió la lista ella** con nombres que no corresponden a los códigos (p. ej. «Morral» con el código de BOLSA ROSITA): ❌ mismo problema que F13/F16 |
+
+Variación medida de quién arma la lista (F13 sigue abierto): «hola, quiero ver bolsas» 4/4 SISTEMA; «quiero ver juguetes» 2/4; «¿tienes carteras?» 0/2 (la IA la escribe en prosa, con 5 renglones casi iguales); «al hombro» 3/4. No se puede afirmar si el prompt de A2 empeoró esto porque no se midió antes de A2.
+
+Regresiones ✅: A1 («cuánto cuesta la bolsa guess» → «¿Es este?» 0 tokens), C4-05, C4-06 (ándale; «pues no» no agrega), C4-07, C4-13b, C1-03 (la lista lleva la línea de campaña cuando la arma el sistema).
+
+**Conclusión:** A2 funciona cuando la IA usa la marca, pero la causa de fondo sigue siendo F13: la IA a veces escribe la lista en vez de usar la marca. Siguiente objetivo recomendado: **guardián de listas escritas por la IA** (si la respuesta trae 3 o más renglones con código de barras y no vino de una marca, el sistema la reemplaza por su lista).
