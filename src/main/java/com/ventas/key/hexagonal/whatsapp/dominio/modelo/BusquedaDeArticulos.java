@@ -64,7 +64,8 @@ public final class BusquedaDeArticulos {
             if (w.matches("\\d{1,3}") || (cantidad != null && w.matches("\\d{4,6}") && Long.parseLong(w) == cantidad)) {
                 continue;
             }
-            if (!SIN_VALOR.contains(w)) {
+            // F14f: «jaja quiero la bolsa guess»: la risa no es parte del nombre del artículo.
+            if (!SIN_VALOR.contains(w) && !LecturaDeCompra.esPalabraDeRisa(w)) {
                 palabras.add(w);
             }
         }

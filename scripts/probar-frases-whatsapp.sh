@@ -12,8 +12,12 @@ set -a; . "$RAIZ/.env"; set +a
 [ -z "$WHATSAPP_SIMULADOR_CLAVE" ] && { echo "Falta WHATSAPP_SIMULADOR_CLAVE en .env"; exit 2; }
 # El simulador solo acepta 5215500000NNN (3 dígitos libres). Ya hay números usados a mano en 6xx-9xx; el corredor usa 4 bloques de 80 entre 100 y 419
 # (uno por corrida, rotando). Si repites un bloque, esos números traen el estado de la corrida anterior: usa BASE_TELEFONO=5215500000NNN para elegir otro.
-BLOQUE=$(( ($(date +%s) / 60) % 4 ))
+# Los números del simulador guardan carrito y «¿Es este?» pendiente ~30 min: si hubo una corrida hace menos de 35 min, se usa el SIGUIENTE bloque
+# (la corrida del 2026-12-11 repitió bloque y salieron 10 ❌ falsos por estado viejo). Se recuerda en un archivo temporal.
+MARCA="${TMPDIR:-/tmp}/corredor-whatsapp-ultimo-bloque"; AHORA=$(date +%s); BLOQUE=$(( (AHORA / 60) % 4 ))
+if [ -f "$MARCA" ]; then read -r ANTES BLOQUE_ANTES < "$MARCA"; [ $((AHORA - ANTES)) -lt 2100 ] && BLOQUE=$(( (BLOQUE_ANTES + 1) % 4 )); fi
 BASE=${BASE_TELEFONO:-$((5215500000100 + BLOQUE * 80))}
+[ -z "$BASE_TELEFONO" ] && echo "$AHORA $BLOQUE" > "$MARCA"
 bien=0; mal=0; tokens_total=0; n=0
 enviar() { curl -s -m 90 -X POST "$URL" -H "Content-Type: application/json" -H "X-Simulador-Key: $WHATSAPP_SIMULADOR_CLAVE" \
   --data "$(jq -n --arg t "$1" --arg x "$2" '{telefono:$t,texto:$x,nombre:"Cliente de prueba"}')"; }

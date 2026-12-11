@@ -1179,7 +1179,7 @@ public final class LecturaDeCompra {
     }
 
     /** Una risa de verdad: «jaja», «jajaja», «jeje», «jsjs», «haha», «xd», «lol». No acepta «ese», «sea» ni «he» (a diferencia de {@code esMuletillaORisa}). */
-    private static final Pattern PALABRA_DE_RISA = Pattern.compile("(?:[jh][aeiou]){2,}[jh]?|j[aeiou]?(?:s[jaeiou]?)+j?|xd+|lol");
+    private static final Pattern PALABRA_DE_RISA = Pattern.compile("([jh][aeiou])\\1+[jh]?|j[aeiou]?(?:s[jaeiou]?)+j?|xd+|lol");   // la MISMA sílaba repetida: «hijo» y «hoja» NO
     /** «gracias», «muchas gracias», «mil gracias», «ok gracias», «perfecto, gracias», «gracias por todo»: solo el agradecimiento, sin pedir nada. */
     private static final Pattern SOLO_AGRADECE = Pattern.compile(
             "^(?:(?:ok|okay|vale|perfecto|excelente|genial|super|listo|muy bien|entendido|sale|va|esta bien|de acuerdo|claro)\\s+)?"
@@ -1211,6 +1211,11 @@ public final class LecturaDeCompra {
             }
         }
         return true;
+    }
+
+    /** ¿Esta palabra (ya sin acentos ni signos) es una risa («jaja», «jeje», «jsjs», «xd»)? Para que no se cuele en el nombre de un artículo buscado. */
+    public static boolean esPalabraDeRisa(String palabraNormalizada) {
+        return palabraNormalizada != null && PALABRA_DE_RISA.matcher(palabraNormalizada).matches();
     }
 
     /** ¿Lo que escribió es una risa («jaja»…) y no un agradecimiento? Cambia el texto de la respuesta fija. */

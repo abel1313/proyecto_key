@@ -87,5 +87,6 @@ F14c	Hola ;; muchas gracias	De nada	0	-
 F14d	Hola ;; jaja	¿En qué te puedo ayudar	0	-
 F14e	Hola ;; gracias, ¿tienes bolsas?	.	ia	De nada
 F14f	Hola ;; jaja quiero la bolsa guess	¿Es este.*BOLSA GUESS	0	De nada|En qué te puedo ayudar
+F14g	Hola ;; hijo	.	ia	De nada
 IA-01	tienes bolsas	Esto tengo para ti|bolsa	ia	-
 F8	¿eres una persona?	asistente virtual|Jade	ia	-

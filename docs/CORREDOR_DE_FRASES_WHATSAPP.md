@@ -23,3 +23,14 @@ Los dos ❌ reales son el hallazgo **F14** (cortesías gastan IA); los demás to
 
 ## Paso D (cortesías fijas) — programado en local, SIN subir
 Filas F14a–F14f del corredor. Antes: F14a y F14b ❌ (13,483 y 20,900 tokens). **Después de subir:** repetir el corredor completo; debe quedar 74 de 74 sin gastar tokens en F14a–F14d y F14f, con F14e (cortesía + pregunta) todavía en la IA.
+
+## Corrida del 2026-12-11 tarde (con el paso D y el «no» nuevo ya desplegados en QA)
+- **Paso D ✅ en QA:** F14a (gracias), F14b (jaja), F14c, F14d y F14e en **0 tokens** (antes F14a 13,483 y F14b 20,900). «gracias, ¿y envían?» sigue a la respuesta de entregas; «Hola» + «muchas gracias» → «¡De nada!… ¿En qué te puedo ayudar?».
+- **«No» nuevo ✅:** «quiero la bolsa guess» → «no» → «Va, *BOLSA GUESS* no la agregué 😊 / Claro 😊 cuéntame, ¿qué otro te gustaría?…».
+- **63 de 74 en la corrida completa; 10 de los 11 ❌ eran estado viejo:** el bloque de teléfonos se repitió y los números traían «¿Es este?» de otra corrida. Repetidas con teléfonos nuevos: las 10 pasan. El script ahora no repite bloque en 35 min.
+- **Único ❌ real: F14f** «Hola» → «jaja quiero la bolsa guess»: va a la IA (13.5 mil tokens) en lugar de «¿Es este?» del sistema. No la causa el paso D (no es cortesía sola); la fila ahora permite IA y exige que NO diga «De nada». Pendiente de decidir si «jaja» + pedido debe leerlo el sistema.
+
+### Correcciones del mismo día (sin subir)
+- Error mío del paso D: «hijo»/«hoja»/«hojo» pasaban por cortesía (regla de risa demasiado amplia). Corregido; fila nueva F14g.
+- F14f («jaja quiero la bolsa guess») corregido en `BusquedaDeArticulos.extraer`; la fila vuelve a exigir «¿Es este?» con 0 tokens (fallará en QA hasta que se suba).
+- «CARTERA NEGRO sin código» ya no se reproduce en QA (el artículo 5 trae `CLC-002` y se puede elegir y agregar); el nombre repetido con el mismo código es un dato del catálogo (dos variantes), no del bot.

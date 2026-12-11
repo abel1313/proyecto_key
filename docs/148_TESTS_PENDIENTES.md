@@ -2778,3 +2778,9 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
   - Tras ese «no», «el cross body rojo» / un código de barras siguen funcionando (las compuertas que buscan `entoncesCual()` en el último mensaje del bot).
   - NO cambia: el «no» de la ronda «uno por uno» (los 3 que se le enseñaron) ni «no» sin nada pendiente: siguen con `entoncesCual()` solo.
   - Corredor de frases: filas C4-06j y Q-05 (ya con el texto nuevo).
+
+### 2026-12-11 — Arreglo de cortesías: «hijo»/«hoja» no son risa, y la risa no se cuela al buscar un artículo (F14f)
+- **Dónde:** `LecturaDeCompra.PALABRA_DE_RISA` (ahora exige la MISMA sílaba repetida: `([jh][aeiou])\\1+`), `LecturaDeCompra.esPalabraDeRisa` (nuevo) y `BusquedaDeArticulos.extraer` (ignora palabras de risa).
+- **Qué pasaba (error mío del paso D, ya desplegado en QA):** «hijo», «hoja» y «hojo» solos se leían como cortesía y recibían «¡De nada!». Y «jaja quiero la bolsa guess» buscaba «jaja bolsa guess» y caía a la IA (13.5 mil tokens).
+- **Debe comprobar:** «hijo», «hoja», «hojo», «hoja de papel» → NO cortesía; «jaja», «jajaja», «jajaj», «jeje», «haha», «hehe», «jiji», «jsjs», «xd», «lol» → sí. `extraer("jaja quiero la bolsa guess")` = «bolsa guess»; `extraer("quiero una hoja de papel")` = «hoja papel» (la «hoja» del artículo se conserva). En QA: «Hola» → «jaja quiero la bolsa guess» → «¿Es este?» de la BOLSA GUESS, 0 tokens (fila F14f del corredor); «Hola» → «hijo» no responde «De nada» (fila F14g).
+- Probado en local con javac (15 palabras + 4 extracciones); falta QA tras subir.
