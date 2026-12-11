@@ -2979,7 +2979,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             }
             // Pide un artículo nuevo con un resumen esperando: ese resumen ya no vale (el «sí» de abajo es del artículo, no del resumen).
             borradores.descartar(clienteId);
-            return resolverPorNombre(clienteId, termino, buscarPorNombreQueSeOfrece(termino.texto()), texto);
+            List<ArticuloParaPedido> seOfrecen = buscarPorNombreQueSeOfrece(termino.texto());
+            // C2-02: lo nombra y existe pero hoy no se ofrece (agotado o sin foto): se le dice claro, sin lista de otros ni la IA.
+            if (seOfrecen.isEmpty() && !catalogo.nombresQueExistenPeroNoSeOfrecen(termino.texto()).isEmpty()) {
+                log.info("WhatsApp cliente {}: guardian=NO_SE_OFRECE_POR_NOMBRE nombró «{}», que existe pero hoy no se ofrece", clienteId, termino.texto());
+                return Optional.of(new RespuestaDePedido(TextosDePedido.noDisponible(termino.texto(), false), false));
+            }
+            return resolverPorNombre(clienteId, termino, seOfrecen, texto);
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la búsqueda por nombre ({}); sigue la IA", clienteId, e.toString());
             return Optional.empty();

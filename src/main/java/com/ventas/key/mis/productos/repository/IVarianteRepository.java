@@ -136,6 +136,17 @@ public interface IVarianteRepository extends BaseRepository<Variantes, Integer> 
         """)
     List<Variantes> ofrecidasParaBuscarPorNombre();
 
+    /**
+     * C2-02 (2026-12-10): los artículos que existen y están habilitados pero HOY no se ofrecen (sin stock o sin foto). Solo sirve para poder decirle al
+     * cliente «de momento no contamos con este producto» cuando lo nombra; nunca se le muestran ni se agregan.
+     */
+    @Query("""
+        SELECT v FROM Variantes v JOIN FETCH v.producto p
+        WHERE p.habilitado = '1' AND v.habilitado = '1' AND p.esCatalogoInterno = false
+          AND (v.stock <= 0 OR NOT EXISTS (SELECT 1 FROM VarianteImagen vi WHERE vi.variante = v))
+        """)
+    List<Variantes> existentesQueNoSeOfrecen();
+
     List<Variantes> findByProductoIdAndHabilitado(Integer productoId, char habilitado);
     List<Variantes> findByProductoIdAndHabilitadoOrderByIdDesc(Integer productoId, char habilitado);
 

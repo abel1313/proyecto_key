@@ -380,3 +380,27 @@ Arreglo en local (sin subir): `alPreguntarElColor`, el sistema comprueba con los
 #### Varios «cross body» — prueba en QA ✅/🟠
 ✅ H5 «el cross body es rojo?» → «Tengo varios «cross body»; estos son rojo 👇» + CROSS BODY ROJO (0 tokens); ✅ H6 «1» → «¿Es este?»; ✅ regresiones (guess azul, color de la guess, tienes la bolsa azul, C4-05, C4-07, F20, F15).
 🟠 H7 «el cross body es verde?» (ninguno lo es) → la IA escribió una lista con «Cross body (COACH)…» (21 mil tokens). Arreglo en local: el sistema dice «No tengo «cross body» en verde 😕 Estos son los que sí tengo» + lista.
+
+#### H7 — prueba en QA ✅
+«el cross body es verde?» → «No tengo «cross body» en verde 😕 Estos son los que sí tengo 👇» + CROSS BODY ROJO y CROSS BODY CAFE reales (0 tokens; antes la IA escribía «Cross body (COACH)…» con 21 mil); «1» → «¿Es este?». Regresiones ✅: cross body rojo, guess azul, quiero la bolsa guess azul, C4-05, C4-13b, quitar, F15, guardián de listas 3 de 3.
+
+---
+
+## Datos de prueba en QA (los dio el dueño, 2026-12-10) y corrida de C2, C4-12 y C5
+
+**Artículos de prueba que ya existen en QA** (el dueño dijo que en QA se pueden crear pedidos sin problema):
+| Para qué sirve | Artículo | Código de barras | Notas |
+|---|---|---|---|
+| **Sin stock** (C2-02, C2-03) | CARRO VOLANTE (marca LIGHT RACING, «Carro de control remoto») | `8151010115672` | creado 08/11/2026; no se ofrece |
+| **Sin imagen** (no debe ofrecerse ni ofrecer foto) | JENGA CHICO (SIN MARCA, «Jenga chica») | `1103202624104` | $60, 4 unidades, creado 03/11/2026; no se ofrece por no tener foto |
+
+**Resultados**
+| Caso | Resultado |
+|---|---|
+| C2-03 «quiero el 8151010115672» (agotado, por código) | ✅ «De momento no contamos con este producto 😕 ¿Te muestro algo parecido?», 0 tokens |
+| C2-02 «quiero el carro volante» (agotado, por nombre) | ❌ lo contestó la IA (21 mil tokens) con una lista de HOT WHEELS; «¿tienes el carro volante?» → la IA con una lista de pantalones. Debe decir «De momento no contamos con este producto». **Causa:** `buscarPorNombre` solo conoce lo que SE OFRECE, así que el sistema no sabe que «carro volante» existe y cae a la IA. |
+| «quiero el jenga chico» (sin imagen) | 🟠 «¿Estás buscando *jenga*?»; no lo ofrece (correcto) pero tampoco dice «no contamos»; «el jenga chico es rojo?» → la IA (21 mil) «No tengo información…». Mismo origen que C2-02. |
+| C4-12 doble «sí» al resumen del Apartado | ✅ un solo pedido (**#240** en QA); el segundo «sí» no crea otro («¿Qué te gustaría llevar?»). Nota: un «sí» a menos de 3 s del resumen no cuenta (`MARGEN_DEL_SI`), así que en el simulador hay que esperar entre el resumen y el «sí». |
+| C5-01 23 mensajes sin compra («cómo va mi pedido», 0 tokens) | ✅ al llegar al límite un solo aviso «Un administrador te seguirá atendiendo», luego silencio; `atencion=True`, motivo `LIMITE_DEL_DIA` (límite 20 en 12 h) |
+| C5-02 carrito con 1 artículo + 23 mensajes | ✅ el bot sigue contestando (excepción de venta en curso). **Costó 0 tokens:** el límite cuenta mensajes, no tokens; solo salía caro si cada mensaje iba a la IA (la estimación de 400 mil tokens era para eso). |
+Los números del simulador guardan el carrito y el estado: usar números nuevos por guion (varios resúmenes salieron con artículos de corridas anteriores).

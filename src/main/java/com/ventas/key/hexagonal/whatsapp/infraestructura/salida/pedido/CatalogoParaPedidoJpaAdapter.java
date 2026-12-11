@@ -154,6 +154,40 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
                 .map(x -> articulo(x.e().id())).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
     }
 
+    private volatile java.util.List<Entrada> noOfrecidas = java.util.List.of();
+    private volatile long noOfrecidasCargadasEn = 0;
+
+    private java.util.List<Entrada> noOfrecidas() {
+        long ahora = System.currentTimeMillis();
+        if (noOfrecidasCargadasEn == 0 || ahora - noOfrecidasCargadasEn > VIGENCIA_DEL_LISTADO_MS) {
+            noOfrecidas = variantes.existentesQueNoSeOfrecen().stream()
+                    .map(v -> new Entrada(v.getId(), ArticuloAVender.nombreVisible(v.getProducto() == null ? null : v.getProducto().getNombre(),
+                            v.getTalla(), v.getColor())))
+                    .toList();
+            noOfrecidasCargadasEn = ahora;
+        }
+        return noOfrecidas;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.List<String> nombresQueExistenPeroNoSeOfrecen(String termino) {
+        if (termino == null || termino.isBlank() || termino.length() > 80) {
+            return java.util.List.of();
+        }
+        try {
+            // Coincidencia clara en los dos sentidos: «carro» solo no es «carro volante»; «carro volante» sí.
+            return noOfrecidas().stream()
+                    .filter(e -> com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(termino, e.nombre())
+                            >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO
+                            && com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(e.nombre(), termino)
+                            >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
+                    .map(Entrada::nombre).limit(3).toList();
+        } catch (RuntimeException e) {
+            return java.util.List.of();
+        }
+    }
+
     @Override
     @Transactional(readOnly = true)
     public java.util.List<String> categoriasDisponibles() {
