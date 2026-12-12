@@ -229,6 +229,11 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Transactional
     public Pedido savePedido(@RequestBody PedidosDTOPedido requestG, BindingResult result) throws Exception {
 
+        // QA 2026-12-12: una cuenta sin cliente manda el pedido sin id de cliente; antes eso
+        // tronaba con un error técnico. Ahora dice qué falta.
+        if (requestG.getCliente() == null || requestG.getCliente().getId() <= 0) {
+            throw new RuntimeException("Debes completar tus datos (nombre, apellido paterno, telefono) antes de generar un pedido");
+        }
         Cliente cliente = this.iClienteRepository.findById(requestG.getCliente().getId())
                 .orElseThrow(() -> new ExceptionDataNotFound("No se encontró el cliente del pedido"));
         if (!Boolean.TRUE.equals(cliente.getCorreoVerificado())) {

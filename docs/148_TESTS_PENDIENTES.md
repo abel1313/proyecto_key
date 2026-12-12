@@ -2923,3 +2923,34 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
   - NO se activa: «quiero 3», «3», «quiero 3 bolsas guess», «ponme 3 bolsas guess» (siguen su camino de siempre), «mejor en azul» (color), «cambia el lugar / el correo / el teléfono / la forma de pago / el nombre» (datos), «cambia el lugar a 5», y con algo pendiente (lista, «¿Es este?», «¿cuántas piezas?», resumen o datos esperando) las compuertas de esas preguntas contestan primero.
   - Sin nada en el carrito: no hace nada (sigue lo de siempre).
   - Probado en local (javac, prueba desechable de la lectura: 15 frases que sí y 16 que no, 0 fallos). La compuerta del servicio no se probó sin QA; falta subir.
+
+
+## 2026-12-12 · Correcciones de seguridad y de cliente tras las pruebas de sesión de cliente
+
+**Qué se hizo y dónde:**
+- `ClienteControllerImpl.save` (y `update`, que lo usa): si quien guarda no es administrador y su cuenta todavía no tiene cliente, el `id` del cuerpo se ignora (antes podía pisar el cliente de otra persona). Nuevo `avisoSiHayTextoMuyLargo`: nombres y partes de la dirección hasta 100 letras, referencias hasta 255.
+- `MensajesParaUsuario.legible`: el aviso de «texto demasiado largo» dice el nombre que ve el cliente («Nombre», «Apellido paterno»…).
+- `ChatAdminController.historialUsuario` (`GET /v1/chat/historial/{sesionId}`): una conversación de alguien con cuenta solo la lee esa cuenta o el administrador.
+- `PedidoServiceImpl.savePedido`: pedido sin cliente (`cliente.id` 0) → aviso de completar datos.
+- `SecurityConfig`: `/v1/escaner/canal/**` pide la pantalla `escaner-celular` (migración `migration_pantalla_escaner_celular.sql`).
+
+**Debe comprobar:**
+- Cliente sin cliente propio manda `POST /v1/clientes/save` con su `usuario.id` y el `id` de otro cliente → se crea un cliente NUEVO para él; el otro cliente queda igual.
+- Cliente con cliente propio manda el `id` de otro → se guarda en el suyo (como ya pasaba).
+- Cliente manda `usuario.id` de otra cuenta → 403 «No puedes modificar datos de otro usuario» (ya pasaba).
+- Administrador manda el `id` de cualquier cliente → lo edita (no cambia).
+- Nombre de 101 letras → 400 «El campo «Nombre» admite hasta 100 letras.»; 100 letras → se guarda. Igual con segundo nombre, apellidos, calle, colonia y municipio; referencias de 256 → 400 «…«Referencias» admite hasta 255 letras.»
+- Error de columna demasiado larga que llegue a la base (otro campo) con columna `apeido_paterno` → «…(Apellido paterno)…»; columna sin nombre conocido → se ve con espacios como antes.
+- `GET /v1/chat/historial/{sesionId}` de una sesión con `usuario_id` = A: sin sesión → 403; con la cuenta B → 403 «No autorizado»; con la cuenta A → 200; con admin → 200. Sesión anónima (sin `usuario_id`) → 200 para quien tenga el id; sesión que no existe → 403.
+- `POST /v1/pedidos/savePedido` con `cliente.id` 0 o sin cliente → 400 «Debes completar tus datos…» (no un error técnico).
+- `/v1/escaner/canal/**` con un cliente sin la pantalla → 403; con admin → 200; con un rol al que se le marque «Escáner del celular» en Gestión de roles (y vuelva a entrar) → 200. `/v1/escaner/**` fuera de `canal` sigue público. `POST /v1/escaner/canal/fotos` sigue solo admin.
+
+**Front (`producto_venta_online`, rama `correcciones-clientes-2026-12-12`), debe comprobar:**
+- Sin sesión, abrir el carrito con artículos → se queda en el carrito (antes mandaba al login); «Generar pedido» → aviso «Para poder generar un pedido es necesario registrarse».
+- Armar el carrito sin sesión y entrar → el carrito sigue. Armar con la cuenta A, que la sesión muera sin cerrar, entrar con B → el carrito se vacía.
+- Con sesión, el carrito pide los precios de grupo (al recargar la página, en cuanto vuelve la sesión).
+- `/escaner-celular` y `/escaner-qr` con un cliente → lo manda a la tienda; con admin → abre.
+- `/clientes/agregar` con un cliente → a la tienda; con admin → abre. `/clientes` → «Mis datos». `/usuarios` sin sesión → registro; con sesión → tienda (antes en blanco).
+- «Mis datos»: no deja escribir más de 100 letras en nombres, calle, colonia y municipio, ni más de 255 en referencias.
+- Armador de ramos: −5, 0 o 2.5 → «Escribe una cantidad de flores mayor a 0, sin decimales.»; más que el total de los colores → «Por ahora solo hay N flores de esta especie…»; al editar un ramo vendido no se revisa el total.
+- «Mis pedidos» de un cliente: mientras carga dice «Cargando tus pedidos…»; buscar un número que no es suyo → «No encontramos ese pedido entre los tuyos»; la ayuda de «Pendiente» dice el texto para cliente; el admin sigue viendo el suyo.

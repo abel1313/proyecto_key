@@ -2,6 +2,7 @@ package com.ventas.key.mis.productos.controller;
 
 import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
 import com.ventas.key.mis.productos.entity.ChatMensaje;
+import com.ventas.key.mis.productos.entity.ChatSesion;
 import com.ventas.key.mis.productos.entity.Usuario;
 import com.ventas.key.mis.productos.models.ResponseGeneric;
 import com.ventas.key.mis.productos.models.chat.ChatHistorialPaginadoDto;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/v1/chat")
@@ -105,8 +107,21 @@ public class ChatAdminController {
             @PathVariable String sesionId,
             @RequestParam(defaultValue = "0") int pagina,
             @RequestParam(defaultValue = "20") int size) {
-        if (!sesionService.existeSesion(sesionId)) {
+        Optional<ChatSesion> sesionDelChat = sesionService.buscarSesion(sesionId);
+        if (sesionDelChat.isEmpty()) {
             return ResponseEntity.status(403).build();
+        }
+        // QA 2026-12-12: una conversación de alguien con cuenta solo la lee esa cuenta (o el
+        // administrador). Antes bastaba con conocer el sesionId para leerla. Las conversaciones
+        // anónimas siguen protegidas solo por su sesionId (un UUID que no se puede adivinar).
+        Integer usuarioDuenoDelChat = sesionDelChat.get().getUsuarioId();
+        if (usuarioDuenoDelChat != null && !AuthenticationUtils.isAdminContext()) {
+            boolean esElDueno = AuthenticationUtils.currentUsuarioOpt()
+                    .map(usuarioActual -> usuarioDuenoDelChat.equals(usuarioActual.getId()))
+                    .orElse(false);
+            if (!esElDueno) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ResponseGeneric<>(null, "No autorizado"));
+            }
         }
         return ResponseEntity.ok(new ResponseGeneric<>(mensajeService.obtenerHistorialPaginado(sesionId, pagina, size)));
     }

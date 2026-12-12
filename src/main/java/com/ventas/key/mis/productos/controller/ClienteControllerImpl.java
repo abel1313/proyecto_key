@@ -31,6 +31,8 @@ import java.util.List;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -86,6 +88,10 @@ public class ClienteControllerImpl extends AbstractController<
                         .body(new ResponseGeneric<>(null, "Los nombres no pueden llevar los signos < > \" `"));
             }
         }
+        String avisoDeTextoLargo = avisoSiHayTextoMuyLargo(requestG);
+        if (avisoDeTextoLargo != null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ResponseGeneric<>(null, avisoDeTextoLargo));
+        }
         Integer usuarioIdSolicitado = requestG.getUsuario() != null ? requestG.getUsuario().getId() : null;
         if (!AuthenticationUtils.isAdminContext()
                 && (usuarioIdSolicitado == null
@@ -102,6 +108,13 @@ public class ClienteControllerImpl extends AbstractController<
                 requestG.setId(usr.get().getCliente().getId());
                 existente = usr.get().getCliente();
             }
+        }
+        // Hallazgo S-03 (QA 2026-12-12): si la cuenta todavía no tiene cliente, el id que venga en
+        // el cuerpo se ignora. Antes un cliente sin datos podía mandar el id de OTRO cliente junto
+        // con su propio usuario.id y el guardado (merge) sobrescribía ese cliente y se lo ligaba.
+        // Solo el administrador puede dar de alta o editar clientes ajenos.
+        if (existente == null && !AuthenticationUtils.isAdminContext()) {
+            requestG.setId(null);
         }
 
         // El guardado generico hace merge() del objeto completo (repository.save) — cualquier
@@ -183,6 +196,44 @@ public class ClienteControllerImpl extends AbstractController<
             }
         }
         return response;
+    }
+
+    /** Largo máximo de los nombres y de cada parte de la dirección (el mismo tope que pone «Mis datos»). */
+    private static final int LARGO_MAXIMO_DE_NOMBRE = 100;
+    /** Largo máximo de las referencias de una dirección. */
+    private static final int LARGO_MAXIMO_DE_REFERENCIAS = 255;
+
+    /**
+     * QA 2026-12-12 (S-04): antes un nombre de 300 letras llegaba hasta la base y regresaba un aviso
+     * con el nombre interno de la columna. Ahora se frena aquí con el nombre que ve el cliente.
+     * Regresa {@code null} si todo cabe.
+     */
+    private static String avisoSiHayTextoMuyLargo(Cliente cliente) {
+        Map<String, String> nombresConSuTexto = new LinkedHashMap<>();
+        nombresConSuTexto.put("Nombre", cliente.getNombrePersona());
+        nombresConSuTexto.put("Segundo nombre", cliente.getSegundoNombre());
+        nombresConSuTexto.put("Apellido paterno", cliente.getApeidoPaterno());
+        nombresConSuTexto.put("Apellido materno", cliente.getApeidoMaterno());
+        for (Map.Entry<String, String> campo : nombresConSuTexto.entrySet()) {
+            if (campo.getValue() != null && campo.getValue().length() > LARGO_MAXIMO_DE_NOMBRE) {
+                return "El campo «" + campo.getKey() + "» admite hasta " + LARGO_MAXIMO_DE_NOMBRE + " letras.";
+            }
+        }
+        for (Direccion direccion : Optional.ofNullable(cliente.getListDirecciones()).orElse(Set.of())) {
+            Map<String, String> partesDeLaDireccion = new LinkedHashMap<>();
+            partesDeLaDireccion.put("Calle", direccion.getCalle());
+            partesDeLaDireccion.put("Colonia", direccion.getColonia());
+            partesDeLaDireccion.put("Municipio", direccion.getMunicipio());
+            for (Map.Entry<String, String> parte : partesDeLaDireccion.entrySet()) {
+                if (parte.getValue() != null && parte.getValue().length() > LARGO_MAXIMO_DE_NOMBRE) {
+                    return "El campo «" + parte.getKey() + "» admite hasta " + LARGO_MAXIMO_DE_NOMBRE + " letras.";
+                }
+            }
+            if (direccion.getReferencias() != null && direccion.getReferencias().length() > LARGO_MAXIMO_DE_REFERENCIAS) {
+                return "El campo «Referencias» admite hasta " + LARGO_MAXIMO_DE_REFERENCIAS + " letras.";
+            }
+        }
+        return null;
     }
 
     @Operation(summary = "Actualizar cliente", description = "Alias de guardar: aplica la misma logica de save() (verificacion de correo, direcciones, control de propiedad) en vez del guardado generico crudo.")
