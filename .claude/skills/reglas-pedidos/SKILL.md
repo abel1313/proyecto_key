@@ -165,6 +165,19 @@ Palabras del dueño: *"por eso no se puede que el cliente elija un lugar: no sal
 - **Por ahora la ventana del cliente se queda como está** (incluye que escriba su fecha de entrega). **Retomar al final** — ver `PLAN_PEDIDOS_VENTAS_ENTREGA.md` §12 y `PENDIENTES_2026-11-27.md`.
 - ❓ El plan (H12/P7) todavía habla de «a domicilio → dirección del cliente»: preguntar al dueño si ese caso se quita.
 
+### 2.5 Anular un pago (decidido 2026-12-11, ✅ programado en `dev`, falta QA)
+
+Palabras del dueño: *"hay que poder anular un abono… con un campo de motivo; no debe dejar anular si no pongo el motivo"*.
+
+- La card tiene **tres cosas independientes**: forma de cobro (Contado / Apartado / Ir pagando), pago (Falta pagar / Pagado) y entrega (Entregado / Falta entregar). Cada una se corrige sola: cobro con 🔁 Cambiar forma de cobro; pago con Dar abono / Liquidar (hacia Pagado) y **Anular** un pago (hacia Falta pagar); entrega con 📦 Entregar / Falta entregar.
+- **Anular** está en el detalle del pedido, en cada pago de «📋 Pagos registrados». **Motivo obligatorio** (máx. 200). El pago no se borra: pasa a «🚫 Pagos anulados» con motivo, fecha y quién.
+- Lo pagado baja y el saldo sube. De $400 con tres pagos de $100, anular uno → ha dado $200 y debe $200.
+- Si estaba Pagado y ya no cubre → vuelve a **Falta pagar** y se borra su venta. **Apartado** también regresa a **Falta entregar** (solo se entrega pagado); **Ir pagando** se queda Entregado.
+- **Grupo:** un pago al grupo se anula **completo**, sin pensar a cuál pedido le tocó cuánto: el grupo debe ese dinero otra vez. Al separar, ahí sí se reparte lo que sobra.
+- Un pedido **cancelado** no anula pagos (el dinero se devuelve con la cancelación). Un contado se corrige cambiándolo a Apartado o Ir pagando.
+- Permiso: acción `anular-abono` (ROLE_ADMIN). Back: `AbonoServiceImpl.anularAbono`, `migration_abono_anulado.sql`.
+- ❓ Pendiente del dueño: que «¿Ya se lo llevó?» salga también al cambiar la forma de cobro con un cobro que deja el pedido pagado (hoy sale al cobrar, liquidar y abonar, no al 🔁 Cambiar forma de cobro).
+
 ## 3. Meses sin intereses (MSI)
 
 | Regla | Estado |

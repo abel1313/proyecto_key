@@ -61,6 +61,7 @@ public class AbonosDelGrupoJpaAdapter implements AbonosDelGrupoPort {
         parte.setMonto(m.centavos() / 100.0);
         parte.setFechaPago(abono.getFechaPago());
         parte.setMetodoPago(abono.getMetodoPago());
+        parte.setPagoRef(abono.getPagoRef());
         parte.setNota(conMarca(abono.getNota(), marca));
         abonoRepository.save(parte);
     }

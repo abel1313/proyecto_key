@@ -2663,3 +2663,25 @@ Debe comprobar:
   - «quiero carros de niño» (sin cantidad) → «el 3»: sigue preguntando cuántas piezas.
   - Pedir «quiero 0 de…» o con precio («a $10»): no guarda piezas.
   - Con la lista numerada del SISTEMA a la vista (elección pendiente), no solo con la de la IA: «quiero 1 carro de niño» → «no» → «no» → «el 3» → «1 × $60 = $60»; «quiero 2 carro de niño» → «el 3» → «2 × $60 = $120»; «el 2» (por número) tras la lista no guarda piezas y «el 3» después sigue sin cantidad.
+
+
+## 2026-12-11 · Anular un pago (abono) con motivo
+
+**Qué se hizo:** `AbonoServiceImpl.anularAbono` / `obtenerAbonosAnulados`, `PUT /v1/abonos/pago/{abonoId}/anular`, `GET /v1/abonos/{pedidoId}/anulados`, tabla `abono_pedido_anulado`, columna `abono_pedido.pago_ref` (el pago al grupo la comparte en `UnirPedidosService.abonar`). `migration_abono_anulado.sql`.
+
+**Comprobado a mano en base desechable (MariaDB 10.11 + back completo), no como test automático.**
+
+**Debe comprobar:**
+- Ir pagando $400 con 3 abonos de $100, entregado → anular uno con motivo → `total_pagado=200`, estado FIADO, saldo 200, sigue entregado; el abono sale de `GET /{pedidoId}` y aparece en `/anulados` con su motivo.
+- Motivo `null`, `"   "` → 400 «Escribe el motivo…»; 201 caracteres → 400; anular el mismo pago dos veces → 400 «Pago no encontrado».
+- Apartado $100 liquidado y entregado → anular → estado APARTADO, `total_pagado=0`, `entregado=false`, la venta borrada.
+- Ir pagando $200 liquidado y entregado → anular → FIADO, `total_pagado=0`, **sigue** `entregado=true`.
+- Grupo de 2 pedidos de $200, pagos al grupo de $150 y $100 (el 2.º queda partido 50/50 entre los dos pedidos) → anular una parte del 2.º → se anulan **las dos** partes y el grupo debe $300.
+- Pago al grupo anterior a la migración (sin `pago_ref`) → solo se anula esa fila.
+- Pedido cancelado → 400; pedido NORMAL (contado) → 400.
+- Sin la acción `anular-abono` → 403 en el PUT.
+- Liquidar otra vez tras anular → se vuelve a crear la venta (una sola; no queda doble).
+- Después de anular, Mis pedidos muestra el saldo nuevo (el listado se refresca).
+- Corte de caja / reportes que suman `abono_pedido`: no cuentan el pago anulado.
+
+**Tests existentes que quedaron viejos:** `UnirPedidosServiceTest.abonar` (y los de «Reparto») verifican `AbonoPedidoPort.abonar(...)` con 5 argumentos; ahora el servicio llama la versión de 6 (con `pagoRef`), así que esos `verify` fallan al correrse aunque compilan. No se arreglaron (regla del dueño).

@@ -44,7 +44,7 @@ base64 — nombre heredado de cuando sí se guardaba el binario en la BD.
 *Backups:* `producto_imagen_copy_bkp_20260811` · `variante_imagen_bkp_20260811`
 
 **Ventas y pedidos**
-`ventas` · `detalle_venta` · `detalle_venta_variantes` (columna `tipo_precio`: a qué precio se vendió la línea) · `pedidos` · `detalle_pedidos` · `abono_pedido` · `grupo_pedido` (entidad `GrupoPedido`) · `grupo_pedido_miembro` (entidad `GrupoPedidoMiembro`) · `detalle_pagos` · `tipo_pago` · `pagos_y_meses` · `meses_intereses` · `iva_terminal` · `tarifa_terminal` · `mp_payment_intent`
+`ventas` · `detalle_venta` · `detalle_venta_variantes` (columna `tipo_precio`: a qué precio se vendió la línea) · `pedidos` · `detalle_pedidos` · `abono_pedido` · `abono_pedido_anulado` (entidad `AbonoPedidoAnulado`: pagos anulados con su motivo; los sacó de `abono_pedido`) · `grupo_pedido` (entidad `GrupoPedido`) · `grupo_pedido_miembro` (entidad `GrupoPedidoMiembro`) · `detalle_pagos` · `tipo_pago` · `pagos_y_meses` · `meses_intereses` · `iva_terminal` · `tarifa_terminal` · `mp_payment_intent`
 
 **Clientes**
 `clientes` · `clientes_sin_registro` · `direcciones` · `codigo_postal` (entidad `CodigoPostalGuardado`: códigos postales ya consultados al servicio externo, con municipio, estado y colonias en JSON; dominio `codigopostal`)

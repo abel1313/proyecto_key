@@ -21,13 +21,14 @@ public class AbonoPedidoAdapter implements AbonoPedidoPort {
     private final IPedidoRepository pedidoRepository;
 
     @Override
-    public void abonar(Integer pedidoId, long montoCentavos, String metodoPago, String nota, Integer usuarioId) {
+    public void abonar(Integer pedidoId, long montoCentavos, String metodoPago, String nota, Integer usuarioId, String pagoRef) {
         AbonoRequest request = new AbonoRequest();
         request.setMonto(montoExacto(pedidoId, montoCentavos));
         request.setMetodoPago(metodoPago);
         // abono_pedido.nota es VARCHAR(200)
         request.setNota(nota != null && nota.length() > 200 ? nota.substring(0, 200) : nota);
         request.setUsuarioId(usuarioId);
+        request.setPagoRef(pagoRef);
         abonoService.registrarAbono(pedidoId, request);
     }
 

@@ -24097,3 +24097,27 @@ El texto puede llevar `#META_MONTO` (o `#MONTO`), `#FECHA_INICIO`, `#FECHA_FIN` 
 - **Request:** nuevo parámetro opcional `stockPrimero` (boolean). `true` = los productos con stock > 0 primero y los agotados al final; el resto del orden (relevancia del texto, luego id descendente) se conserva dentro de cada grupo.
 - **Response:** igual que antes.
 - **Diferencia clave:** sin el parámetro (o `false`) el orden es el de siempre, así que las demás pantallas no cambian. Lo usa Campañas → catálogo de juguetes.
+
+---
+
+## 2026-12-11 · Anular un pago (abono) con motivo obligatorio
+
+Regla del dueño: un pago dado por error se **anula** (no se borra) y **siempre con motivo**. El pedido se recalcula con lo que queda.
+
+**Request:** `PUT /v1/abonos/pago/{abonoId}/anular` — body `{ "motivo": "texto" }` (obligatorio, máx. 200 caracteres). Permiso: acción `anular-abono` de Mis pedidos (ROLE_ADMIN por default; `migration_abono_anulado.sql`, **volver a entrar** después).
+`{abonoId}` es el `id` de cada pago en `detalle.abonos[]` del detalle del pedido.
+
+**Response (200):** `{ data: { montoAnulado, mensaje, pedidos: [{ pedidoId, tipoPedido, estadoPedido, totalPagado, saldo, entregado }] } }`.
+Un pago al grupo trae varios pedidos (se anulan **todas** sus partes juntas).
+
+**Qué pasa con el pedido:**
+- Baja lo pagado y sube el saldo. De $400 con pagos de $100×3, anular uno → ha dado $200 y debe $200.
+- Si estaba PAGADO y ya no cubre el total → vuelve a **Falta pagar** (`estadoPedido` = su tipo, `APARTADO`/`FIADO`) y se borra su venta (se rehace al volver a liquidarlo).
+- **Apartado** que deja de estar pagado → también regresa a **Falta entregar** (`entregado=false`): un Apartado solo se entrega pagado. **Ir pagando** conserva su entrega.
+- La entrega nunca se pide al anular; el front la maneja con «Falta entregar» / «Entregar» como siempre.
+
+**Errores (400):** sin motivo o en blanco → «Escribe el motivo: sin él no se puede anular el pago»; motivo de más de 200; pago ya anulado o inexistente; pedido cancelado; pedido de contado (se corrige cambiando a Apartado o Ir pagando).
+
+**Historial:** `GET /v1/abonos/{pedidoId}/anulados` → `[{ id, pedidoId, monto, fechaPago, metodoPago, nota, motivo, fechaAnulacion, anuladoPor }]` (el más reciente primero). Los pagos anulados **ya no aparecen** en `GET /v1/abonos/{pedidoId}` ni en `detalle.abonos`, ni cuentan en saldos, reportes o corte.
+
+**Pagos al grupo:** cada parte lleva un `pago_ref` común, así anular cualquier parte anula todo el pago. Los abonos al grupo hechos **antes** de esta versión no tienen `pago_ref`: se anulan fila por fila (solo la parte de ese pedido).

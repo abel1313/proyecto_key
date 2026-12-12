@@ -45,6 +45,7 @@ public class AbonoServiceImpl implements IAbonoService {
     private static final int PAGOS_TRANSFERENCIA = 62;
     private static final int PAGOS_TARJETA       = 2;
 
+    private final IAbonoAnuladoRepository abonoAnuladoRepository;
     private final IAbonoRepository abonoRepository;
     private final IPedidoRepository pedidoRepository;
     private final IVentaRepository ventaRepository;
@@ -111,6 +112,7 @@ public class AbonoServiceImpl implements IAbonoService {
         abono.setMetodoPago(metodoPago);
         abono.setNota(request.getNota());
         abono.setMontoDado("EFECTIVO".equals(metodoPago) ? request.getMontoDado() : null);
+        abono.setPagoRef(request.getPagoRef());
         abonoRepository.save(abono);
 
         double nuevoTotalPagado = totalPagado + request.getMonto();
@@ -151,6 +153,100 @@ public class AbonoServiceImpl implements IAbonoService {
         }
         return abonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedidoId)
                 .stream().map(this::toAbonoResponse).toList();
+    }
+
+    @Override
+    @Transactional
+    public AnularAbonoResponse anularAbono(int abonoId, AnularAbonoRequest request) {
+        String motivo = request == null || request.getMotivo() == null ? "" : request.getMotivo().trim();
+        if (motivo.isEmpty()) {
+            throw new RuntimeException("Escribe el motivo: sin él no se puede anular el pago");
+        }
+        if (motivo.length() > 200) {
+            throw new RuntimeException("El motivo es de máximo 200 caracteres");
+        }
+        AbonoPedido abono = abonoRepository.findById(abonoId)
+                .orElseThrow(() -> new RuntimeException("Pago no encontrado: " + abonoId + " (quizá ya se anuló)"));
+
+        // Un pago al grupo se repartio en varias filas con el mismo pagoRef: se anula completo.
+        List<AbonoPedido> partes = abono.getPagoRef() == null
+                ? List.of(abono) : abonoRepository.findByPagoRef(abono.getPagoRef());
+
+        // Bloqueo por pedido en orden de id (sin cruces si dos personas anulan a la vez).
+        List<Integer> pedidoIds = partes.stream().map(a -> a.getPedido().getId()).distinct().sorted().toList();
+        for (Integer pid : pedidoIds) {
+            Pedido p = pedidoRepository.findByIdWithLock(pid)
+                    .orElseThrow(() -> new RuntimeException("Pedido no encontrado: " + pid));
+            if ("cancelado".equals(p.getEstadoPedido())) {
+                throw new RuntimeException("El pedido " + pid + " está cancelado: sus pagos ya no se anulan "
+                        + "(el dinero se devuelve con la cancelación)");
+            }
+            if (!TIPOS_CREDITO.contains(p.getTipoPedido())) {
+                throw new RuntimeException("El pedido " + pid + " es de contado: para corregir su cobro "
+                        + "cámbialo a Apartado o Ir pagando");
+            }
+        }
+
+        Integer usuarioId = AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null);
+        LocalDateTime ahora = LocalDateTime.now();
+        double montoTotal = 0.0;
+        for (AbonoPedido parte : partes) {
+            AbonoPedidoAnulado a = new AbonoPedidoAnulado();
+            a.setAbonoIdOriginal(parte.getId());
+            a.setPedidoId(parte.getPedido().getId());
+            a.setMonto(parte.getMonto());
+            a.setFechaPago(parte.getFechaPago());
+            a.setMetodoPago(parte.getMetodoPago());
+            a.setNota(parte.getNota());
+            a.setMontoDado(parte.getMontoDado());
+            a.setPagoRef(parte.getPagoRef());
+            a.setMotivoAnulacion(motivo);
+            a.setFechaAnulacion(ahora);
+            a.setAnuladoPorUsuario(usuarioId);
+            abonoAnuladoRepository.save(a);
+            montoTotal += parte.getMonto();
+            abonoRepository.delete(parte);
+        }
+        abonoRepository.flush();
+
+        List<AnularAbonoResponse.PedidoTrasAnular> resumen = new ArrayList<>();
+        for (Integer pid : pedidoIds) {
+            ajustarEstadoALosAbonos(pid, usuarioId);   // recalcula lo pagado; si ya no cubre, vuelve a Falta pagar y borra la venta
+            Pedido p = pedidoRepository.findById(pid).orElseThrow();
+            // Un Apartado solo se entrega pagado: si dejo de estarlo, regresa a "Falta entregar".
+            if ("APARTADO".equals(p.getTipoPedido()) && !"PAGADO".equals(p.getEstadoPedido()) && p.isEntregado()) {
+                p.marcarEntregado(false);
+            }
+            double montoDelPedido = partes.stream().filter(x -> x.getPedido().getId().equals(pid))
+                    .mapToDouble(AbonoPedido::getMonto).sum();
+            String registro = String.format("[%s] Se anuló un pago de $%.2f. Motivo: %s", LocalDate.now(), montoDelPedido, motivo);
+            String previas = p.getObservaciones();
+            p.setObservaciones(previas == null || previas.isBlank() ? registro : previas + "\n" + registro);
+            pedidoRepository.save(p);
+
+            double pagado = p.getTotalPagado() != null ? p.getTotalPagado() : 0.0;
+            double total = p.getTotalPedido() != null ? p.getTotalPedido() : 0.0;
+            resumen.add(new AnularAbonoResponse.PedidoTrasAnular(pid, p.getTipoPedido(), p.getEstadoPedido(),
+                    pagado, Math.max(0.0, total - pagado), p.isEntregado()));
+        }
+
+        log.info("Pago {} anulado ({} parte(s), ${}) por usuario {}: {}", abonoId, partes.size(), montoTotal, usuarioId, motivo);
+        if (cacheService != null) cacheService.evictAll();
+        String mensaje = String.format("Se anuló el pago de $%.2f.", montoTotal);
+        return new AnularAbonoResponse(montoTotal, mensaje, resumen);
+    }
+
+    @Override
+    public List<AbonoAnuladoResponse> obtenerAbonosAnulados(int pedidoId) {
+        if (!pedidoRepository.existsById(pedidoId)) {
+            throw new RuntimeException("Pedido no encontrado: " + pedidoId);
+        }
+        return abonoAnuladoRepository.findByPedidoIdOrderByFechaAnulacionDesc(pedidoId).stream().map(a -> {
+            String quien = a.getAnuladoPorUsuario() == null ? null
+                    : usuarioRepository.findById(a.getAnuladoPorUsuario()).map(Usuario::getUsername).orElse(null);
+            return new AbonoAnuladoResponse(a.getId(), a.getPedidoId(), a.getMonto(), a.getFechaPago(),
+                    a.getMetodoPago(), a.getNota(), a.getMotivoAnulacion(), a.getFechaAnulacion(), quien);
+        }).toList();
     }
 
     @Override
