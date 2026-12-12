@@ -67,6 +67,9 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 | R-F9 (no existe) | ✅ | `?u=noexiste.qa.zz99` + `000000` → *Codigo de verificacion invalido*. |
 | R-F10 | ❌ 🟡 | Cuenta **ya verificada** (`qa.reg.01`) + código cualquiera `000000` → **¡Correo verificado! · Ya puedes iniciar sesión.** Ver hallazgo R-03. |
 | R-F10 (por correo) | ❌ 🟡 | `?u=claude-pruebas@…` (el **correo** en lugar del usuario) + `000000` → también **¡Correo verificado!** Ver R-03. |
+| R-F5 | ✅ ⚠️ | `qa.reg.03` sin verificar: `000001` a `000005` → cada uno *Codigo de verificacion invalido*. El 6.º intento con el **código bueno** → **El codigo de verificacion expiro, solicita uno nuevo**. El bloqueo funciona, pero el mensaje dice *expiró* cuando en realidad se acabaron los intentos, y antes de eso no avisa cuántos intentos quedan. Ver R-10. |
+| R-F7 | ✅ ⚠️ | **Reenviar código** (ya activo tras el bloqueo) → *Enviando…*, se vacía la caja y vuelve el contador *Reenviar en 59s*. No aparece ningún aviso de *Te enviamos un código nuevo*. |
+| R-F7 (código viejo) | ✅ | Después del reenvío, el código anterior → *Codigo de verificacion invalido*. Solo sirve el nuevo. |
 | Con sesión | ✅ | Abrir `/login/verificar-correo?u=qa.reg.01` estando dentro manda a la tienda. |
 
 ## G. Lo que queda creado
@@ -92,6 +95,7 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 | R-06 | 🟢 Baja | Al llegar a la tienda por una redirección se ve **No se encontraron productos** un momento antes de que carguen. | Front: tienda. | Mostrar "Cargando…" mientras llega la primera página. |
 | R-08 | 🟡 Media | Con **dos cuentas con el mismo correo**, verificar escribiendo el correo dice *¡Correo verificado!* pero no verifica la cuenta nueva: el back toma la primera cuenta con ese correo. La persona cree que ya quedó y luego no puede entrar. Lo mismo pasará con **Olvidé mi contraseña** (cambia la contraseña de la primera cuenta). | Back: `buscarPorUsernameOEmail` → `findFirstByEmailIgnoreCase`; registro no revisa correo repetido. | Decisión del dueño: o **no permitir** correo repetido al registrar (lo más sencillo), o en verificar y olvidé aceptar solo el **usuario** cuando el correo tiene más de una cuenta. Arreglar también R-03. |
 | R-09 | 🟢 Baja | La pantalla no avisa de los signos prohibidos en el usuario (`< > " ' &` y comilla invertida); solo el back los rechaza, y su mensaje muestra el nombre interno `userName`. | Front: validadores del formulario de registro. Back: mensaje de validación. | Front: `Validators.pattern` con los mismos signos y un texto en español. Back: que el mensaje diga "Usuario" en vez de `userName`. |
+| R-10 | 🟢 Baja | Tras 5 códigos equivocados, el código bueno responde *El codigo de verificacion expiro*, no *demasiados intentos*; y en los fallos no se dice cuántos intentos quedan. La persona no entiende por qué su código "expiró" a los 2 minutos. | Back: `UsuarioVerificacionService.verificarCorreo` (mensaje al llegar a `MAX_INTENTOS_CODIGO`). Front: pantalla de verificar. | Mensaje propio: *Demasiados intentos, pide un código nuevo*, y desde el 3.er fallo *Te quedan N intentos*. Al reenviar, mostrar *Te enviamos un código nuevo*. |
 | R-07 | 🟢 Baja | En una cuenta ya verificada, la pantalla de verificar dice *Enviamos un código de 6 dígitos…* aunque el back no manda nada. | Front: texto fijo. | Texto neutro: *Si tu cuenta necesita verificarse, te enviamos un código…*. |
 
 ## Cuentas creadas (para la limpieza)
@@ -100,6 +104,7 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 |---|---|---|---|
 | `qa.reg.01` | correo de pruebas | Sí | Creada 12/12/2026 11:21 (CDMX). Tiene cliente vinculado. |
 | `qa.reg.02` | correo de pruebas (mismo) | Sí | Creada 12/12/2026 ~11:30 (CDMX). |
+| `qa.reg.03` | correo de pruebas (mismo) | No (por ahora) | Creada 12/12/2026 11:56 (CDMX). Usada para 5 fallos y reenvío. |
 
 ## Lo que queda bloqueado para mí
 
