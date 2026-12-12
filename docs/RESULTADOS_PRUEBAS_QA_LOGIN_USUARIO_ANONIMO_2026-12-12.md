@@ -219,6 +219,9 @@ No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP 
 | `GET /v1/negocio/estado` (pública) | 200 con horario | 200: abierto=false, horarios 11:00–18:00 y fin de semana 16:00–17:00, redes sociales | ✅ No trae nada privado. `whatsappUrl` viene vacío |
 | `GET /v1/negocio/contactos` (pública) | 200 con contacto | 200: redes, dirección pública del negocio y coordenadas | ✅ Datos públicos del negocio. `whatsappUrl` vacío |
 | `GET /v1/productos/obtenerProductos` (pública) | 200 con catálogo, sin costo | 200: página 1 de 15, 150 productos; `precioCosto` viene `null` | ✅ No expone el costo. Detalle: `habilitado` llega como el carácter nulo `"\u0000"` en todos, que parece un campo mal mapeado (sin impacto visible) |
+| `obtenerProductos?page=-1` y `?page=0` (forzar error) | 400 con mensaje claro | 400 "Page index must not be less than zero" | ✅ rechaza / ⚠️ el mensaje es el texto interno de Spring, en inglés. La paginación empieza en 1, así que `page=0` también falla |
+| `obtenerProductos?page=abc` (forzar error) | 400 "parámetro inválido" | 400 "No se pudo guardar el cambio. Revisa los datos e intenta de nuevo…" | ⚠️ Ver H-15: es una consulta, no se guarda nada |
+| `obtenerProductos?page=1&size=100000` (forzar carga grande) | Un tope de tamaño de página | Devolvió los 150 productos en una sola respuesta (~80 KB) | ⚠️ Ver H-14 |
 
 ---
 
@@ -239,5 +242,7 @@ No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP 
 | H-11 | D6 | Tocar **¿Ya tienes cuenta? Iniciar sesión** en el registro | Ir a `/login` | No es liga ni botón; no se alcanza con Tab y al tocar la línea no pasó nada | 🟢 Baja (falta confirmarlo a mano; si de verdad no funciona, sube a Media) |
 | H-12 | H5 | Pedir `/v1/auth/mi-perfil` y `/v1/usuarios` sin token | Respuesta 401 | El cuerpo trae `"code":404` con "Token inválido o expirado". No se ven datos, pero el número no coincide (no pude ver el código HTTP real) | 🟢 Baja |
 | H-13 | H5 | Abrir `GET /v1/auth/validar` sin token | Un rechazo claro (401, o 405 si solo acepta POST) | "Error interno del servidor", `code: 500` | 🟡 Media: un 500 con una petición tan simple indica que la excepción no se está atrapando; conviene revisar el log del backend a esa hora |
+| H-14 | H5 | Pedir `obtenerProductos?page=1&size=100000` sin sesión | Un tope (por ejemplo 50 o 100 por página) | Acepta cualquier tamaño y devuelve todo el catálogo de golpe | 🟢 Baja en QA (150 productos); en producción, cualquiera podría pedir páginas enormes y cargar el servidor |
+| H-15 | H5 | Pedir `obtenerProductos?page=abc` | "Parámetro inválido" o parecido | "No se pudo guardar el cambio…", aunque solo es una consulta | 🟢 Baja: mensaje genérico que confunde a quien lo lea |
 
 *(Se va llenando conforme avanzan las pruebas.)*
