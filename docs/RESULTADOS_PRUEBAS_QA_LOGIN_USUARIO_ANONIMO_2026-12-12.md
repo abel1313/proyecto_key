@@ -184,6 +184,8 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | `/tienda/detalle/999999` (forzar falla: producto que no existe) | ✅ | Sale "No se pudo cargar el producto." con botón **Ir a la tienda**. No se rompe la página |
 | `/codigo-campana/esto-no-es-un-uuid` (forzar falla) | ✅ | Abre sin login y dice "Esta liga no trae un código válido." |
 | `/flores` | ✅ → `/flores/ramos` | Abre sin login: "Por ahora no hay ramos armados disponibles." con botón **Armar el mío** |
+| `/ruleta` | ⚠️ abre sin login, pero en blanco | Después de 5 s solo se ve la barra de arriba y el pie de página; ni ruleta ni mensaje. Ver H-09 |
+| `/home` | ✅ | Logo, "Tienda en línea — Novedades Jade" y botón **Ver la tienda** |
 
 ---
 
@@ -199,5 +201,6 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | H-06 | H1 | Abrir `/productos/buscar` sin sesión (primera visita) | Mandar a `/login` | La página se quedó en blanco y congelada; con ventana nueva sí funcionó. Pasó 1 de 1 veces en la primera visita, no se repitió | 🟢 Baja (intermitente) |
 | H-07 | H3 | Abrir `/` sin sesión → cae en `/tienda/buscar` | Si dice "Filtros: 1 activo JUGUETES", que salgan juguetes | El filtro marca **JUGUETES** desde el inicio, pero la lista trae mochila, bolsa tote, carteras COACH y un termo (solo los hot wheels son juguete). Además, por un momento sale "No se encontraron productos" antes de cargar | 🟡 Media (el cliente ve un filtro que no corresponde) |
 | H-08 | H3 | Abrir `/demo-tablas` sin sesión | Que no exista en el sitio que ve el cliente, o que pida login | Abre una página de pruebas de desarrollo con texto interno ("¿Empezamos con este framework?") | 🟢 Baja (no muestra datos, pero se ve poco profesional) |
+| H-09 | H3 | Abrir `/ruleta` sin sesión y esperar 5 s | La ruleta, o un mensaje tipo "no hay ruleta activa" | Página vacía: solo la barra de categorías y el pie. No sé si es porque no hay ruleta activa en QA | 🟢 Baja (falta un mensaje para el cliente) |
 
 *(Se va llenando conforme avanzan las pruebas.)*
