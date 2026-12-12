@@ -174,6 +174,13 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 
 **Resumen H2:** 6 de 6 mandan a `/login`. No se probaron `/clientes/agregar`, `/clientes/mis-datos`, `/clientes/cambiar-password`, `/clientes/agregar-compra`, `/promociones`, `/escaner-celular` ni `/pedidos` solo.
 
+### H3. Páginas públicas sin sesión → deben abrir sin pedir login — en curso
+
+| URL | Resultado | Nota |
+|---|---|---|
+| `/` | ✅ → `/tienda/buscar` | Muestra la tienda sin pedir login (página 1 de 12). Ver H-07 por el filtro |
+| `/admin/inventado` (no existe) | ✅ → `/no-encontrada` | Sale "Error 404 — Esta página no existe" con botones **Ir a la tienda** y **Regresar**. No manda a login ni dice "no disponible" |
+
 ---
 
 ## Hallazgos
@@ -186,5 +193,6 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | H-04 | A3, D1 | Ver el menú lateral en `/login` y en `/usuarios/registrar` | Mismo acomodo en las dos | En login el panel tapa al menú (no se puede tocar ☀️); en registro el menú tapa el borde de las imágenes | 🟢 Baja |
 | H-05 | A4 | Ver **Entrar** deshabilitado | Botón gris | Casi negro, se confunde con habilitado | 🟢 Baja |
 | H-06 | H1 | Abrir `/productos/buscar` sin sesión (primera visita) | Mandar a `/login` | La página se quedó en blanco y congelada; con ventana nueva sí funcionó. Pasó 1 de 1 veces en la primera visita, no se repitió | 🟢 Baja (intermitente) |
+| H-07 | H3 | Abrir `/` sin sesión → cae en `/tienda/buscar` | Si dice "Filtros: 1 activo JUGUETES", que salgan juguetes | El filtro marca **JUGUETES** desde el inicio, pero la lista trae mochila, bolsa tote, carteras COACH y un termo (solo los hot wheels son juguete). Además, por un momento sale "No se encontraron productos" antes de cargar | 🟡 Media (el cliente ve un filtro que no corresponde) |
 
 *(Se va llenando conforme avanzan las pruebas.)*
