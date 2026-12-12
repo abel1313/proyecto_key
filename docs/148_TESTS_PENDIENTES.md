@@ -7,6 +7,21 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-12 Correcciones de las pruebas QA de registro y ronda exploratoria: R-01, R-02, R-03, R-09, R-10, B2.4, X3, X4, X11
+Dónde vive: `UsuarioVerificacionService` (`verificarCorreo`, `enviarCodigoVerificacion`, `codigoRecienEnviado`, `registrarIntentoFallido` ahora devuelve si se agotaron los intentos, `confirmarCambioCorreo`); `VerificarCorreoUsuarioRequest.codigo`; `RegistroRequest.email`; `ExceptionGlobal` (`validacionFallida` → `mensajeDeCampoParaUsuario`, nuevo `recursoNoEncontrado`); `ProductosControllerImpl.buscarNombreOrCodigoBarra`; `ProductosServiceImpl.findNombreOrCodigoBarra` + `escaparComodinesDeLike`.
+
+Debe comprobar:
+- [ ] R-03: `POST /v1/auth/verificar-correo` con una cuenta **ya verificada** y código `000000` → 400 «Codigo de verificacion invalido» (antes 200 «Correo verificado correctamente»). Lo mismo escribiendo el correo en `userName`. Con una cuenta que no existe → 400 con el mismo texto. La cuenta verificada sigue verificada.
+- [ ] R-02: `codigo` = `abcdef`, `12345`, `1234567` o `12 345` → 400 «Datos invalidos: El codigo debe tener 6 digitos» y el contador `intentos_codigo_verificacion` **no sube**. `codigo` vacío → «El codigo es obligatorio».
+- [ ] R-10: 4 códigos equivocados → cada uno «Codigo de verificacion invalido»; el 5.º → «Codigo de verificacion invalido. Ya no quedan intentos, solicita un codigo nuevo»; después el código bueno → «El codigo ya no es valido, solicita uno nuevo» (antes «expiro»). Con un código de verdad vencido (más de 15 min) → «El codigo de verificacion expiro, solicita uno nuevo». Igual en `confirmarCambioCorreo` al 5.º fallo.
+- [ ] R-01: con el límite por IP apagado, dos `POST /v1/auth/enviar-codigo-verificacion` con `forzarNuevo=true` a la misma cuenta con menos de 60 s → los dos responden 200, pero solo llega **un** correo y el código no cambia (el 1.º sigue sirviendo); en el log WARN «Reenvio de codigo ignorado». Pasados 60 s → llega un código nuevo y el anterior deja de servir.
+- [ ] R-09: registro con usuario `<b>x</b>` → 400 «Datos invalidos: El nombre de usuario no puede llevar los signos …» (sin `userName:` delante). Un campo con mensaje por defecto de Bean Validation (sin `message`) sigue saliendo con el nombre del campo delante. Varios errores juntos salen separados por coma.
+- [ ] B2.4: registro con `abc@dominio` → 400 «Datos invalidos: El email debe tener un formato valido»; `abc@dominio.com` → pasa. Correos que ya existen en la base sin punto no se tocan (solo se valida al registrar).
+- [ ] X11: `GET /v1/productos/noExiste` o `/cualquier/cosa` → 404 «Recurso no encontrado» (antes 500 «Error interno del servidor») y el log ya no deja un ERROR con traza por cada ruta inexistente.
+- [ ] X4: `buscarNombreOrCodigoBarra?nombre=` con 101 caracteres → 400 «La busqueda no puede pasar de 100 caracteres»; con 100 → responde normal (200 o 404 «No se encontraron…»).
+- [ ] X3 (**probar en QA contra MySQL**, depende de que `sql_mode` no tenga `NO_BACKSLASH_ESCAPES`): `nombre=%` → 404 «No se encontraron productos…» (antes devolvía todo el catálogo); `nombre=_` igual; un producto con `%` o `_` de verdad en el nombre se encuentra al buscarlo con ese signo; `nombre=bolsa` sigue dando lo mismo que antes; el código de barras y la palabra clave se buscan igual que antes.
+**Tests existentes que quedaron viejos:** cualquier prueba de `UsuarioVerificacionService.verificarCorreo` que espere que una cuenta ya verificada pase sin error, o que espere «expiro» con el código en `null` (no se revisó si existen).
+
 ### 2026-12-12 Recomendaciones de la re-prueba de `a40b915`: correo en segundo plano (H-10), Javadoc de `SecurityConfig` y espera del despliegue en QA
 Dónde vive: `UsuarioVerificacionService.enviarCodigoVerificacion` → `EmailService.enviarCodigoVerificacionEnSegundoPlano` (`@Async("correoCodigosExecutor")`); `AsyncConfig.correoCodigosExecutor`; `SecurityConfig.respuestaConCodigo` (solo cambió de lugar); `.github/workflows/producto-actions-qa.yml` (paso «Deploy to QA»).
 
