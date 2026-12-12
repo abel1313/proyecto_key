@@ -102,6 +102,14 @@ public interface PedidoPorWhatsappCasoUso {
      * o el único que se le mostró. Vacío si no se sabe cuál (entonces se le pregunta).
      */
     /** «¿la bolsa guess es azul?», «¿de qué color es…?»: el sistema comprueba con los datos del artículo (vacío si no sabe de cuál habla). */
+    /**
+     * «Mejor cámbialo a 3», «mejor 3», «déjalo en 3», «cambia la bolsa guess a 3»: cambia el total de piezas de algo que YA está en el carrito, con
+     * la misma validación de stock que al agregar. Vacío si no es eso o si hay algo pendiente (esas compuertas contestan antes). Por omisión, vacío.
+     */
+    default java.util.Optional<RespuestaDePedido> alCambiarLaCantidad(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     default java.util.Optional<RespuestaDePedido> alPreguntarElColor(long clienteId, String texto) {
         return java.util.Optional.empty();
     }

@@ -725,6 +725,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             enviarRespuestaDePedido(cliente, paraAlguien.get());
             return;
         }
+        Optional<RespuestaDePedido> cambioDePiezas = pedidos.alCambiarLaCantidad(cliente.id(), mensaje.texto());
+        if (cambioDePiezas.isPresent()) {
+            enviarRespuestaDePedido(cliente, cambioDePiezas.get());
+            return;
+        }
         Optional<RespuestaDePedido> delColor = pedidos.alPreguntarElColor(cliente.id(), mensaje.texto());
         if (delColor.isPresent()) {
             enviarRespuestaDePedido(cliente, delColor.get());

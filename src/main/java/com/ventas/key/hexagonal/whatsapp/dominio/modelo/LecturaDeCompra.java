@@ -1312,6 +1312,68 @@ public final class LecturaDeCompra {
             "rosa", "rosado", "rosada", "morado", "morada", "amarillo", "amarilla", "naranja", "gris", "cafe", "beige", "dorado", "dorada",
             "plateado", "plateada", "turquesa", "vino", "lila", "celeste", "fucsia", "guinda", "crema");
 
+    /** Lo que se pidió al cambiar las piezas de algo que ya está en el carrito: el nuevo total y, si lo nombró, de qué artículo (vacío si no). */
+    public record CambioDeCantidad(int piezas, String nombre) {
+    }
+
+    private static final String NUMERO_AL_CAMBIAR = "(\\d{1,3}|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)";
+    private static final String RELLENO_AL_CAMBIAR = "^(?:(?:si|sii|ok|va|claro)\\s+)?(?:pero\\s+)?(?:ya\\s+)?(?:ahora\\s+)?";
+    /** «Mejor cámbialo a 3», «cámbialo a 3», «ponle 3», «déjalo en 3», «cambia la cantidad a 3»: sin nombrar el artículo. */
+    private static final Pattern CAMBIA_LAS_PIEZAS = Pattern.compile(RELLENO_AL_CAMBIAR
+            + "(?:mejor\\s+)?(?:cambia|cambialo|cambiala|cambialos|cambialas|modificalo|modificala|ponle|ponlo|ponla|dejalo|dejala|dejalos|dejalas|dejame)"
+            + "(?:\\s+(?:la\\s+cantidad|las\\s+piezas|el\\s+numero))?\\s+(?:a|en|de)?\\s*" + NUMERO_AL_CAMBIAR + "(?:\\s+(?:piezas?|pzas?|pz))?$");
+    /** «Mejor 3», «mejor que sean 3», «que sean 3 mejor»: lleva «mejor» o «que sean» (un «3» o «quiero 3» solos son otra cosa). */
+    private static final Pattern MEJOR_N_PIEZAS = Pattern.compile(RELLENO_AL_CAMBIAR
+            + "(?:mejor|que\\s+sean|que\\s+sea)\\s+(?:que\\s+sean\\s+|serian\\s+|seran\\s+|llevo\\s+|me\\s+llevo\\s+|dame\\s+|quiero\\s+|ponme\\s+|son\\s+)?"
+            + NUMERO_AL_CAMBIAR + "(?:\\s+(?:piezas?|pzas?|pz))?(?:\\s+mejor)?$");
+    /** «Cambia la bolsa guess a 3»: nombra el artículo. */
+    private static final Pattern CAMBIA_EL_ARTICULO = Pattern.compile(RELLENO_AL_CAMBIAR
+            + "(?:mejor\\s+)?(?:cambia|cambiale|modifica)\\s+(?:la\\s+|el\\s+|las\\s+|los\\s+)?(.+?)\\s+(?:a|en)\\s+" + NUMERO_AL_CAMBIAR
+            + "(?:\\s+(?:piezas?|pzas?|pz))?$");
+
+    private static int piezasDeLaPalabra(String palabra) {
+        return switch (palabra) {
+            case "un", "uno", "una" -> 1;
+            case "dos" -> 2;
+            case "tres" -> 3;
+            case "cuatro" -> 4;
+            case "cinco" -> 5;
+            case "seis" -> 6;
+            case "siete" -> 7;
+            case "ocho" -> 8;
+            case "nueve" -> 9;
+            case "diez" -> 10;
+            default -> Integer.parseInt(palabra);
+        };
+    }
+
+    /**
+     * «Mejor cámbialo a 3», «mejor 3», «déjalo en 3», «cambia la bolsa guess a 3»: quiere que lo que YA lleva quede en otro total de piezas. Null si no es
+     * eso. Solo mira el texto; si hay algo pendiente o qué artículo es lo decide {@code PedidoPorWhatsappService.alCambiarLaCantidad}.
+     */
+    public static CambioDeCantidad cambiaLaCantidad(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        String normalizado = normalizar(texto);
+        if (normalizado.split(" ").length > 10) {
+            return null;
+        }
+        java.util.regex.Matcher sinNombre = CAMBIA_LAS_PIEZAS.matcher(normalizado);
+        if (sinNombre.matches()) {
+            return new CambioDeCantidad(piezasDeLaPalabra(sinNombre.group(1)), "");
+        }
+        java.util.regex.Matcher mejor = MEJOR_N_PIEZAS.matcher(normalizado);
+        if (mejor.matches()) {
+            return new CambioDeCantidad(piezasDeLaPalabra(mejor.group(1)), "");
+        }
+        java.util.regex.Matcher conNombre = CAMBIA_EL_ARTICULO.matcher(normalizado);
+        if (conNombre.matches() && !conNombre.group(1).matches(".*\\b(?:cantidad|piezas|numero|lugar|correo|telefono|nota|nombre|pago|forma)\\b.*")) {
+            return new CambioDeCantidad(piezasDeLaPalabra(conNombre.group(2)), conNombre.group(1).trim());
+        }
+        return null;
+    }
+
     private static final Pattern PIDE_OTRO_COLOR = Pattern.compile(
             "^(?:(?:si|sii|ok|va|claro)\\s+)?(?:pero\\s+|mejor\\s+|ahora\\s+|y\\s+)?(?:que sea\\s+|la quiero\\s+|lo quiero\\s+|las quiero\\s+|los quiero\\s+)?"
                     + "(?:en|de)\\s+(?:color\\s+)?(?:" + String.join("|", COLORES) + ")(?:\\s+por favor)?$");

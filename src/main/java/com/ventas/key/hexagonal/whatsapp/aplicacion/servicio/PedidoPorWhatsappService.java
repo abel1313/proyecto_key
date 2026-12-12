@@ -2871,6 +2871,70 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     }
 
     /**
+     * 2026-12-11 (F9): «mejor cámbialo a 3», «mejor 3», «déjalo en 3», «cambia la bolsa guess a 3». Fija el nuevo TOTAL de piezas de algo que ya
+     * lleva (el carrito guarda el total por artículo), con la misma validación de stock que al agregar. Con varios artículos y sin nombrar
+     * cuál, pregunta de cuál. Antes la IA lo tomaba por una pregunta («¿te gustaría que anotara 3?»), gastaba ≈ 13 mil tokens y no cambiaba nada.
+     */
+    @Override
+    public Optional<RespuestaDePedido> alCambiarLaCantidad(long clienteId, String texto) {
+        LecturaDeCompra.CambioDeCantidad cambio = LecturaDeCompra.cambiaLaCantidad(texto);
+        if (cambio == null) {
+            return Optional.empty();
+        }
+        // Con algo pendiente, ese «3» es la respuesta a esa pregunta (lista, «¿Es este?», cantidad, quitar, stock, resumen, datos): contestan ellas.
+        if (eleccionPendiente.containsKey(clienteId) || confirmacionPendiente.containsKey(clienteId) || articuloEsperandoCantidad.containsKey(clienteId)
+                || quitarPendiente.containsKey(clienteId) || ofertaDeStock.containsKey(clienteId) || hayResumenEsperando(clienteId)
+                || identidades.containsKey(clienteId) || datos.containsKey(clienteId)) {
+            return Optional.empty();
+        }
+        try {
+            List<LineaEnCurso> lineas = ventasEnCurso.lineas(clienteId);
+            if (lineas.isEmpty()) {
+                return Optional.empty();
+            }
+            List<ArticuloParaPedido> delCarrito = new ArrayList<>();
+            for (LineaEnCurso linea : lineas) {
+                leerArticulo(linea.articuloId()).ifPresent(delCarrito::add);
+            }
+            ArticuloParaPedido elegido;
+            if (!cambio.nombre().isBlank()) {
+                List<ArticuloParaPedido> nombrados = delCarrito.stream().filter(a -> LineaSolicitada.mencionaAlgoDe(cambio.nombre(), a.nombre())).toList();
+                if (nombrados.size() != 1) {
+                    return Optional.empty();   // no lleva uno con ese nombre (o varios): sigue lo de siempre
+                }
+                elegido = nombrados.get(0);
+            } else if (delCarrito.size() == 1) {
+                elegido = delCarrito.get(0);
+            } else {
+                List<String> renglones = delCarrito.stream()
+                        .map(a -> "• " + piezasEnElCarrito(clienteId, a.id()) + " × *" + TextosDePedido.producto(limpiar(a.nombre(), MAX_NOMBRE)) + "*").toList();
+                return Optional.of(new RespuestaDePedido(TextosDePedido.deCualCambiarLasPiezas(renglones, cambio.piezas()), false));
+            }
+            String nombre = TextosDePedido.producto(limpiar(elegido.nombre(), MAX_NOMBRE));
+            log.info("WhatsApp cliente {}: guardian=CAMBIA_LA_CANTIDAD artículo {} de {} a {} piezas; lo resuelve el sistema", clienteId, elegido.id(),
+                    piezasEnElCarrito(clienteId, elegido.id()), cambio.piezas());
+            if (cambio.piezas() < 1) {
+                return Optional.of(new RespuestaDePedido(TextosDePedido.cambioASinPiezas(nombre), false));
+            }
+            if (cambio.piezas() == piezasEnElCarrito(clienteId, elegido.id())) {
+                return Optional.of(new RespuestaDePedido(TextosDePedido.yaLlevasEsasPiezas(nombre, cambio.piezas()), false));
+            }
+            if (cambio.piezas() > ValidadorDeSolicitud.MAX_CANTIDAD || elegido.stock() < cambio.piezas()) {
+                // Más de las que hay (o del tope): la misma respuesta de siempre («solo tengo N»), sin tocar lo que ya lleva.
+                return Optional.of(agregarOPreguntarOtraCantidad(clienteId, elegido.id(), cambio.piezas()));
+            }
+            agregarArticulo(clienteId, new LineaSolicitada(elegido.id(), cambio.piezas()));
+            if (piezasEnElCarrito(clienteId, elegido.id()) != cambio.piezas()) {
+                return Optional.empty();   // no se pudo fijar: que siga el camino de siempre y no se afirme nada falso
+            }
+            return Optional.of(new RespuestaDePedido(TextosDePedido.cantidadCambiada(nombre, cambio.piezas(), resumenConTotal(clienteId)), false));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló el cambio de cantidad ({}); sigue lo de siempre", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /**
      * 2026-12-10 (pedido del dueño): «¿la bolsa guess es azul?», «¿de qué color es la bolsa guess?», «¿la guess que agregué es azul?». El SISTEMA
      * comprueba con el color y la descripción del artículo (la IA inventaba el color), y según donde esté el artículo (por agregar, esperando su
      * «sí» o ya en el carrito) le dice qué hacer con él. Vacío si no se sabe de qué artículo habla.

@@ -58,6 +58,27 @@ public final class TextosDePedido {
                 + ".\n¿Quieres algo más? Si ya es todo, dime «es todo» y te pido tus datos 😊";
     }
 
+    /** Cambió las piezas de lo que ya llevaba: se dice el nuevo total y se sigue como después de agregar. */
+    public static String cantidadCambiada(String nombre, int piezas, String resumen) {
+        return "Listo, cambié *" + nombre + "* a " + piezas + (piezas == 1 ? " pieza" : " piezas") + " 💖\nLlevas: " + resumen
+                + ".\n¿Quieres algo más? Si ya es todo, dime «es todo» y te pido tus datos 😊";
+    }
+
+    /** Pidió el mismo total que ya lleva. */
+    public static String yaLlevasEsasPiezas(String nombre, int piezas) {
+        return "Ya llevas " + piezas + " × *" + nombre + "* 😊 ¿Quieres cambiarlo a otra cantidad o agregar algo más?";
+    }
+
+    /** Pidió «0» piezas: no se quita en silencio; se le dice cómo quitarlo. */
+    public static String cambioASinPiezas(String nombre) {
+        return "Si ya no quieres *" + nombre + "*, dime «quita " + nombre + "» y la saco de tu pedido 😊";
+    }
+
+    /** Hay varios artículos en el carrito y no dijo de cuál. */
+    public static String deCualCambiarLasPiezas(java.util.List<String> renglones, int piezas) {
+        return "¿De cuál de tus artículos quieres dejar " + piezas + (piezas == 1 ? " pieza" : " piezas") + "? Dime su nombre 😊\n" + String.join("\n", renglones);
+    }
+
     /** Renglón con precio de campaña (ya cumplió la meta): precio de venta tachado y el de campaña. */
     public static String renglonDeArticulo(int cantidad, String nombre, double precioVenta, double precioCampana, String codigoBarras) {
         return bloqueDeArticulo(cantidad, nombre, precioVenta, precioCampana, codigoBarras);

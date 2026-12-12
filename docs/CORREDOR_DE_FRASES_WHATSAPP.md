@@ -50,3 +50,10 @@ Se agregaron las filas PE-02 a PE-09 (pedir una persona de seis formas, pedirla 
 Hallazgo: «quiero hacer un pedido» (sin nada pendiente) cae a la IA (≈ 21 mil tokens); lo contesta bien pero conviene una respuesta fija del sistema («¿Qué artículo quieres? Dime el nombre o el código de barras»).
 **No cubierto por el corredor** (por la protección contra un «SÍ» demasiado rápido al resumen): el pedido completo con preguntas de postventa; se probó a mano (pedidos #241, #242 y #243).
 **Los cambios locales sin subir** (correo/privacidad, «no, quiero cambiar otra cosa», «es todo» con piezas pendientes, «A nombre de», texto corto de «ya le avisé» y color «pero en azul») NO están en esta corrida: QA todavía no los tiene (comprobado: «pero en rojo» después de agregar sigue yendo a la IA).
+
+### Corrida del 2026-12-11 (noche, QA con el commit d793eda9) — 85 de 85 ✅ (tras ajustar 2 expectativas)
+Tandas: 74 filas base (73 ✅ al primer intento) + 11 (PE-01 a PE-09 y CL-01/CL-02). **CL-01 y CL-02 ✅** (el color «sí, pero en azul» y «pero en rojo» con la lista de azules a la vista, ya desplegado).
+Los ❌ de la corrida no eran del bot:
+- **PE-02 a PE-07:** era hora fuera del horario de atención y el bot contesta la otra versión del texto («Ahorita no hay una persona disponible…, ya le avisé al equipo»); la expectativa ahora acepta las dos.
+- **C4-11a:** «3 piezas» de la bolsa guess: el stock de QA bajó a 2 porque los pedidos de prueba (#241 a #244) apartaron piezas, y el bot contesta bien «solo tengo 2 piezas»; la expectativa acepta eso. (La repetición con un teléfono nuevo dio ✅; el primer ❌ fue un bloque de teléfonos repetido.)
+**Efecto de las pruebas manuales:** los pedidos #241, #242, #243 y #244 quedaron creados en QA como apartados de prueba (correos `…@example.com`) y restan stock de la BOLSA GUESS; conviene cancelarlos desde Sistema → Pedidos en QA si estorban.

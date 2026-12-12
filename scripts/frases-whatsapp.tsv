@@ -29,7 +29,7 @@ C4-06j	quiero la bolsa guess ;; no	no la agregué.*qué otro te gustar	0	¿Cuán
 # --- Cantidades
 C4-07	quiero 1 bolsa guess ;; sí	agregué 1.*BOLSA GUESS	0	¿Cuántas piezas
 C4-07b	pásame 2 bolsas guess	2 × \$400	0	-
-C4-11a	quiero la bolsa guess ;; sí ;; 3	agregué 3	0	-
+C4-11a	quiero la bolsa guess ;; sí ;; 3	agregué 3|solo tengo [0-9]+ piezas	0	-
 C4-11b	quiero la bolsa guess ;; sí ;; cuantas piezas tienes?	tengo [0-9]+ pieza	0	-
 C4-13b	tienes la cartera LCC-368 ;; me gusta, me la podrías apartar ;; solo quiero 2	agregué 2.*CARTERA VARIOS	0	-
 F20	tienes la cartera LCC-368 ;; me la podrías apartar ;; cuantas piezas tienes? ;; solo quiero 2	agregué 2.*CARTERA VARIOS	0	La cantidad debe ser
@@ -91,14 +91,23 @@ F14g	Hola ;; hijo	.	ia	De nada
 IA-01	tienes bolsas	Esto tengo para ti|bolsa	ia	-
 F8	¿eres una persona?	asistente virtual|Jade	ia	-
 # --- Pedir una persona y cortesía con pedido (2026-12-11)
-PE-02	Hola ;; pásame con un administrador	En un momento te atendemos	0	-
-PE-03	Hola ;; quiero hablar con un humano	En un momento te atendemos	0	-
-PE-04	Hola ;; necesito un asesor por favor	En un momento te atendemos	0	-
-PE-05	Hola ;; comunícame con alguien del negocio	En un momento te atendemos	0	-
-PE-06	Hola ;; ya no quiero al robot, quiero hablar con el dueño	En un momento te atendemos	0	-
-PE-07	Hola ;; quiero la bolsa guess ;; sí ;; quiero 2 ;; quiero hablar con una persona	En un momento te atendemos	0	-
+PE-02	Hola ;; pásame con un administrador	En un momento te atendemos|Ahorita no hay una persona disponible	0	-
+PE-03	Hola ;; quiero hablar con un humano	En un momento te atendemos|Ahorita no hay una persona disponible	0	-
+PE-04	Hola ;; necesito un asesor por favor	En un momento te atendemos|Ahorita no hay una persona disponible	0	-
+PE-05	Hola ;; comunícame con alguien del negocio	En un momento te atendemos|Ahorita no hay una persona disponible	0	-
+PE-06	Hola ;; ya no quiero al robot, quiero hablar con el dueño	En un momento te atendemos|Ahorita no hay una persona disponible	0	-
+PE-07	Hola ;; quiero la bolsa guess ;; sí ;; quiero 2 ;; quiero hablar con una persona	En un momento te atendemos|Ahorita no hay una persona disponible	0	-
 PE-08	Hola ;; quiero la bolsa guess ;; sí ;; quiero 2 ;; gracias	De nada.*algo más a tu pedido	0	-
 PE-09	Hola ;; quiero hacer un pedido	¿Qué|busc|nombre|código	ia	Con gusto.*Sobre tu pedido
 # --- Color después de agregar (2026-12-11)
 CL-01	quiero la bolsa guess ;; sí ;; quiero 2 ;; sí, pero en azul	No tengo anotado que .?BOLSA GUESS.? sea azul	0	-
 CL-02	quiero la bolsa guess ;; sí ;; quiero 2 ;; sí, pero en azul ;; pero en rojo	No tengo anotado que .?BOLSA GUESS.? sea rojo|Sí, .?BOLSA GUESS.? es rojo	0	No encontré
+# --- Cambiar la cantidad de lo ya agregado (2026-12-11)
+CN-01	quiero la bolsa guess ;; sí ;; quiero 1 ;; mejor cámbialo a 2	cambié .?BOLSA GUESS.? a 2 piezas	0	agregué
+CN-02	quiero la bolsa guess ;; sí ;; quiero 1 ;; mejor 2	cambié .?BOLSA GUESS.? a 2 piezas	0	-
+CN-03	quiero la bolsa guess ;; sí ;; quiero 2 ;; cámbialo a 1	cambié .?BOLSA GUESS.? a 1 pieza	0	-
+CN-04	quiero la bolsa guess ;; sí ;; quiero 1 ;; mejor cámbialo a 9	solo tengo	0	cambié
+CN-05	quiero la bolsa guess ;; sí ;; quiero 1 ;; mejor cámbialo a 0	quita BOLSA GUESS	0	cambié
+CN-06	quiero la bolsa guess ;; sí ;; quiero 1 ;; déjalo en 1	Ya llevas 1	0	-
+CN-07	quiero la bolsa guess ;; sí ;; quiero 1 ;; tienes cross body? ;; el rojo ;; sí ;; quiero 1 ;; mejor cámbialo a 2	¿De cuál de tus artículos	0	cambié
+CN-08	quiero la bolsa guess ;; sí ;; quiero 1 ;; cambia la bolsa guess a 2	cambié .?BOLSA GUESS.? a 2 piezas	0	-
