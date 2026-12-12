@@ -159,7 +159,20 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | `/flores/zonas` | ✅ → `/login` | |
 | `/pedidos/historial-mp` | ✅ → `/login` | |
 
-**Resumen H1:** 16 de 16 URLs probadas mandan a `/login` sin sesión. No se probó cada página de `/admin/*` (12) ni todas las de `/flores/*`; se tomó una muestra de cada grupo. Ninguna dejó ver contenido de admin, ni por un instante.
+**Resumen H1:** 16 de 16 URLs probadas mandan a `/login` sin sesión. No se probó cada página de `/admin/*` (12) ni todas las de `/flores/*`; se tomó una muestra de cada grupo. En la pantalla final ninguna mostró contenido de admin (no se puede ver si algo parpadea antes de la redirección).
+
+### H2. Páginas de cliente sin sesión → deben mandar a `/login` — ✅ (muestra de 6 URLs)
+
+| URL | Resultado | Nota |
+|---|---|---|
+| `/pedidos/mis-pedidos` | ✅ → `/login` | |
+| `/clientes/mi-perfil` | ✅ → `/login` | |
+| `/favoritos` | ✅ → `/login` | |
+| `/chat` | ✅ → `/login` | El botón 💬 del asistente sigue en la esquina; la página `/chat` sí se bloquea |
+| `/pedidos/pago-resultado` | ✅ → `/login` | Sin parámetros |
+| `/escaner-qr` | ✅ → `/login` | |
+
+**Resumen H2:** 6 de 6 mandan a `/login`. No se probaron `/clientes/agregar`, `/clientes/mis-datos`, `/clientes/cambiar-password`, `/clientes/agregar-compra`, `/promociones`, `/escaner-celular` ni `/pedidos` solo.
 
 ---
 
