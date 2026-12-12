@@ -10,6 +10,16 @@ public interface IAbonoService {
 
     List<AbonoResponse> obtenerAbonos(int pedidoId);
 
+    /**
+     * Anula un pago dado por error. El motivo es obligatorio. El pedido se recalcula con lo que
+     * queda: si ya no cubre el total vuelve a "Falta pagar" (y su venta se borra); un Apartado que
+     * ya no esta pagado regresa tambien a "Falta entregar". Un pago al grupo se anula completo.
+     */
+    AnularAbonoResponse anularAbono(int abonoId, AnularAbonoRequest request);
+
+    /** Los pagos que se anularon en este pedido, con su motivo (el mas reciente primero). */
+    List<AbonoAnuladoResponse> obtenerAbonosAnulados(int pedidoId);
+
     List<EstadoCuentaDto> reporteEstadoCuenta();
 
     List<ReportePagadosDto> reportePagados();

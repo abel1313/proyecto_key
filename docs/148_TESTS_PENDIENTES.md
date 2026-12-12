@@ -2849,3 +2849,25 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
   - Con un «¿Es este?» o una lista esperando no cambia (esas compuertas contestan antes).
   - Probado en local (javac, prueba desechable): 12 frases que sí, 11 que no, y que el nombre en «sí, pero en azul» queda vacío y en «¿la bolsa guess es azul?» sigue siendo «bolsa guess». Falta QA tras subir.
 - **Sigue abierto de F9:** «mejor cámbialo a 3» (cambiar la cantidad de lo ya agregado) la IA lo toma por una pregunta («¿Te gustaría que anotara 3?»), gasta ≈ 13 mil tokens y no cambia nada. Hace falta una compuerta propia de «cambia a N».
+
+
+## 2026-12-11 · Anular un pago (abono) con motivo
+
+**Qué se hizo:** `AbonoServiceImpl.anularAbono` / `obtenerAbonosAnulados`, `PUT /v1/abonos/pago/{abonoId}/anular`, `GET /v1/abonos/{pedidoId}/anulados`, tabla `abono_pedido_anulado`, columna `abono_pedido.pago_ref` (el pago al grupo la comparte en `UnirPedidosService.abonar`). `migration_abono_anulado.sql`.
+
+**Comprobado a mano en base desechable (MariaDB 10.11 + back completo), no como test automático.**
+
+**Debe comprobar:**
+- Ir pagando $400 con 3 abonos de $100, entregado → anular uno con motivo → `total_pagado=200`, estado FIADO, saldo 200, sigue entregado; el abono sale de `GET /{pedidoId}` y aparece en `/anulados` con su motivo.
+- Motivo `null`, `"   "` → 400 «Escribe el motivo…»; 201 caracteres → 400; anular el mismo pago dos veces → 400 «Pago no encontrado».
+- Apartado $100 liquidado y entregado → anular → estado APARTADO, `total_pagado=0`, `entregado=false`, la venta borrada.
+- Ir pagando $200 liquidado y entregado → anular → FIADO, `total_pagado=0`, **sigue** `entregado=true`.
+- Grupo de 2 pedidos de $200, pagos al grupo de $150 y $100 (el 2.º queda partido 50/50 entre los dos pedidos) → anular una parte del 2.º → se anulan **las dos** partes y el grupo debe $300.
+- Pago al grupo anterior a la migración (sin `pago_ref`) → solo se anula esa fila.
+- Pedido cancelado → 400; pedido NORMAL (contado) → 400.
+- Sin la acción `anular-abono` → 403 en el PUT.
+- Liquidar otra vez tras anular → se vuelve a crear la venta (una sola; no queda doble).
+- Después de anular, Mis pedidos muestra el saldo nuevo (el listado se refresca).
+- Corte de caja / reportes que suman `abono_pedido`: no cuentan el pago anulado.
+
+**Tests existentes que quedaron viejos:** `UnirPedidosServiceTest.abonar` (y los de «Reparto») verifican `AbonoPedidoPort.abonar(...)` con 5 argumentos; ahora el servicio llama la versión de 6 (con `pagoRef`), así que esos `verify` fallan al correrse aunque compilan. No se arreglaron (regla del dueño).

@@ -554,6 +554,13 @@ public class SecurityConfig {
                         .requestMatchers("/v1/entregas-zona/**").hasAnyAuthority(pantallaEscribir("entregas-zona"))
 
                         // ── Abonos (apartado / fiado) ────────────────────────────────────
+                        // Anular un pago (2026-12-11): acción propia de Mis pedidos, con motivo obligatorio.
+                        // Va antes del comodín. Ver migration_abono_anulado.sql.
+                        .requestMatchers(HttpMethod.PUT, "/v1/abonos/pago/*/anular")
+                                .hasAnyAuthority(accion("pedidos/mis-pedidos", "anular-abono"))
+                        .requestMatchers(HttpMethod.GET, "/v1/abonos/*/anulados")
+                                .hasAnyAuthority(java.util.stream.Stream.of(pantalla("abonos"), pantalla("pedidos/mis-pedidos"))
+                                        .flatMap(java.util.Arrays::stream).distinct().toArray(String[]::new))
                         .requestMatchers(HttpMethod.GET, "/v1/abonos/**").hasAnyAuthority(pantalla("abonos"))
                         .requestMatchers("/v1/abonos/**").hasAnyAuthority(pantallaEscribir("abonos"))
 

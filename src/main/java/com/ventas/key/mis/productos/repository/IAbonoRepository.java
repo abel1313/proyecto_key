@@ -13,6 +13,8 @@ public interface IAbonoRepository extends BaseRepository<AbonoPedido, Integer> {
 
     List<AbonoPedido> findByPedidoIdOrderByFechaPagoAsc(int pedidoId);
 
+    List<AbonoPedido> findByPagoRef(String pagoRef);
+
     List<AbonoPedido> findByPedidoIdIn(java.util.Collection<Integer> pedidoIds);
 
     @Query("SELECT p FROM Pedido p WHERE p.tipoPedido IN ('APARTADO', 'FIADO') " +

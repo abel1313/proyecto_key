@@ -38,4 +38,8 @@ public class AbonoPedido extends BaseId {
 
     @Column(name = "monto_dado")
     private Double montoDado;
+
+    /** Comparte el valor con las demás partes de UN mismo pago al grupo; null en los abonos sueltos. */
+    @Column(name = "pago_ref", length = 36)
+    private String pagoRef;
 }

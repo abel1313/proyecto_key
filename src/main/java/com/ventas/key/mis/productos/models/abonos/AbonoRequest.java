@@ -33,4 +33,8 @@ public class AbonoRequest {
     private Integer usuarioId;
 
     private NotificacionRequest notificacion;
+
+    /** Interno: lo pone el abono al grupo para que sus partes se puedan anular juntas. No viene del cliente. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String pagoRef;
 }
