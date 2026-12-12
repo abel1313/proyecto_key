@@ -119,6 +119,69 @@ Horas en hora de México (UTC-6).
 
 ---
 
+## B. Pantallas del cliente
+
+### B8. Mis datos — ✅
+- **Se tenía que hacer:** abrir «Mis datos» desde el botón de la cuenta y ver solo mis datos.
+- **Se hizo:** abrí `/clientes/mis-datos` con C1.
+- **Se encontró:** cargó con el correo de la cuenta marcado «✅ Verificado», los datos personales, las preferencias de
+  correo y la dirección de entrega. No muestra datos de nadie más.
+
+### B2. Mis pedidos — ✅ (con ⚠️ en textos)
+- **Se tenía que hacer:** ver solo mis pedidos, buscar por número y abrir el detalle sin ver pedidos de otros.
+- **Se hizo:** abrí `/pedidos/mis-pedidos` después de crear el pedido de prueba #246 (ver F2). Busqué `1` (un pedido que
+  no es mío), `' OR 1=1 --` y `246`, y abrí el detalle del #246.
+- **Se encontró:**
+  - Sale solo el #246, con mi nombre, correo y teléfono. ✅
+  - Buscar `1` dio «Sin pedidos»: no mostró el pedido de otra persona. ✅
+  - Buscar `' OR 1=1 --` dio «Escribe solo el número de tu pedido (por ejemplo 15).» ✅
+  - El detalle se abre dentro de la misma página (la dirección no cambia), así que no hay número en la URL que se
+    pueda cambiar a mano. Muestra «Recoge en el local», la fecha de entrega y el artículo. ✅
+  - ⚠️ Al entrar, por un momento sale «Sin pedidos — Aún no tienes pedidos registrados» antes de que carguen, y la
+    misma frase sale cuando una búsqueda no encuentra nada aunque sí tengas pedidos.
+  - ⚠️ Al pasar el cursor por la etiqueta «Pendiente» sale un texto pensado para el personal: «…Si te pide que se lo
+    apartes, ábrelo y usa 🔁 Cambiar forma de cobro.» El cliente no tiene ese botón. Ver S-05.
+
+---
+
+## F. Tratar de romperla con acciones
+
+### F1. Cantidades del carrito — ✅
+- **Se tenía que hacer:** poner cantidades raras en el carrito (0, -1, 1.5, 99999, `abc`, más de lo que hay) y que no
+  pase ninguna.
+- **Se hizo:** en la tienda agregué la «MOCHILA NACIONAL negro» (1 en existencia) y volví a darle «Agregar». Abrí el
+  carrito para buscar dónde escribir la cantidad.
+- **Se encontró:** al primer «Agregar» la tarjeta cambió a «Agotado», «🛒 1 en carrito (máx. 1)» y el botón quedó
+  «🚫 Sin stock», sin poder darle otra vez. En el carrito la cantidad es solo texto (no hay campo para escribir), así
+  que 0, -1, 1.5, 99999 o `abc` no se pueden meter desde la pantalla. Lo que falta es probarlo contra la API (H en Postman).
+
+### F2. Doble clic al generar el pedido — ✅
+- **Se tenía que hacer:** dar doble clic en «Generar pedido» y en «Confirmar» y que salga un solo pedido.
+- **Se hizo (21:57):** con la mochila en el carrito y «En el local», di doble clic en «Generar pedido» y después doble
+  clic en «Confirmar» de la ventana «Confirmar pedido de artículos — 1 artículo(s), Total $250.00». No se pagó nada.
+- **Se encontró:** la primera vez salió una sola ventana de confirmar. Después del doble clic en Confirmar se quedó
+  cargando unos segundos y salió «Pedido registrado — Número de pedido: 246». El carrito quedó vacío y en «Mis
+  pedidos» hay **un solo** pedido. ✅ El pedido #246 quedó en QA como pendiente de pago; se puede cancelar desde admin.
+
+### F5. Mis datos con textos raros — ✅ (con ⚠️ en el nombre largo)
+- **Se tenía que hacer:** meter textos raros en cada campo de «Mis datos» y que la pantalla no guarde basura ni se rompa.
+- **Se hizo y se encontró, campo por campo (21:52 a 21:57):**
+  - **Nombre con 300 letras «a»:** la pantalla lo dejó escribir completo, sin límite ni aviso. Al guardar, el back lo
+    rechazó con «Uno de los textos es demasiado largo (nombre persona). Acórtalo e intenta de nuevo.» No se guardó. ⚠️
+  - **Apellido paterno `<script>alert(1)</script>`:** «Solo letras y espacios, por ejemplo «María José» o «De la Cruz».» ✅
+  - **Apellido materno solo con espacios:** «Campo requerido». ✅
+  - **Teléfono `abcdefghij`:** la pantalla quitó las letras y quedó vacío; marcó «Campo requerido». ✅
+  - **Guardar con campos vacíos:** salió la ventana «Faltan datos obligatorios» con la lista de los que faltan
+    (apellidos, fecha, teléfono, calle, colonia, código postal y municipio). ✅
+  - **Fecha de nacimiento 31/12/2030:** «La fecha de nacimiento no puede ser después de hoy.» ✅
+  - **Código postal 51440:** la búsqueda de código postal no respondió en QA y la pantalla dijo «No pudimos buscar el
+    código postal en este momento. Escribe el municipio tú.»; dejó escribir el municipio a mano. ✅
+  - **Al final** dejé datos normales (nombre «Qa») y guardé: «La peticion fue exitosa». ✅
+- **Qué queda por revisar:** el nombre no tiene tope en la pantalla; solo lo frena la base. El aviso es amable, pero
+  menciona el nombre interno del campo («nombre persona»). Ver S-04.
+
+---
+
 ## Hallazgos
 
 ### S-01 — `/usuarios` deja la pantalla en blanco (baja)
@@ -143,3 +206,17 @@ Horas en hora de México (UTC-6).
 - **Recomendación:** en el back, que `save` de clientes sea solo para quien tenga permiso de clientes, o que para un
   cliente ignore el `id` y el `usuario` que vengan en el cuerpo y use siempre el suyo (como ya hace `obtenerPedido`).
   En el front, poner `PantallaGuard` en `/clientes/agregar`. Revisar que la tabla `cliente` tenga `usuario_id` único.
+
+### S-04 — «Mis datos» deja escribir textos sin tope (baja)
+- **Qué pasa:** el campo Nombre aceptó 300 letras en la pantalla. Lo frenó el back al guardar, con un aviso amable que
+  menciona el nombre interno del campo («nombre persona»). No se guardó nada malo.
+- **Recomendación:** poner `maxlength` en los campos de texto de «Mis datos» con el mismo largo que la columna, y que
+  el aviso diga el nombre que ve el cliente («Nombre»). En el back, validar el largo con `@Size` antes de llegar a la base.
+
+### S-05 — Un texto para el personal se ve en «Mis pedidos» del cliente (baja)
+- **Qué pasa:** la ayuda de la etiqueta «Pendiente» dice «Lo pidió el cliente desde su cuenta y nadie lo ha cobrado ni
+  apartado. Si te pide que se lo apartes, ábrelo y usa 🔁 Cambiar forma de cobro.» Ese texto es para quien atiende,
+  no para el cliente. Además, «Sin pedidos — Aún no tienes pedidos registrados» sale mientras carga y cuando una
+  búsqueda no encuentra nada.
+- **Recomendación:** que «Mis pedidos» use textos de cliente (por ejemplo «Pendiente de pago»), mostrar «Cargando…»
+  mientras llega la lista y, si una búsqueda no encuentra nada, decir «No encontramos ese pedido entre los tuyos».
