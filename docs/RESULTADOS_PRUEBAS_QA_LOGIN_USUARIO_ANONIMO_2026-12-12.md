@@ -1,0 +1,147 @@
+# Resultados — pruebas del login como usuario anónimo (QA, 2026-12-12)
+
+Basado en `docs/PRUEBAS_QA_LOGIN_USUARIO_ANONIMO_2026-12-11.md` (rama `qa`). Ese documento **no se modificó**;
+aquí se anota lo que salió de verdad en cada prueba.
+
+## Cómo se probó
+
+| Qué | Detalle |
+|---|---|
+| Ambiente | Front QA `https://qa.shop.novedades-jade.com.mx` · API `https://qa.backend.novedades-jade.com.mx/mis-productos` |
+| Navegador | Chromium en la nube, sin sesión (sin token ni cookies propias), zona horaria del navegador UTC |
+| Hora de las pruebas | 2026-12-12 desde las 05:10 UTC (23:10 del 11-dic, hora de CDMX) |
+| Datos de prueba | Correo inventado `qa.prueba.inexistente@example.com` (dominio reservado, no recibe correo). **No se usaron cuentas reales ni se crearon cuentas** |
+
+### Límites de esta ronda (por qué algunas pruebas quedan ⛔ bloqueadas)
+
+- **El navegador de pruebas no escribe en campos de contraseña** (es una regla de seguridad del navegador, no de la app).
+  Todo lo que necesita escribir una contraseña (Entrar, ojito con texto, nueva contraseña, registro completo) queda
+  para que lo haga una persona.
+- **No hay cuentas C1–C4 ni ADMIN** ni buzón de correo real: B1–B7, C4, D3, la parte "Cliente (C1)" de la sección H y
+  todo lo que pide un código de correo real queda bloqueado.
+- **No se pueden mandar POST a la API a mano** (no hay `curl` hacia el back de QA desde aquí; la red no lo deja). Las
+  peticiones GET sí se probaron abriéndolas en el navegador.
+- **No hay pestaña Red ni consola** en este navegador: no se pueden contar peticiones ni bloquearlas (A2, B8, C7 a medias).
+- **No se crean cuentas** (D3, D4, E4.15, E4.16) sin que el dueño lo pida: crear una cuenta es decisión suya.
+
+Leyenda: ✅ pasa · ❌ falla · ⚠️ pasa pero con algo que anotar · ⛔ bloqueada (no se pudo probar) · ➖ no aplica en QA
+
+---
+
+## A. Pantalla de Login
+
+### A1. Abrir el login sin sesión — ⚠️
+- **Hice:** abrir `/login` sin sesión.
+- **Salió:** pantalla dividida; leyenda **Bolsas Key · Tu tienda de moda y accesorios**; ícono de bolsa, **Bolsas Key**,
+  **Inicia sesión para continuar**; estado **Local cerrado — abrimos a las 11:00 a.m.** (a.m./p.m. correcto, sin `null`);
+  campos **Usuario** (*Ingresa tu usuario*) y **Contraseña** (*Ingresa tu contraseña*) con ojito; **Entrar**;
+  **¿Olvidaste tu contraseña?** y **¿No tienes cuenta? Regístrate aquí**; mapa *Luvianos, Estado de México, salida a
+  hermiltepec* con **Cómo llegar**; íconos de Facebook, Instagram y TikTok (WhatsApp no sale: se entiende que no está
+  configurado). No pidió token.
+- **Lo que no está bien (ver Hallazgo H-01):** las 3 imágenes de la izquierda salen **rotas** (ícono de imagen rota con
+  el texto `imagen 1`, `imagen 2`, `imagen 3` sobre un fondo de color) con las leyendas *COACH*, *Bolsa de mano*,
+  *Bolsa coach*. En la primera carga se vieron un instante las imágenes de respaldo (jeans) y luego se cambiaron por
+  las rotas. Pasó en 3 cargas seguidas. En `/usuarios/registrar` sí se ven bien (allí salen las de respaldo,
+  *Nueva colección*).
+
+### A2. El login no se rompe si fallan los datos de adorno — ⛔
+- No se pueden bloquear peticiones en este navegador. Lo que sí se comprobó: `GET /v1/presentacion/imagenes?tipo=LOGIN`
+  responde 200 sin token con 3 imágenes (ids 1, 2 y 3); al abrir directo `/v1/presentacion/imagenes/1/imagen?v=...` el
+  navegador marca **ERR_ABORTED** (relacionado con H-01).
+
+### A3. Modo noche — ⛔ (a medias)
+- El sitio ya abrió en modo oscuro (botón ☀️ en el menú). En `/login` el menú lateral queda **tapado** por el panel de
+  imágenes y el botón ☀️ no se puede tocar (el clic lo recibe otro elemento). El fondo se ve azul marino con líneas,
+  todo se lee. No se pudo desactivar WebGL.
+
+### A4. Botón Entrar con campos vacíos — ✅ (parte vacía) / ⛔ (espacios)
+- **Hice:** dejar ambos vacíos → **Entrar** deshabilitado ✅. Escribir solo espacios en Usuario y dejar Contraseña
+  vacía → sigue deshabilitado ✅.
+- La parte "espacios en ambos campos" pide escribir en Contraseña → ⛔.
+- Nota: el botón deshabilitado se ve casi negro, no gris; cuesta distinguirlo del habilitado (ver H-05).
+
+### A5. Ojito de la contraseña — ⛔
+- Pide escribir una contraseña.
+
+---
+
+## B. Entrar con usuario y contraseña — ⛔ toda la sección
+B1–B9 piden escribir una contraseña y, la mayoría, una cuenta C1–C4. No se pudo hacer ninguna.
+
+---
+
+## C. ¿Olvidaste tu contraseña?
+
+### C1. Llegar a la pantalla — ✅
+- **Hice:** en el login, tocar **¿Olvidaste tu contraseña?**
+- **Salió:** `/login/olvide-password`, **Restablecer contraseña** · *Ingresa tu correo y te enviaremos un código de
+  verificación.* · **← Volver al login** apunta a `/login`.
+
+### C2. Paso 1: validar el correo — ✅ (con correo inexistente)
+- Vacío → **Enviar código** deshabilitado ✅.
+- `abc` y salir del campo → **Ingresa un correo válido.** y botón deshabilitado ✅.
+- `qa.prueba.inexistente@example.com` (no existe) → pasa al paso 2 sin error: *Revisa tu correo
+  **qa.prueba.inexistente@example.com** e ingresa el código de 6 dígitos que enviamos.* ✅ (no revela si existe).
+- Con un correo real (C1) → ⛔ (no hay cuenta de prueba).
+
+### C3. Paso 2: reglas de los campos — ✅ (código) / ⛔ (contraseñas)
+- **Hice:** escribir `12ab5678` en el código y salir → **El código debe ser de exactamente 6 dígitos.** y
+  **Restablecer contraseña** deshabilitado ✅. (El navegador oculta el valor del campo de código, así que no se pudo
+  ver si se quedaron letras o si cortó a 6.)
+- Nueva contraseña de 7 caracteres, confirmar distinta, contraseña débil → ⛔ (campos de contraseña).
+
+### C4. Restablecer con el código bueno — ⛔ (cuenta y correo reales)
+
+### C5. Código malo, vencido o de otra cuenta — ⛔
+- Para mandar un código malo el botón pide también la nueva contraseña.
+
+### C6. Cambiar de correo en pleno proceso — ⚠️
+- **← Cambiar correo** → regresa al paso 1 con el correo escrito y sin mensaje de error ✅.
+- **Recargar en el paso 2** → vuelve al paso 1 con el campo **vacío** (lo que el documento anticipa) ✅.
+- **Lo que no está bien (H-02):** después de **Cambiar correo**, volver a **Enviar código** muestra el paso 2 con el
+  **código anterior todavía escrito** y con los mensajes rojos *El código debe ser de exactamente 6 dígitos.* y
+  *Mínimo 8 caracteres.* sin haber tocado los campos.
+
+### C7. Botones durante el envío — ⚠️ (a medias)
+- Doble clic en **Enviar código**: pasó una sola vez al paso 2, sin errores. Sin pestaña Red no se pudo contar cuántas
+  peticiones salieron.
+
+### C8. Mensaje con límite de intentos — ➖ (el límite está apagado en QA)
+
+---
+
+## D. Registrarse (`/usuarios/registrar`)
+
+### D1. Llegar al registro — ✅ (parte anónima)
+- Escribir `/usuarios/registrar` sin sesión → abre ✅. Título **Crea tu cuenta para comenzar**, mismas imágenes de
+  respaldo que el login.
+- Partes "con sesión" → ⛔.
+- Nota (H-04): aquí el menú lateral **sí** se ve y tapa el borde izquierdo de las imágenes (la leyenda se lee
+  *"as Key"*). En `/login` pasa lo contrario: el panel tapa al menú.
+
+### D2. Reglas de los campos — ⚠️
+- Formulario vacío → **Registrarse** deshabilitado ✅.
+- Usuario vacío y salir → **Campo requerido** ✅. Correo vacío y salir → **Campo requerido** ✅.
+- Correo `abc` → **Formato inválido** ✅.
+- **Usuario de 2 caracteres (`ab`) → no sale ningún mensaje** (H-03). El front no dice *Mínimo 4 caracteres* ni nada;
+  no se pudo ver qué responde el back porque mandar el formulario pide contraseña.
+- Casillas: hay dos, **Acepto el aviso de privacidad para crear mi cuenta** y **Acepto los Términos y condiciones de
+  compra**. Al marcar y desmarcar sale *Debes aceptar el aviso de privacidad para registrarte* y *Debes aceptar los
+  Términos y condiciones para registrarte* ✅. (Detalle menor: el de Términos solo aparece al salir de la casilla.)
+- **Leer el aviso de privacidad completo** → abre `/privacidad` en **ventana nueva** y la casilla **no** se marca ✅.
+  La página abre sin sesión con el aviso completo.
+- Requisitos de contraseña, barra de fuerza y confirmar → ⛔.
+
+---
+
+## Hallazgos
+
+| # | Prueba | Qué hice | Qué esperaba | Qué salió | Gravedad |
+|---|---|---|---|---|---|
+| H-01 | A1, A2 | Abrir `/login` sin sesión (3 veces) | 3 imágenes de presentación, o las de respaldo si fallan | Las 3 imágenes salen rotas (ícono roto + texto `imagen 1/2/3`); la imagen directa da ERR_ABORTED. El respaldo no entra porque la lista sí respondió | 🟡 Media (se ve mal la primera pantalla) |
+| H-02 | C6 | Paso 2 → **Cambiar correo** → **Enviar código** otra vez | Paso 2 limpio | Sigue el código viejo y salen errores rojos sin tocar nada | 🟢 Baja |
+| H-03 | D2 | Usuario `ab` en registro | Mensaje *Mínimo 4 caracteres* (según el texto del front) o al menos algo | Ningún mensaje; el front lo acepta | 🟢 Baja (confirma el ⚠️ del documento) |
+| H-04 | A3, D1 | Ver el menú lateral en `/login` y en `/usuarios/registrar` | Mismo acomodo en las dos | En login el panel tapa al menú (no se puede tocar ☀️); en registro el menú tapa el borde de las imágenes | 🟢 Baja |
+| H-05 | A4 | Ver **Entrar** deshabilitado | Botón gris | Casi negro, se confunde con habilitado | 🟢 Baja |
+
+*(Se va llenando conforme avanzan las pruebas.)*
