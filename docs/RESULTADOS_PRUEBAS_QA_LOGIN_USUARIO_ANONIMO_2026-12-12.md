@@ -3,6 +3,17 @@
 Basado en `docs/PRUEBAS_QA_LOGIN_USUARIO_ANONIMO_2026-12-11.md` (rama `qa`). Ese documento **no se modificó**;
 aquí se anota lo que salió de verdad en cada prueba.
 
+## Resumen (2026-12-12)
+
+- **Lo que sí funciona bien:** las páginas de administración y de cliente sin sesión mandan a `/login` (22 de 22 URLs probadas); la API no da datos privados sin token; el catálogo público no muestra el precio de costo.
+- **Lo más importante a revisar:**
+  - **H-10 (seguridad):** `/login/verificar-correo` dice "Usuario no encontrado" cuando el usuario no existe, así que cualquiera puede averiguar qué usuarios están registrados.
+  - **H-13:** `GET /v1/auth/validar` sin token responde "Error interno del servidor" (500).
+  - **H-07:** la tienda abre con el filtro JUGUETES marcado pero muestra bolsas, carteras y termos.
+  - **H-01:** las imágenes de presentación del login se rompen.
+- **Bloqueado (necesita a una persona o datos):** todo lo que pide escribir una contraseña (A2, A3, A5, sección B, C3–C5, registro completo), las cuentas C1–C4 y ADMIN, un buzón real para los códigos, y los POST a la API.
+- **Hallazgos:** 15 en total (H-01 a H-15), en la tabla del final.
+
 ## Cómo se probó
 
 | Qué | Detalle |
@@ -192,7 +203,7 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 
 **Resumen H2:** 6 de 6 mandan a `/login`. No se probaron `/clientes/agregar`, `/clientes/mis-datos`, `/clientes/cambiar-password`, `/clientes/agregar-compra`, `/promociones`, `/escaner-celular` ni `/pedidos` solo.
 
-### H3. Páginas públicas sin sesión → deben abrir sin pedir login — en curso
+### H3. Páginas públicas sin sesión → deben abrir sin pedir login — ✅ con 2 ⚠️
 
 | URL | Resultado | Nota |
 |---|---|---|
@@ -204,8 +215,13 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | `/flores` | ✅ → `/flores/ramos` | Abre sin login: "Por ahora no hay ramos armados disponibles." con botón **Armar el mío** |
 | `/ruleta` | ⚠️ abre sin login, pero en blanco | Después de 5 s solo se ve la barra de arriba y el pie de página; ni ruleta ni mensaje. Ver H-09 |
 | `/home` | ✅ | Logo, "Tienda en línea — Novedades Jade" y botón **Ver la tienda** |
+| `/tienda/carrito` | ✅ | Carrito vacío, total $0.00, "Limpiar carrito" y "Generar pedido" deshabilitados. Detalle: la tabla tiene una columna "Stock orig." que quizá no le sirve al cliente |
+| `/privacidad` | ✅ | Aviso de privacidad completo (última actualización 10-nov-2026) |
+| `/eliminar-datos` | ✅ | Pasos para pedir el borrado por correo (última actualización 24-sep-2026) |
 
-### H5 / E4. La API sin token (solo GET, abiertas en el navegador) — en curso
+No probé `/qr`, `/termConditions`, `/tiktok/callback` ni `/flores/configurar`.
+
+### H5 / E4. La API sin token (solo GET, abiertas en el navegador) — ✅ no filtra datos, con ⚠️ y un ❌
 
 No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP real, solo lo que trae la respuesta.
 
