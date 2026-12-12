@@ -237,7 +237,7 @@ No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP 
 | `GET /v1/productos/obtenerProductos` (pública) | 200 con catálogo, sin costo | 200: página 1 de 15, 150 productos; `precioCosto` viene `null` | ✅ No expone el costo. Detalle: `habilitado` llega como el carácter nulo `"\u0000"` en todos, que parece un campo mal mapeado (sin impacto visible) |
 | `obtenerProductos?page=-1` y `?page=0` (forzar error) | 400 con mensaje claro | 400 "Page index must not be less than zero" | ✅ rechaza / ⚠️ el mensaje es el texto interno de Spring, en inglés. La paginación empieza en 1, así que `page=0` también falla |
 | `obtenerProductos?page=abc` (forzar error) | 400 "parámetro inválido" | 400 "No se pudo guardar el cambio. Revisa los datos e intenta de nuevo…" | ⚠️ Ver H-15: es una consulta, no se guarda nada |
-| `obtenerProductos?page=1&size=100000` (forzar carga grande) | Un tope de tamaño de página | Devolvió los 150 productos en una sola respuesta (~80 KB) | ⚠️ Ver H-14 |
+| `obtenerProductos?page=1&size=100000` (forzar carga grande) | Un tope de tamaño de página | Devolvió los 150 productos en una sola respuesta (~80 KB) | ✅ **Corrección:** el código ya pone un tope de 200 por página (`ProductosControllerImpl.obtenerProductos`); salieron los 150 porque en QA hay solo 150. Ver H-14 |
 
 ---
 
@@ -256,9 +256,85 @@ No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP 
 | H-09 | H3 | Abrir `/ruleta` sin sesión y esperar 5 s | La ruleta, o un mensaje tipo "no hay ruleta activa" | Página vacía: solo la barra de categorías y el pie. No sé si es porque no hay ruleta activa en QA | 🟢 Baja (falta un mensaje para el cliente) |
 | H-10 | D5 | Abrir `/login/verificar-correo?u=usuarioquenoexiste` | Un mensaje que no diga si el usuario existe (como hace "Olvidé mi contraseña" en C2) | Sale **Usuario no encontrado**. Así cualquiera puede probar nombres de usuario y saber cuáles existen. Además, la pantalla dice "Enviamos un código" antes de saber si el usuario existe. Al verificar, en cambio, responde "Codigo de verificacion invalido" (no es consistente) | 🟡 Media (seguridad: deja adivinar usuarios) |
 | H-11 | D6 | Tocar **¿Ya tienes cuenta? Iniciar sesión** en el registro | Ir a `/login` | No es liga ni botón; no se alcanza con Tab y al tocar la línea no pasó nada | 🟢 Baja (falta confirmarlo a mano; si de verdad no funciona, sube a Media) |
-| H-12 | H5 | Pedir `/v1/auth/mi-perfil` y `/v1/usuarios` sin token | Respuesta 401 | El cuerpo trae `"code":404` con "Token inválido o expirado". No se ven datos, pero el número no coincide (no pude ver el código HTTP real) | 🟢 Baja |
+| H-12 | H5 | Pedir `/v1/auth/mi-perfil` y `/v1/usuarios` sin token | Respuesta 401 | El cuerpo trae `"code":404` con "Token inválido o expirado". No se ven datos. **Al revisar el código:** la respuesta HTTP sí es 401 (`SecurityConfig`, `authenticationEntryPoint`); solo el número dentro del cuerpo dice 404 | 🟢 Baja |
 | H-13 | H5 | Abrir `GET /v1/auth/validar` sin token | Un rechazo claro (401, o 405 si solo acepta POST) | "Error interno del servidor", `code: 500` | 🟡 Media: un 500 con una petición tan simple indica que la excepción no se está atrapando; conviene revisar el log del backend a esa hora |
-| H-14 | H5 | Pedir `obtenerProductos?page=1&size=100000` sin sesión | Un tope (por ejemplo 50 o 100 por página) | Acepta cualquier tamaño y devuelve todo el catálogo de golpe | 🟢 Baja en QA (150 productos); en producción, cualquiera podría pedir páginas enormes y cargar el servidor |
+| H-14 | H5 | Pedir `obtenerProductos?page=1&size=100000` sin sesión | Un tope de tamaño de página | ~~Acepta cualquier tamaño~~ **Corrección al revisar el código:** sí hay tope de 200 (`Math.min(Math.max(size, 1), 200)`); devolvió los 150 porque QA solo tiene 150 | ➖ No es falla. Se deja anotado para que nadie lo vuelva a reportar |
 | H-15 | H5 | Pedir `obtenerProductos?page=abc` | "Parámetro inválido" o parecido | "No se pudo guardar el cambio…", aunque solo es una consulta | 🟢 Baja: mensaje genérico que confunde a quien lo lea |
 
-*(Se va llenando conforme avanzan las pruebas.)*
+---
+
+## Recomendaciones: qué hacer con cada hallazgo
+
+Para el back, la causa la confirmé leyendo el código de la rama `qa` (12-dic-2026). Para el front no tengo ese repo aquí, así que esas recomendaciones salen de lo que se vio en pantalla y hay que confirmarlas en el código del front. **Ninguna está aplicada todavía**; cada cambio que se haga debe dejar su entrada en `TESTS_PENDIENTES.md`.
+
+### Orden sugerido
+
+| Prioridad | Hallazgo | Por qué primero |
+|---|---|---|
+| 1 | H-10 | Es de seguridad: deja saber qué cuentas existen |
+| 2 | H-13 | Un error 500 en un endpoint público; arreglarlo es de pocas líneas |
+| 3 | H-07 | Lo ve cualquier cliente en la primera pantalla de la tienda |
+| 4 | H-01 | También es la primera pantalla (login) |
+| 5 | H-12, H-15 | Mensajes y códigos confusos; cambios chicos en el back |
+| 6 | El resto | Detalles de pantalla |
+
+### Back (`proyecto_key`)
+
+**H-10 · Un mensaje que delata si el usuario existe (🔴 seguridad).**
+- **Causa:** `AuthController.enviarCodigoVerificacionUsuario` (`POST /v1/auth/enviar-codigo-verificacion`) devuelve tal cual `e.getMessage()`. Así salen "Usuario no encontrado", "El correo ya esta verificado" o "El usuario no tiene correo registrado" (vienen de `UsuarioVerificacionService.buscarPorUsernameOEmail` y `enviarCodigoVerificacion`). El endpoint de al lado, `verificar-correo`, ya lo resuelve con un mensaje genérico, y "Olvidé mi contraseña" responde 200 exista o no la cuenta.
+- **Recomendación:** hacer lo mismo que en "Olvidé mi contraseña": responder siempre 200 con un texto como *"Si la cuenta existe y falta verificarla, te enviamos un código"*, y dejar el motivo real solo en el log. Si el front necesita distinguir "ya verificado" para mandar al login, que lo resuelva sin decir si el usuario existe (por ejemplo, ofrecer siempre la liga a Iniciar sesión).
+- **Debe comprobar:** usuario inexistente, usuario ya verificado y usuario sin correo → los tres responden igual (mismo código y mismo texto).
+
+**H-13 · `GET /v1/auth/validar` sin token responde 500.**
+- **Causa:** el método pide `@RequestHeader("Authorization")` obligatorio. Si no llega, Spring lanza `MissingRequestHeaderException` antes de entrar al método, así que el `try/catch` de adentro no la atrapa. Como no es `RuntimeException`, cae en el `@ExceptionHandler(Exception.class)` de `ExceptionGlobal` → 500 "Error interno del servidor".
+- **Recomendación (dos partes):**
+  1. En `validarToken`, usar `@RequestHeader(value = "Authorization", required = false)` y responder 401 "Token inválido" si viene vacío.
+  2. En `ExceptionGlobal`, agregar un handler para `MissingRequestHeaderException` (o en general `ServletRequestBindingException`) que responda 400 "Falta el encabezado X", igual que ya se hizo con `MissingServletRequestParameterException`. Así ningún otro endpoint que pida un encabezado vuelve a dar 500 por esto.
+- **Debe comprobar:** sin encabezado → 401; con `Bearer basura` → 401; con un token bueno → 200; con un refresh token → 401.
+
+**H-12 · El cuerpo dice `code: 404` en un 401.**
+- **Causa:** `SecurityConfig` sí responde HTTP 401, pero arma el cuerpo con `new ResponseGeneric<>(null, "Token inválido o expirado")`, y ese constructor pone `code = 404` siempre que `data` es `null`. Pasa igual en el 403 ("No tiene permisos…").
+- **Recomendación:** en el `authenticationEntryPoint` y el `accessDeniedHandler`, poner `code` a 401 y 403 a mano (`respuesta.setCode(401)`). No conviene cambiar el constructor de `ResponseGeneric`, porque lo usa medio back y el front puede estar leyendo ese 404.
+- **Debe comprobar:** sin token → HTTP 401 y `code: 401`; con token sin permiso → HTTP 403 y `code: 403`.
+
+**H-15 (y `page=0` / `page=-1`) · Mensajes engañosos al mandar mal la página.**
+- **Causa:** `page=abc` lanza `MethodArgumentTypeMismatchException`. Esa sí es `RuntimeException`, así que cae en el handler de `RuntimeException`, que devuelve el mensaje técnico de Spring. Luego `MensajesDeErrorAdvice` lo detecta como técnico y lo cambia por el genérico "No se pudo guardar el cambio…". Con `page=0` o `-1`, el mensaje "Page index must not be less than zero" llega en inglés.
+- **Recomendación:**
+  1. Agregar en `ExceptionGlobal` un handler para `MethodArgumentTypeMismatchException` → 400 *"El parámetro `page` tiene un valor inválido"*.
+  2. En `obtenerProductos` (y en `buscarNombreOrCodigoBarra`), acotar `page` a mínimo 1, como ya se hace con `size`: `Math.max(page, 1)`.
+- **Debe comprobar:** `page=abc` → 400 con el nombre del parámetro; `page=0` y `page=-1` → página 1.
+
+**H-14 · Tope de tamaño de página.** No hay que hacer nada: el tope de 200 ya existe (ver la corrección en la tabla).
+
+**Ruta inexistente → "Token inválido o expirado".** Es el comportamiento normal de Spring Security con `anyRequest().authenticated()`: no hace falta cambiarlo, y así no se revela qué rutas existen.
+
+**`habilitado: "\u0000"` en `obtenerProductos`.** Revisar cómo se mapea ese campo en `ProductoDTO`: parece un `char` sin valor. Si el front no lo usa, se puede quitar del DTO; si lo usa, mandarlo como `boolean`.
+
+### Front (`producto_venta_online`, por confirmar en su código)
+
+**H-07 · Filtro JUGUETES marcado, pero salen bolsas y termos.** Lo más probable es que el filtro se marque en pantalla (por la campaña de Día de Reyes) pero no se mande en la primera búsqueda, o que la primera búsqueda salga antes de que el filtro quede puesto. Recomendación: que la búsqueda inicial use el mismo estado de filtros que se muestra; si la idea es mostrar todo, que no se marque JUGUETES. Que tampoco salga "No se encontraron productos" mientras carga: mostrar un "Cargando…" hasta que llegue la primera respuesta.
+
+**H-01 · Imágenes del login rotas.** Primero se ven las de respaldo y se rompen al llegar la lista de la API: la lista llega bien, pero las URL de cada imagen no cargan. Recomendación: abrir en el navegador una de esas URL de QA (de `/v1/presentacion/imagenes`) para ver si el micro de imágenes las tiene, y en el front poner un `(error)` en cada `<img>` que regrese a la imagen de respaldo cuando una falla.
+
+**H-10 (parte del front).** Cuando el back responda siempre igual, el front tiene que mostrar ese mismo texto y no armar uno propio a partir del error.
+
+**H-08 · `/demo-tablas` público.** Quitar la ruta del build de producción (o protegerla con `AdminGuardGuard`). Es una página de pruebas de desarrollo.
+
+**H-09 · `/ruleta` en blanco.** Mostrar un mensaje tipo *"Por ahora no hay ruleta activa"* cuando no hay datos.
+
+**H-11 · "¿Ya tienes cuenta? Iniciar sesión" no es liga.** Hacer de "Iniciar sesión" un `<a routerLink="/login">`, para que se pueda tocar y se alcance con el teclado.
+
+**H-02 · Código viejo después de "Cambiar correo".** Al volver al paso 1, limpiar el código y reiniciar el formulario (`form.reset()`), para que no salgan errores rojos sin haber tocado nada.
+
+**H-03 · Usuario `ab` sin mensaje.** Agregar la validación `minLength(4)` con su mensaje *Mínimo 4 caracteres*, y validar lo mismo en el back.
+
+**H-05 · Botón Entrar deshabilitado se ve habilitado.** Darle al estado `disabled` un color claramente apagado (gris y menos opaco).
+
+**H-04 · Menú lateral encimado.** Revisar el `z-index` y el margen izquierdo del contenido en `/login` y `/usuarios/registrar`, para que el panel no tape al menú.
+
+**H-06 · `/productos/buscar` congelado la primera vez.** Solo pasó una vez. Si se repite, revisar en la consola qué se quedó esperando: probablemente el guard o una petición que nunca respondió.
+
+### Lo que sigue pendiente de probar
+
+Las pruebas con contraseña, con cuentas C1–C4 y ADMIN, con un buzón de correo real y los POST a la API las tiene que hacer una persona. Están marcadas ⛔ en cada sección.
+
