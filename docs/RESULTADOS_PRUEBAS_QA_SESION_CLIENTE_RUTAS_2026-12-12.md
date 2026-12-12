@@ -412,4 +412,6 @@ token y la terminal no llega a QA. La más importante es **H19**, que confirma S
 ## Lo que falta hacer a mano
 - H e I en Postman (sobre todo H19).
 - F6 (contraseña con datos malos), F3, F4 y G3.
+- B3 y B4 (detalle de un artículo con sesión): no alcancé a abrirlos antes de cerrar sesión. Con la sesión anónima
+  ya se habían probado.
 - Chat con soporte (B7) desde un teléfono.
