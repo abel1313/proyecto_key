@@ -182,6 +182,8 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | `/admin/inventado` (no existe) | ✅ → `/no-encontrada` | Sale "Error 404 — Esta página no existe" con botones **Ir a la tienda** y **Regresar**. No manda a login ni dice "no disponible" |
 | `/demo-tablas` | ⚠️ abre sin login | Es una página interna de desarrollo ("Demo: Comparar Tablas (Frameworks disponibles)… ¿Empezamos con este framework?"). Cualquiera la puede ver. Ver H-08 |
 | `/tienda/detalle/999999` (forzar falla: producto que no existe) | ✅ | Sale "No se pudo cargar el producto." con botón **Ir a la tienda**. No se rompe la página |
+| `/codigo-campana/esto-no-es-un-uuid` (forzar falla) | ✅ | Abre sin login y dice "Esta liga no trae un código válido." |
+| `/flores` | ✅ → `/flores/ramos` | Abre sin login: "Por ahora no hay ramos armados disponibles." con botón **Armar el mío** |
 
 ---
 
