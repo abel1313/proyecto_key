@@ -23764,3 +23764,28 @@ Los mensajes que ya estaban escritos para personas no cambian. El front sigue le
 - **CORS de prod:** se quitó `https://venta-bolsas-online.netlify.app` (front viejo) de `origenes-permitidos` en `application-docker.yml`; quedan solo los dominios `novedades-jade.com.mx`. Si algo seguía abierto desde esa dirección, desde ahora el navegador lo bloquea por CORS.
 - **Encabezado anti-CSRF activado en prod:** `seguridad.exigir-header-refresh: true`. `POST /auth/refresh` y `POST /auth/logout` sin `X-Requested-With` responden 403. El front de `master` lo manda desde 2026-08-05 (`TokenInterceptor`: la URL del back sale de `environment.prod.ts`, la construcción de prod usa `--configuration=production`, y las dos llamadas de refresh/logout usan `HttpClient`, sin `fetch`). Una pestaña abierta con JavaScript anterior a agosto recibiría 403 en el refresh y tendría que volver a iniciar sesión.
 - Interno: el cálculo del tipo de precio de una venta ya no puede tirar el cobro de un pedido si falta la tabla `detalle_pedido_precio_grupo`.
+
+
+---
+
+## 2026-12-11 · Anular un pago (abono) con motivo obligatorio
+
+Regla del dueño: un pago dado por error se **anula** (no se borra) y **siempre con motivo**. El pedido se recalcula con lo que queda.
+
+**Request:** `PUT /v1/abonos/pago/{abonoId}/anular` — body `{ "motivo": "texto" }` (obligatorio, máx. 200 caracteres). Permiso: acción `anular-abono` de Mis pedidos (ROLE_ADMIN por default; `migration_abono_anulado.sql`, **volver a entrar** después).
+`{abonoId}` es el `id` de cada pago en `detalle.abonos[]` del detalle del pedido.
+
+**Response (200):** `{ data: { montoAnulado, mensaje, pedidos: [{ pedidoId, tipoPedido, estadoPedido, totalPagado, saldo, entregado }] } }`.
+Un pago al grupo trae varios pedidos (se anulan **todas** sus partes juntas).
+
+**Qué pasa con el pedido:**
+- Baja lo pagado y sube el saldo. De $400 con pagos de $100×3, anular uno → ha dado $200 y debe $200.
+- Si estaba PAGADO y ya no cubre el total → vuelve a **Falta pagar** (`estadoPedido` = su tipo, `APARTADO`/`FIADO`) y se borra su venta (se rehace al volver a liquidarlo).
+- **Apartado** que deja de estar pagado → también regresa a **Falta entregar** (`entregado=false`): un Apartado solo se entrega pagado. **Ir pagando** conserva su entrega.
+- La entrega nunca se pide al anular; el front la maneja con «Falta entregar» / «Entregar» como siempre.
+
+**Errores (400):** sin motivo o en blanco → «Escribe el motivo: sin él no se puede anular el pago»; motivo de más de 200; pago ya anulado o inexistente; pedido cancelado; pedido de contado (se corrige cambiando a Apartado o Ir pagando).
+
+**Historial:** `GET /v1/abonos/{pedidoId}/anulados` → `[{ id, pedidoId, monto, fechaPago, metodoPago, nota, motivo, fechaAnulacion, anuladoPor }]` (el más reciente primero). Los pagos anulados **ya no aparecen** en `GET /v1/abonos/{pedidoId}` ni en `detalle.abonos`, ni cuentan en saldos, reportes o corte.
+
+**Pagos al grupo:** cada parte lleva un `pago_ref` común, así anular cualquier parte anula todo el pago. Los abonos al grupo hechos **antes** de esta versión no tienen `pago_ref`: se anulan fila por fila (solo la parte de ese pedido).

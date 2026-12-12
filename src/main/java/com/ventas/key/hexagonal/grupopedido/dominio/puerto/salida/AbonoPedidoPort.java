@@ -10,5 +10,11 @@ package com.ventas.key.hexagonal.grupopedido.dominio.puerto.salida;
  */
 public interface AbonoPedidoPort {
 
-    void abonar(Integer pedidoId, long montoCentavos, String metodoPago, String nota, Integer usuarioId);
+    /** @param pagoRef el mismo valor en todas las partes de un pago, para poder anularlo completo */
+    void abonar(Integer pedidoId, long montoCentavos, String metodoPago, String nota, Integer usuarioId, String pagoRef);
+
+    /** Sin referencia de pago: un abono suelto. Se conserva para no romper a quien ya llamaba así. */
+    default void abonar(Integer pedidoId, long montoCentavos, String metodoPago, String nota, Integer usuarioId) {
+        abonar(pedidoId, montoCentavos, metodoPago, nota, usuarioId, null);
+    }
 }

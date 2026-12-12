@@ -157,6 +157,19 @@ contado se pregunta **"¿Ya se lo llevó?"**; si se olvidó, la card tiene **�
 nacer Entregado con Falta pagar. Pedidos unidos: Entregar marca a todos. Regresar a "Falta entregar":
 solo admin por default, configurable en Gestión de roles. Reglas E1–E10: `PLAN_PEDIDOS_VENTAS_ENTREGA.md` §11.
 
+### 2.5 Anular un pago (decidido 2026-12-11, ✅ programado en `dev`, falta QA)
+
+Palabras del dueño: *"hay que poder anular un abono… con un campo de motivo; no debe dejar anular si no pongo el motivo"*.
+
+- La card tiene **tres cosas independientes**: forma de cobro (Contado / Apartado / Ir pagando), pago (Falta pagar / Pagado) y entrega (Entregado / Falta entregar). Cada una se corrige sola: cobro con 🔁 Cambiar forma de cobro; pago con Dar abono / Liquidar (hacia Pagado) y **Anular** un pago (hacia Falta pagar); entrega con 📦 Entregar / Falta entregar.
+- **Anular** está en el detalle del pedido, en cada pago de «📋 Pagos registrados». **Motivo obligatorio** (máx. 200). El pago no se borra: pasa a «🚫 Pagos anulados» con motivo, fecha y quién.
+- Lo pagado baja y el saldo sube. De $400 con tres pagos de $100, anular uno → ha dado $200 y debe $200.
+- Si estaba Pagado y ya no cubre → vuelve a **Falta pagar** y se borra su venta. **Apartado** también regresa a **Falta entregar** (solo se entrega pagado); **Ir pagando** se queda Entregado.
+- **Grupo:** un pago al grupo se anula **completo**, sin pensar a cuál pedido le tocó cuánto: el grupo debe ese dinero otra vez. Al separar, ahí sí se reparte lo que sobra.
+- Un pedido **cancelado** no anula pagos (el dinero se devuelve con la cancelación). Un contado se corrige cambiándolo a Apartado o Ir pagando.
+- Permiso: acción `anular-abono` (ROLE_ADMIN). Back: `AbonoServiceImpl.anularAbono`, `migration_abono_anulado.sql`.
+- ❓ Pendiente del dueño: que «¿Ya se lo llevó?» salga también al cambiar la forma de cobro con un cobro que deja el pedido pagado (hoy sale al cobrar, liquidar y abonar, no al 🔁 Cambiar forma de cobro).
+
 ## 3. Meses sin intereses (MSI)
 
 | Regla | Estado |

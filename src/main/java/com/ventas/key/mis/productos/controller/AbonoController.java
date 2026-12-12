@@ -26,6 +26,19 @@ public class AbonoController {
         return ResponseEntity.ok(new ResponseGeneric<>(response));
     }
 
+    /** Anula un pago dado por error. Body: {"motivo": "..."} (obligatorio). Acción `anular-abono` de Mis pedidos. */
+    @PutMapping("/pago/{abonoId}/anular")
+    public ResponseEntity<ResponseGeneric<AnularAbonoResponse>> anularAbono(
+            @PathVariable int abonoId,
+            @RequestBody(required = false) AnularAbonoRequest request) {
+        return ResponseEntity.ok(new ResponseGeneric<>(abonoService.anularAbono(abonoId, request)));
+    }
+
+    @GetMapping("/{pedidoId}/anulados")
+    public ResponseEntity<ResponseGeneric<List<AbonoAnuladoResponse>>> obtenerAbonosAnulados(@PathVariable int pedidoId) {
+        return ResponseEntity.ok(new ResponseGeneric<List<AbonoAnuladoResponse>>(abonoService.obtenerAbonosAnulados(pedidoId)));
+    }
+
     @GetMapping("/{pedidoId}")
     public ResponseEntity<ResponseGeneric<List<AbonoResponse>>> obtenerAbonos(@PathVariable int pedidoId) {
         List<AbonoResponse> response = abonoService.obtenerAbonos(pedidoId);

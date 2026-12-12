@@ -134,8 +134,9 @@ public class UnirPedidosService implements UnirPedidosCasoUso {
         List<Reparto> repartos = grupo.repartir(abono.montoCentavos());
 
         String nota = "Abono del grupo #" + grupoId + sufijo(abono.nota());
+        String pagoRef = java.util.UUID.randomUUID().toString();   // un pago, varias partes: se anulan juntas
         for (Reparto reparto : repartos) {
-            abonos.abonar(reparto.pedidoId(), reparto.montoCentavos(), abono.metodo(), nota, usuarioId);
+            abonos.abonar(reparto.pedidoId(), reparto.montoCentavos(), abono.metodo(), nota, usuarioId, pagoRef);
         }
         log.info("Grupo {}: abono de {} centavos repartido en {}", grupoId, abono.montoCentavos(), repartos);
         return new ResultadoAbono(consultar(grupoId), repartos, cambio);
