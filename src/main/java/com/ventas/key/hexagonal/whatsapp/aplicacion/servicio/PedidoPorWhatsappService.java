@@ -2877,7 +2877,9 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
      */
     @Override
     public Optional<RespuestaDePedido> alPreguntarElColor(long clienteId, String texto) {
-        if (!LecturaDeCompra.preguntaPorElColor(texto) || eleccionPendiente.containsKey(clienteId) || articuloEsperandoCantidad.containsKey(clienteId)) {
+        // Con una lista a la vista («Mira las que sí son azul») un «pero en rojo» también es una pregunta de color: se comprueba y se cambia la lista.
+        boolean listaALaVista = eleccionPendiente.containsKey(clienteId) && !LecturaDeCompra.pideOtroColor(texto);
+        if (!LecturaDeCompra.preguntaPorElColor(texto) || listaALaVista || articuloEsperandoCantidad.containsKey(clienteId)) {
             return Optional.empty();
         }
         try {
@@ -3928,6 +3930,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
      */
     private Optional<RespuestaDePedido> otroArticuloPorNombre(long clienteId, String texto, EleccionPendiente pendiente) {
         try {
+            if (LecturaDeCompra.pideOtroColor(texto)) {
+                // «Pero en rojo» con una lista de otro color a la vista: no es el nombre de un artículo, es un color; lo comprueba la compuerta del color.
+                Optional<RespuestaDePedido> porColor = alPreguntarElColor(clienteId, texto);
+                if (porColor.isPresent()) {
+                    return porColor;
+                }
+            }
             var termino = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(texto);
             if (termino.texto().length() < 3) {
                 return Optional.empty();

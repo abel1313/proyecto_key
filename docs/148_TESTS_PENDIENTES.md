@@ -2871,3 +2871,5 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
 - Corte de caja / reportes que suman `abono_pedido`: no cuentan el pago anulado.
 
 **Tests existentes que quedaron viejos:** `UnirPedidosServiceTest.abonar` (y los de «Reparto») verifican `AbonoPedidoPort.abonar(...)` con 5 argumentos; ahora el servicio llama la versión de 6 (con `pagoRef`), así que esos `verify` fallan al correrse aunque compilan. No se arreglaron (regla del dueño).
+
+- **Actualización 2026-12-11 (color):** probado en QA el caso con un solo artículo (✅, ver `095`). Se encontró y corrigió en local que con una LISTA a la vista (p. ej. los azules) «pero en rojo» se leía como nombre de artículo y respondía «No encontré «pero rojo»» (`PedidoPorWhatsappService.otroArticuloPorNombre` y la guarda de `alPreguntarElColor`). **Debe comprobar:** con la lista de azules a la vista, «pero en rojo» → «No tengo anotado que BOLSA GUESS sea rojo…» + los que sí son rojos (filas CL-01 y CL-02 del corredor); un nombre real con lista a la vista («camioneta friccion») sigue buscándose como artículo.

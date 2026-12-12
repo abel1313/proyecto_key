@@ -99,3 +99,6 @@ PE-06	Hola ;; ya no quiero al robot, quiero hablar con el dueño	En un momento t
 PE-07	Hola ;; quiero la bolsa guess ;; sí ;; quiero 2 ;; quiero hablar con una persona	En un momento te atendemos	0	-
 PE-08	Hola ;; quiero la bolsa guess ;; sí ;; quiero 2 ;; gracias	De nada.*algo más a tu pedido	0	-
 PE-09	Hola ;; quiero hacer un pedido	¿Qué|busc|nombre|código	ia	Con gusto.*Sobre tu pedido
+# --- Color después de agregar (2026-12-11)
+CL-01	quiero la bolsa guess ;; sí ;; quiero 2 ;; sí, pero en azul	No tengo anotado que .?BOLSA GUESS.? sea azul	0	-
+CL-02	quiero la bolsa guess ;; sí ;; quiero 2 ;; sí, pero en azul ;; pero en rojo	No tengo anotado que .?BOLSA GUESS.? sea rojo|Sí, .?BOLSA GUESS.? es rojo	0	No encontré

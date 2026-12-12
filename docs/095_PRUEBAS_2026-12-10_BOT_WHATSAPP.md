@@ -586,3 +586,12 @@ Quedan abiertos de las conversaciones completas: hallazgo 2 («no, quiero cambia
 
 #### Hallazgos 2, 4 y 5 de las conversaciones completas: arreglados en local (2026-12-11), falta QA
 2 → «no, quiero cambiar otra cosa» ya lo lee el sistema (`esNegativa` acepta un «no» largo si dice que quiere cambiar algo). 4 → el texto de «es todo» con piezas pendientes ahora dice por qué se dejó el artículo y cómo pedirlo otra vez. 5 → «Contacto:» pasó a «A nombre de:». Detalle y casos en `148_TESTS_PENDIENTES.md`. Pendiente de probar desde cero por el dueño.
+
+#### Cambios del tramo del pedido ya desplegados (commit 03807c70) — prueba en QA (2026-12-11), números `5215500000` + …570–575
+✅ …572 «no tengo correo» y «ninguno» → «Sin problema 😊 El correo es necesario… *quiero hablar con una persona*…»; «ana@» → «Ese correo no parece válido… Si no tienes correo, dime *quiero hablar con una persona*…»; «no» y «no acepto» a la privacidad → «Entiendo 😊 Sin aceptar el aviso de privacidad no puedo crear tu pedido…»; luego «quiero hablar con una persona» → «En un momento te atendemos…». Todo 0 tokens.
+✅ …573 el resumen dice «*A nombre de:* Luis» (ya no «Contacto:»).
+✅ …574 con el resumen esperando y 5 s de espera: «no, quiero cambiar otra cosa» → «Sin problema 😊 ¿Qué quieres cambiar?…» (0 tokens, antes ≈ 21 mil por la IA); después «SÍ» → **pedido #244 creado**.
+✅ …575 «es todo» con las piezas de CROSS BODY ROJO pendientes → «Va, dejo *CROSS BODY ROJO* sin agregar porque no me dijiste cuántas piezas 😊 Si lo quieres, pídemelo otra vez y dime cuántas.» + el carrito (solo 2 × BOLSA GUESS).
+✅ …570/571 «sí, pero en azul» con 2 × BOLSA GUESS en el carrito → «No tengo anotado que *BOLSA GUESS* sea azul… Ya llevas 2 piezas… Mira las que sí son azul» + BOLSA AZUL y BOLSA TOTE BAG AZUL CIELO (0 tokens, antes 13,814 y la IA inventaba).
+🟠 …570 «pero en rojo» DESPUÉS de esa lista de azules → «No encontré «pero rojo» en la tienda 😕» (tomaba el color por un nombre, porque había una lista a la vista). Corregido en local (`otroArticuloPorNombre` y `alPreguntarElColor` ahora lo leen como color aunque haya lista); falta subir y probar con las filas CL-01 y CL-02 del corredor.
+**Nota de método (otra vez):** un mensaje que llega a menos de 3 s del resumen (`MARGEN_DEL_SI`) no cuenta como respuesta y cae a la IA. Mis llamadas seguidas lo disparaban («no, quiero cambiar otra cosa» salió a la IA 21 mil tokens en …573); con 5 s de espera, ✅. Una persona real no llega a ese margen.
