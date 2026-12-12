@@ -134,14 +134,32 @@ B1–B9 piden escribir una contraseña y, la mayoría, una cuenta C1–C4. No se
 
 ---
 
+## H. Páginas protegidas y públicas sin sesión
+
+### H1. Páginas de administración sin sesión → deben mandar a `/login` — en curso
+
+Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador limpio).
+
+| URL | Resultado | Nota |
+|---|---|---|
+| `/productos/buscar` | ✅ → `/login` | La **primera** vez la página se quedó congelada en blanco (ni captura se pudo tomar). Al cerrar y abrir otra ventana sí mandó a `/login`. Ver H-06 |
+| `/productos/agregar` | ✅ → `/login` | |
+| `/productos/campanas` | ✅ → `/login` | |
+| `/ventas/venta` | ✅ → `/login` | Se queda un círculo de carga encima del login un rato |
+| `/gastos/buscar` | ✅ → `/login` | Mismo círculo de carga encima |
+| `/abonos` | ✅ → `/login` | |
+
+---
+
 ## Hallazgos
 
 | # | Prueba | Qué hice | Qué esperaba | Qué salió | Gravedad |
 |---|---|---|---|---|---|
-| H-01 | A1, A2 | Abrir `/login` sin sesión (3 veces) | 3 imágenes de presentación, o las de respaldo si fallan | Las 3 imágenes salen rotas (ícono roto + texto `imagen 1/2/3`); la imagen directa da ERR_ABORTED. El respaldo no entra porque la lista sí respondió | 🟡 Media (se ve mal la primera pantalla) |
+| H-01 | A1, A2 | Abrir `/login` sin sesión (3 veces) | 3 imágenes de presentación, o las de respaldo si fallan | Las 3 imágenes salen rotas (ícono roto + texto `imagen 1/2/3`); la imagen directa da ERR_ABORTED. El respaldo no entra porque la lista sí respondió. **Actualización:** más tarde (al probar H1) las imágenes sí cargaron (COACH, Bolsa de mano, Bolsa coach), así que el fallo es intermitente | 🟡 Media (se ve mal la primera pantalla) |
 | H-02 | C6 | Paso 2 → **Cambiar correo** → **Enviar código** otra vez | Paso 2 limpio | Sigue el código viejo y salen errores rojos sin tocar nada | 🟢 Baja |
 | H-03 | D2 | Usuario `ab` en registro | Mensaje *Mínimo 4 caracteres* (según el texto del front) o al menos algo | Ningún mensaje; el front lo acepta | 🟢 Baja (confirma el ⚠️ del documento) |
 | H-04 | A3, D1 | Ver el menú lateral en `/login` y en `/usuarios/registrar` | Mismo acomodo en las dos | En login el panel tapa al menú (no se puede tocar ☀️); en registro el menú tapa el borde de las imágenes | 🟢 Baja |
 | H-05 | A4 | Ver **Entrar** deshabilitado | Botón gris | Casi negro, se confunde con habilitado | 🟢 Baja |
+| H-06 | H1 | Abrir `/productos/buscar` sin sesión (primera visita) | Mandar a `/login` | La página se quedó en blanco y congelada; con ventana nueva sí funcionó. Pasó 1 de 1 veces en la primera visita, no se repitió | 🟢 Baja (intermitente) |
 
 *(Se va llenando conforme avanzan las pruebas.)*
