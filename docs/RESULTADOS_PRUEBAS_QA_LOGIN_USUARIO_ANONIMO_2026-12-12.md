@@ -143,6 +143,13 @@ B1–B9 piden escribir una contraseña y, la mayoría, una cuenta C1–C4. No se
 | Completar 6 dígitos (`120000`) y **Verificar y entrar** | Botón cambia a **Verificando…**, luego **⚠️ Codigo de verificacion invalido** | ✅ (el mensaje no lleva acentos: "Codigo", "verificacion") |
 | Código correcto, vencido, 5 fallos, reenviar, liga en otra pestaña, recargar | Necesitan una cuenta nueva y su correo | ⛔ |
 
+### D6. Volver al login desde registro — ⚠️
+
+| Haces | Qué salió | Resultado |
+|---|---|---|
+| Buscar **¿Ya tienes cuenta? Iniciar sesión** al final del registro | Sí está, pero el navegador lo ve como texto normal: no es liga y no tiene manita de clic. No se llega con la tecla Tab | ⚠️ |
+| Tocar esa línea | Se queda en `/usuarios/registrar` | ⚠️ Ver H-11. Mi clic cae en el centro de la línea; puede que solo la palabra "Iniciar sesión" responda. Vale la pena que lo pruebe una persona con el dedo o el mouse |
+
 ---
 
 ## H. Páginas protegidas y públicas sin sesión
@@ -198,6 +205,15 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | `/ruleta` | ⚠️ abre sin login, pero en blanco | Después de 5 s solo se ve la barra de arriba y el pie de página; ni ruleta ni mensaje. Ver H-09 |
 | `/home` | ✅ | Logo, "Tienda en línea — Novedades Jade" y botón **Ver la tienda** |
 
+### H5 / E4. La API sin token (solo GET, abiertas en el navegador) — en curso
+
+No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP real, solo lo que trae la respuesta.
+
+| Petición | Esperado | Qué salió | Resultado |
+|---|---|---|---|
+| `GET /v1/auth/mi-perfil` sin token | 401 | `{"mensaje":"Token inválido o expirado","code":404,"data":null,"lista":null}` | ✅ no da datos / ⚠️ el cuerpo dice `code: 404`, no 401. Ver H-12 |
+| `GET /v1/usuarios` sin token | 401 | Mismo mensaje, `code: 404` | ✅ no da datos / ⚠️ H-12 |
+
 ---
 
 ## Hallazgos
@@ -214,5 +230,7 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | H-08 | H3 | Abrir `/demo-tablas` sin sesión | Que no exista en el sitio que ve el cliente, o que pida login | Abre una página de pruebas de desarrollo con texto interno ("¿Empezamos con este framework?") | 🟢 Baja (no muestra datos, pero se ve poco profesional) |
 | H-09 | H3 | Abrir `/ruleta` sin sesión y esperar 5 s | La ruleta, o un mensaje tipo "no hay ruleta activa" | Página vacía: solo la barra de categorías y el pie. No sé si es porque no hay ruleta activa en QA | 🟢 Baja (falta un mensaje para el cliente) |
 | H-10 | D5 | Abrir `/login/verificar-correo?u=usuarioquenoexiste` | Un mensaje que no diga si el usuario existe (como hace "Olvidé mi contraseña" en C2) | Sale **Usuario no encontrado**. Así cualquiera puede probar nombres de usuario y saber cuáles existen. Además, la pantalla dice "Enviamos un código" antes de saber si el usuario existe. Al verificar, en cambio, responde "Codigo de verificacion invalido" (no es consistente) | 🟡 Media (seguridad: deja adivinar usuarios) |
+| H-11 | D6 | Tocar **¿Ya tienes cuenta? Iniciar sesión** en el registro | Ir a `/login` | No es liga ni botón; no se alcanza con Tab y al tocar la línea no pasó nada | 🟢 Baja (falta confirmarlo a mano; si de verdad no funciona, sube a Media) |
+| H-12 | H5 | Pedir `/v1/auth/mi-perfil` y `/v1/usuarios` sin token | Respuesta 401 | El cuerpo trae `"code":404` con "Token inválido o expirado". No se ven datos, pero el número no coincide (no pude ver el código HTTP real) | 🟢 Baja |
 
 *(Se va llenando conforme avanzan las pruebas.)*
