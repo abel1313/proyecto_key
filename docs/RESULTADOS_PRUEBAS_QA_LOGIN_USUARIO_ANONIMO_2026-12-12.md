@@ -213,6 +213,12 @@ No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP 
 |---|---|---|---|
 | `GET /v1/auth/mi-perfil` sin token | 401 | `{"mensaje":"Token inválido o expirado","code":404,"data":null,"lista":null}` | ✅ no da datos / ⚠️ el cuerpo dice `code: 404`, no 401. Ver H-12 |
 | `GET /v1/usuarios` sin token | 401 | Mismo mensaje, `code: 404` | ✅ no da datos / ⚠️ H-12 |
+| `GET /v1/pedidos` sin token | 401 | Mismo mensaje, `code: 404` | ✅ no da datos / ⚠️ H-12 |
+| `GET /v1/ruta-que-no-existe` (ruta inventada, para forzar error) | 404 de "no existe" | También dice "Token inválido o expirado", `code: 404` | ⚠️ El filtro de token responde antes de revisar si la ruta existe, así que una ruta protegida y una inexistente se ven igual. No filtra datos; explica por qué H-12 sale con 404 |
+| `GET /v1/auth/validar` sin token (forzar error) | 401 o 405 si solo acepta POST | `{"mensaje":"Error interno del servidor","code":500,...}` | ❌ Ver H-13 |
+| `GET /v1/negocio/estado` (pública) | 200 con horario | 200: abierto=false, horarios 11:00–18:00 y fin de semana 16:00–17:00, redes sociales | ✅ No trae nada privado. `whatsappUrl` viene vacío |
+| `GET /v1/negocio/contactos` (pública) | 200 con contacto | 200: redes, dirección pública del negocio y coordenadas | ✅ Datos públicos del negocio. `whatsappUrl` vacío |
+| `GET /v1/productos/obtenerProductos` (pública) | 200 con catálogo, sin costo | 200: página 1 de 15, 150 productos; `precioCosto` viene `null` | ✅ No expone el costo. Detalle: `habilitado` llega como el carácter nulo `"\u0000"` en todos, que parece un campo mal mapeado (sin impacto visible) |
 
 ---
 
@@ -232,5 +238,6 @@ No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP 
 | H-10 | D5 | Abrir `/login/verificar-correo?u=usuarioquenoexiste` | Un mensaje que no diga si el usuario existe (como hace "Olvidé mi contraseña" en C2) | Sale **Usuario no encontrado**. Así cualquiera puede probar nombres de usuario y saber cuáles existen. Además, la pantalla dice "Enviamos un código" antes de saber si el usuario existe. Al verificar, en cambio, responde "Codigo de verificacion invalido" (no es consistente) | 🟡 Media (seguridad: deja adivinar usuarios) |
 | H-11 | D6 | Tocar **¿Ya tienes cuenta? Iniciar sesión** en el registro | Ir a `/login` | No es liga ni botón; no se alcanza con Tab y al tocar la línea no pasó nada | 🟢 Baja (falta confirmarlo a mano; si de verdad no funciona, sube a Media) |
 | H-12 | H5 | Pedir `/v1/auth/mi-perfil` y `/v1/usuarios` sin token | Respuesta 401 | El cuerpo trae `"code":404` con "Token inválido o expirado". No se ven datos, pero el número no coincide (no pude ver el código HTTP real) | 🟢 Baja |
+| H-13 | H5 | Abrir `GET /v1/auth/validar` sin token | Un rechazo claro (401, o 405 si solo acepta POST) | "Error interno del servidor", `code: 500` | 🟡 Media: un 500 con una petición tan simple indica que la excepción no se está atrapando; conviene revisar el log del backend a esa hora |
 
 *(Se va llenando conforme avanzan las pruebas.)*
