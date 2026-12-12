@@ -132,6 +132,17 @@ B1–B9 piden escribir una contraseña y, la mayoría, una cuenta C1–C4. No se
   La página abre sin sesión con el aviso completo.
 - Requisitos de contraseña, barra de fuerza y confirmar → ⛔.
 
+### D5. Verificar el correo (`/login/verificar-correo`) — ⚠️ (parte anónima)
+
+| Haces | Qué salió | Resultado |
+|---|---|---|
+| Entrar **sin** `?u=` | Manda a `/login` | ✅ |
+| Entrar con `?u=usuarioquenoexiste` (forzar falla) | Se ve la pantalla completa (✉️, **Verifica tu correo**, 6 casillas, *El código vence en 15 minutos.*, **Verificar y entrar** deshabilitado, **Reenviar código**, **← Volver al login**). Dice "Enviamos un código… al correo vinculado a usuarioquenoexiste" y a los ~3 s sale en rojo **⚠️ Usuario no encontrado** | ⚠️ Ver H-10 |
+| Escribir `abc12` en el código | Solo quedan `12`; las letras no entran | ✅ |
+| Con 2 dígitos | **Verificar y entrar** sigue deshabilitado | ✅ |
+| Completar 6 dígitos (`120000`) y **Verificar y entrar** | Botón cambia a **Verificando…**, luego **⚠️ Codigo de verificacion invalido** | ✅ (el mensaje no lleva acentos: "Codigo", "verificacion") |
+| Código correcto, vencido, 5 fallos, reenviar, liga en otra pestaña, recargar | Necesitan una cuenta nueva y su correo | ⛔ |
+
 ---
 
 ## H. Páginas protegidas y públicas sin sesión
@@ -202,5 +213,6 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | H-07 | H3 | Abrir `/` sin sesión → cae en `/tienda/buscar` | Si dice "Filtros: 1 activo JUGUETES", que salgan juguetes | El filtro marca **JUGUETES** desde el inicio, pero la lista trae mochila, bolsa tote, carteras COACH y un termo (solo los hot wheels son juguete). Además, por un momento sale "No se encontraron productos" antes de cargar | 🟡 Media (el cliente ve un filtro que no corresponde) |
 | H-08 | H3 | Abrir `/demo-tablas` sin sesión | Que no exista en el sitio que ve el cliente, o que pida login | Abre una página de pruebas de desarrollo con texto interno ("¿Empezamos con este framework?") | 🟢 Baja (no muestra datos, pero se ve poco profesional) |
 | H-09 | H3 | Abrir `/ruleta` sin sesión y esperar 5 s | La ruleta, o un mensaje tipo "no hay ruleta activa" | Página vacía: solo la barra de categorías y el pie. No sé si es porque no hay ruleta activa en QA | 🟢 Baja (falta un mensaje para el cliente) |
+| H-10 | D5 | Abrir `/login/verificar-correo?u=usuarioquenoexiste` | Un mensaje que no diga si el usuario existe (como hace "Olvidé mi contraseña" en C2) | Sale **Usuario no encontrado**. Así cualquiera puede probar nombres de usuario y saber cuáles existen. Además, la pantalla dice "Enviamos un código" antes de saber si el usuario existe. Al verificar, en cambio, responde "Codigo de verificacion invalido" (no es consistente) | 🟡 Media (seguridad: deja adivinar usuarios) |
 
 *(Se va llenando conforme avanzan las pruebas.)*
