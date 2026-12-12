@@ -368,3 +368,50 @@ Se aplicaron las recomendaciones del **back**. El repo del front no se tocó (re
 3. `GET /v1/usuarios` sin token → HTTP 401 y `"code":401`.
 4. `obtenerProductos?page=abc` → `400` con el nombre del parámetro; `?page=0` → página 1.
 
+
+---
+
+## Revisión del commit `a40b915` y re-prueba en QA (2026-12-12)
+
+### Revisión del código
+
+Se leyó el cambio completo de los 5 archivos del back. Las correcciones hacen lo que dice la tabla de arriba. Dos detalles:
+
+1. **Javadoc fuera de lugar en `SecurityConfig`.** `respuestaConCodigo` se insertó entre el comentario `/** … */` de `pantallaEscribir` y ese método, así que ese Javadoc ahora documenta a `respuestaConCodigo`. No rompe nada. Para arreglarlo, mover `respuestaConCodigo` arriba del bloque `/** … */`.
+2. **H-10 sigue dejando una pista por el tiempo de respuesta.** `UsuarioVerificacionService.enviarCodigoVerificacion` manda el correo dentro de la misma petición (`EmailService.enviarCodigoVerificacion` no es `@Async`). Con una cuenta que existe y falta verificar, la respuesta tarda lo que tarda el correo; con una inventada, responde al instante. Quien mida el tiempo puede seguir adivinando qué cuentas existen. Además, si el correo falla de verdad, el que lo pidió ya no se entera: solo queda en el log.
+   - Recomendación: mandar el correo en segundo plano (`@Async`, ya hay `AsyncConfig`) y responder sin esperarlo. Así el tiempo es igual para todos. Revisar los logs de vez en cuando por correos que no salieron.
+
+### Re-prueba en QA — ✅ las 5 pasan
+
+Se probó en QA el 2026-12-12 a las 05:53 UTC (23:53 del 11 de diciembre, hora de México), ya con `a40b915` desplegado.
+
+| # | Prueba | Esperado | Qué salió | Resultado |
+|---|---|---|---|---|
+| R1 | `GET /v1/auth/validar` sin token | `401` «Token inválido» (antes `500`) | «Token inválido» | ✅ H-13 corregido |
+| R2 | `GET /v1/usuarios` sin token | `"code":401` en el cuerpo (antes `404`) | `{"mensaje":"Token inválido o expirado","code":401,...}` | ✅ H-12 corregido |
+| R3 | `GET /v1/productos/obtenerProductos?page=abc` | `400` con el nombre del parámetro | `{"mensaje":"El parámetro page tiene un valor inválido","code":400,...}` | ✅ H-15 corregido |
+| R4 | `GET /v1/productos/obtenerProductos?page=0&size=2` | Página 1 | `pagina: 1`, 2 productos, 150 en total | ✅ |
+| R5 | `/login/verificar-correo?u=usuarioinventadoqa1212` (usuario inventado; la página pide el código al abrir) | Sin «Usuario no encontrado» | Ningún error: arranca la cuenta «Reenviar en 58s», igual que con una cuenta real | ✅ H-10 corregido en lo que se ve |
+
+El navegador no deja ver el código HTTP real; R1 a R3 se dan por buenos por el cuerpo y porque el código pone el mismo número en los dos.
+
+**Nota del despliegue.** Después de terminar el despliegue en Actions (05:48 UTC), la API respondió `502 Bad Gateway` unos 5 minutos, mientras arrancaba el pod nuevo. En ese rato la tienda de QA muestra *No se encontraron productos*. El flujo solo hace `kubectl rollout restart` y no espera a que el pod quede listo, así que si un día no arranca, Actions lo marca verde de todos modos. Recomendación: agregar `kubectl rollout status deployment/proyecto-key-deployment -n qa --timeout=600s` después del restart.
+
+---
+
+## Repaso de seguridad de todas las pruebas
+
+**Lo que está bien**
+- Las 22 páginas protegidas que se probaron sin sesión mandan a `/login`.
+- La API sin token no regresó datos privados: mi perfil, usuarios y pedidos piden token.
+- El catálogo público no muestra el precio de costo.
+
+**Lo que hay que atender**
+- **H-10, cuentas que se pueden adivinar:** corregido y comprobado en QA (R5). Queda la pista del tiempo de respuesta (ver arriba).
+- **H-08, `/demo-tablas` es pública:** es una página de demostración que no debería estar en producción. Quitarla de las rutas o protegerla.
+- **El token de acceso se guarda en `localStorage`** (lo dice el aviso de privacidad). Si algún día entra código malicioso a la página (XSS), ese código puede leer el token. No es un fallo encontrado, es un riesgo a tener en cuenta. Si se quiere cerrar, la opción es una cookie `HttpOnly`, pero es un cambio grande de front y back.
+- **El límite de peticiones está apagado en QA**, por eso la sección F (rate limit) no se probó. Ver la nota siguiente.
+
+**Bloqueo de IP y límite de peticiones**
+- En estas pruebas no se bloqueó ninguna IP. Tampoco se cambió ninguna configuración del servidor: las pruebas fueron desde un navegador en la nube y con el límite apagado nada las detuvo.
+- Recomendación: dejar el límite apagado mientras sigan las pruebas, para que no bloquee a quien prueba. Al terminar, encenderlo en QA (`rateLimitHabilitado`) y correr la sección F una sola vez, antes de pasar a `main`.
