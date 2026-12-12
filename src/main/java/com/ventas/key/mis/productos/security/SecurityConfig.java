@@ -252,6 +252,16 @@ public class SecurityConfig {
                                 "/v1/auth/enviar-codigo-verificacion", "/v1/auth/verificar-correo").permitAll()
                         .requestMatchers("/v1/auth/logout").permitAll()
 
+                        // ── Cobro con tarjeta (dominio hexagonal pagotarjeta) ──────────────
+                        // Devolver, solo administrador. El resto exige sesion; el controller comprueba que el
+                        // pedido o cobro es del cliente (o que es admin) y responde 404 si no.
+                        // Casilla "Acepta meses sin intereses" de productos y articulos (solo administrador).
+                        .requestMatchers("/v1/acepta-msi/**").hasRole("ADMIN")
+                        // Aviso (webhook) de Mercado Pago del pago en linea: sin sesion; se valida su firma x-signature
+                        // dentro del controller (sin firma valida responde 401 y no hace nada).
+                        .requestMatchers(HttpMethod.POST, "/v1/pagos-tarjeta/webhook").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/v1/pagos-tarjeta/*/devolver").hasRole("ADMIN")
+                        .requestMatchers("/v1/pagos-tarjeta/**").authenticated()
 
                         // ── Webhook MercadoPago (llamada sin auth desde MP) ────────────────
                         .requestMatchers("/v1/mp/webhook").permitAll()
@@ -544,6 +554,13 @@ public class SecurityConfig {
                         .requestMatchers("/v1/entregas-zona/**").hasAnyAuthority(pantallaEscribir("entregas-zona"))
 
                         // ── Abonos (apartado / fiado) ────────────────────────────────────
+                        // Anular un pago (2026-12-11): acción propia de Mis pedidos, con motivo obligatorio.
+                        // Va antes del comodín. Ver migration_abono_anulado.sql.
+                        .requestMatchers(HttpMethod.PUT, "/v1/abonos/pago/*/anular")
+                                .hasAnyAuthority(accion("pedidos/mis-pedidos", "anular-abono"))
+                        .requestMatchers(HttpMethod.GET, "/v1/abonos/*/anulados")
+                                .hasAnyAuthority(java.util.stream.Stream.of(pantalla("abonos"), pantalla("pedidos/mis-pedidos"))
+                                        .flatMap(java.util.Arrays::stream).distinct().toArray(String[]::new))
                         .requestMatchers(HttpMethod.GET, "/v1/abonos/**").hasAnyAuthority(pantalla("abonos"))
                         .requestMatchers("/v1/abonos/**").hasAnyAuthority(pantallaEscribir("abonos"))
 

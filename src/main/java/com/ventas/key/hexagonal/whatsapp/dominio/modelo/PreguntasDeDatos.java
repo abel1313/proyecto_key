@@ -84,8 +84,13 @@ public final class PreguntasDeDatos {
             return false;
         }
         String n = PreguntasDeIdentidad.normalizar(texto);
-        return PreguntasDeIdentidad.esNo(n) && n.split("\\s+").length <= 4;
+        // «no» corto («no», «no está bien», «nel») o un «no» que dice que quiere cambiar algo aunque sea más largo
+        // («no, quiero cambiar otra cosa», «no, me equivoqué»): el sistema pregunta qué quiere cambiar, no la IA.
+        return PreguntasDeIdentidad.esNo(n) && (n.split("\\s+").length <= 4 || QUIERE_CAMBIAR_ALGO.matcher(n).find());
     }
+
+    private static final Pattern QUIERE_CAMBIAR_ALGO = Pattern.compile(
+            "\\b(?:cambiar|cambiarlo|cambiarla|cambio|modificar|corregir|me equivoque|otra cosa|algo mas|algo diferente|otro dato)\\b");
 
     /** Pregunta de nuevo un dato que el cliente quiere cambiar; al terminar ese paso se arma el resumen otra vez. */
     public static Preguntar paraCambiar(DatosDelPedido d, PasoDeDatos paso, Instant ahora, List<LugarDeEntrega> lugares) {
@@ -95,6 +100,32 @@ public final class PreguntasDeDatos {
     }
 
     // ---- arrancar y responder ----------------------------------------------------------------------------------------------
+
+    private static final java.util.regex.Pattern CORREO_EN_TEXTO = java.util.regex.Pattern.compile("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}");
+
+    /**
+     * Ronda QA 2026-12-09: «cambia el correo por marta@x.com» / «mi teléfono es 5512345678» traen el dato nuevo en el mismo mensaje: se cambia el
+     * paso y se toma ese dato (en vez de volver a preguntarlo). Sin dato en el texto es igual que {@link #paraCambiar}.
+     */
+    public static Resultado paraCambiarConDato(DatosDelPedido d, PasoDeDatos paso, String texto, Instant ahora, List<LugarDeEntrega> lugares) {
+        Preguntar p = paraCambiar(d, paso, ahora, lugares);
+        PasoDeDatos real = paso == PasoDeDatos.CONFIRMAR_CORREO ? PasoDeDatos.CORREO : paso;
+        if (texto == null) {
+            return p;
+        }
+        if (real == PasoDeDatos.CORREO) {
+            java.util.regex.Matcher m = CORREO_EN_TEXTO.matcher(texto);
+            if (m.find()) {
+                return responder(p.datos(), m.group(), ahora, lugares);
+            }
+        } else if (real == PasoDeDatos.TELEFONO) {
+            String diez = Telefonos.diezDigitos(texto);
+            if (diez != null) {
+                return responder(p.datos(), diez, ahora, lugares);
+            }
+        }
+        return p;
+    }
 
     /** Arranca (o retoma) en el primer dato que falte. */
     public static Resultado empezar(DatosDelPedido actual, Instant ahora, List<LugarDeEntrega> lugares, String intro) {
@@ -106,6 +137,14 @@ public final class PreguntasDeDatos {
         return new Preguntar(d.esperandoA(paso, ahora), (intro == null ? "" : intro) + pregunta(paso, d, lugares));
     }
 
+    /** «No tengo», «no tengo correo», «no uso email», «sin correo», «ninguno» (ya sin acentos ni mayúsculas). */
+    private static final Pattern NO_TIENE_CORREO = Pattern.compile(
+            "(?:no|nop|nel|ahorita no)\\s+(?:tengo|uso|cuento con|hay)(?:\\s+(?:un\\s+|ningun\\s+|ninguna\\s+)?(?:correo|email|mail|gmail)(?:\\s+electronico)?|\\s+ninguno)?"
+                    + "|sin\\s+(?:correo|email|mail)|ninguno|no\\s+(?:se|me acuerdo)\\s+(?:cual es\\s+)?(?:mi\\s+)?(?:correo|email)");
+    /** «No acepto», «no quiero», «no estoy de acuerdo»: rechaza el aviso de privacidad (ya sin acentos ni mayúsculas). */
+    private static final Pattern NO_ACEPTA_LA_PRIVACIDAD = Pattern.compile(
+            "(?:no|nel)\\s+(?:lo\\s+)?(?:acepto|quiero|estoy de acuerdo)(?:\\s+el aviso(?:\\s+de privacidad)?)?|no gracias");
+
     /** El cliente contestó mientras la máquina esperaba {@code d.esperando()}. */
     public static Resultado responder(DatosDelPedido d, String texto, Instant ahora, List<LugarDeEntrega> lugares) {
         PasoDeDatos paso = d.esperando();
@@ -116,7 +155,7 @@ public final class PreguntasDeDatos {
         String n = PreguntasDeIdentidad.normalizar(t);
         Optional<PasoDeDatos> otroCambio = quiereCambiar(t);
         if (otroCambio.isPresent()) {
-            return paraCambiar(d, otroCambio.get(), ahora, lugares);
+            return paraCambiarConDato(d, otroCambio.get(), t, ahora, lugares);
         }
         if (ContextoDeCampana.esSaludoPuro(t)) {
             // E05: un saludo no es la respuesta del dato: se saluda y se repite la misma pregunta (no cuenta como intento).
@@ -135,6 +174,13 @@ public final class PreguntasDeDatos {
         }
         if (PreguntasDeIdentidad.esEspera(n)) {
             return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.identidadTeEspero() + pregunta(paso, d, lugares));
+        }
+        if (paso == PasoDeDatos.CORREO && NO_TIENE_CORREO.matcher(n).matches()) {
+            // «No tengo correo»: es obligatorio (ahí llega el ticket). Se explica y se ofrece una salida; la pregunta sigue esperando.
+            return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.sinCorreoQueHacer());
+        }
+        if (paso == PasoDeDatos.PRIVACIDAD && (PreguntasDeIdentidad.esNo(n) || NO_ACEPTA_LA_PRIVACIDAD.matcher(n).matches())) {
+            return new Preguntar(d.esperandoA(paso, ahora), TextosDePedido.noAceptaLaPrivacidad());
         }
         DatosDelPedido nuevo = aplicar(d, paso, t, n, ahora, lugares);
         if (nuevo == null) {
@@ -274,8 +320,10 @@ public final class PreguntasDeDatos {
         if (dijoOrden) {
             return true;
         }
-        // un código de barras (8 o más dígitos) es otro artículo; en el paso del teléfono un número de 10 dígitos es la respuesta
-        return paso != PasoDeDatos.NOTA && t.matches(".*\\d{8,}.*") && (paso != PasoDeDatos.TELEFONO || Telefonos.diezDigitos(t) == null);
+        // un código de barras (8 o más dígitos) es otro artículo; un número de 10 dígitos (un teléfono) NUNCA es otro artículo: en el paso del
+        // teléfono es la respuesta y en cualquier otro paso se le repite la pregunta con texto fijo. Antes caía en la IA, que lo contaba mal
+        // («tiene 11 dígitos»). Ronda QA 2026-12-09, fallo 1.
+        return paso != PasoDeDatos.NOTA && t.matches(".*\\d{8,}.*") && Telefonos.diezDigitos(t) == null;
     }
 
     private static boolean esPreguntaFueraDeLugar(String t, String n, PasoDeDatos paso) {

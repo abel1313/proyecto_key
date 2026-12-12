@@ -184,6 +184,9 @@ public final class ContextoDeCampana {
      * {@code tamano} en {@code tamano}. Con la meta cumplida se ve el precio de venta tachado y el de campaña; si no, el de venta y lo que
      * costaría al cumplirla.
      */
+    /** Primer renglón de la lista de campaña que arma el sistema: con él se reconoce que lo último que vio el cliente fue esa lista. */
+    public static final String ENCABEZADO_LISTA = "Estos son los juguetes de la campaña:";
+
     public static String listaParaCliente(InfoDeCampana c, boolean cumplio, int pagina, int tamano) {
         java.util.List<InfoDeCampana.JugueteDeCampana> todos = c.juguetes();
         if (todos.isEmpty()) {
@@ -192,7 +195,7 @@ public final class ContextoDeCampana {
         int desde = Math.min(Math.max(0, pagina) * tamano, Math.max(0, todos.size() - 1));
         int hasta = Math.min(todos.size(), desde + tamano);
         // Nunca se dice «ya cumpliste» aquí: eso solo lo contesta el sistema cuando el cliente pregunta por su meta.
-        StringBuilder sb = new StringBuilder("Estos son los juguetes de la campaña:\n");
+        StringBuilder sb = new StringBuilder(ENCABEZADO_LISTA).append('\n');
         for (int i = desde; i < hasta; i++) {
             InfoDeCampana.JugueteDeCampana j = todos.get(i);
             sb.append("• *").append(limpio(j.nombre())).append("*");

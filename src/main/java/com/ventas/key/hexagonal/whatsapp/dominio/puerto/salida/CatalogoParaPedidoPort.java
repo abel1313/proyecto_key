@@ -32,6 +32,14 @@ public interface CatalogoParaPedidoPort {
         return java.util.List.of();
     }
 
+    /**
+     * C2-02: los nombres de artículos habilitados que HOY no se ofrecen (sin stock o sin foto) y que coinciden CLARAMENTE con lo que escribió el
+     * cliente (todas las palabras de uno y del otro). Solo para decirle «de momento no contamos con este producto»: no se muestran ni se agregan.
+     */
+    default java.util.List<String> nombresQueExistenPeroNoSeOfrecen(String termino) {
+        return java.util.List.of();
+    }
+
     /** Las categorías (palabra clave) del catálogo que se ofrece hoy, en mayúsculas y sin repetir. Es lo que se le da a la IA para que traduzca lo que pide el cliente. */
     default java.util.List<String> categoriasDisponibles() {
         return java.util.List.of();
@@ -44,6 +52,11 @@ public interface CatalogoParaPedidoPort {
      */
     default java.util.List<ArticuloParaPedido> buscarParaVer(String categoria, String palabra, int desde, int max) {
         return java.util.List.of();
+    }
+
+    /** Cómo es el artículo según la base (color, talla, presentación, marca, descripción), para comprobar lo que el cliente pide de él. */
+    default Optional<com.ventas.key.hexagonal.whatsapp.dominio.modelo.DetalleDelArticulo> detalleDelArticulo(int id) {
+        return Optional.empty();
     }
 
     /** ¿Algún artículo de ese producto se ofrece hoy (habilitado, con stock, con imagen y no interno)? El mismo filtro de la tienda. */

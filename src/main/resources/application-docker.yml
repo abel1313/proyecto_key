@@ -157,6 +157,18 @@ whatsapp:
     habilitado: ${WHATSAPP_SIMULADOR_HABILITADO:false}
     clave: ${WHATSAPP_SIMULADOR_CLAVE:}
   bot:
+    # Ahorro de tokens (O2): un saludo puro («Hola», «buenas tardes») lo contesta el sistema con texto fijo, sin IA. Apagar con false.
+    ahorro:
+      saludo-fijo: ${WHATSAPP_BOT_AHORRO_SALUDO_FIJO:false}
+      # O3: tecleo sin sentido («asdfgh») sin IA; el contador anti-abuso se conserva.
+      sin-sentido-fijo: ${WHATSAPP_BOT_AHORRO_SIN_SENTIDO_FIJO:false}
+      # O4: si el cliente repite el mismo mensaje (y lo contestado sigue valiendo) se reenvía la respuesta sin IA; ventana en minutos.
+      repetido-fijo: ${WHATSAPP_BOT_AHORRO_REPETIDO_FIJO:false}
+      repetido-minutos: ${WHATSAPP_BOT_AHORRO_REPETIDO_MINUTOS:10}
+      # Prefijo estable: lo fijo del prompt va primero para que la memoria automática de OpenAI lo aproveche (solo cambia el orden).
+      prompt-estable: ${WHATSAPP_BOT_AHORRO_PROMPT_ESTABLE:false}
+      # Historial corto: turnos que se mandan al modelo (0 = los 12 de siempre). La categoría y los artículos del catálogo se siguen sacando de los 12.
+      historial-max: ${WHATSAPP_BOT_AHORRO_HISTORIAL_MAX:0}
     # Cuánto dura «ya se le mencionó la campaña al cliente»: el bot solo vuelve a anunciarla (cuando saluda) pasado este tiempo. 360 = 6 horas (producción); en QA 2 minutos para poder probarlo.
     campana-ventana-minutos: ${WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS:360}
     # Vacío = las fotos del bot salen del back (app.public-base-url). Para usar el micro de imágenes: WHATSAPP_BOT_IMAGENES_BASE_URL=https://<host del micro>/mis-productos
@@ -171,6 +183,8 @@ whatsapp:
       cuenta: ${WHATSAPP_BOT_TRANSFERENCIA_CUENTA:}
     # Tope de mensajes por número y por DÍA de México (se reinicia a las 00:00; no bloquea). Pasado el tope el bot no contesta a ese número hasta mañana, salvo que esté en medio de una venta; llega UN correo al administrador por número y por día y el mensaje igual se guarda (R11).
     max-mensajes-por-dia: ${WHATSAPP_BOT_MAX_MENSAJES_POR_DIA:20}
+    # Tope de mensajes para quien ya tuvo una venta en curso (carrito, resumen o datos) en su ventana de 12 h: así termina su pedido y todavía puede preguntar por él. Pasado el tope, igual que arriba: el bot se detiene y llega un correo que avisa que venía en medio de una compra.
+    max-mensajes-con-venta: ${WHATSAPP_BOT_MAX_MENSAJES_CON_VENTA:40}
     # Ventana en que el bot se aparta después de que una persona contesta o de que él escala (5 min; cada respuesta suya la renueva). Vencida, el bot retoma y contesta lo que quedó sin respuesta (R23).
     pausa-minutos: ${WHATSAPP_BOT_PAUSA_MINUTOS:5}
     # Fase 2: que el bot tome pedidos (Apartado). Apagado por defecto: se prende primero en QA.

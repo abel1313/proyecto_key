@@ -22,6 +22,7 @@ public final class TextoDeAtencion {
         return switch (codigo) {
             case "PIDIO_UNA_PERSONA" -> "Pidió hablar con una persona";
             case "PREGUNTA_PARA_UNA_PERSONA" -> "Preguntó algo que una persona debe confirmarle (el asistente sigue contestando)";
+            case "PREGUNTO_POR_SU_PEDIDO" -> "Preguntó por su pedido: un administrador debe comunicarse con él";
             case "MANDO_UN_ADJUNTO" -> "Mandó un archivo que el asistente no puede leer";
             case "FALLO_EL_ASISTENTE" -> "El asistente no pudo contestar";
             case MODO_DE_PRUEBA -> "Escribió mientras el asistente está en modo de prueba";

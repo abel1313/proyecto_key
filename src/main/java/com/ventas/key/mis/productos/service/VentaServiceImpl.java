@@ -80,6 +80,10 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
     @Autowired private EmailService emailService;
     @Autowired private WhatsappService whatsappService;
     @Autowired private ILugarEntregaRepository iLugarEntregaRepository;
+    // Con el modulo nuevo de tarjeta encendido, la venta con tarjeta NO se da por pagada al crearla: queda un pedido
+    // Pendiente y es el cobro aprobado el que lo marca Pagado y crea la Venta. Apagado = comportamiento de siempre.
+    @org.springframework.beans.factory.annotation.Value("${pagos.tarjeta.habilitado:false}")
+    private boolean pagoTarjetaHabilitado;
 
     public VentaServiceImpl(
             final IVentaRepository iVentaRepository,
@@ -353,6 +357,11 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
             return respCredito;
         }
 
+        if (pagoTarjetaHabilitado && requiereTerminal(pagosYMeses, mesesIntereses)) {
+            return crearPedidoPendienteParaCobro(request, cliente, clienteSinRegistro, detallesPedido,
+                    totalPedidoCalc, pagosYMeses, mesesIntereses, decisionCampana);
+        }
+
         double totalVenta    = detallesVenta.stream().mapToDouble(DetalleVentaVariante::getSubTotal).sum();
         double gananciaTotal = detallesVenta.stream().mapToDouble(DetalleVentaVariante::getGanancia).sum();
 
@@ -410,19 +419,7 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
             venta.setCorreoReclamo(clienteSinRegistro.getCorreoElectronico());
         }
 
-        // Efectivo nunca requiere terminal, sin importar el tarifaTerminal que tenga enlazado su
-        // mesesIntereses -- antes se decidia SOLO con "tarifaTerminal.getId() != 3", un id fijo
-        // que asumia que la fila "sin terminal" de tarifa_terminal siempre cae en el id 3. Eso
-        // depende del orden en que se sembro esa tabla en cada ambiente (no hay migracion que la
-        // siembre igual en dev/qa/prod) -- si en QA la fila "N/A" no quedo en el id 3, "Efectivo"
-        // terminaba pidiendo terminal de Mercado Pago igual (reportado en QA 2026-09-02: "elegi
-        // efectivo pero marca que por mercado"). formaPago ya es la etiqueta real que el admin le
-        // puso a esta forma de pago, no depende de ningun id de otra tabla.
-        // La TRANSFERENCIA tampoco usa la terminal (2026-11-11: una venta por transferencia intentó cobrar con Mercado Pago y marcó error aunque la venta
-        // sí se guardó): se trata igual que el efectivo, por el nombre de la forma de pago y no por la tarifa que tenga enlazada.
-        boolean esEfectivo = pagosYMeses.getTipoPago() != null && formaDePagoSinTerminal(pagosYMeses.getTipoPago().getFormaPago());
-        boolean requiereTerminal = !esEfectivo
-                && mesesIntereses.getTarifaTerminal() != null && mesesIntereses.getTarifaTerminal().getId() != 3;
+        boolean requiereTerminal = requiereTerminal(pagosYMeses, mesesIntereses);
         Venta saved = iVentaRepository.save(venta);
         if (asignadorDeViaje != null) {
             asignadorDeViaje.asignar(saved);
@@ -471,6 +468,84 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
                 "Comprobante de compra — Novedades Jade", respVenta);
         respVenta.setRenglones(renglonesDelTicket(detallesPedido));
         return respVenta;
+    }
+
+    /**
+     * Efectivo nunca requiere terminal, sin importar el tarifaTerminal que tenga enlazado su mesesIntereses -- antes se
+     * decidia SOLO con "tarifaTerminal.getId() != 3", un id fijo que asumia que la fila "sin terminal" de
+     * tarifa_terminal siempre cae en el id 3. Eso depende del orden en que se sembro esa tabla en cada ambiente (no hay
+     * migracion que la siembre igual en dev/qa/prod) -- si en QA la fila "N/A" no quedo en el id 3, "Efectivo"
+     * terminaba pidiendo terminal de Mercado Pago igual (reportado en QA 2026-09-02: "elegi efectivo pero marca que por
+     * mercado"). formaPago ya es la etiqueta real que el admin le puso a esta forma de pago, no depende de ningun id.
+     */
+    private static boolean requiereTerminal(PagosYMeses pagosYMeses, MesesIntereses mesesIntereses) {
+        // La TRANSFERENCIA tampoco usa la terminal (2026-11-11: una venta por transferencia intentó cobrar con Mercado Pago y marcó error aunque la venta
+        // sí se guardó): se trata igual que el efectivo, por el nombre de la forma de pago y no por la tarifa que tenga enlazada.
+        boolean esEfectivo = pagosYMeses.getTipoPago() != null && formaDePagoSinTerminal(pagosYMeses.getTipoPago().getFormaPago());
+        return !esEfectivo
+                && mesesIntereses.getTarifaTerminal() != null && mesesIntereses.getTarifaTerminal().getId() != 3;
+    }
+
+    /** Efectivo y transferencia (también escrita «trasferencia») no pasan por la terminal de Mercado Pago (sin importar mayúsculas, espacios ni acentos). */
+    static boolean formaDePagoSinTerminal(String formaPago) {
+        if (formaPago == null) {
+            return false;
+        }
+        String n = java.text.Normalizer.normalize(formaPago.trim(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        // «Trasferencia» (sin la n) es como está dada de alta en la base: se aceptan las dos escrituras.
+        return n.equals("efectivo") || n.startsWith("transferencia") || n.startsWith("trasferencia");
+    }
+
+    /**
+     * Venta con tarjeta con el modulo nuevo: solo se crea el pedido (Pendiente, sin dinero, sin entregar y SIN Venta).
+     * Si la tarjeta se rechaza o se cancela no queda nada pagado; al aprobarse, PedidoCobroAdapter.marcarPagado lo
+     * deja Pagado y Entregado y crea la Venta. El stock ya se descontó arriba (igual que un pedido del cliente).
+     */
+    private VentaDirectaResponse crearPedidoPendienteParaCobro(VentaDirectaRequest request, Cliente cliente,
+            ClienteSinRegistro clienteSinRegistro, List<DetallePedido> detallesPedido, double total,
+            PagosYMeses pagosYMeses, MesesIntereses mesesIntereses,
+            com.ventas.key.hexagonal.campana.dominio.modelo.DecisionDeCampana decisionCampana) {
+        Pedido pedido = new Pedido();
+        pedido.setTipoPedido("NORMAL");
+        pedido.setEstadoPedido("Pendiente");
+        pedido.marcarEntregado(false);
+        pedido.setCliente(cliente);
+        pedido.setClienteSinRegistro(clienteSinRegistro);
+        pedido.setObservaciones(request.getObservaciones() != null ? request.getObservaciones() : "");
+        pedido.setNombreReceptor(request.getNombreReceptor());
+        pedido.setDireccionEntrega(request.getDireccionEntrega());
+        pedido.setLatitud(request.getLatitud());
+        pedido.setLongitud(request.getLongitud());
+        pedido.setReferencias(request.getReferencias());
+        pedido.setLugarEntrega(resolveLugarEntrega(request.getLugarEntregaId()));
+        pedido.setUrlFacebook(request.getUrlFacebook());
+        pedido.setFechaPedido(LocalDate.now());
+        pedido.setFechaHoraRegistro(LocalDateTime.now());
+        pedido.setFechaRecogida(request.getFechaEntrega() != null ? request.getFechaEntrega() : LocalDate.now());
+        pedido.setTotalPedido(total);
+        pedido.setTotalPagado(0.0);
+        detallesPedido.forEach(dp -> dp.setPedido(pedido));
+        pedido.setDetalles(detallesPedido);
+        Pedido guardado = iPedidoRepository.save(pedido);
+        recordarPreciosAntesDeGrupo(detallesPedido);
+        // Tarjeta pendiente: se liga el pedido (no suma al acumulado mientras este Pendiente) pero el codigo NO se manda aun: la venta no
+        // esta confirmada. El correo corresponde al aprobarse el cobro (ver reporte: falta el gancho en PedidoCobroAdapter.marcarPagado).
+        Integer pedidoPendiente = guardado.getId();
+        despuesDeConfirmar(() -> registrarCompraDeCampana(decisionCampana, pedidoPendiente,
+                com.ventas.key.hexagonal.campana.dominio.modelo.FormaDeCobro.CONTADO, false));
+        cacheService.evictAll();
+        try {
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_IMAGENES, RabbitMQConfig.ROUTING_KEY_CACHE_EVICT_ALL, "evict");
+        } catch (Exception e) {
+            log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
+        }
+        VentaDirectaResponse resp = new VentaDirectaResponse(
+                null, pagosYMeses.getTipoPago().getFormaPago(), true, total, null,
+                mesesIntereses.getDescripcion(), null, guardado.getId(), null, null, null);
+        resp.setCobroConModuloNuevo(true);
+        resp.setRenglones(renglonesDelTicket(detallesPedido));
+        return resp;
     }
 
     // El precio/subtotal que manda el request en una linea normal (sin promocionId) debe
@@ -832,16 +907,5 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
     public List<TotalDetalle> getTotalDetalle() {
         return entityManager.createNativeQuery("CALL inventario_key.TOTAL_DETALLE()", TotalDetalle.class)
                 .getResultList();
-    }
-
-    /** Efectivo y transferencia (también escrita «trasferencia») no pasan por la terminal de Mercado Pago (sin importar mayúsculas, espacios ni acentos). */
-    static boolean formaDePagoSinTerminal(String formaPago) {
-        if (formaPago == null) {
-            return false;
-        }
-        String n = java.text.Normalizer.normalize(formaPago.trim(), java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
-        // «Trasferencia» (sin la n) es como está dada de alta en la base: se aceptan las dos escrituras.
-        return n.equals("efectivo") || n.startsWith("transferencia") || n.startsWith("trasferencia");
     }
 }

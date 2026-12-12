@@ -133,6 +133,32 @@ public final class PoliticaDeRespuestaWhatsapp {
                 + "lo vea 💖 Mientras tanto sigo contigo, pregúntame lo que necesites 😊";
     }
 
+    public static final String MARCA_PEDIDO_A_UN_ADMINISTRADOR = "un administrador se comunica contigo";
+    /** El inicio del texto corto («ya le avisé»): también cuenta como «ya se le dijo» para no alternar entre el largo y el corto. */
+    public static final String MARCA_PEDIDO_YA_AVISADO = "Ya le avisé al administrador sobre tu pedido";
+
+    /**
+     * El cliente preguntó por un pedido que ya hizo (saldo, entrega, cancelarlo…). El bot no sabe de pedidos hechos: texto fijo cordial,
+     * el administrador se comunica por aquí. El bot sigue disponible para lo demás.
+     */
+    public static String suPedidoLoVeUnAdministrador(boolean esPrimeraVez, boolean yaSeLeDijo) {
+        if (yaSeLeDijo) {
+            return MARCA_PEDIDO_YA_AVISADO + " 💖 En un momento se comunica contigo por aquí 😊";
+        }
+        return saludo(esPrimeraVez) + "Con gusto 😊 Sobre tu pedido, en un momento " + MARCA_PEDIDO_A_UN_ADMINISTRADOR
+                + " por aquí 💖 Mientras tanto, si necesitas otra cosa, aquí estoy.";
+    }
+
+    /** Lo mismo fuera del horario: no se promete que sea ahorita; se dice el horario una vez (R12). */
+    public static String suPedidoLoVeUnAdministradorFueraDeHorario(boolean esPrimeraVez, HorarioDeAtencion horario, boolean yaSeLeDijoElHorario) {
+        if (yaSeLeDijoElHorario) {
+            return MARCA_PEDIDO_YA_AVISADO + " 💖 " + INICIO_AVISO_REPETIDO + ": se comunica contigo por aquí en cuanto pueda "
+                    + "(se atiende de " + horario.aTexto() + ") 😊";
+        }
+        return saludo(esPrimeraVez) + "Con gusto 😊 Sobre tu pedido: " + INICIO_AVISO_FUERA_DE_HORARIO + " (nuestro horario de atención es de "
+                + horario.aTexto() + "), pero ya le avisé al administrador y se comunica contigo por aquí en cuanto pueda 💖";
+    }
+
     /** El cliente pidió una persona y se arrepintió («mejor no, sigo contigo») antes de que alguien le contestara: el bot vuelve. */
     public static final String SEGUIMOS_CONTIGO = "¡Claro! 😊 Aquí sigo contigo. ¿En qué te ayudo? 💖";
 }

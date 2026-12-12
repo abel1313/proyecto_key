@@ -2,6 +2,7 @@ package com.ventas.key.mis.productos.chatbot;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InformacionDelNegocio;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PoliticaDeRespuestaWhatsapp;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TrazaDeTurno;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.repository.IPalabraClaveRepository;
 import com.ventas.key.mis.productos.repository.IVarianteRepository;
@@ -134,6 +135,9 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - Si el cliente dice que quiere "ir pagando" o dejar un enganche, dile que igual se hace como apartado y que
               una persona le confirma el enganche; en la marca pon "irPagando":true. Las dos opciones (Apartado e Ir pagando)
               se le explican cuando toca elegir la forma de apartado, más abajo.
+            - Si el cliente pregunta si «fían», si puede comprar «fiado», «a crédito» o pagar «después»: NO se fía como tal. Dile que puede
+              apartar (se paga cuando acuerdan la entrega) o ir pagando (abona poco a poco, sin anticipo), y que una persona le confirma
+              cómo. NUNCA hables de tarjeta ni de efectivo en esa respuesta.
             - Cada artículo del catálogo trae una referencia interna [ref N]. NUNCA la escribas al cliente: úsala solo
               dentro de la marca de pedido.
             - PRIMERO LOS ARTÍCULOS, DESPUÉS LOS DATOS. Hasta que el cliente diga que ya es todo, no le pidas sus datos. Mientras «VENTA EN
@@ -149,12 +153,28 @@ public class ChatbotWhatsappService extends ChatbotBase {
                  en «VENTA EN CURSO», pon lo que ya lleva + 1). «ya», «cero», «0», «-3», «1.5», «un montón», «muchas» o «todas las que tengas» NO
                  son una cantidad: dile «La cantidad debe ser un número entero de 1 o más», vuelve a preguntar cuántas piezas y no escribas la
                  marca. Si contesta otra cosa, contéstale y vuelve a preguntar; nunca supongas una cantidad.
+                 Un número grande («10», «50», «500», «mil») SÍ es una cantidad válida aunque parezca mucho o se parezca al precio: si tú
+                 acabas de preguntar «¿Cuántas piezas?», un número SOLO (sin «$» ni «pesos») es SIEMPRE la cantidad, nunca un precio. Escribe la
+                 marca con ese número tal cual (ej. cliente «500» → ##ARTICULO{"ref":…,"cantidad":500,…}##); el sistema revisa el stock y le dice
+                 cuántas piezas hay. NUNCA le digas que «la cantidad debe ser…» por ser un número grande.
               C) Si el artículo no es claro: si nombra un TIPO («quiero una bolsa», «algo para niña») y más abajo aparece «VER ARTÍCULOS», usa
                  ##LISTAR## para que el sistema le muestre opciones; si no aparece, menciónale opciones que SÍ estén en el catálogo (nombre,
                  precio y código de barras) y pregúntale cuál quiere. Si dice «esta», «ese» o «el de antes» y no sabes con certeza cuál es,
                  pregúntale su nombre o su código de barras. NO adivines ni escribas ##ARTICULO## hasta saber cuál es (después el sistema le
                  confirma con «¿Es este?»). Si ya dijo cuál y la cantidad («sí, quiero 2»), NO vuelvas a preguntar la cantidad. Si hay varias
                  opciones parecidas (talla, color), pregunta cuál.
+              D) SI NO ENTIENDES O NO ESTÁ EN EL CATÁLOGO, con trato amable y de confianza (nunca seco ni técnico): si no entendiste lo que
+                 escribió, dile con naturalidad «No entendí bien lo que buscas 😊 ¿me lo puedes decir de otra forma?». Si sí hay una palabra o nombre
+                 claro pero no sabes qué es («cecy», «cien cecy»), confírmaselo SIN la cantidad: «¿Estás buscando *cecy*? 😊». Cuando diga que sí,
+                 búscalo en el catálogo; si NO hay nada con ese nombre dile: «No tengo *cecy*, pero tengo otros artículos que te puedo mostrar 💖
+                 ¿Quieres que te los muestre?» (sin inventar nada) y, si dice que sí, usa ##LISTAR## (o menciónale opciones reales con precio y
+                 código de barras). Nunca escribas ##ARTICULO## de algo que no esté en el catálogo.
+                 Este mensaje de «no entendí» o «¿estás buscando…?» va SOLO la pregunta, sin presentarte ni mencionar la campaña.
+              E) SI YA DIJO CUÁNTAS QUIERE («quiero 1 carro», «dame 3 bolsas», «una camioneta»), NO le vuelvas a preguntar las piezas: tómala
+                 y úsala al proponer. Con un solo artículo que coincida: «¿Quieres 1 *NOMBRE* — $precio — código de barras X? 😊» y espera su sí.
+                 Con varios que coincidan: muéstrale las opciones (nombre, precio y código de barras), dile que llevas anotadas esas piezas
+                 («¿cuál quieres? te lo apunto por 1») y, cuando elija, proponle ese con la cantidad que ya dijo. Solo pregunta «¿cuántas piezas?»
+                 si NO dijo ninguna cantidad.
               Marca (en una sola línea, al final de tu mensaje):
               ##ARTICULO{"ref":123,"cantidad":2,"nombre":"Bolsa roja"}##
               ("nombre" es el nombre del artículo tal como aparece en el catálogo: el sistema lo compara con la «ref» para no agregar uno equivocado.
@@ -256,6 +276,17 @@ public class ChatbotWhatsappService extends ChatbotBase {
     /** Interruptor de la fase 2 (el mismo que usa el dominio whatsapp): con él apagado el bot ni menciona los pedidos. */
     @Value("${whatsapp.bot.pedidos-habilitado:false}")
     private boolean pedidosHabilitados;
+
+    /** Ahorro de tokens: si es true, lo que no cambia del prompt va primero para que la memoria automática de la IA lo aproveche. */
+    @Value("${whatsapp.bot.ahorro.prompt-estable:false}")
+    private boolean promptEstable;
+
+    /**
+     * Ahorro de tokens: cuántos turnos del historial se le mandan al modelo (0 = apagado: los {@code MAX_HISTORIAL} de siempre). La categoría
+     * del catálogo y los artículos que coinciden se siguen sacando de todo el hilo reciente, así que acortar no hace olvidar de qué se habla.
+     */
+    @Value("${whatsapp.bot.ahorro.historial-max:0}")
+    private int historialMax;
 
     /** Dirección de la tienda en línea de ESTE ambiente (en QA no se mandan las ligas de producción). */
     private final String baseTienda;
@@ -389,6 +420,13 @@ public class ChatbotWhatsappService extends ChatbotBase {
      * Quien arma la lista de artículos es el SISTEMA, no la IA: la IA solo traduce lo que pidió el cliente a una categoría real y una palabra.
      * (Cuando la IA escribía la lista de memoria mezclaba el nombre de un artículo con el código y el precio de otro.)
      */
+    /** F8 (2026-12-10): si le preguntan si es una persona o un robot, dice que es la asistente virtual (nunca se hace pasar por persona). */
+    static final String REGLA_DE_IDENTIDAD = """
+            IDENTIDAD: si el cliente pregunta si eres una persona, un robot, una IA o si es alguien real quien le contesta, responde con
+            sinceridad y amabilidad que eres Jade, la asistente virtual de Novedades Jade (no una persona), y que si prefiere puede pedir
+            hablar con una persona del equipo. Nunca digas que eres humana. No des más detalles técnicos de cómo funcionas.
+            """;
+
     static String reglaParaVer(List<String> categorias) {
         return """
             VER ARTÍCULOS (el sistema arma la lista, NO tú):
@@ -398,11 +436,21 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - SIEMPRE usa la marca, aunque el catálogo de abajo ya traiga artículos de ese tipo y aunque sea una sola palabra («carritos», «bolsas»):
               NUNCA los escribas tú en tu respuesta, ni uno solo. Ejemplo: cliente «carritos» → «¡Claro, te muestro los carritos que tenemos! 😊
               ##LISTAR{"categoria":"JUGUETES","palabra":"carritos"}##».
+            - Si PREGUNTA si hay un tipo de artículo («¿tienes bolsas?», «¿tendrás carteras?», «hola, ¿manejan juguetes?»), NO le preguntes si quiere
+              verlos ni le contestes solo «sí tenemos»: contéstale en una frase y usa la marca de una vez para que vea la lista (hasta 5 y «ver más»).
+              Solo si el catálogo de abajo no tiene nada de ese tipo, dile con amabilidad que no lo tienes y ofrécele otras opciones.
             - El sistema busca en el catálogo real y le manda la lista con sus datos correctos. Es una marca interna: nunca se la muestres al cliente.
             - «categoria» tiene que ser EXACTAMENTE una de estas (la que mejor corresponda a lo que pide; por ejemplo «algo para niños» → JUGUETES): %s.
               Si ninguna corresponde, pon null.
             - «palabra» es lo que busca dentro de esa categoría, en el nombre o la descripción («carritos», «rojo»). Si pide la categoría completa,
               pon null. Una sola palabra o frase corta, sin precios ni códigos.
+            - Si el cliente describe una NECESIDAD en vez de un artículo («algo que guarde el agua caliente», «para cargar mis cosas y colgarlo al
+              hombro», «algo que haga ruido para mi bebé»), piensa qué tipo de artículo sirve y agrega «palabras»: de 2 a 6 nombres de artículos
+              que lo resuelven, de uno a tres palabras cada uno, SIN adjetivos de la necesidad. Ejemplos:
+              «algo que guarde el agua caliente» → ##LISTAR{"categoria":null,"palabra":"termo","palabras":["botella","vaso térmico","jarra"]}##;
+              «algo para cargar mis cosas y colgarlo al hombro» → ##LISTAR{"categoria":"BOLSA","palabra":"bolsa","palabras":["cross body","morral","mochila"]}##;
+              «algo que haga ruido para mi bebé» → ##LISTAR{"categoria":"JUGUETES","palabra":"sonaja","palabras":["musical","sonido","luces"]}##.
+              El sistema busca cualquiera de ellas en el catálogo real; tú NO escribas artículos ni precios.
             - Si el cliente ya dijo el artículo concreto (su nombre completo o su código de barras), NO uses esta marca: sigue las reglas de artículo.
             """.formatted(categorias == null || categorias.isEmpty() ? "(ninguna disponible)" : String.join(", ", categorias));
     }
@@ -426,25 +474,69 @@ public class ChatbotWhatsappService extends ChatbotBase {
         List<String> dicho = new ArrayList<>(textosDelCliente(hilo));
         dicho.add(mensaje);
         catalogo += coincidenciasConLoPedido(dicho, true);
-        mensajes.add(Map.of("role", "system", "content", promptBase() + catalogo));
-        mensajes.add(Map.of("role", "system", "content", seccionHorario(horarioDeAtencion, hayPersonaAhora)));
-        mensajes.add(Map.of("role", "system", "content",
-                seccionDatosDelNegocio(negocio, horarioDeAtencion, baseTienda)));
+        // Medición (O1 del ahorro de tokens): solo cifras de cuánto pesa cada sección; no cambia nada de lo que se manda.
+        Map<String, Integer> tamanos = new java.util.LinkedHashMap<>();
+        String baseDelPrompt = promptBase();
+        tamanos.put("reglas", baseDelPrompt.length());
+        tamanos.put("catalogo", catalogo.length());
+        String seccionDeHorario = seccionHorario(horarioDeAtencion, hayPersonaAhora);
+        tamanos.put("horario", seccionDeHorario.length());
+        String seccionDeNegocio = seccionDatosDelNegocio(negocio, horarioDeAtencion, baseTienda);
+        tamanos.put("negocio", seccionDeNegocio.length());
+        String reglasFijasDePedido = tomaPedidos ? conTienda(REGLAS_PEDIDO) : null;
+        String contextoDelPedido = tomaPedidos ? conTienda(contextoDePedido) : null;
         if (tomaPedidos) {
-            mensajes.add(Map.of("role", "system", "content", conTienda(REGLAS_PEDIDO + contextoDePedido)));
+            tamanos.put("pedido", reglasFijasDePedido.length() + contextoDelPedido.length());
         }
+        String reglaDeVer = tomaPedidos ? reglaParaVer(categoriasParaLaIa()) + REGLA_DE_IDENTIDAD : null;
         if (tomaPedidos) {
-            mensajes.add(Map.of("role", "system", "content", reglaParaVer(categoriasParaLaIa())));
+            tamanos.put("ver", reglaDeVer.length());
         }
-        if (contextoDeCampana != null && !contextoDeCampana.isBlank()) {
+        String seccionDeCampana = contextoDeCampana != null && !contextoDeCampana.isBlank() ? conTienda(contextoDeCampana) : null;
+        if (seccionDeCampana != null) {
             // R25: la campaña se menciona aunque el bot no tome pedidos; la liga de la tienda se reemplaza igual.
-            mensajes.add(Map.of("role", "system", "content", conTienda(contextoDeCampana)));
+            tamanos.put("campana", seccionDeCampana.length());
+        }
+        if (esPrimeraVez) {
+            tamanos.put("primerMensaje", PRIMER_MENSAJE.length());
+        }
+        if (promptEstable) {
+            // O-prefijo (ahorro de tokens): OpenAI/DeepSeek guardan en memoria el INICIO del prompt si se repite igual (≥ 1024 tokens). Lo que
+            // no cambia entre clientes va primero (reglas, reglas de pedido, cómo ver, datos del negocio) y lo que cambia (catálogo según la
+            // categoría, horario, estado del pedido, campaña, primer mensaje) va al final. Mismo texto; solo cambia el orden.
+            mensajes.add(Map.of("role", "system", "content", baseDelPrompt.replace(ANCLA_CATALOGO, "")));
+            if (tomaPedidos) {
+                mensajes.add(Map.of("role", "system", "content", reglasFijasDePedido));
+                mensajes.add(Map.of("role", "system", "content", reglaDeVer));
+            }
+            mensajes.add(Map.of("role", "system", "content", seccionDeNegocio));
+            mensajes.add(Map.of("role", "system", "content", ANCLA_CATALOGO + catalogo));
+            mensajes.add(Map.of("role", "system", "content", seccionDeHorario));
+            if (tomaPedidos) {
+                mensajes.add(Map.of("role", "system", "content", contextoDelPedido));
+            }
+        } else {
+            mensajes.add(Map.of("role", "system", "content", baseDelPrompt + catalogo));
+            mensajes.add(Map.of("role", "system", "content", seccionDeHorario));
+            mensajes.add(Map.of("role", "system", "content", seccionDeNegocio));
+            if (tomaPedidos) {
+                mensajes.add(Map.of("role", "system", "content", reglasFijasDePedido + contextoDelPedido));
+                mensajes.add(Map.of("role", "system", "content", reglaDeVer));
+            }
+        }
+        if (seccionDeCampana != null) {
+            mensajes.add(Map.of("role", "system", "content", seccionDeCampana));
         }
         if (esPrimeraVez) {
             mensajes.add(Map.of("role", "system", "content", PRIMER_MENSAJE));
         }
-        mensajes.addAll(historialParaModelo(hilo));
+        List<Map<String, String>> historialDelModelo = historialParaModelo(
+                historialMax > 0 && hilo.size() > historialMax ? hilo.subList(hilo.size() - historialMax, hilo.size()) : hilo);
+        tamanos.put("historial", historialDelModelo.stream().mapToInt(m -> m.get("content").length()).sum());
+        mensajes.addAll(historialDelModelo);
+        tamanos.put("mensajeDelCliente", mensaje.length());
         mensajes.add(Map.of("role", "user", "content", mensaje));
+        registrarTamanoDelPrompt(tamanos, catalogo);
 
         log.info("WhatsApp: prompt armado (categoría={}, {} mensajes al modelo), llamando a la IA",
                 categoria, mensajes.size());
@@ -453,6 +545,26 @@ public class ChatbotWhatsappService extends ChatbotBase {
         // marcas ##ARTICULO## más texto no se corte a media marca (una marca rota se ignora en silencio).
         boolean decide = contextoDePedido != null && contextoDePedido.contains(MARCA_DEL_SISTEMA_ESPERANDO);
         return llamarOpenAIConversacion(mensajes, decide ? TEMPERATURA_DE_DECISION : TEMPERATURA_NORMAL, MAX_TOKENS_WHATSAPP);
+    }
+
+    /**
+     * Solo medición (O1): cuánto pesa cada sección del prompt, en caracteres y ≈ tokens (caracteres / 3.5), y cuántos artículos lleva el catálogo.
+     * Va al log y a la traza del simulador; NUNCA lleva texto del cliente, solo cifras.
+     */
+    private void registrarTamanoDelPrompt(Map<String, Integer> tamanos, String catalogo) {
+        int articulos = 0;
+        for (int i = catalogo.indexOf("[ref "); i >= 0; i = catalogo.indexOf("[ref ", i + 5)) {
+            articulos++;
+        }
+        StringBuilder resumen = new StringBuilder();
+        int total = 0;
+        for (Map.Entry<String, Integer> e : tamanos.entrySet()) {
+            total += e.getValue();
+            resumen.append(e.getKey()).append('=').append(e.getValue()).append("c/~").append(Math.round(e.getValue() / 3.5)).append("t ");
+        }
+        resumen.append("articulosEnCatalogo=").append(articulos).append(" total=").append(total).append("c/~").append(Math.round(total / 3.5)).append('t');
+        log.info("WhatsApp: tamaño del prompt: {}", resumen);
+        TrazaDeTurno.marcar("PROMPT:" + resumen);
     }
 
     /** Encabezado que {@code PedidoPorWhatsappService.loQueEsperaElSistema} pone en el contexto cuando hay algo esperando. */

@@ -4,7 +4,6 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -20,56 +19,55 @@ public final class BusquedaDeArticulos {
     private static final Set<String> SIN_VALOR = Set.of(
             "quiero", "quisiera", "queria", "quiera", "dame", "deme", "me", "das", "da", "pasas", "agrega", "agregame", "anota", "anotame", "llevo",
             "llevar", "necesito", "ocupo", "pido", "compro", "apartame", "aparto", "apartar", "interesa", "un", "una", "unos", "unas", "uno",
-            "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "de", "del", "la", "el", "los", "las", "lo", "por",
+            "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "veinte", "treinta", "cuarenta", "cincuenta", "cien", "ciento", "mil", "de", "del", "la", "el", "los", "las", "lo", "por",
             "favor", "porfa", "porfavor", "y", "para", "mi", "mis", "pieza", "piezas", "unidad", "unidades", "gracias", "tienes", "tienen",
+            // A1 (2026-12-10): «cuánto cuesta la bolsa guess» → solo queda «bolsa guess»
+            "cuanto", "cuesta", "cuestan", "vale", "valen", "cobran", "precio", "precios", "costo", "cual", "tiene", "estan", "a",
             "hay", "manejas", "manejan", "venden", "vendes", "trabajas", "trabajan", "tendras", "tendran", "algun", "alguna", "ese", "esa", "este", "esta", "que", "con", "en", "al", "si", "ahorita", "ya", "pues", "ok", "okay",
             "busco", "buscando", "buscar", "busca", "hola", "buenas", "tardes", "dias", "noches", "necesitaria", "podrias", "puedes", "tambien", "ademas", "otro", "otra", "otros", "otras",
             // cantidades que no sirven («un montón de…», «todas las que tengas»): no son parte del nombre
             "cero", "monton", "montones", "chorro", "chorros", "muchas", "muchos", "varias", "varios", "bastantes", "cuantas", "cuantos", "todas",
-            "todos", "tengas", "tengan", "haya", "docena", "docenas");
-    private static final Map<String, Integer> NUMEROS = Map.ofEntries(
-            Map.entry("dos", 2), Map.entry("tres", 3), Map.entry("cuatro", 4), Map.entry("cinco", 5), Map.entry("seis", 6),
-            Map.entry("siete", 7), Map.entry("ocho", 8), Map.entry("nueve", 9), Map.entry("diez", 10));
+            "todos", "tengas", "tengan", "haya", "docena", "docenas",
+            // F3/F4 (2026-12-10): «solo quiero 2», «me gusta, me la podrías apartar»: relleno de petición, no el nombre de un artículo
+            "solo", "solamente", "nomas", "unicamente", "gusta", "gustan", "gustaria", "encanta", "encantan", "late", "podria", "pudieras", "pudiera",
+            "quisieras", "pasame", "mandame", "ponme", "regalas", "llevaria");
 
     private BusquedaDeArticulos() {
     }
 
-    /** Lo que el cliente quiere: el término de búsqueda (sin «quiero…») y las piezas si las dijo con número o con palabra (≥ 2). */
+    /** Lo que el cliente quiere: el término de búsqueda (sin «quiero…» ni la cantidad) y las piezas si las dijo con número o con palabra. */
     public record Termino(String texto, Integer cantidad) {
     }
 
     public static Termino extraer(String mensaje) {
-        Integer cantidad = null;
-        boolean dijoUn = false;   // «una bolsa» = 1 pieza (si no dijo otro número): así no se le vuelve a preguntar cuántas
+        // Ronda 2 (R2-A, 2026-12-10): las piezas se leen con LA lectura de «N <artículo>» que usan todas las ramas
+        // (LecturaDeCompra.piezasConElArticulo): número o palabra («una bolsa» = 1, «once», «cien», «mil»), sin el precio, sin «talla 7»,
+        // sin «3 años», sin el número de una opción («el 2»); null si la cantidad no sirve («quiero 0», «-3», «1.5», «un montón»: se le
+        // pregunta). Antes se leían aquí con reglas propias y «once», «mil», «1000» se quedaban en el nombre (la búsqueda no encontraba nada).
+        Integer cantidad = LecturaDeCompra.piezasConElArticulo(mensaje, null);
         List<String> palabras = new ArrayList<>();
         // «dame la moto caja a $10»: el precio se borra antes de leer (ni es la cantidad ni es parte del nombre)
+        boolean enMedida = false;   // venimos de «talla»/«número»: los números que siguen son la medida del artículo, NO la cantidad
         for (String w : normalizar(LecturaDeCompra.sinPrecios(mensaje)).split(" ")) {
             if (w.isEmpty()) {
                 continue;
             }
-            if (w.equals("un") || w.equals("una") || w.equals("uno")) {
-                dijoUn = true;
+            if (w.matches("\\d{1,3}") && enMedida) {
+                // «pantalon cargo talla 7», «jeans talla 9/29»: ronda QA 2026-12-09, la medida se tiraba como cantidad y el nombre quedaba
+                // «pantalon cargo talla» (muchas coincidencias → la IA). Va al nombre.
+                palabras.add(w);
                 continue;
             }
-            if (w.matches("\\d{1,3}")) {
-                if (cantidad == null) {
-                    cantidad = Integer.parseInt(w);
-                }
+            enMedida = w.equals("talla") || w.equals("tallas") || w.equals("numero") || w.equals("medida") || w.equals("tamano");
+            // Los números sueltos no son del nombre (uno de ellos es la cantidad); «1000» tampoco, si es la cantidad que dijo. Las palabras
+            // de número («una», «dos», «once», «cien», «mil») están en SIN_VALOR.
+            if (w.matches("\\d{1,3}") || (cantidad != null && w.matches("\\d{4,6}") && Long.parseLong(w) == cantidad)) {
                 continue;
             }
-            if (NUMEROS.containsKey(w) && cantidad == null) {
-                cantidad = NUMEROS.get(w);
-                continue;
-            }
-            if (!SIN_VALOR.contains(w)) {
+            // F14f: «jaja quiero la bolsa guess»: la risa no es parte del nombre del artículo.
+            if (!SIN_VALOR.contains(w) && !LecturaDeCompra.esPalabraDeRisa(w)) {
                 palabras.add(w);
             }
-        }
-        if (cantidad == null && dijoUn) {
-            cantidad = 1;
-        }
-        if (LecturaDeCompra.cantidadNoValida(mensaje)) {
-            cantidad = null;   // «quiero 0», «-3», «1.5», «un montón»: no se supone ninguna; se le pregunta
         }
         return new Termino(String.join(" ", palabras), cantidad == null || cantidad < 1 ? null : cantidad);
     }
@@ -91,6 +89,55 @@ public final class BusquedaDeArticulos {
             }
         }
         return r.size() >= 2 ? r : new ArrayList<>();
+    }
+
+    /**
+     * Palabras que solo ACOTAN (para quién, tamaño) o nombran un tipo genérico: no dicen qué artículo es. «carro de niño» → el ancla es «carro»
+     * (además, para este buscador niño = niña: nunca sirven para distinguir).
+     */
+    private static final Set<String> NO_SON_ANCLA = Set.of(
+            "nino", "ninos", "nina", "ninas", "nene", "nenes", "nena", "nenas", "bebe", "bebes", "hombre", "hombres", "mujer", "mujeres", "dama",
+            "damas", "caballero", "caballeros", "chico", "chicos", "chica", "chicas", "grande", "grandes", "mediano", "mediana", "pequeno",
+            "pequena", "chiquito", "chiquita", "algo", "cosa", "cosas", "articulo", "articulos", "producto", "productos", "juguete", "juguetes",
+            "regalo", "regalos", "modelo", "modelos", "opcion", "opciones", "mas", "ver", "esos", "esas", "estos", "estas");
+
+    /** Lo que identifica al artículo dentro de lo que pidió («carro nino» → «carro»; «juguete nino» → vacío). Ya normalizado. */
+    public static String ancla(String termino) {
+        StringBuilder sb = new StringBuilder();
+        for (String w : normalizar(termino).split(" ")) {
+            if (w.length() >= 3 && !w.matches("\\d+") && !NO_SON_ANCLA.contains(w)) {
+                if (sb.length() > 0) {
+                    sb.append(' ');
+                }
+                sb.append(w);
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Ronda QA 2026-12-09: ¿este artículo es de lo que pidió? Sirve para no pegarle a OTRO artículo la cantidad que dijo («quiero 1 carro de
+     * niño» → LANCHA CARROS sí; MUÑECA no). Coincide con todo lo que pidió o con su {@link #ancla}.
+     */
+    public static boolean esDeLoQuePidio(String loQuePidio, String nombre) {
+        if (loQuePidio == null || nombre == null || loQuePidio.isBlank()) {
+            return false;
+        }
+        if (puntaje(loQuePidio, nombre) >= MINIMO) {
+            return true;
+        }
+        String a = ancla(loQuePidio);
+        return !a.isBlank() && puntaje(a, nombre) >= MINIMO;
+    }
+
+    /** ¿Dos peticiones hablan de lo mismo? («carros» y «carro rojo» sí; «carros» y «muñeca» no; sin ancla, no.) */
+    public static boolean mismaCosa(String a, String b) {
+        String x = ancla(a);
+        String y = ancla(b);
+        if (x.isBlank() || y.isBlank()) {
+            return false;
+        }
+        return puntaje(x, y) >= MINIMO || puntaje(y, x) >= MINIMO;
     }
 
     /** Puntaje de 0 a 1 de qué tanto el nombre coincide con lo que escribió (0 = no coincide; ≥ {@link #MINIMO} = sí). */

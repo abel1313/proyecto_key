@@ -648,6 +648,10 @@ public abstract class ChatbotBase {
                     if (response.get("usage") instanceof Map<?, ?> uso) {
                         TOKENS_ENTRADA.add(comoLargo(uso.get("prompt_tokens")));
                         TOKENS_SALIDA.add(comoLargo(uso.get("completion_tokens")));
+                        // Memoria de prompt automática de OpenAI/DeepSeek: los tokens que ya estaban en caché (solo medición; si el proveedor no lo manda, suma 0).
+                        if (uso.get("prompt_tokens_details") instanceof Map<?, ?> detalle) {
+                            TOKENS_EN_MEMORIA.add(comoLargo(detalle.get("cached_tokens")));
+                        }
                     }
                     return contenido;
                 });
@@ -660,6 +664,8 @@ public abstract class ChatbotBase {
     public static final java.util.concurrent.atomic.LongAdder TOKENS_ENTRADA = new java.util.concurrent.atomic.LongAdder();
     public static final java.util.concurrent.atomic.LongAdder TOKENS_SALIDA = new java.util.concurrent.atomic.LongAdder();
     public static final java.util.concurrent.atomic.LongAdder LLAMADAS_IA = new java.util.concurrent.atomic.LongAdder();
+    /** Parte de {@link #TOKENS_ENTRADA} que el proveedor ya tenía en su memoria de prompt (cached_tokens). */
+    public static final java.util.concurrent.atomic.LongAdder TOKENS_EN_MEMORIA = new java.util.concurrent.atomic.LongAdder();
 
     private static long comoLargo(Object n) {
         return n instanceof Number num ? num.longValue() : 0L;
@@ -821,19 +827,23 @@ public abstract class ChatbotBase {
     protected String coincidenciasConLoPedido(List<String> mensajesDelCliente, boolean conCodigoBarras) {
         if (mensajesDelCliente == null || mensajesDelCliente.isEmpty()) return "";
         try {
+            // Lo MÁS RECIENTE primero (2026-12-09): antes se juntaban las palabras de toda la conversación y se quedaban las 4 más largas, así que en
+            // una conversación larga «explícame», «ubicados» o «Tejupilco» desplazaban lo que el cliente pedía ahora («great jeans») y el bot decía
+            // que no lo tenía. Ahora el último mensaje elige primero (sus palabras más largas primero); los anteriores solo rellenan los lugares que sobren.
             java.util.Set<String> terminos = new java.util.LinkedHashSet<>();
-            for (String mensaje : mensajesDelCliente) {
+            for (int i = mensajesDelCliente.size() - 1; i >= 0; i--) {
+                String mensaje = mensajesDelCliente.get(i);
                 if (mensaje == null) continue;
+                java.util.Set<String> deEste = new java.util.LinkedHashSet<>();
                 for (String palabra : normalizar(mensaje).split("[^a-z0-9]+")) {
                     if (palabra.length() >= 3 && !PALABRAS_SIN_VALOR.contains(palabra)) {
                         // «carros» no encontraba «carro spray»: se busca en singular (la búsqueda es por «contiene», así que también cubre el plural).
-                        terminos.add(palabra.length() > 4 && palabra.endsWith("s") ? palabra.substring(0, palabra.length() - 1) : palabra);
+                        deEste.add(palabra.length() > 4 && palabra.endsWith("s") ? palabra.substring(0, palabra.length() - 1) : palabra);
                     }
                 }
+                deEste.stream().sorted(java.util.Comparator.comparingInt(String::length).reversed()).forEach(terminos::add);
             }
-            List<String> elegidos = terminos.stream()
-                    .sorted(java.util.Comparator.comparingInt(String::length).reversed())
-                    .limit(4).toList();
+            List<String> elegidos = terminos.stream().limit(4).toList();
             java.util.Map<Integer, Variantes> encontrados = new java.util.LinkedHashMap<>();
             for (String termino : elegidos) {
                 for (Variantes v : filtrarCatalogoDelCanal(varianteRepository.buscarCoincidenciasParaChatbot(termino, conCodigoBarras, PageRequest.of(0, 10)))) {

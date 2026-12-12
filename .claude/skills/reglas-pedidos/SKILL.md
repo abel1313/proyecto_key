@@ -157,19 +157,55 @@ contado se pregunta **"¿Ya se lo llevó?"**; si se olvidó, la card tiene **�
 nacer Entregado con Falta pagar. Pedidos unidos: Entregar marca a todos. Regresar a "Falta entregar":
 solo admin por default, configurable en Gestión de roles. Reglas E1–E10: `PLAN_PEDIDOS_VENTAS_ENTREGA.md` §11.
 
+### 2.4 Entrega: nadie pide entrega a domicilio; todos recogen en el punto de encuentro (decidido 2026-11-27)
+
+Palabras del dueño: *"por eso no se puede que el cliente elija un lugar: no saldría para la gasolina; por eso todos van por el pedido a donde se le dice que recojan"*.
+
+- **El cliente no elige dónde se le entrega.** El admin fija, por zona y por semana, fecha, hora y **punto de encuentro** (pantalla **Entregas por zona**). La dirección, zona y pin que captura el cliente en **📍 Dirección** sirven para ubicarlo, no para ir hasta su casa.
+- **Por ahora la ventana del cliente se queda como está** (incluye que escriba su fecha de entrega). **Retomar al final** — ver `PLAN_PEDIDOS_VENTAS_ENTREGA.md` §12 y `PENDIENTES_2026-11-27.md`.
+- ❓ El plan (H12/P7) todavía habla de «a domicilio → dirección del cliente»: preguntar al dueño si ese caso se quita.
+
+### 2.5 Anular un pago (decidido 2026-12-11, ✅ programado en `dev`, falta QA)
+
+Palabras del dueño: *"hay que poder anular un abono… con un campo de motivo; no debe dejar anular si no pongo el motivo"*.
+
+- La card tiene **tres cosas independientes**: forma de cobro (Contado / Apartado / Ir pagando), pago (Falta pagar / Pagado) y entrega (Entregado / Falta entregar). Cada una se corrige sola: cobro con 🔁 Cambiar forma de cobro; pago con Dar abono / Liquidar (hacia Pagado) y **Anular** un pago (hacia Falta pagar); entrega con 📦 Entregar / Falta entregar.
+- **Anular** está en el detalle del pedido, en cada pago de «📋 Pagos registrados». **Motivo obligatorio** (máx. 200). El pago no se borra: pasa a «🚫 Pagos anulados» con motivo, fecha y quién.
+- Lo pagado baja y el saldo sube. De $400 con tres pagos de $100, anular uno → ha dado $200 y debe $200.
+- Si estaba Pagado y ya no cubre → vuelve a **Falta pagar** y se borra su venta. **Apartado** también regresa a **Falta entregar** (solo se entrega pagado); **Ir pagando** se queda Entregado.
+- **Grupo:** un pago al grupo se anula **completo**, sin pensar a cuál pedido le tocó cuánto: el grupo debe ese dinero otra vez. Al separar, ahí sí se reparte lo que sobra.
+- Un pedido **cancelado** no anula pagos (el dinero se devuelve con la cancelación). Un contado se corrige cambiándolo a Apartado o Ir pagando.
+- Permiso: acción `anular-abono` (ROLE_ADMIN). Back: `AbonoServiceImpl.anularAbono`, `migration_abono_anulado.sql`.
+- ❓ Pendiente del dueño: que «¿Ya se lo llevó?» salga también al cambiar la forma de cobro con un cobro que deja el pedido pagado (hoy sale al cobrar, liquidar y abonar, no al 🔁 Cambiar forma de cobro).
+
 ## 3. Meses sin intereses (MSI)
 
 | Regla | Estado |
 |---|---|
 | Solo en el local, pagando con tarjeta en la terminal; se elige el plazo al cobrar | ✅ (hoy aplica a toda la venta de contado; no hay casilla por artículo ni mínimo) |
-| Mínimo de compra **$300** para ofrecer MSI (configurable) | 🔮 decidido, sin programar |
-| Casilla **"Acepta meses sin intereses"** por producto (aplica a todos sus artículos) y por artículo, **apagada** por defecto | 🔮 decidido, sin programar |
-| Solo se ofrece MSI si **todos** los artículos de la venta lo aceptan; si no, aviso "Este artículo no acepta meses sin intereses" | 🔮 decidido, sin programar |
+| Mínimo de compra **$300** para ofrecer MSI (configurable, `pagos.tarjeta.msi-minimo`) | ✅ en el módulo `pagotarjeta` (QA, pasarela simulada) |
+| Casilla **"Acepta meses sin intereses"** por producto (aplica a todos sus artículos) y por artículo (hereda del producto / sí / no), **apagada** por defecto. Columnas `producto.acepta_msi` y `variantes.acepta_msi` ya en QA; la casilla en pantalla se programa el 2026-10-28 en la rama `feature/msi-casilla` | 🛠️ en construcción (plan aprobado 2026-10-28) |
+| Solo se ofrece MSI si **todos** los artículos de la venta lo aceptan; si no, aviso que diga **cuál artículo** no acepta meses sin intereses (y se paga normal) | ✅ la regla; 🛠️ el aviso con el artículo |
 | Pantalla para activar / desactivar planes (3, 6, 9, 12) con su comisión | 🔮 decidido, sin programar |
 | Apartado al recogerlo: MSI si cumple lo anterior | 🔮 |
 | Ir pagando: **nunca** MSI | regla |
 
-Detalle: `PLAN_PEDIDOS_VENTAS_ENTREGA.md` 6.8, 7.2, 7.3 (Bloque 6).
+Detalle: `PLAN_PEDIDOS_VENTAS_ENTREGA.md` 6.8, 7.2, 7.3 (Bloque 6) y `PLAN_PAGO_TARJETA.md` (plan actualizado 2026-10-28).
+
+### 3.1 Precio por cantidad (decidido 2026-10-28, 🔮 sin programar; plan en `PLAN_PRECIO_POR_CANTIDAD.md`)
+
+Palabras del dueño: un pantalón de $200; "si te llevas 2 salen en $375; si se llevan 3, 375 + 200; si 4, 375 + 375", y "de 3 en adelante cada uno a $150". En el pedido el mismo artículo va en **una sola fila** con cantidad y subtotal.
+
+| Regla | Estado |
+|---|---|
+| Se configura **por producto** y es una sola regla activa | 🔮 |
+| Dos tipos: **PAQUETE** (cada N cuestan $X, lo que sobra a precio normal) y **DESDE** (de N en adelante cada uno vale $Y) | 🔮 |
+| La cantidad se cuenta por **producto completo** (tallas y colores suman) | 🔮 |
+| El back calcula el precio; el subtotal queda congelado en la línea (lo vendido no se recalcula) | 🔮 |
+| Un artículo con **precio manual (💲) o descuento activo** se cobra a ese precio y no entra al paquete | decidido 2026-10-28 |
+| El total de un pedido ya hecho **queda congelado** al precio del día; cambiar la regla después no mueve saldos ni abonos | decidido 2026-10-28 |
+| Si un producto tiene tallas con precios distintos, solo cuentan para el paquete las piezas **del mismo precio** | decidido 2026-10-28 |
+| Orden: se hace **después** de tarjeta y meses | decidido |
 
 ---
 

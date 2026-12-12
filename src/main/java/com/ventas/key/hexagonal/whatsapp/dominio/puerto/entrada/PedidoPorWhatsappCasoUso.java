@@ -51,6 +51,14 @@ public interface PedidoPorWhatsappCasoUso {
      */
     boolean hayVentaEnProgreso(long clienteId);
 
+    /**
+     * ¿Pregunta por un pedido que YA hizo y el bot no sabe contestarlo (saldo, entrega, cancelarlo)? Solo si de verdad tiene un pedido hecho (apartados
+     * abiertos o el que acaba de crear) y NO va armando una compra: en medio de una compra sus preguntas siguen su camino. Por omisión, no.
+     */
+    default boolean preguntaPorUnPedidoYaHecho(long clienteId, String telefonoWhatsapp, String texto) {
+        return false;
+    }
+
     /** ¿Ya puede pedírsele sus datos? Solo si vio su carrito y lo aceptó, o si ya hay un resumen esperando su «sí» (R34). */
     boolean puedePedirDatos(long clienteId);
 
@@ -93,6 +101,24 @@ public interface PedidoPorWhatsappCasoUso {
      * El artículo del que el cliente pide la foto: el que nombró (código o nombre de lo que el bot le mostró), el que se le está confirmando,
      * o el único que se le mostró. Vacío si no se sabe cuál (entonces se le pregunta).
      */
+    /** «¿la bolsa guess es azul?», «¿de qué color es…?»: el sistema comprueba con los datos del artículo (vacío si no sabe de cuál habla). */
+    /**
+     * «Mejor cámbialo a 3», «mejor 3», «déjalo en 3», «cambia la bolsa guess a 3»: cambia el total de piezas de algo que YA está en el carrito, con
+     * la misma validación de stock que al agregar. Vacío si no es eso o si hay algo pendiente (esas compuertas contestan antes). Por omisión, vacío.
+     */
+    default java.util.Optional<RespuestaDePedido> alCambiarLaCantidad(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    default java.util.Optional<RespuestaDePedido> alPreguntarElColor(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /** «busco algo de hombre»: no dice qué busca; el sistema sugiere tipos que sí hay (vacío si el mensaje dice qué quiere). */
+    default java.util.Optional<RespuestaDePedido> alBuscarParaAlguien(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     java.util.List<Integer> articulosParaFoto(long clienteId, String texto, java.util.List<String> textosDelBot);
 
     /** Lo que lleva y «¿Quieres algo más?»; vacío si no lleva nada. */
@@ -234,6 +260,22 @@ public interface PedidoPorWhatsappCasoUso {
     }
 
     /** «Ver más» / «otros» después de una lista que armó el sistema: la página siguiente. Vacío si no hay una búsqueda reciente. */
+    /**
+     * F13: si la IA escribió ella una lista de artículos (3 o más renglones con precio y código), el sistema busca esos códigos en el catálogo y
+     * la rehace con los datos reales (nombre, precio, código) y con elección por número. Vacío si no es una lista o no se reconoce ningún artículo.
+     */
+    default java.util.Optional<RespuestaDePedido> listaDelSistemaEnLugarDeLaDeLaIa(long clienteId, String textoDeLaIa) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * «Quiero la bolsa guess azul»: pidió un artículo CON un color. El sistema busca el artículo sin el color y comprueba si lo tiene: si no, se
+     * lo dice y le muestra los que sí; si sí, sigue con su «¿Es este?». Vacío si no pidió color, o si no es un solo artículo claro.
+     */
+    default java.util.Optional<RespuestaDePedido> alPedirConUnColor(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     default java.util.Optional<RespuestaDePedido> alPedirVerMas(long clienteId, String texto) {
         return java.util.Optional.empty();
     }
@@ -244,6 +286,68 @@ public interface PedidoPorWhatsappCasoUso {
     }
 
     default java.util.Optional<RespuestaDePedido> alBuscarArticuloPorNombre(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * 2026-12-09 (flujo guiado, A): «quiero cien cecy» y el sistema no encontró nada con ese nombre ni en descripciones ni en categorías:
+     * pregunta él «¿Estás buscando *cecy*?» (o «No entendí bien lo que buscas» si son letras sin sentido). Vacío si no hay UNA palabra
+     * candidata clara: sigue la IA como antes.
+     */
+    default java.util.Optional<RespuestaDePedido> alNoEncontrarloPorNombre(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * 2026-12-09 (flujo guiado, A): la respuesta a «¿Estás buscando *X*?» (sí → busca X; si no hay, «No tengo X… ¿te los muestro?»;
+     * no → «¿qué buscas entonces?») y a «¿Quieres que te los muestre?» (sí → lista real del catálogo). {@code ultimoDelBot}: lo último
+     * que le escribió el bot (o null). Vacío si no viene a cuento.
+     */
+    default java.util.Optional<RespuestaDePedido> alResponderSiBuscaEso(long clienteId, String texto, String ultimoDelBot) {
+        return java.util.Optional.empty();
+    }
+
+    /** R2-B (ajuste): «el 2» justo después de «¿qué otro te gustaría?» (tras decir «no» a todos los de una lista que se le enseñó de uno en uno). */
+    default java.util.Optional<RespuestaDePedido> alElegirDeLaRondaTerminada(long clienteId, String texto, String ultimoDelBot) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * QA 2026-12-10: el cliente pidió por nombre algo que el bot acababa de mostrar («quiero 1 carro de niño») y el sistema lo resuelve por su
+     * código de barras sin pasar por la búsqueda por nombre: aquí se guardan las piezas que dijo, para que tras sus «no» y un «el 3» de la lista
+     * se le proponga con esas piezas. No contesta nada.
+     */
+    default void recordarPiezasQueDijo(long clienteId, String texto) {
+    }
+
+    /** R2-B (ajuste 3): «el 2» tras «¿qué otro te gustaría?» elige el 2 de la última lista numerada que el sistema le mandó ({@code listaDelSistema}). */
+    default java.util.Optional<RespuestaDePedido> alElegirDeLaListaNumerada(long clienteId, String texto, String ultimoDelBot, String listaDelSistema) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * QA 2026-12-10: «el 3» justo después de la lista de la campaña (viñetas, sin números) que armó el sistema ({@code ultimoDelBot}) elige el 3.º
+     * renglón de ESA lista, con su «¿Es este?» normal. Vacío si lo último del bot no fue esa lista, hay algo pendiente o el número no cae en ella.
+     */
+    default java.util.Optional<RespuestaDePedido> alElegirDeLaListaDeCampana(long clienteId, String texto, String ultimoDelBot) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * 2026-12-09 (flujo guiado, D): «quiero ese carro» cuando se le enseñaron 2 o 3 que coinciden: el sistema no escoge uno, se los
+     * propone uno por uno («¿Quieres el 1…?», si dice que no, el siguiente). {@code codigos}: los códigos de barras de los que coinciden.
+     */
+    default java.util.Optional<RespuestaDePedido> ofrecerUnoPorUno(long clienteId, String texto, java.util.List<String> codigos) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * Ronda 2 (R2-B, 2026-12-10): «quiero ese carro» y la última lista que vio se le presentó como carros ({@code deLaLista}: TODOS sus
+     * artículos, en el orden en que se le mostraron; ver {@code LecturaDeCompra.listaQueSenala}). 1 → «¿Es este?»; 2 o 3 → se le proponen
+     * de uno en uno en ese orden. Vacío si no aplica (sigue lo de siempre).
+     */
+    default java.util.Optional<RespuestaDePedido> ofrecerDeLaLista(long clienteId, String texto,
+                                                                  java.util.List<com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra.EnLaLista> deLaLista) {
         return java.util.Optional.empty();
     }
 

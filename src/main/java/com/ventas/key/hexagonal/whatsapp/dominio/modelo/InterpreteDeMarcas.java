@@ -84,8 +84,16 @@ public final class InterpreteDeMarcas {
                     if (leido.valor() instanceof Map<?, ?> m) {
                         String cat = m.get("categoria") instanceof String c && !c.isBlank() && !"null".equalsIgnoreCase(c.trim()) ? c.trim() : null;
                         String pal = m.get("palabra") instanceof String w && !w.isBlank() && !"null".equalsIgnoreCase(w.trim()) ? w.trim() : null;
-                        if (cat != null || pal != null) {
-                            return java.util.Optional.of(new BusquedaPedida(cat, pal));
+                        java.util.List<String> otras = new ArrayList<>();
+                        if (m.get("palabras") instanceof java.util.List<?> lista) {
+                            for (Object o : lista) {
+                                if (o instanceof String s && s.trim().length() >= 3 && s.trim().length() <= 30 && !s.contains("|") && otras.size() < 8) {
+                                    otras.add(s.trim());
+                                }
+                            }
+                        }
+                        if (cat != null || pal != null || !otras.isEmpty()) {
+                            return java.util.Optional.of(new BusquedaPedida(cat, pal, otras));
                         }
                     }
                 } catch (RuntimeException e) {

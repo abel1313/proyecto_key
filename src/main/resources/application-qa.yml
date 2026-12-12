@@ -72,8 +72,10 @@ seguridad:
   # probar comodo; al terminar la tanda de correcciones de seguridad hay que quitarlo.
   # Consecuencia a tener presente: el camino del 429 NO se ejercita en QA, se estrena en prod.
   rate-limit-habilitado: false
+  # El front ya manda X-Requested-With en /auth/refresh y /auth/logout: sin este header se rechaza (otro sitio ya no puede forzar un logout).
+  exigir-header-refresh: true
   cors:
-    origenes-permitidos: https://qa.shop.novedades-jade.com.mx,https://venta-bolsas-online.netlify.app
+    origenes-permitidos: https://qa.shop.novedades-jade.com.mx
 
 cookie:
   secure: true
@@ -101,10 +103,10 @@ app:
 
 springdoc:
   swagger-ui:
-    enabled: true
+    enabled: false
     path: /swagger-ui.html
   api-docs:
-    enabled: true
+    enabled: false
     path: /v3/api-docs
 
 reconciliacion:
@@ -132,6 +134,65 @@ whatsapp:
   callmebot-apikey: ${WHATSAPP_APIKEY:}
   country-code: ${WHATSAPP_COUNTRY_CODE:52}
 
+  # ── API de WhatsApp de Meta (Cloud API). Todo sale de variables de entorno: NUNCA van en el código ni en el chat.
+  # Dónde se obtiene cada una: WHATSAPP_CLOUD_API.md
+  cloud:
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    token: ${WHATSAPP_CLOUD_TOKEN:}
+    # Si la app de Meta es la misma de Facebook/Instagram, basta con FACEBOOK_APP_SECRET.
+    app-secret: ${WHATSAPP_APP_SECRET:${FACEBOOK_APP_SECRET:}}
+    verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+    # Meta cambia la versión de la Graph API: confirmar la vigente en su documentación oficial.
+    api-version: ${WHATSAPP_API_VERSION:v26.0}
+    # Poner en true SOLO cuando Meta ya tenga un método de pago válido (Billing Hub) y plantillas aprobadas.
+    metodo-pago-activo: ${WHATSAPP_METODO_PAGO_ACTIVO:false}
+  # A dónde llegan los avisos de WhatsApp («necesita una persona», límite diario). Si no se define, usa CHAT_ADMIN_EMAIL.
+  # Se antepone a cada mensaje de texto que sale por WhatsApp para saber que contestó QA. En producción NO se define (vacío).
+  etiqueta-ambiente: ${WHATSAPP_ETIQUETA_AMBIENTE:[QA] }
+  aviso-email: ${WHATSAPP_AVISO_EMAIL:${CHAT_ADMIN_EMAIL:admin@novedades-jade.com.mx}}
+  # Simulador del bot (SOLO QA): con true, los números ficticios 5215500000xxx hablan con el bot sin pasar por Meta (/v1/whatsapp/simulador). En producción SIEMPRE false.
+  simulador:
+    habilitado: ${WHATSAPP_SIMULADOR_HABILITADO:false}
+    clave: ${WHATSAPP_SIMULADOR_CLAVE:}
+  bot:
+    # Ahorro de tokens (O2): un saludo puro («Hola», «buenas tardes») lo contesta el sistema con texto fijo, sin IA. Apagar con false.
+    ahorro:
+      saludo-fijo: ${WHATSAPP_BOT_AHORRO_SALUDO_FIJO:true}
+      # O3: tecleo sin sentido («asdfgh») sin IA; el contador anti-abuso se conserva.
+      sin-sentido-fijo: ${WHATSAPP_BOT_AHORRO_SIN_SENTIDO_FIJO:true}
+      # O4: si el cliente repite el mismo mensaje (y lo contestado sigue valiendo) se reenvía la respuesta sin IA; ventana en minutos.
+      repetido-fijo: ${WHATSAPP_BOT_AHORRO_REPETIDO_FIJO:true}
+      repetido-minutos: ${WHATSAPP_BOT_AHORRO_REPETIDO_MINUTOS:10}
+      # Prefijo estable: lo fijo del prompt va primero para que la memoria automática de OpenAI lo aproveche (solo cambia el orden).
+      prompt-estable: ${WHATSAPP_BOT_AHORRO_PROMPT_ESTABLE:true}
+      # Historial corto: turnos que se mandan al modelo (0 = los 12 de siempre). La categoría y los artículos del catálogo se siguen sacando de los 12.
+      historial-max: ${WHATSAPP_BOT_AHORRO_HISTORIAL_MAX:6}
+    # Cuánto dura «ya se le mencionó la campaña al cliente»: el bot solo vuelve a anunciarla (cuando saluda) pasado este tiempo. 360 = 6 horas (producción); en QA 2 minutos para poder probarlo.
+    campana-ventana-minutos: ${WHATSAPP_BOT_CAMPANA_VENTANA_MINUTOS:2}
+    # Base de las fotos que el bot manda por WhatsApp: el micro de imágenes (Meta exige image/jpeg|png en la liga).
+    imagenes-base-url: ${WHATSAPP_BOT_IMAGENES_BASE_URL:https://qa.backend-imagenes.novedades-jade.com.mx/mis-productos}
+    # R31 modo de prueba: números (10 dígitos, separados por coma) que el bot atiende; los demás solo reciben un saludo y llega un correo. Vacío = todos (producción).
+    numeros-de-prueba: ${WHATSAPP_BOT_NUMEROS_DE_PRUEBA:}
+    # Datos para pagar por transferencia (variables del VPS; nunca en el repositorio). Sin CLABE ni cuenta el bot no los muestra.
+    transferencia:
+      banco: ${WHATSAPP_BOT_TRANSFERENCIA_BANCO:}
+      titular: ${WHATSAPP_BOT_TRANSFERENCIA_TITULAR:}
+      clabe: ${WHATSAPP_BOT_TRANSFERENCIA_CLABE:}
+      cuenta: ${WHATSAPP_BOT_TRANSFERENCIA_CUENTA:}
+    # Tope de mensajes por número y por DÍA de México (se reinicia a las 00:00; no bloquea). Pasado el tope el bot no contesta a ese número hasta mañana, salvo que esté en medio de una venta; llega UN correo al administrador por número y por día y el mensaje igual se guarda (R11).
+    max-mensajes-por-dia: ${WHATSAPP_BOT_MAX_MENSAJES_POR_DIA:20}
+    # Tope de mensajes para quien ya tuvo una venta en curso (carrito, resumen o datos) en su ventana de 12 h: así termina su pedido y todavía puede preguntar por él. Pasado el tope, igual que arriba: el bot se detiene y llega un correo que avisa que venía en medio de una compra.
+    max-mensajes-con-venta: ${WHATSAPP_BOT_MAX_MENSAJES_CON_VENTA:40}
+    # Ventana en que el bot se aparta después de que una persona contesta o de que él escala (5 min; cada respuesta suya la renueva). Vencida, el bot retoma y contesta lo que quedó sin respuesta (R23).
+    pausa-minutos: ${WHATSAPP_BOT_PAUSA_MINUTOS:5}
+    # Fase 2: que el bot tome pedidos (Apartado). Apagado por defecto: se prende primero en QA.
+    pedidos-habilitado: ${WHATSAPP_BOT_PEDIDOS_HABILITADO:false}
+    # Cuenta que figura como «vendedor» del pedido. 0 = la primera cuenta ROLE_ADMIN activa.
+    usuario-id: ${WHATSAPP_BOT_USUARIO_ID:0}
+    # Tope de Apartados abiertos (no cancelados, no entregados) por número de WhatsApp. 0 = SIN tope.
+    # ❓ Pendiente de decidir por el dueño; se recomienda 3 (ver PLAN_WHATSAPP_BOT.md).
+    max-apartados-abiertos: ${WHATSAPP_BOT_MAX_APARTADOS_ABIERTOS:3}
+
 facebook:
   page-id: ${FACEBOOK_PAGE_ID:}
   page-access-token: ${FACEBOOK_PAGE_ACCESS_TOKEN:}
@@ -146,3 +207,22 @@ tiktok:
   client-key: ${TIKTOK_CLIENT_KEY:}
   client-secret: ${TIKTOK_CLIENT_SECRET:}
 
+
+# Cobro con tarjeta (dominio hexagonal pagotarjeta, rama feature/pago-tarjeta). SIN estas dos lineas el modulo no existe.
+# La pasarela "simulada" NUNCA mueve dinero: el resultado depende de los centavos del total
+# (.01 rechazada, .02 nunca contesta, .03 cancelada, otro = aprobada a los ~4 s).
+pagos:
+  tarjeta:
+    habilitado: true
+    pasarela: simulada
+    # Pago EN LINEA: "simulada" (de mentira, como siempre) o "checkout" (Checkout Pro de Mercado Pago, con el access
+    # token de mercadopago.access-token; en QA debe ser el de PRUEBA). Se cambia con la variable PAGOS_PASARELA_EN_LINEA
+    # en Kubernetes, sin tocar codigo. La terminal sigue siendo la simulada.
+    pasarela-en-linea: ${PAGOS_PASARELA_EN_LINEA:simulada}
+    checkout:
+      front-url: https://qa.shop.novedades-jade.com.mx
+      notificacion-url: https://qa.backend.novedades-jade.com.mx/mis-productos/v1/pagos-tarjeta/webhook
+      webhook-secret: ${MP_WEBHOOK_SECRET:}
+    simulada:
+      segundos: 4
+    msi-minimo: 300

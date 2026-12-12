@@ -329,7 +329,7 @@ public final class PreguntasDeIdentidad {
 
     static boolean esOtraCosa(String t, String n) {
         // «quiero que lo reciba mi hermana» habla de la identidad: no es «quiero otro artículo»
-        return OTRA_COSA.matcher(n).find() || MUCHOS_DIGITOS.matcher(t).find()
+        return OTRA_COSA.matcher(n).find() || (MUCHOS_DIGITOS.matcher(t).find() && Telefonos.diezDigitos(t) == null)
                 || (LecturaDeCompra.quiereComprar(t) && !n.contains("recib") && !n.contains("nombre") && !n.contains("apellido"));
     }
 

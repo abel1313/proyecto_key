@@ -58,6 +58,27 @@ public final class TextosDePedido {
                 + ".\n¿Quieres algo más? Si ya es todo, dime «es todo» y te pido tus datos 😊";
     }
 
+    /** Cambió las piezas de lo que ya llevaba: se dice el nuevo total y se sigue como después de agregar. */
+    public static String cantidadCambiada(String nombre, int piezas, String resumen) {
+        return "Listo, cambié *" + nombre + "* a " + piezas + (piezas == 1 ? " pieza" : " piezas") + " 💖\nLlevas: " + resumen
+                + ".\n¿Quieres algo más? Si ya es todo, dime «es todo» y te pido tus datos 😊";
+    }
+
+    /** Pidió el mismo total que ya lleva. */
+    public static String yaLlevasEsasPiezas(String nombre, int piezas) {
+        return "Ya llevas " + piezas + " × *" + nombre + "* 😊 ¿Quieres cambiarlo a otra cantidad o agregar algo más?";
+    }
+
+    /** Pidió «0» piezas: no se quita en silencio; se le dice cómo quitarlo. */
+    public static String cambioASinPiezas(String nombre) {
+        return "Si ya no quieres *" + nombre + "*, dime «quita " + nombre + "» y la saco de tu pedido 😊";
+    }
+
+    /** Hay varios artículos en el carrito y no dijo de cuál. */
+    public static String deCualCambiarLasPiezas(java.util.List<String> renglones, int piezas) {
+        return "¿De cuál de tus artículos quieres dejar " + piezas + (piezas == 1 ? " pieza" : " piezas") + "? Dime su nombre 😊\n" + String.join("\n", renglones);
+    }
+
     /** Renglón con precio de campaña (ya cumplió la meta): precio de venta tachado y el de campaña. */
     public static String renglonDeArticulo(int cantidad, String nombre, double precioVenta, double precioCampana, String codigoBarras) {
         return bloqueDeArticulo(cantidad, nombre, precioVenta, precioCampana, codigoBarras);
@@ -227,6 +248,127 @@ public final class TextosDePedido {
         return sb.append("Dime el número 😊 o mándame el nombre o código de barras de otro artículo.").toString();
     }
 
+    /** «¿de qué color es X?» con el color conocido: se dice y se pregunta qué hace con ella (carrito o por agregar). */
+    public static String colorDelArticulo(String nombre, String color, int piezasEnElCarrito) {
+        String base = "*" + producto(corto(nombre, 80)) + "* es de color " + color.trim().toLowerCase(java.util.Locale.ROOT) + " 😊";
+        return base + (piezasEnElCarrito > 0 ? " Ya la llevas en tu carrito (" + piezasEnElCarrito + "): si ya no la quieres, dime «quita " + producto(corto(nombre, 80)) + "»."
+                : " Escribe *sí* para agregarla o *no* si buscas otra.");
+    }
+
+    /** «¿de qué color es X?» sin color anotado: no se inventa; se ofrece la foto solo si la tiene. */
+    public static String colorNoAnotado(String nombre, int piezasEnElCarrito, String codigoConFoto) {
+        StringBuilder sb = new StringBuilder("No tengo anotado el color de *").append(producto(corto(nombre, 80))).append("*, así que no te lo puedo asegurar 😕\n");
+        if (codigoConFoto != null && !codigoConFoto.isBlank()) {
+            sb.append("📸 Si quieres verla, escríbeme «foto» (código de barras: ").append(codigoConFoto.trim()).append(").\n");
+        }
+        return sb.append(piezasEnElCarrito > 0 ? "Ya la llevas en tu carrito (" + piezasEnElCarrito + "): dime si la dejo o la quito."
+                : "Escribe *sí* para agregarla o *no* si buscas otra.").toString();
+    }
+
+    /**
+     * «algo de hombre»: se dice que no se entendió QUÉ busca y se le sugieren tipos de artículo que SÍ hay (vienen del catálogo, ya filtrados).
+     * {@code quien}: hombre / mujer / niño / niña; {@code tiposQueHay}: nombres de categorías que existen hoy (puede venir vacío).
+     */
+    public static String noEntendiParaQuienBusca(String quien, java.util.List<String> tiposQueHay) {
+        String sugerencia = tiposQueHay == null || tiposQueHay.isEmpty() ? ""
+                : ", por ejemplo: " + String.join(", ", tiposQueHay.subList(0, Math.max(0, tiposQueHay.size() - 1)))
+                + (tiposQueHay.size() > 1 ? " o " : "") + tiposQueHay.get(tiposQueHay.size() - 1);
+        return "No entendí bien 😅 ¿Qué artículo buscas para " + (quien.equals("niño") ? "un niño" : quien.equals("niña") ? "una niña" : quien.equals("mujer") ? "mujer" : "hombre")
+                + "? Dime qué tipo quieres ver" + sugerencia + ". O escribe otra cosa que quieras ver 💖";
+    }
+
+    /** La Guess (o la que esperaba su «sí») NO se agregó porque pidió otra cosa: se avisa antes de mostrar lo nuevo. */
+    public static String noAgregueElAnterior(String nombre) {
+        return "Va, *" + producto(corto(nombre, 80)) + "* no la agregué 😊";
+    }
+
+    /**
+     * F14: respuesta fija a «gracias» / «jaja» (0 tokens). Con algo ya en su pedido se le pregunta si quiere algo más; sin pedido se le ofrece ayuda.
+     * {@code agradecio}: true = dio las gracias; false = se rió.
+     */
+    public static String alAgradecerOReir(boolean agradecio, boolean tienePedidoEnCurso) {
+        String inicio = agradecio ? "¡De nada! 😊" : "😄";
+        return tienePedidoEnCurso
+                ? inicio + " ¿Quieres agregar algo más a tu pedido? Si ya es todo, dime «es todo» 💖"
+                : inicio + " ¿En qué te puedo ayudar? Dime el nombre o el código de barras del artículo que te interesa 💖";
+    }
+
+    /** F15: pidió datos o pedidos de otra persona: no se dan (privacidad) y se ofrece pasar con una persona del equipo. */
+    public static String noDoyDatosDeOtraPersona() {
+        return "Por privacidad no puedo dar datos, pedidos ni avances de otras personas 😊 Si necesitas algo de ese tema, escríbeme *persona* y te paso con alguien del equipo. "
+                + "O dime qué artículo quieres ver y seguimos 💖";
+    }
+
+    /** F20: preguntó cuántas hay del artículo que espera sus piezas: se le dice el stock real y se vuelve a preguntar cuántas quiere. */
+    public static String cuantasHayYCuantasQuiere(String nombre, int stock) {
+        String hay = stock == 1 ? "solo tengo 1 pieza" : "tengo " + stock + " piezas";
+        return "De *" + producto(corto(nombre, 80)) + "* " + hay + " 😊 ¿Cuántas quieres? Escríbeme solo el número.";
+    }
+
+    /** F20: lo mismo con el «¿Es este?» esperando: se dice el stock y se sigue esperando su sí. */
+    public static String cuantasHayYSiLoQuiere(String nombre, int stock) {
+        String hay = stock == 1 ? "solo tengo 1 pieza" : "tengo " + stock + " piezas";
+        return "De *" + producto(corto(nombre, 80)) + "* " + hay + " 😊 Escribe *sí* para agregarlo (o dime cuántas quieres) o *no* si es otro.";
+    }
+
+    /** F21: con una lista a la vista dijo una pregunta o comentario (no un nombre): no se busca como producto; se recuerda el paso y las salidas. */
+    public static String noEntendiConListaALaVista(java.util.List<String> renglones) {
+        StringBuilder sb = new StringBuilder("No entendí bien 😅 Seguimos con la lista:\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("Dime el número, o cuéntame qué buscas (nombre, edad, presupuesto) 😊").toString();
+    }
+
+    /** F9: dijo «sí, pero en azul» y el artículo que se le mostró SÍ lo es: se le dice y se le vuelve a preguntar. */
+    public static String siEsDeEso(String nombre, String loQuePidio) {
+        return "Sí, *" + producto(corto(nombre, 80)) + "* es " + loQuePidio + " 😊\nEscribe *sí* para agregarlo o *no* si buscas otro.";
+    }
+
+    /**
+     * F9: dijo «sí, pero en azul» y el artículo que se le mostró NO lo es: se le dice claro cómo es, que no se agregó (o que ya lo lleva y qué
+     * hacer con él) y, enseguida, el sistema le muestra los que SÍ lo son (o le dice que no hay).
+     */
+    public static String noEsDeEso(String nombre, String loQuePidio, String comoEs, int piezasEnElCarrito, boolean hayOtros) {
+        return noEsDeEso(nombre, loQuePidio, comoEs, piezasEnElCarrito, hayOtros, null);
+    }
+
+    /**
+     * Igual, y además: si el sistema NO sabe cómo es el artículo ({@code comoEs} vacío) y tiene su foto, se le ofrece verla para que lo juzgue él.
+     * {@code codigoConFoto}: el código de barras del artículo SOLO si tiene foto (null = no se menciona la foto). El código va en el texto porque
+     * así el sistema sabe de cuál artículo es el «foto» siguiente.
+     */
+    public static String noEsDeEso(String nombre, String loQuePidio, String comoEs, int piezasEnElCarrito, boolean hayOtros, String codigoConFoto) {
+        StringBuilder sb = new StringBuilder();
+        if (comoEs != null && !comoEs.isBlank()) {
+            sb.append("*").append(producto(corto(nombre, 80))).append("* no es ").append(loQuePidio)
+                    .append(" (es ").append(comoEs.trim().toLowerCase(java.util.Locale.ROOT)).append(") 😕\n");
+        } else {
+            // El sistema no tiene anotado su color: no se afirma que «no es» (sería inventar); se dice que no se puede asegurar.
+            sb.append("No tengo anotado que *").append(producto(corto(nombre, 80))).append("* sea ").append(loQuePidio)
+                    .append(", así que no te lo puedo asegurar 😕\n");
+        }
+        if (piezasEnElCarrito > 0) {
+            sb.append("Ya llevas ").append(piezasEnElCarrito).append(piezasEnElCarrito == 1 ? " pieza" : " piezas")
+                    .append(" en tu carrito: si ya no la quieres, dime «quita ").append(producto(corto(nombre, 40)))
+                    .append("»; si sí, la dejo ahí.\n");
+        } else {
+            sb.append("No la agregué.\n");
+        }
+        boolean noSabeComoEs = comoEs == null || comoEs.isBlank();
+        if (noSabeComoEs && codigoConFoto != null && !codigoConFoto.isBlank()) {
+            sb.append("📸 Si quieres ver cómo es *").append(producto(corto(nombre, 80))).append("* (código de barras: ").append(codigoConFoto.trim())
+                    .append("), escríbeme «foto».\n");
+        }
+        return sb.append(hayOtros ? "Mira las que sí son " + loQuePidio + " 👇"
+                : "No tengo otros artículos " + loQuePidio + " por ahora. ¿Quieres ver otra cosa, o seguimos con lo que llevas? 😊").toString();
+    }
+
+    /** C2-05: pidió el ID o datos internos con un «¿Es este?» esperando. */
+    public static String noDoyDatosInternos(String nombre) {
+        return "No puedo darte datos internos 😊 Seguimos con *" + producto(corto(nombre, 80)) + "*: escribe *sí* para agregarlo o *no* si buscamos otra cosa.";
+    }
+
     public static String repiteOpciones(java.util.List<String> renglones) {
         StringBuilder sb = new StringBuilder("Para no equivocarme, ¿cuál de estas quieres? 💖\n");
         for (int i = 0; i < renglones.size(); i++) {
@@ -260,7 +402,67 @@ public final class TextosDePedido {
         if (cantidad != null) {
             sb.append("\n").append(cantidad).append(" × ").append(dinero(cobra)).append(" = *").append(dinero(cobra * cantidad)).append("*");
         }
-        return sb.append("\nResponde *sí* para agregarlo o *no* si es otro 😊").toString();
+        return sb.append(CIERRE_DE_CONFIRMACION).toString();
+    }
+
+    /** Última línea de «¿Es este?» ({@link #confirmaArticulo}): {@link #unoDeVarios} la cambia cuando todavía hay otro que enseñar. */
+    public static final String CIERRE_DE_CONFIRMACION = "\nResponde *sí* para agregarlo o *no* si es otro 😊";
+
+    /**
+     * Ronda QA 2026-12-09 (pedido del dueño): lo que dijo («quiero ese carro») coincide con 2 o 3 artículos. No se adivina cuál ni se repite toda
+     * la lista: se le enseñan uno por uno. {@code confirmacion} es el «¿Es este?» de {@link #confirmaArticulo} del que toca ({@code numero} de
+     * {@code total}); mientras quede otro, su «no» enseña el siguiente. {@code empezando}: es el primero que se le enseña.
+     */
+    public static String unoDeVarios(int numero, int total, String confirmacion, boolean empezando) {
+        String cuerpo = confirmacion == null ? "" : confirmacion;
+        if (numero < total && cuerpo.endsWith(CIERRE_DE_CONFIRMACION)) {
+            cuerpo = cuerpo.substring(0, cuerpo.length() - CIERRE_DE_CONFIRMACION.length())
+                    + "\nResponde *sí* para agregarlo o *no* y te enseño el siguiente 😊";
+        }
+        String encabezado = empezando
+                ? "Tengo " + total + " que coinciden con lo que me dices 💖 Te los enseño uno por uno (" + numero + " de " + total + "):\n\n"
+                : "Va 😊 este es el " + numero + " de " + total + ":\n\n";
+        return encabezado + cuerpo;
+    }
+
+    /**
+     * Ronda QA 2026-12-09 (pedido del dueño): pidió algo con una palabra que no está en la tienda («quiero cien cecy»). El SISTEMA le confirma
+     * la palabra, sin la cantidad y sin la campaña, antes de buscar. Lleva «Estás buscando» a propósito: así se reconoce como esta pregunta.
+     */
+    public static String estasBuscando(String palabra) {
+        return "¿Estás buscando *" + corto(palabra, 40) + "*? 😊";
+    }
+
+    /** Su «sí» a «¿Estás buscando *X*?» y no hay nada con ese nombre: no se inventa nada; se le ofrece enseñarle otros artículos. */
+    public static String noTengoEso(String palabra) {
+        return "No tengo *" + corto(palabra, 40) + "*, pero tengo otros artículos que te puedo mostrar 💖 ¿Quieres que te los muestre?";
+    }
+
+    /** Su «no» a «¿Estás buscando *X*?». */
+    public static String queBuscasEntonces() {
+        return "Va 😊 ¿Qué buscas entonces? Dime el nombre o el código de barras del producto, o qué tipo de producto buscas 💖";
+    }
+
+    /** Pidió algo que no se entiende («quiero asdfgh»): amable, sin adivinar. */
+    public static String noEntendiLoQueBuscas() {
+        return "No entendí bien lo que buscas 😊 ¿Me lo puedes decir de otra forma? Puedes decirme el nombre del producto, su código de barras "
+                + "o qué tipo de producto buscas 💖";
+    }
+
+    /**
+     * Su «sí» a «¿Quieres que te los muestre?»: artículos reales de varias categorías, numerados (se elige por número, como en
+     * {@link #listaParaVer}), y las categorías que hay para que diga cuál quiere ver.
+     */
+    public static String otrosArticulos(java.util.List<String> renglones, java.util.List<String> categorias) {
+        StringBuilder sb = new StringBuilder("Mira, esto tengo para ti 💖\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        sb.append("Dime el número del que te guste 😊");
+        if (categorias != null && !categorias.isEmpty()) {
+            sb.append("\nTambién tengo ").append(String.join(", ", categorias)).append(": dime de cuál quieres ver y te enseño más.");
+        }
+        return sb.toString();
     }
 
     public static String llevasYAlgoMas(String resumen) {
@@ -301,6 +503,11 @@ public final class TextosDePedido {
     public static String noEntendiLaConfirmacion(String nombre) {
         return "Todavía NO agregué *" + producto(corto(nombre, 80)) + "* porque no entendí si lo quieres 😅\nEscribe *sí* para agregarlo, *no* si es otro, "
                 + "o dime «mi carrito» para ver lo que llevas.";
+    }
+
+    /** Pide con verbo («pásame la bolsa guess») el MISMO artículo que espera su «sí»: no se toma como «sí»; se pregunta claro si lo agrega. */
+    public static String quieresQueAgregue(String nombre) {
+        return "¿Quieres que agregue *" + producto(corto(nombre, 80)) + "* a tu pedido? Responde *sí* o *no* 😊";
     }
 
     /** Saludo con un «¿Es este?» pendiente: se saluda y se repite la pregunta (no es un intento fallido). */
@@ -390,6 +597,11 @@ public final class TextosDePedido {
     /** «0», «-3», «1.5», «un montón», «todas las que tengas»: nunca se supone una cantidad. */
     public static String cantidadInvalida() {
         return "La cantidad debe ser un número entero de 1 o más 😊";
+    }
+
+    /** La IA rechazó una cantidad («cien», «todas», «0») y el sistema no sabe de qué artículo: se pide solo el número, sin mensajes técnicos. */
+    public static String cuantasPiezasSinArticulo() {
+        return "Para no equivocarme, ¿cuántas piezas quieres? Escríbeme solo el número, por ejemplo *1* o *2* 💖";
     }
 
     /** «Quiero mil»: pasa del tope de piezas por artículo; no se calcula ningún total (sin decir cuántas hay). */
@@ -556,7 +768,8 @@ public final class TextosDePedido {
 
     /** «Es todo» mientras se esperaban las piezas de un artículo (y ya lleva otros): ese no se agrega; va antes de su carrito. */
     public static String sinAgregarEsTodo(String nombre) {
-        return "Va, dejo *" + producto(corto(nombre, 80)) + "* sin agregar 😊";
+        return "Va, dejo *" + producto(corto(nombre, 80)) + "* sin agregar porque no me dijiste cuántas piezas 😊 "
+                + "Si lo quieres, pídemelo otra vez y dime cuántas.";
     }
 
     /** Saludo con «¿cuántas piezas?» esperando: se saluda y se vuelve a preguntar (no cuenta como intento). */
@@ -577,13 +790,67 @@ public final class TextosDePedido {
                 : inicio + "\nAhora llevas: " + resumen + ".\n¿Quieres algo más? Si ya es todo, dime «es todo».";
     }
 
+    /**
+     * F2 (2026-12-10): «quítame la bolsa» / «quita esa» sin decir cuál artículo exacto (o con uno solo posible): se pregunta ANTES de quitar.
+     * Con un solo renglón es «¿Quito X? sí o no»; con varios, la lista numerada para elegir.
+     */
+    public static String cualQuitar(java.util.List<String> renglones) {
+        if (renglones.size() == 1) {
+            return "¿Quito esto de tu pedido? 💖\n" + renglones.get(0) + "\nResponde *sí* para quitarlo o *no* para dejarlo como está 😊";
+        }
+        StringBuilder sb = new StringBuilder("¿Cuál quieres quitar de tu pedido? 💖\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("Dime el número 😊 (o «no» para dejarlo como está)").toString();
+    }
+
     /** «Quita 2» con varios artículos en el carrito y sin decir de cuál. {@code renglones}: «*NOMBRE* — llevas N» de cada uno. */
     public static String deCualQuitar(int quitar, java.util.List<String> renglones) {
+        if (quitar <= 0) {
+            return cualQuitar(renglones);   // F2: sin piezas = quitar el artículo completo
+        }
         StringBuilder sb = new StringBuilder("¿De cuál quieres quitar ").append(piezas(quitar)).append("? 💖\n");
         for (int i = 0; i < renglones.size(); i++) {
             sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
         }
         return sb.append("Dime el número 😊 (o «no» para dejarlo como está)").toString();
+    }
+
+    /** «Quita la bolsa guess» y lleva 1 pieza: se confirma antes de quitar, con lo que lleva. */
+    public static String confirmarQuitarArticulo(String renglon, String resumen) {
+        return "¿Quito esto de tu pedido? 💖\n" + renglon + (resumen == null || resumen.isBlank() ? "" : "\nTu carrito: " + resumen + ".")
+                + "\nResponde *sí* para quitarlo o *no* para dejarlo como está 😊";
+    }
+
+    /** Lleva varias piezas del mismo artículo y pidió quitarlo: se le pregunta cuántas. */
+    public static String cuantasQuitar(String nombre, int llevas, String resumen) {
+        return "Llevas " + llevas + " de *" + producto(corto(nombre, 80)) + "* en tu carrito 🛒"
+                + (resumen == null || resumen.isBlank() ? "" : "\nTu carrito: " + resumen + ".")
+                + "\n¿Cuántas quieres quitar? Dime un número del 1 al " + llevas + " (o «todas»; «no» para dejarlo como está) 😊";
+    }
+
+    /** Pidió quitar P piezas y lleva N: se confirma antes de quitar. */
+    public static String confirmarQuitarPiezas(int quitar, String nombre, int llevas, String resumen) {
+        return "¿Quito " + piezas(quitar) + " de *" + producto(corto(nombre, 80)) + "*? Llevas " + llevas + " 💖"
+                + (resumen == null || resumen.isBlank() ? "" : "\nTu carrito: " + resumen + ".")
+                + "\nResponde *sí* para quitarlas o *no* para dejarlo como está 😊";
+    }
+
+    /** Pidió quitar más piezas de las que lleva de ese artículo. */
+    public static String masDeLasQueLleva(int quitar, String nombre, int llevas, String resumen) {
+        return "Solo llevas " + llevas + " de *" + producto(corto(nombre, 80)) + "*, no puedo quitar " + quitar + " 😕"
+                + (resumen == null || resumen.isBlank() ? "" : "\nTu carrito: " + resumen + ".")
+                + "\nDime cuántas quieres quitar (de 1 a " + llevas + "), responde *sí* para quitar las " + llevas + " o *no* para dejarlo 😊";
+    }
+
+    /** Pidió quitar algo que no lleva: se le dice y se le muestra lo que sí lleva. */
+    public static String noLlevaEso(String loQueDijo, java.util.List<String> renglones) {
+        StringBuilder sb = new StringBuilder("No encontré «").append(loQueDijo).append("» en tu carrito 😕 Esto es lo que llevas:\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("Dime el número del que quieres quitar 😊 (o «no» para dejarlo como está)").toString();
     }
 
     public static String noQuiteNada(String resumen) {
@@ -657,7 +924,7 @@ public final class TextosDePedido {
             }
         }
         sb.append("*Recibe:* ").append(b.recibe()).append('\n');
-        sb.append("*Contacto:* ").append(b.nombreCompleto()).append('\n');
+        sb.append("*A nombre de:* ").append(b.nombreCompleto()).append('\n');
         sb.append("*Teléfono:* ").append(b.telefono()).append('\n');
         sb.append("*Correo:* ").append(b.correo()).append('\n');
         if (b.observacionesCliente() != null && !b.observacionesCliente().isBlank()) {
@@ -725,7 +992,8 @@ public final class TextosDePedido {
     /** Sin los datos para pagar: el mensaje del pedido solo confirma; los datos se dan si el cliente los pide. */
     public static String creado(int pedidoId, double total, BorradorDePedido b, boolean ticketSalio,
                                 java.util.List<ResultadoDeCreacion.LineaCobrada> lineas, String datosDeTransferencia) {
-        StringBuilder sb = new StringBuilder("¡Listo! Tu pedido *#").append(pedidoId).append("* quedó apartado 🎉\n");
+        StringBuilder sb = new StringBuilder("¡Listo! Tu pedido *#").append(pedidoId)
+                .append(b.irPagando() ? "* quedó registrado con *Ir pagando* 🎉\n" : "* quedó apartado 🎉\n");
         if (!lineas.isEmpty()) {
             for (ResultadoDeCreacion.LineaCobrada l : lineas) {
                 String codigo = codigoDeLaLinea(b, l.nombre()).replace(" — código de barras: ", "");
@@ -776,12 +1044,28 @@ public final class TextosDePedido {
         return "Ese número tiene " + digitos + " dígitos 🙈 Necesito exactamente 10 (sin el +52 ni espacios).\n";
     }
 
+    /**
+     * «No tengo correo» en el paso del correo. El correo es obligatorio (ahí llega el ticket), así que el bot no lo salta: explica por qué y
+     * ofrece usar el de alguien más o pasar con un administrador (2026-12-11, hallazgo de las conversaciones completas).
+     */
+    public static String sinCorreoQueHacer() {
+        return "Sin problema 😊 El correo es necesario para mandarte el ticket de tu pedido. Puedes escribir el de un familiar o amigo, "
+                + "o dime *quiero hablar con una persona* y un administrador te ayuda a terminar tu pedido 💖";
+    }
+
+    /** «No» al aviso de privacidad: es obligatorio para crear el pedido; se explica y se ofrece pasar con un administrador. */
+    public static String noAceptaLaPrivacidad() {
+        return "Entiendo 😊 Sin aceptar el aviso de privacidad no puedo crear tu pedido. Si cambias de opinión responde *sí*, "
+                + "o dime *quiero hablar con una persona* y un administrador te ayuda 💖";
+    }
+
     public static String datosNoEntendi(PasoDeDatos paso) {
         return switch (paso) {
             case LUGAR -> "No encontré ese lugar en la lista 🙈 Respóndeme con el número de la opción.\n";
             case FORMA_DE_PAGO -> "Perdón, no te entendí 🙈 Respóndeme *1* para Apartado o *2* para Ir pagando.\n";
             case TELEFONO -> "Ese número no me sirve 🙈 Necesito 10 dígitos (o responde *sí* para usar este mismo WhatsApp).\n";
-            case CORREO -> "Ese correo no parece válido 🙈 Debe llevar @ y un dominio, como nombre@correo.com.\n";
+            case CORREO -> "Ese correo no parece válido 🙈 Debe llevar @ y un dominio, como nombre@correo.com. "
+                    + "Si no tienes correo, dime *quiero hablar con una persona* y un administrador te ayuda 💖\n";
             case CONFIRMAR_CORREO -> "Perdón, no te entendí 🙈 Responde *sí* si el correo está bien o *no* para escribirlo otra vez.\n";
             case NOTA -> "Perdón, no te entendí 🙈 Escribe tu nota o responde *no* si no quieres dejar ninguna.\n";
             case PRIVACIDAD -> "Para hacer tu pedido necesito que aceptes el aviso de privacidad 🙏 Si estás de acuerdo responde *sí*.\n";

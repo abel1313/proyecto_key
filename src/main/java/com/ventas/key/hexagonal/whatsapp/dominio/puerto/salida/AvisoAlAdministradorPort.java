@@ -14,6 +14,11 @@ public interface AvisoAlAdministradorPort {
     /** Un cliente escribió después de gastar sus mensajes del día: el bot ya no le contesta hasta mañana (R11). Uno por número y por día. */
     void clienteLlegoAlLimiteDelDia(String telefono, String nombre, String ultimoMensaje, int limiteDiario);
 
+    /** Igual, pero dice si el cliente venía en medio de una compra (para que el administrador la retome y no crea que es spam). Por omisión no lo dice. */
+    default void clienteLlegoAlLimiteDelDia(String telefono, String nombre, String ultimoMensaje, int limiteDiario, boolean conVentaEnCurso) {
+        clienteLlegoAlLimiteDelDia(telefono, nombre, ultimoMensaje, limiteDiario);
+    }
+
     /** Modo de prueba (R31): escribió un número que NO es de prueba. El bot solo lo saludó; el administrador le contesta a mano. */
     void mensajeDeNumeroNoDePrueba(String telefono, String nombre, String mensaje);
 }

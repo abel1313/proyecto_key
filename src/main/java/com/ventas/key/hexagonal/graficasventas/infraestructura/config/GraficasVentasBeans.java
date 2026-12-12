@@ -13,8 +13,7 @@ import java.time.Clock;
 public class GraficasVentasBeans {
 
     @Bean
-    public ConsultarGraficasCasoUso consultarGraficasCasoUso(GraficasPort puerto) {
-        // Su propio reloj: producción no tiene un bean Clock en el resto de la aplicación (ver EscanerCodigoBeans).
-        return new ConsultarGraficasService(puerto, Clock.systemUTC());
+    public ConsultarGraficasCasoUso consultarGraficasCasoUso(GraficasPort puerto, Clock reloj) {
+        return new ConsultarGraficasService(puerto, reloj);
     }
 }

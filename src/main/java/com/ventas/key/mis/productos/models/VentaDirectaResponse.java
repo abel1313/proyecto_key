@@ -19,11 +19,13 @@ public class VentaDirectaResponse {
     private String meses;
     private String descripcionPago;
     private String intentId;
-    /** El pedido de la venta: en Apartado / Ir pagando (ventaId null) y en Contado (desde 2026-11-10, para mandar el ticket por correo). */
+    /** El pedido de la venta: en Apartado / Ir pagando (ventaId null), en Contado (desde 2026-11-10, para mandar el ticket por correo) y en tarjeta Pendiente. */
     private Integer pedidoId;
     private Boolean correoEnviado;
     private Boolean whatsappEnviado;
     private List<String> erroresEnvio;
+    /** true: la venta quedó como pedido Pendiente y se cobra por /v1/pagos-tarjeta (módulo nuevo) con el pedidoId. */
+    private Boolean cobroConModuloNuevo;
     /**
      * Los renglones tal como los cobro el back (para el ticket): con el precio normal y el precio cobrado. {@code conDescuentoDeCampana} es true
      * si el descuento fue de la campana.

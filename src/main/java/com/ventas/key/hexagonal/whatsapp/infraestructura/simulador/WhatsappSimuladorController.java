@@ -76,6 +76,7 @@ public class WhatsappSimuladorController {
         long entradaAntes = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_ENTRADA.sum();
         long salidaAntes = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_SALIDA.sum();
         long llamadasAntes = com.ventas.key.mis.productos.chatbot.ChatbotBase.LLAMADAS_IA.sum();
+        long enMemoriaAntes = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_EN_MEMORIA.sum();
         List<String> traza;
         try {
             recibir.recibir(new MensajeEntrante(waId, cuerpo.telefono().replaceAll("\\D", ""), cuerpo.nombre() == null ? "Cliente de prueba" : cuerpo.nombre(),
@@ -120,8 +121,10 @@ public class WhatsappSimuladorController {
         // Lo que costó ESTE turno en la IA (diferencia de los contadores del pod; en QA solo escribe el simulador, así que sale exacto).
         long entrada = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_ENTRADA.sum() - entradaAntes;
         long salidaIa = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_SALIDA.sum() - salidaAntes;
+        long enMemoria = com.ventas.key.mis.productos.chatbot.ChatbotBase.TOKENS_EN_MEMORIA.sum() - enMemoriaAntes;
         salida.put("tokens", Map.of("entrada", entrada, "salida", salidaIa, "total", entrada + salidaIa,
-                "llamadasIa", com.ventas.key.mis.productos.chatbot.ChatbotBase.LLAMADAS_IA.sum() - llamadasAntes));
+                "llamadasIa", com.ventas.key.mis.productos.chatbot.ChatbotBase.LLAMADAS_IA.sum() - llamadasAntes,
+                "enMemoria", enMemoria, "sinMemoria", entrada - enMemoria));
         return ResponseEntity.ok(salida);
     }
 

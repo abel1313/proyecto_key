@@ -92,6 +92,33 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private final java.util.Set<String> numerosDePrueba;
     /** Simulador de QA: números ficticios que el bot siempre atiende, aunque no estén en la lista de prueba. Nunca en producción. */
     private java.util.function.Predicate<String> siempreAtiende = t -> false;
+    /** Ahorro de tokens (O2): un saludo puro lo contesta el sistema con texto fijo, sin llamar a la IA (whatsapp.bot.ahorro.saludo-fijo). */
+    private boolean saludoFijo = false;
+
+    /** Ahorro de tokens (O4): el cliente repite el mismo mensaje y se le reenvía lo que se le contestó hace un momento (whatsapp.bot.ahorro.repetido-fijo). */
+    private boolean repetidoFijo = false;
+    private Duration ventanaDeRepetido = Duration.ofMinutes(10);
+
+    public RecibirMensajeWhatsappService conRepetidoFijo(boolean activo, Duration ventana) {
+        this.repetidoFijo = activo;
+        if (ventana != null && !ventana.isNegative() && !ventana.isZero()) {
+            this.ventanaDeRepetido = ventana;
+        }
+        return this;
+    }
+
+    /** Ahorro de tokens (O3): tecleo sin sentido («asdfgh») lo contesta el sistema, sin IA (whatsapp.bot.ahorro.sin-sentido-fijo). */
+    private boolean sinSentidoFijo = false;
+
+    public RecibirMensajeWhatsappService conSinSentidoFijo(boolean activo) {
+        this.sinSentidoFijo = activo;
+        return this;
+    }
+
+    public RecibirMensajeWhatsappService conSaludoFijo(boolean activo) {
+        this.saludoFijo = activo;
+        return this;
+    }
 
     public RecibirMensajeWhatsappService conNumerosSiempreAtendidos(java.util.function.Predicate<String> atiende) {
         this.siempreAtiende = atiende == null ? t -> false : atiende;
@@ -164,6 +191,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 return;
             }
         }
+        if (!volvioConElBot && quitarMarcaSiYaNoQuierePersona(actual, mensaje)) {
+            actual = clientes.porId(actual.id()).orElse(actual);
+        }
         if (!atiendeElBot(actual.telefono())) {
             soloSaludarYAvisar(actual, mensaje);
             return;
@@ -214,6 +244,90 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         clientes.marcarAtencion(actual.id(), false);
         log.info("WhatsApp cliente {}: pidió una persona y ya no la quiere; se quitan la pausa y la marca, el bot vuelve", actual.id());
         return true;
+    }
+
+    /**
+     * Ronda QA 2026-12-09: fuera de horario «quiero hablar con una persona» deja la conversación marcada «necesita atención» SIN pausar al bot.
+     * Si el cliente se arrepiente («mejor no, sigo contigo») el bot ya le contesta, pero la marca se quedaba y el equipo veía una conversación
+     * pendiente que ya no lo está. Aquí se quita solo esa marca (nunca si se tomó a mano ni por otro motivo).
+     */
+    private boolean quitarMarcaSiYaNoQuierePersona(ClienteWhatsapp actual, MensajeEntrante mensaje) {
+        if (actual.botFijoHumano() || !actual.requiereAtencion()
+                || !MotivoDeEscalada.PIDIO_UNA_PERSONA.name().equals(actual.atencionMotivo())
+                || !mensaje.esTexto() || !LecturaDeCompra.quiereSeguirConElBot(mensaje.texto())) {
+            return false;
+        }
+        clientes.marcarAtencion(actual.id(), false);
+        log.info("WhatsApp cliente {}: pidió una persona y ya no la quiere (sin pausa activa); se quita la marca de atención", actual.id());
+        return true;
+    }
+
+    private final java.util.Map<String, Instant> avisoDeEspera = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final java.util.regex.Pattern CANTIDAD_SOLA = java.util.regex.Pattern.compile("^\\s*(\\d{1,5}|mil)\\s*(?:piezas?|pzs?|unidades)?\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern CODIGO_EN_TEXTO = java.util.regex.Pattern.compile("(?i)c[óo]d(?:igo|\\.)?(?: de)? barras:?\\s*([A-Za-z0-9#]+)");
+
+    /**
+     * Ronda QA 2026-12-09: el cliente contesta «¿Cuántas piezas?» con un número solo («500», «mil») y la IA lo rechaza con «la cantidad debe ser un
+     * número entero de 1 o más» (lo toma por un precio) sin escribir la marca del artículo. Si el cliente escribió SOLO una cantidad válida y la IA
+     * no puso ninguna marca, el SISTEMA toma el último código de barras que él vio y lo agrega con esa cantidad (el stock lo valida el sistema).
+     * Devuelve true si ya contestó.
+     */
+    private boolean corregirCantidadRechazadaPorLaIa(ClienteWhatsapp cliente, String cruda, String textoDelCliente) {
+        if (cruda == null || cruda.contains("##") || textoDelCliente == null
+                || !(cruda.toLowerCase(java.util.Locale.ROOT).contains("n\u00famero entero") || cruda.toLowerCase(java.util.Locale.ROOT).contains("la cantidad debe ser"))) {
+            return false;
+        }
+        java.util.regex.Matcher q = CANTIDAD_SOLA.matcher(textoDelCliente);
+        if (!q.matches()) {
+            return false;
+        }
+        try {
+            String cantidad = q.group(1).equalsIgnoreCase("mil") ? "1000" : String.valueOf(Integer.parseInt(q.group(1)));
+            if (Integer.parseInt(cantidad) < 1) {
+                return false;
+            }
+            List<MensajeWhatsapp> ultimos = mensajes.ultimos(cliente.id(), 12);
+            String codigo = null;
+            for (int i = ultimos.size() - 1; i >= 0 && codigo == null; i--) {
+                MensajeWhatsapp m = ultimos.get(i);
+                if (m.direccion() != DireccionMensaje.SALIENTE || m.contenido() == null) {
+                    continue;
+                }
+                java.util.regex.Matcher c = CODIGO_EN_TEXTO.matcher(m.contenido());
+                while (c.find()) {
+                    codigo = c.group(1);
+                }
+            }
+            Optional<RespuestaDePedido> r;
+            if (codigo != null) {
+                r = pedidos.alRecibirCodigoDeBarras(cliente.id(), "quiero " + cantidad + " del codigo " + codigo);
+            } else {
+                // Sin código a la vista: se usa lo que el cliente escribió antes para nombrar el artículo («quiero la Great Jeans talla 9»).
+                String nombre = null;
+                for (int i = ultimos.size() - 1; i >= 0 && nombre == null; i--) {
+                    MensajeWhatsapp m = ultimos.get(i);
+                    if (m.direccion() == DireccionMensaje.ENTRANTE && m.contenido() != null && m.contenido().trim().length() >= 6
+                            && !CANTIDAD_SOLA.matcher(m.contenido()).matches() && LecturaDeCompra.quiereComprar(m.contenido())) {
+                        nombre = m.contenido().trim().replaceFirst("(?iu)^(quiero|me das|dame|necesito|busco|quisiera)\\s+(la|el|las|los|una|un|unas|unos)?\\s*", "");
+                    }
+                }
+                if (nombre == null || nombre.length() < 3) {
+                    return false;
+                }
+                r = pedidos.alBuscarArticuloPorNombre(cliente.id(), "quiero " + cantidad + " de " + nombre);
+            }
+            if (r.isEmpty()) {
+                return false;
+            }
+            TrazaDeTurno.marcar("SISTEMA:cantidad_sola_rechazada_por_la_ia");
+            log.info("WhatsApp cliente {}: la IA rechazó la cantidad «{}» como inválida; la toma el sistema con el último código que vio ({})", cliente.id(), cantidad, codigo);
+            enviarRespuestaDePedido(cliente, r.get());
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo corregir la cantidad rechazada por la IA ({})", cliente.id(), e.toString());
+            return false;
+        }
     }
 
     /** Para la traza y el log: por qué el bot no contesta con la conversación en pausa. */
@@ -339,10 +453,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     /** R11: el bot ya no contesta hoy a este número. Queda marcada en la pantalla y se avisa por correo una vez al día. */
     private void limiteDelDia(ClienteWhatsapp cliente, MensajeEntrante mensaje, String clave) {
         clientes.marcarAtencion(cliente.id(), TextoDeAtencion.LIMITE_DEL_DIA, reloj.instant());
-        log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo=LIMITE_DEL_DIA (llegó a {} mensajes en 12 h), el bot no contesta hasta que pase la ventana",
-                cliente.id(), abuso.limiteDiario());
+        int limiteQueAplica = abuso.limiteDiario(clave);
+        boolean teniaVenta = abuso.tuvoVentaEnCurso(clave);
+        log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo=LIMITE_DEL_DIA (llegó a {} mensajes en 12 h{}), el bot no contesta hasta que pase la ventana",
+                cliente.id(), limiteQueAplica, teniaVenta ? ", con venta en curso" : "");
         if (!abuso.primerAvisoDeLimiteDelDia(clave)) {
-            TrazaDeTurno.marcar("SIN_RESPUESTA:limite_del_dia(" + abuso.limiteDiario() + " mensajes en 12 h, ya se le avisó)");
+            TrazaDeTurno.marcar("SIN_RESPUESTA:limite_del_dia(" + limiteQueAplica + " mensajes en 12 h, ya se le avisó)");
             return;
         }
         TrazaDeTurno.marcar("SISTEMA:limite_del_dia");
@@ -353,7 +469,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             log.warn("WhatsApp cliente {}: no se pudo avisar al cliente del límite del día ({})", cliente.id(), e.toString());
         }
         try {
-            aviso.clienteLlegoAlLimiteDelDia(cliente.telefono(), cliente.nombre(), textoParaLista(mensaje), abuso.limiteDiario());
+            aviso.clienteLlegoAlLimiteDelDia(cliente.telefono(), cliente.nombre(), textoParaLista(mensaje), limiteQueAplica, teniaVenta);
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: no se pudo avisar al administrador del límite diario ({})", cliente.id(), e.toString());
         }
@@ -371,16 +487,27 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             String porQue = abuso.motivoDelBloqueo(clave);
             TrazaDeTurno.marcar("SIN_RESPUESTA:" + porQue);
             log.info("WhatsApp cliente {}: SIN_RESPUESTA motivo={} (anti-abuso, el bot no contesta)", cliente.id(), porQue);
+            // Ronda QA 2026-12-09: en la espera corta (45 s) se avisa UNA vez por espera para que el cliente no crea que el bot se rompió.
+            // El bloqueo largo (30 h) sigue en silencio, como decidió el dueño.
+            if (porQue != null && porQue.startsWith("cooldown")) {
+                Instant antes = avisoDeEspera.get(clave);
+                Instant ahoraAviso = Instant.now();
+                if (antes == null || Duration.between(antes, ahoraAviso).getSeconds() > 120) {
+                    avisoDeEspera.put(clave, ahoraAviso);
+                    TrazaDeTurno.marcar("SISTEMA:aviso_de_espera");
+                    envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, "Dame unos segundos ⏳ y vuelve a escribirme, por favor 😊");
+                }
+            }
             return;
         }
-        if (abuso.limiteExcedido(clave)) {
-            // R11: gastó los mensajes del día. Si está en medio de una venta (resumen esperando su «sí») el bot sigue; si no, se
-            // detiene hasta mañana, la conversación queda marcada y el administrador recibe UN correo por número y por día.
-            if (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id())) {
-                limiteDelDia(cliente, mensaje, clave);
-                return;
-            }
-            log.info("WhatsApp cliente {}: pasó el límite del día pero está en medio de una venta, el bot sigue", cliente.id());
+        // R11 (cambiado 2026-12-11): ya no hay exención total en medio de una venta (se podía platicar sin fin con algo en el
+        // carrito). Con venta en curso el número pasa a un tope más alto (whatsapp.bot.max-mensajes-con-venta, 40) y se queda
+        // con él toda la ventana de 12 h, así después de crear o cancelar el pedido todavía puede preguntar por él.
+        // Al llegar al tope el bot se detiene, la conversación queda marcada y el administrador recibe UN correo por número y por día.
+        boolean conVentaEnCurso = pedidos != null && pedidos.hayVentaEnProgreso(cliente.id());
+        if (abuso.limiteExcedido(clave, conVentaEnCurso)) {
+            limiteDelDia(cliente, mensaje, clave);
+            return;
         }
         abuso.registrarMensaje(clave);
 
@@ -414,6 +541,15 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return;
         }
 
+        // 2026-12-11 (pedido del dueño): el bot no sabe nada de un pedido ya hecho. Si pregunta por él («cuánto debo», «dónde está mi pedido»,
+        // «quiero cancelar mi pedido»), texto cordial fijo y se avisa al administrador (pantalla y correo); la IA no contesta (0 tokens).
+        if (pedidos != null && pedidos.preguntaPorUnPedidoYaHecho(cliente.id(), cliente.telefono(), mensaje.texto())) {
+            abuso.registrarEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            avisarQueUnAdministradorVeSuPedido(cliente, esPrimeraVez, textoParaLista(mensaje));
+            return;
+        }
+
         if (pedidos != null) {
             // Retomar: la compra caduca a las 12 h; si el cliente regresa con artículos guardados, primero se revalida el stock y la campaña de hoy.
             try {
@@ -441,6 +577,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             Optional<RespuestaDePedido> alConfirmar = pedidoAlResponder(cliente, mensaje);
             if (alConfirmar.isPresent()) {
                 enviarRespuestaDePedido(cliente, alConfirmar.get());
+                return;
+            }
+            // F15: datos, pedidos o avance de OTRA persona: no se dan y se ofrece pasar con una persona (0 tokens, sin IA).
+            if (LecturaDeCompra.pideDatosDeOtraPersona(mensaje.texto())) {
+                log.info("WhatsApp cliente {}: guardian=DATOS_DE_OTRA_PERSONA pidió datos de otra persona; no se dan y se le ofrece una persona", cliente.id());
+                envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TextosDePedido.noDoyDatosDeOtraPersona());
                 return;
             }
             // «Quiero ver las fotos de mis productos»: el sistema manda las fotos de lo que lleva (no depende de que la IA conozca los [ref]).
@@ -514,13 +656,95 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: falló «ver más» ({}); sigue la IA", cliente.id(), e.toString());
             }
+            // Ronda QA 2026-12-09 (pedido del dueño, A): la respuesta a «¿Estás buscando *X*?» y a «¿Quieres que te los muestre?» la resuelve el
+            // SISTEMA (antes ese «sí» se quedaba sin salida): busca X, le ofrece ver otros artículos o le pregunta qué busca entonces.
+            String corto = mensaje.texto();
+            if (corto != null && corto.length() <= 80 && (LecturaDeCompra.esConfirmacion(corto) || LecturaDeCompra.quiereQueSeLosMuestre(corto)
+                    || LecturaDeCompra.diceQueNo(corto))) {
+                try {
+                    Optional<RespuestaDePedido> buscaEso = pedidos.alResponderSiBuscaEso(cliente.id(), corto, ultimoTextoDelBot(cliente.id()));
+                    if (buscaEso.isPresent()) {
+                        TrazaDeTurno.marcar("SISTEMA:estas_buscando");
+                        enviarRespuestaDePedido(cliente, buscaEso.get());
+                        return;
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la respuesta a «¿Estás buscando…?» ({}); sigue el flujo normal", cliente.id(), e.toString());
+                }
+            }
+            // R2-B (ajuste): «el 2» justo después de «¿qué otro te gustaría?» (dijo «no» a toda la lista que se le enseñó de uno en uno).
+            if (corto != null && corto.length() <= 40) {
+                try {
+                    Optional<RespuestaDePedido> deLaRonda = pedidos.alElegirDeLaRondaTerminada(cliente.id(), corto, ultimoTextoDelBot(cliente.id()));
+                    if (deLaRonda.isPresent()) {
+                        TrazaDeTurno.marcar("SISTEMA:uno_por_uno_ronda");
+                        enviarRespuestaDePedido(cliente, deLaRonda.get());
+                        return;
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la elección tras la ronda ({}); sigue el flujo normal", cliente.id(), e.toString());
+                }
+            }
+            // R2-B (ajuste 3): sin ronda guardada, «el 2» tras «¿qué otro te gustaría?» elige de la última lista numerada que mandó el sistema.
+            if (corto != null && corto.length() <= 40 && LecturaDeCompra.numeroEnLaLista(corto) != null) {
+                try {
+                    String ultimoBot = ultimoTextoDelBot(cliente.id());
+                    String lista = ultimoBot == null ? null : ultimaListaNumeradaDelSistema(cliente.id());
+                    if (lista != null) {
+                        Optional<RespuestaDePedido> deLaLista = pedidos.alElegirDeLaListaNumerada(cliente.id(), corto, ultimoBot, lista);
+                        if (deLaLista.isPresent()) {
+                            TrazaDeTurno.marcar("SISTEMA:lista_numerada");
+                            enviarRespuestaDePedido(cliente, deLaLista.get());
+                            return;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la elección de la lista numerada ({}); sigue el flujo normal", cliente.id(), e.toString());
+                }
+            }
+            // QA 2026-12-10: «el 3» justo después de la lista de la campaña (viñetas) elige el 3.º renglón de ESA lista, sin pasar por la IA.
+            if (corto != null && corto.length() <= 40 && LecturaDeCompra.numeroEnLaLista(corto) != null) {
+                try {
+                    String ultimoBot = ultimoTextoDelBot(cliente.id());
+                    if (ultimoBot != null && ultimoBot.contains(ContextoDeCampana.ENCABEZADO_LISTA)) {
+                        Optional<RespuestaDePedido> deCampana = pedidos.alElegirDeLaListaDeCampana(cliente.id(), corto, ultimoBot);
+                        if (deCampana.isPresent()) {
+                            TrazaDeTurno.marcar("SISTEMA:lista_campana");
+                            enviarRespuestaDePedido(cliente, deCampana.get());
+                            return;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló la elección de la lista de la campaña ({}); sigue el flujo normal", cliente.id(), e.toString());
+                }
+            }
             // Un código de barras (y, si falta, su cantidad) lo resuelve el sistema con reglas fijas: no depende de que la IA escriba la marca.
-            Optional<RespuestaDePedido> porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
-            if (porCodigo.isEmpty() && LecturaDeCompra.quiereComprar(mensaje.texto())) {
+            // «Quiero la bolsa guess azul»: el sistema comprueba el color del artículo antes de seguir (si no lo tiene, se lo dice).
+            Optional<RespuestaDePedido> paraAlguien = pedidos.alBuscarParaAlguien(cliente.id(), mensaje.texto());
+        if (paraAlguien.isPresent()) {
+            enviarRespuestaDePedido(cliente, paraAlguien.get());
+            return;
+        }
+        Optional<RespuestaDePedido> cambioDePiezas = pedidos.alCambiarLaCantidad(cliente.id(), mensaje.texto());
+        if (cambioDePiezas.isPresent()) {
+            enviarRespuestaDePedido(cliente, cambioDePiezas.get());
+            return;
+        }
+        Optional<RespuestaDePedido> delColor = pedidos.alPreguntarElColor(cliente.id(), mensaje.texto());
+        if (delColor.isPresent()) {
+            enviarRespuestaDePedido(cliente, delColor.get());
+            return;
+        }
+        Optional<RespuestaDePedido> porCodigo = pedidos.alPedirConUnColor(cliente.id(), mensaje.texto());
+            if (porCodigo.isEmpty()) {
+                porCodigo = alRecibirCodigoDeBarras(cliente, mensaje);
+            }
+            if (porCodigo.isEmpty() && (LecturaDeCompra.quiereComprar(mensaje.texto()) || LecturaDeCompra.pideConVerbo(mensaje.texto()))) {
                 // Pidió por NOMBRE un artículo que el bot acaba de mostrar («quiero 1 bolsa tote bag»): se resuelve con su código de barras.
                 porCodigo = alNombrarUnArticuloMostrado(cliente, mensaje, List.of());
             }
-            if (porCodigo.isEmpty() && (LecturaDeCompra.quiereComprar(mensaje.texto()) || LecturaDeCompra.preguntaSiHay(mensaje.texto()))) {
+            if (porCodigo.isEmpty() && (LecturaDeCompra.quiereComprar(mensaje.texto()) || LecturaDeCompra.preguntaSiHay(mensaje.texto())
+                    || LecturaDeCompra.preguntaElPrecioDe(mensaje.texto()) || LecturaDeCompra.pideConVerbo(mensaje.texto()))) {
                 // Fase E: pidió un artículo por NOMBRE (aunque lo escriba mal: «hotweels») sin que se le haya mostrado: el sistema lo busca.
                 try {
                     porCodigo = pedidos.alBuscarArticuloPorNombre(cliente.id(), mensaje.texto());
@@ -551,6 +775,20 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 }
             } catch (RuntimeException e) {
                 log.warn("WhatsApp cliente {}: falló la revisión de «cambiar un pedido confirmado» ({})", cliente.id(), e.toString());
+            }
+            // Ronda QA 2026-12-09 (pedido del dueño, A): «quiero cien cecy» y nada de la tienda se llama ni se describe así: el SISTEMA pregunta
+            // «¿Estás buscando *cecy*?» (antes la IA a veces no preguntaba y la conversación se quedaba sin salida). Sin una palabra clara, sigue la IA.
+            if (LecturaDeCompra.quiereComprar(mensaje.texto())) {
+                try {
+                    Optional<RespuestaDePedido> dudosa = pedidos.alNoEncontrarloPorNombre(cliente.id(), mensaje.texto());
+                    if (dudosa.isPresent()) {
+                        TrazaDeTurno.marcar("SISTEMA:estas_buscando");
+                        enviarRespuestaDePedido(cliente, dudosa.get());
+                        return;
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló el «¿Estás buscando…?» ({}); sigue la IA", cliente.id(), e.toString());
+                }
             }
             // E04 (2026-12-08): «sí» suelto sin nada pendiente (ni pregunta de sí/no del bot): texto fijo, sin la IA (inventaba piezas).
             try {
@@ -590,6 +828,60 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             }
         }
 
+        // Ahorro de tokens (O2): «Hola», «buenas tardes»… solos (sin pregunta) y sin compra en curso: texto fijo del sistema, 0 tokens.
+        // «Hola, ¿tienes bolsas?» NO es saludo puro y sigue a la IA. El resto de candados (abuso, tope, horario, 24 h) ya corrieron arriba.
+        if (saludoFijo && (ContextoDeCampana.esSaludoPuro(mensaje.texto()) || (esPrimeraVez && LecturaDeCompra.esSoloCortesia(mensaje.texto()))) && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
+            String saludo = esPrimeraVez
+                    ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + " ¿En qué te puedo ayudar? 😊"
+                    : TEXTO_SALUDO_SIN_PREGUNTAS;
+            String anuncio = anuncioDeCampana(cliente, mensaje, esPrimeraVez, saludo, true);
+            abuso.registrarEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            TrazaDeTurno.marcar("SISTEMA:saludo_fijo");
+            if (!anuncio.isEmpty()) {
+                TrazaDeTurno.marcar("SISTEMA_ANEXO:campana");
+            }
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, saludo + anuncio);
+            return;
+        }
+
+        // Ahorro de tokens (F14, 2026-12-11): «gracias», «ok gracias», «jaja»… SOLOS: texto fijo, 0 tokens (antes la IA: 13 a 21 mil). Se activa con la
+        // misma bandera del saludo fijo. Con «¿Es este?», cantidad o lista esperando, esas compuertas ya contestaron arriba. Un primer mensaje
+        // («jaja» de alguien nuevo) se trata como saludo (arriba): lleva la presentación y la campaña.
+        if (saludoFijo && !esPrimeraVez && LecturaDeCompra.esSoloCortesia(mensaje.texto())) {
+            boolean conPedido = pedidos != null && pedidos.hayVentaEnProgreso(cliente.id());
+            abuso.registrarEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            TrazaDeTurno.marcar("SISTEMA:cortesia_fija");
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TextosDePedido.alAgradecerOReir(!LecturaDeCompra.esSoloRisa(mensaje.texto()), conPedido));
+            return;
+        }
+
+        // Ahorro de tokens (O3): tecleo sin sentido («asdfgh») y sin compra en curso: texto fijo, 0 tokens. Se conserva el contador anti-abuso
+        // (cooldown de 45 s y, a la tercera, 30 h; decisión del dueño 2026-12-02). Groserías, mensajes largos, emojis y números siguen a la IA.
+        if (sinSentidoFijo && LecturaDeCompra.esTextoSinSentido(mensaje.texto()) && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
+            abuso.registrarNoEntendido(clave);
+            fallosSeguidos.remove(cliente.id());
+            TrazaDeTurno.marcar("SISTEMA:sin_sentido_fijo");
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT,
+                    (esPrimeraVez ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + " " : "") + TEXTO_PEDIR_QUE_LO_REPITA);
+            return;
+        }
+
+        // Ahorro de tokens (O4): el cliente manda lo MISMO que acaba de mandar (hace menos de unos minutos), sin compra en curso, y lo que se le
+        // contestó fue un solo texto del bot que sigue valiendo (los mismos artículos, con los mismos precios y todos a la venta): se le reenvía
+        // igual, sin IA. Si algo cambió (artículo agotado, precio nuevo) o hay la menor duda, sigue la IA como siempre.
+        if (repetidoFijo && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
+            Optional<String> igual = respuestaAnteriorSiElClienteRepite(cliente, mensaje);
+            if (igual.isPresent()) {
+                abuso.registrarEntendido(clave);
+                fallosSeguidos.remove(cliente.id());
+                TrazaDeTurno.marcar("SISTEMA:repetido_fijo");
+                envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, igual.get());
+                return;
+            }
+        }
+
         String cruda;
         try {
             String contextoDePedido = pedidos == null ? null : contextoDePedido(cliente);
@@ -620,8 +912,29 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             abuso.registrarEntendido(clave);
         }
 
-        if (pedidos != null && atenderMarcasDePedido(cliente, cruda, mensaje.texto())) {
+        if (pedidos != null && corregirCantidadRechazadaPorLaIa(cliente, cruda, mensaje.texto())) {
             return;
+        }
+        // Ronda QA 2026-12-09: la IA no debe soltar «la cantidad debe ser un número entero» (mensaje técnico) cuando el sistema no lo corrigió.
+        if (pedidos != null && cruda != null && !cruda.contains("##") && cruda.toLowerCase(java.util.Locale.ROOT).contains("n\u00famero entero")) {
+            TrazaDeTurno.marcar("IA_DESCARTADA:cantidad_tecnica");
+            envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TextosDePedido.cantidadInvalida() + " " + TextosDePedido.cuantasPiezasSinArticulo());
+            return;
+        }
+        if (pedidos != null) {
+            // C1-03 (2026-12-10): «Hola, ¿tienes bolsas?» se contesta con la lista del sistema (##LISTAR##), que no pasa por el anexo de abajo:
+            // la línea de la campaña se pone aquí para que el primer mensaje no la pierda.
+            if (cruda != null && InterpreteDeMarcas.contieneMarcaDeListar(cruda)) {
+                String anuncioLista = anuncioDeCampana(cliente, mensaje, esPrimeraVez, "", cruda.contains(MARCA_SALUDO));
+                ANUNCIO_PARA_LA_LISTA.set(anuncioLista.isEmpty() ? null : anuncioLista);
+            }
+            try {
+                if (atenderMarcasDePedido(cliente, cruda, mensaje.texto())) {
+                    return;
+                }
+            } finally {
+                ANUNCIO_PARA_LA_LISTA.remove();
+            }
         }
 
         RespuestaDelBot respuesta = PoliticaDeRespuestaWhatsapp.interpretar(cruda, esPrimeraVez);
@@ -659,6 +972,26 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     TrazaDeTurno.marcar("IA_DESCARTADA:candado_datos_sin_articulos");
                     enviarRespuestaDePedido(cliente, enLugarDeLaIa.get());
                     return;
+                }
+                // F13 (2026-12-10): la IA no escribe listas de artículos (mezclaba nombres con códigos de otros): si lo hizo sin usar la marca, el
+                // sistema busca los códigos que escribió y manda su lista con los datos reales.
+                try {
+                    if (cruda != null && !cruda.contains("##")) {
+                        Optional<RespuestaDePedido> listaReal = pedidos.listaDelSistemaEnLugarDeLaDeLaIa(cliente.id(), textoBot);
+                        if (listaReal.isPresent()) {
+                            TrazaDeTurno.marcar("IA_DESCARTADA:lista_escrita_por_la_ia");
+                            String anuncioLista = anuncioDeCampana(cliente, mensaje, esPrimeraVez, "", false);
+                            ANUNCIO_PARA_LA_LISTA.set(anuncioLista.isEmpty() ? null : anuncioLista);
+                            try {
+                                enviarRespuestaDePedido(cliente, listaReal.get());
+                            } finally {
+                                ANUNCIO_PARA_LA_LISTA.remove();
+                            }
+                            return;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: falló el guardián de listas ({}); sigue el resto de filtros", cliente.id(), e.toString());
                 }
                 // Guardián: la IA no afirma que agregó algo ni habla de meta/campaña: eso lo dice solo el sistema.
                 try {
@@ -729,6 +1062,17 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     log.warn("WhatsApp cliente {}: no se pudo revisar el resumen del carrito de la IA ({})", cliente.id(), e.toString());
                 }
                 try {
+                    // QA 2026-12-10: la IA copió tal cual la nota interna del historial y el cliente la recibió. Esa nota nunca sale: se quita
+                    // y, si era todo lo que decía, se le pide que lo repita.
+                    if (textoBot != null && textoBot.contains(NOTA_INTERNA_DE_LISTA.substring(0, 22))) {
+                        String sinNota = textoBot.replaceAll("(?is)\\(\\s*el sistema le mostr[^)]*\\)", "").trim();
+                        textoBot = sinNota.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA : sinNota;
+                        TrazaDeTurno.marcar("IA_RETOCADA:sin_nota_interna");
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("WhatsApp cliente {}: no se pudo quitar la nota interna de la respuesta de la IA ({})", cliente.id(), e.toString());
+                }
+                try {
                     String antesDelCatalogo = textoBot;
                     String sinLoQueNoSeOfrece = pedidos.quitarLoQueNoSeOfrece(textoBot);
                     textoBot = sinLoQueNoSeOfrece == null || sinLoQueNoSeOfrece.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA
@@ -755,6 +1099,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
      * no la IA: el modelo a veces ignoraba la instrucción y el cliente nunca se enteraba. Solo dice nombre y fechas (nada inventado);
      * si la respuesta del bot ya habla de la campaña, no se repite. Vacío si no toca o si no se pudo consultar.
      */
+    /** Línea de campaña que acompaña a la lista del sistema (##LISTAR##) en este turno; solo vive durante atenderMarcasDePedido. */
+    private static final ThreadLocal<String> ANUNCIO_PARA_LA_LISTA = new ThreadLocal<>();
+
     /** La IA la escribe cuando el cliente saluda (aunque lo escriba mal); el sistema la quita y con ella anuncia la campaña. */
     static final String MARCA_SALUDO = "##SALUDO##";
     /** E05: saludo normal cuando la IA solo había preguntado un dato de identidad o del pedido. */
@@ -775,6 +1122,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             String yaDicho = respuesta == null ? "" : respuesta.toLowerCase();
             String nombre = info.get().nombre() == null ? "" : info.get().nombre().trim().toLowerCase();
             if (!toca || yaDicho.contains("campaña") || (!nombre.isEmpty() && yaDicho.contains(nombre))) {
+                return "";
+            }
+            // Si la respuesta ya deja una pregunta abierta sobre lo que busca («¿Estás buscando X?», «no entendí»), no se le encima la oferta de
+            // la campaña: el siguiente «sí» del cliente contestaría la campaña y no esa pregunta.
+            if (yaDicho.contains("estás buscando") || yaDicho.contains("no entendí") || yaDicho.contains("de otra forma")) {
                 return "";
             }
             java.time.format.DateTimeFormatter dd = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -958,10 +1310,35 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
     private Optional<RespuestaDePedido> alNombrarUnArticuloMostrado(ClienteWhatsapp cliente, MensajeEntrante mensaje, List<String> ademas) {
         try {
+            // Ronda 2 (R2-B, QA 2026-12-10): «quiero ese carro» y la última lista que vio se le presentó COMO carros (él la pidió así justo
+            // antes, o lo dice el texto de arriba de la lista): son todos los de esa lista, en su orden, aunque el nombre de alguno no diga
+            // «carro». Va ANTES de buscar por el nombre: así ya no gana el único cuyo nombre sí lo dice (LANCHA CARROS directo, sin siguiente).
+            // Solo con lo que el cliente sí vio (no con la respuesta que la IA acaba de redactar y no salió: {@code ademas}).
+            if (ademas.isEmpty()) {
+                // QA 2026-12-10: las piezas que dijo («quiero 1 carro de niño») se guardan aquí también: este camino no pasa por la búsqueda por
+                // nombre, y sin ellas un «el 3» después de sus «no» volvía a preguntar «¿Cuántas piezas quieres?».
+                pedidos.recordarPiezasQueDijo(cliente.id(), mensaje.texto());
+            }
+            if (ademas.isEmpty()) {
+                Optional<RespuestaDePedido> deLaLista = alSenalarLaUltimaLista(cliente, mensaje);
+                if (deLaLista.isPresent()) {
+                    return deLaLista;
+                }
+            }
             List<String> vistos = new ArrayList<>(textosQueVioElCliente(cliente.id()));
             vistos.addAll(ademas);
             String codigo = LecturaDeCompra.codigoDeLoMostrado(mensaje.texto(), vistos);
             if (codigo == null) {
+                // Ronda QA 2026-12-09 (pedido del dueño, D): «quiero ese carro» y en lo último que vio hay 2 o 3 carros: el sistema no escoge uno;
+                // se los propone de uno en uno («¿Es este?»; con su «no», el siguiente).
+                List<String> varios = LecturaDeCompra.codigosQueNombra(mensaje.texto(), vistos);
+                if (varios.size() >= 2 && varios.size() <= 3) {
+                    Optional<RespuestaDePedido> unoPorUno = pedidos.ofrecerUnoPorUno(cliente.id(), mensaje.texto(), varios);
+                    if (unoPorUno.isPresent()) {
+                        TrazaDeTurno.marcar("SISTEMA:uno_por_uno");
+                        return unoPorUno;
+                    }
+                }
                 log.info("WhatsApp cliente {}: pidió un artículo por nombre pero no coincide (o coincide con varios) con lo que se le mostró: {}",
                         cliente.id(), LecturaDeCompra.articulosMostrados(vistos).stream().map(LecturaDeCompra.Mostrado::nombre).distinct().limit(20).toList());
                 return Optional.empty();
@@ -973,6 +1350,74 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return r;
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la lectura del artículo por nombre ({}); sigue la IA", cliente.id(), e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /** R2-B (ajuste 3): el texto de la última lista NUMERADA que el sistema le mandó («Dime el número del que te guste») y le llegó; null si no hay. */
+    private String ultimaListaNumeradaDelSistema(long clienteId) {
+        List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, MAX_HISTORIAL + 1);
+        for (int i = recientes.size() - 1; i >= 0; i--) {
+            MensajeWhatsapp m = recientes.get(i);
+            if (m.direccion() == DireccionMensaje.SALIENTE && m.contenido() != null && m.estado() != null && m.estado().salioAlCliente()
+                    && m.contenido().contains("Dime el número del que te guste")) {
+                return m.contenido();
+            }
+        }
+        return null;
+    }
+
+    /** R2-B: el texto del bot con la última lista de artículos que vio el cliente (y le llegó) y lo que él escribió justo antes de esa lista. */
+    private record UltimaLista(String texto, String pedidoAntes) {
+    }
+
+    /** R2-B: ver {@link UltimaLista}. null si en lo reciente no vio ninguna lista. */
+    private UltimaLista ultimaListaQueVio(long clienteId) {
+        List<MensajeWhatsapp> recientes = mensajes.ultimos(clienteId, MAX_HISTORIAL + 1);
+        for (int i = recientes.size() - 1; i >= 0; i--) {
+            MensajeWhatsapp m = recientes.get(i);
+            if (m.direccion() != DireccionMensaje.SALIENTE || m.contenido() == null || m.estado() == null || !m.estado().salioAlCliente()
+                    || LecturaDeCompra.articulosDeLaLista(m.contenido()).isEmpty()) {
+                continue;
+            }
+            String antes = null;
+            for (int j = i - 1; j >= 0 && antes == null; j--) {
+                MensajeWhatsapp p = recientes.get(j);
+                if (p.direccion() == DireccionMensaje.ENTRANTE) {
+                    antes = p.contenido() == null ? "" : p.contenido();
+                }
+            }
+            return new UltimaLista(m.contenido(), antes);
+        }
+        return null;
+    }
+
+    /**
+     * R2-B: «quiero ese carro» con la última lista a la vista presentada como carros: el sistema se los propone ({@code ofrecerDeLaLista}: 1 →
+     * «¿Es este?»; 2 o 3 → de uno en uno, en el orden en que los vio). Vacío si no aplica: sigue lo de siempre.
+     */
+    private Optional<RespuestaDePedido> alSenalarLaUltimaLista(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+        try {
+            if (!LecturaDeCompra.senalaAlgoQueVio(mensaje.texto())) {
+                return Optional.empty();   // sin «ese/esa/esos…» no señala ninguna lista: ni se lee el historial
+            }
+            UltimaLista ultima = ultimaListaQueVio(cliente.id());
+            if (ultima == null) {
+                return Optional.empty();
+            }
+            List<LecturaDeCompra.EnLaLista> senalados = LecturaDeCompra.listaQueSenala(mensaje.texto(), ultima.texto(), ultima.pedidoAntes());
+            if (senalados.isEmpty()) {
+                return Optional.empty();
+            }
+            Optional<RespuestaDePedido> r = pedidos.ofrecerDeLaLista(cliente.id(), mensaje.texto(), senalados);
+            if (r.isPresent()) {
+                TrazaDeTurno.marcar("SISTEMA:uno_por_uno_lista");
+                log.info("WhatsApp cliente {}: «{}» señala la última lista que vio ({} artículos: {})", cliente.id(), recortarParaLog(mensaje.texto()),
+                        senalados.size(), senalados.stream().map(LecturaDeCompra.EnLaLista::nombre).limit(5).toList());
+            }
+            return r;
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló la lectura de la última lista ({}); sigue lo de siempre", cliente.id(), e.toString());
             return Optional.empty();
         }
     }
@@ -1265,7 +1710,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return;
         }
         TrazaDeTurno.marcar("SISTEMA:pedido");
-        MensajeWhatsapp enviado = envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, respuesta.texto());
+        String anexo = ANUNCIO_PARA_LA_LISTA.get();
+        if (anexo != null) {
+            TrazaDeTurno.marcar("SISTEMA_ANEXO:campana");
+        }
+        MensajeWhatsapp enviado = envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, respuesta.texto() + (anexo == null ? "" : anexo));
         boolean salio = enviado != null && enviado.estado() == EstadoMensaje.ENVIADO;
         if (respuesta.borradorPendiente() != null) {
             if (salio) {
@@ -1352,6 +1801,28 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     }
 
     /**
+     * Preguntó por un pedido que ya hizo: texto fijo cordial (o el de fuera de horario), la conversación queda marcada con su motivo y sale el
+     * correo (una vez mientras siga marcada). El bot NO se aparta: sigue con lo demás.
+     */
+    private void avisarQueUnAdministradorVeSuPedido(ClienteWhatsapp cliente, boolean esPrimeraVez, String ultimoMensaje) {
+        TrazaDeTurno.marcar("SISTEMA:pregunta_de_pedido_hecho");
+        Optional<HorarioDeAtencion> h = consultarHorario();
+        boolean fueraDeHorario = h.isPresent() && !h.get().abiertoEn(reloj.instant());
+        String texto = fueraDeHorario
+                ? PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministradorFueraDeHorario(esPrimeraVez, h.get(), yaSeLeDijoElHorario(cliente.id()))
+                : PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministrador(esPrimeraVez,
+                        ultimoSalienteContiene(cliente.id(), PoliticaDeRespuestaWhatsapp.MARCA_PEDIDO_A_UN_ADMINISTRADOR,
+                                PoliticaDeRespuestaWhatsapp.MARCA_PEDIDO_YA_AVISADO));
+        boolean yaEstabaMarcada = cliente.requiereAtencion();
+        envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, texto);
+        // Como en el escalado: la marca y el correo NO dependen de que el texto haya salido al cliente.
+        clientes.marcarAtencion(cliente.id(), MotivoDeEscalada.PREGUNTO_POR_SU_PEDIDO.name(), reloj.instant());
+        if (!yaEstabaMarcada) {
+            avisarPorCorreo(cliente, MotivoDeEscalada.PREGUNTO_POR_SU_PEDIDO, ultimoMensaje, fueraDeHorario);
+        }
+    }
+
+    /**
      * Un «sí» solo («sí», «claro», «sí, por favor») cuando lo ÚLTIMO que le escribió el bot fue una pregunta que le ofrece una persona
      * («¿Te gustaría que te atienda una persona?»): es pedirla. Estricto a propósito, porque aparta al bot (ver {@link LecturaDeCompra#ofreceUnaPersona}).
      */
@@ -1404,6 +1875,65 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return false;
         }
         return a.trim().replaceAll("\\s+", " ").equals(b.trim().replaceAll("\\s+", " "));
+    }
+
+    /**
+     * O4. Si el cliente repite el mismo mensaje que mandó justo antes y el bot le contestó con UN solo texto (nada de fotos ni varios mensajes)
+     * dentro de la ventana, devuelve ese texto para reenviarlo. Vacío si hay cualquier duda: otro mensaje, otra forma de contestar, algo que
+     * dependía del momento (aviso de fuera de horario), o un artículo del texto que ya no se ofrece o cambió de precio.
+     */
+    private Optional<String> respuestaAnteriorSiElClienteRepite(ClienteWhatsapp cliente, MensajeEntrante mensaje) {
+        if (!mensaje.esTexto() || !LecturaDeCompra.esMensajeRepetible(mensaje.texto())) {
+            return Optional.empty();
+        }
+        try {
+            List<MensajeWhatsapp> recientes = mensajes.ultimos(cliente.id(), 10);
+            int actual = -1;
+            for (int i = recientes.size() - 1; i >= 0; i--) {
+                MensajeWhatsapp m = recientes.get(i);
+                if (m.direccion() == DireccionMensaje.ENTRANTE) {
+                    actual = mensaje.waMessageId() != null && mensaje.waMessageId().equals(m.waMessageId()) ? i : -1;
+                    break;
+                }
+            }
+            if (actual < 0) {
+                return Optional.empty();
+            }
+            List<MensajeWhatsapp> respuestas = new java.util.ArrayList<>();
+            MensajeWhatsapp anterior = null;
+            for (int i = actual - 1; i >= 0; i--) {
+                MensajeWhatsapp m = recientes.get(i);
+                if (m.direccion() == DireccionMensaje.ENTRANTE) {
+                    anterior = m;
+                    break;
+                }
+                respuestas.add(m);
+            }
+            if (anterior == null || !"text".equals(anterior.tipo()) || !LecturaDeCompra.mismoMensaje(anterior.contenido(), mensaje.texto())
+                    || respuestas.size() != 1) {
+                return Optional.empty();
+            }
+            MensajeWhatsapp r = respuestas.get(0);
+            if (r.origen() != OrigenMensaje.BOT || !"text".equals(r.tipo()) || r.estado() == null || !r.estado().salioAlCliente()
+                    || r.contenido() == null || r.contenido().isBlank() || r.enviadoEn() == null
+                    || reloj.instant().isAfter(r.enviadoEn().plus(ventanaDeRepetido))) {
+                return Optional.empty();
+            }
+            String texto = r.contenido();
+            if (texto.contains("##") || texto.contains(PoliticaDeRespuestaWhatsapp.INICIO_AVISO_FUERA_DE_HORARIO)) {
+                return Optional.empty();
+            }
+            if (pedidos == null) {
+                return texto.contains("$") ? Optional.empty() : Optional.of(texto);
+            }
+            // Los artículos y precios del texto se vuelven a revisar con el catálogo de AHORA: si cualquier renglón cambia, ya no es «lo mismo».
+            boolean sigueIgual = java.util.Objects.equals(pedidos.quitarLoQueNoSeOfrece(texto), texto)
+                    && java.util.Objects.equals(pedidos.unificarPrecios(cliente.id(), texto), texto);
+            return sigueIgual ? Optional.of(texto) : Optional.empty();
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo revisar si el mensaje se repitió ({}); sigue la IA", cliente.id(), e.toString());
+            return Optional.empty();
+        }
     }
 
     private String ultimoTextoDelBot(long clienteId) {
@@ -1470,6 +2000,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     : PoliticaDeRespuestaWhatsapp.fueraDeHorario(esPrimeraVez, h);
             // Hoy no llega por aquí (lo atiende avisarQueLoRevisaUnaPersona, que no aparta al bot); se deja por si algún día se escala con él.
             case PREGUNTA_PARA_UNA_PERSONA -> PoliticaDeRespuestaWhatsapp.loRevisaUnaPersonaFueraDeHorario(esPrimeraVez, h,
+                    yaSeLeDijoElHorario(cliente.id()));
+            case PREGUNTO_POR_SU_PEDIDO -> PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministradorFueraDeHorario(esPrimeraVez, h,
                     yaSeLeDijoElHorario(cliente.id()));
         };
     }
@@ -1547,7 +2079,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 String contenido = m.contenido();
                 if (m.origen() != OrigenMensaje.PERSONA && tieneRenglonesDeArticulo(contenido)) {
                     // Los carritos, resúmenes y listas con precios los arma el sistema: la IA no los ve (los copiaba y los repetía).
-                    contenido = "(el sistema le mostró artículos o su carrito con precios; no los repitas)";
+                    contenido = NOTA_INTERNA_DE_LISTA;
                 }
                 turnos.add(new TurnoDeConversacion(m.origen() == OrigenMensaje.PERSONA
                         ? TurnoDeConversacion.Rol.PERSONA : TurnoDeConversacion.Rol.BOT, contenido));
@@ -1555,6 +2087,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         }
         return turnos;
     }
+
+    /** Lo que ve la IA en lugar de las listas y carritos que armó el sistema; si lo copia en su respuesta, se quita antes de enviarla. */
+    private static final String NOTA_INTERNA_DE_LISTA = "(el sistema le mostró artículos o su carrito con precios; no los repitas)";
 
     private static boolean tieneRenglonesDeArticulo(String texto) {
         return texto != null && java.util.Arrays.stream(texto.split("\\n")).anyMatch(l -> l.contains("$")
