@@ -45,6 +45,15 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 |---|---|---|
 | R-D1 | ✅ | `qa.reg.01` con el correo de pruebas: al presionar **Registrarse** pasa a `/login/verificar-correo?u=qa.reg.01`, sin aviso rojo, con **Reenviar en 60s** contando. El código llegó al buzón (lo pasó el dueño). |
 
+## E. Datos repetidos
+
+| # | Resultado | Notas |
+|---|---|---|
+| R-E3 registro | ⚠️ | `qa.reg.02` con el **mismo** correo que `qa.reg.01`: deja registrar sin decir nada y llega otro código. |
+| R-E3 por correo | ❌ 🟡 | Verificar escribiendo el **correo** en `?u=` con el código de `qa.reg.02` → **¡Correo verificado!**, pero `qa.reg.02` **sigue sin verificar** (después, `000000` en `qa.reg.02` dice *invalido*). El back tomó la primera cuenta con ese correo (`qa.reg.01`, ya verificada) y respondió éxito sin revisar el código. Ver R-08. |
+| R-E3 por usuario | ✅ | Con `?u=qa.reg.02` y el mismo código: verifica. Como la pestaña ya no tenía la contraseña en memoria, sale **¡Correo verificado! · Ya puedes iniciar sesión** con **Ir al login** (igual que R-F3). |
+| R-F8 | ✅ | Volver a abrir la pantalla de `qa.reg.02` en la misma pestaña no invalidó el código: el que ya estaba en el correo siguió sirviendo. |
+
 ## F. Verificar el correo
 
 | # | Resultado | Notas |
@@ -79,6 +88,7 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 | R-04 | 🟢 Baja | La pantalla no avisa usuario de 1 o 2 letras ni de puros espacios; el error llega hasta mandar. | Front: validadores del registro. | `Validators.minLength(3)`, `maxLength(100)` y un validador que rechace solo espacios, igual que el back. |
 | R-05 | 🟢 Baja | Al verificar y entrar se llega a la tienda con el filtro **JUGUETES** ya puesto (*1 activo*), aunque la lista muestra bolsas y carteras. | Front: tienda (filtro guardado en el navegador). | Limpiar los filtros guardados al iniciar sesión con otra cuenta, y revisar que la etiqueta del filtro coincida con lo que se lista. |
 | R-06 | 🟢 Baja | Al llegar a la tienda por una redirección se ve **No se encontraron productos** un momento antes de que carguen. | Front: tienda. | Mostrar "Cargando…" mientras llega la primera página. |
+| R-08 | 🟡 Media | Con **dos cuentas con el mismo correo**, verificar escribiendo el correo dice *¡Correo verificado!* pero no verifica la cuenta nueva: el back toma la primera cuenta con ese correo. La persona cree que ya quedó y luego no puede entrar. Lo mismo pasará con **Olvidé mi contraseña** (cambia la contraseña de la primera cuenta). | Back: `buscarPorUsernameOEmail` → `findFirstByEmailIgnoreCase`; registro no revisa correo repetido. | Decisión del dueño: o **no permitir** correo repetido al registrar (lo más sencillo), o en verificar y olvidé aceptar solo el **usuario** cuando el correo tiene más de una cuenta. Arreglar también R-03. |
 | R-07 | 🟢 Baja | En una cuenta ya verificada, la pantalla de verificar dice *Enviamos un código de 6 dígitos…* aunque el back no manda nada. | Front: texto fijo. | Texto neutro: *Si tu cuenta necesita verificarse, te enviamos un código…*. |
 
 ## Cuentas creadas (para la limpieza)
@@ -86,6 +96,7 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 | Usuario | Correo | ¿Verificada? | Notas |
 |---|---|---|---|
 | `qa.reg.01` | correo de pruebas | Sí | Creada 12/12/2026 11:21 (CDMX). Tiene cliente vinculado. |
+| `qa.reg.02` | correo de pruebas (mismo) | Sí | Creada 12/12/2026 ~11:30 (CDMX). |
 
 ## Lo que queda bloqueado para mí
 
