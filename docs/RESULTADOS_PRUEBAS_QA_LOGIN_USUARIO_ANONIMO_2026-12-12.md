@@ -180,6 +180,8 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 |---|---|---|
 | `/` | ✅ → `/tienda/buscar` | Muestra la tienda sin pedir login (página 1 de 12). Ver H-07 por el filtro |
 | `/admin/inventado` (no existe) | ✅ → `/no-encontrada` | Sale "Error 404 — Esta página no existe" con botones **Ir a la tienda** y **Regresar**. No manda a login ni dice "no disponible" |
+| `/demo-tablas` | ⚠️ abre sin login | Es una página interna de desarrollo ("Demo: Comparar Tablas (Frameworks disponibles)… ¿Empezamos con este framework?"). Cualquiera la puede ver. Ver H-08 |
+| `/tienda/detalle/999999` (forzar falla: producto que no existe) | ✅ | Sale "No se pudo cargar el producto." con botón **Ir a la tienda**. No se rompe la página |
 
 ---
 
@@ -194,5 +196,6 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | H-05 | A4 | Ver **Entrar** deshabilitado | Botón gris | Casi negro, se confunde con habilitado | 🟢 Baja |
 | H-06 | H1 | Abrir `/productos/buscar` sin sesión (primera visita) | Mandar a `/login` | La página se quedó en blanco y congelada; con ventana nueva sí funcionó. Pasó 1 de 1 veces en la primera visita, no se repitió | 🟢 Baja (intermitente) |
 | H-07 | H3 | Abrir `/` sin sesión → cae en `/tienda/buscar` | Si dice "Filtros: 1 activo JUGUETES", que salgan juguetes | El filtro marca **JUGUETES** desde el inicio, pero la lista trae mochila, bolsa tote, carteras COACH y un termo (solo los hot wheels son juguete). Además, por un momento sale "No se encontraron productos" antes de cargar | 🟡 Media (el cliente ve un filtro que no corresponde) |
+| H-08 | H3 | Abrir `/demo-tablas` sin sesión | Que no exista en el sitio que ve el cliente, o que pida login | Abre una página de pruebas de desarrollo con texto interno ("¿Empezamos con este framework?") | 🟢 Baja (no muestra datos, pero se ve poco profesional) |
 
 *(Se va llenando conforme avanzan las pruebas.)*
