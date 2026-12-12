@@ -188,6 +188,49 @@ Horas en hora de México (UTC-6).
   - ⚠️ Al pasar el cursor por la etiqueta «Pendiente» sale un texto pensado para el personal: «…Si te pide que se lo
     apartes, ábrelo y usa 🔁 Cambiar forma de cobro.» El cliente no tiene ese botón. Ver S-05.
 
+### B9. Mi perfil — ✅
+- **Se tenía que hacer:** abrir «Mi perfil» y tratar de guardar datos malos.
+- **Se hizo (16:04):** abrí `/clientes/mi-perfil`, dejé el usuario solo con un espacio y escribí `no-es-correo` en el correo.
+- **Se encontró:** el correo dijo «Formato de correo inválido» y el botón «Guardar cambios» quedó apagado, así que no
+  se mandó nada. Debajo enseña el correo actual («Actual: …»), solo el de la propia cuenta. No guardé ningún cambio.
+- **Nota:** el usuario vacío no muestra mensaje rojo como el correo; solo apaga el botón. Sería más claro un «Escribe
+  tu usuario».
+
+### B10. Cambiar contraseña — ✅ (solo abrir)
+- **Se tenía que hacer:** abrir la pantalla sin cambiar la contraseña.
+- **Se hizo:** abrí `/clientes/cambiar-password`.
+- **Se encontró:** pide contraseña actual, nueva («Mínimo 8 caracteres») y confirmarla, con el botón apagado mientras
+  están vacías. **No escribí nada:** en las pruebas no tecleo contraseñas (ver F6).
+- **Nota:** «Mi perfil» también tiene su propio bloque para cambiar la contraseña; son dos caminos para lo mismo.
+
+### B11. Promociones — ✅
+- **Se tenía que hacer:** ver que `/promociones` (que solo pide sesión) no enseñe nada de administración.
+- **Se hizo:** abrí `/promociones` y esperé a que cargara.
+- **Se encontró:** «😴 Por ahora no hay promociones activas. ¡Vuelve pronto…!». Nada de la gestión de promociones.
+
+### B12. Flores — ✅ (con ⚠️ en el armador)
+- **Se tenía que hacer:** abrir las dos pantallas públicas de flores y tratar de romper el armador.
+- **Se hizo:** abrí `/flores/ramos` y `/flores/configurar`. En el armador elegí «Flor Eterna», escribí `-5` flores y le
+  di «Validar»; luego `999999` y «Validar»; luego puse `999999` en el color Roja.
+- **Se encontró:**
+  - Ramos: «🌷 Por ahora no hay ramos armados disponibles.» ✅
+  - Con `-5`, «Validar» no hizo nada y **no dijo por qué**. ⚠️
+  - Con `999999` dijo «✅ 999999 flores — Cantidad aceptada tal cual, se cobra por unidad.», aunque cada color tiene
+    «1000 disp.» (3000 en total). ⚠️
+  - Al poner 999999 en Roja, el campo se ajustó solo a 1000 y dijo «Faltan 998999 flores por repartir». El cliente
+    se queda atorado sin poder seguir y sin saber que pidió de más. No se puede armar el pedido, así que no truena,
+    pero confunde (ver S-07).
+
+### B13. Páginas públicas con sesión — ✅
+- **Se tenía que hacer:** que las páginas públicas abran bien con sesión.
+- **Se hizo:** abrí `/home`, `/ruleta`, `/qr` y `/eliminar-datos`. En `/qr`, pestaña «Enlace libre», escribí
+  `javascript:alert(1)`.
+- **Se encontró:** todas abrieron con su contenido. La ruleta dice «Por ahora no hay una ruleta para mostrar». En el
+  QR, el enlace `javascript:` no se aceptó: «Escribe un enlace válido, por ejemplo https://…» y no generó QR. ✅
+- **Nota:** «Enlace libre» deja a cualquiera generar un QR con la página de la tienda hacia cualquier sitio https. No
+  es un riesgo de la app, pero si el QR lleva el logo, alguien podría usarlo para hacer pasar un sitio falso como de la
+  tienda. Vale decidir si esa pestaña la necesita el público o solo el personal.
+
 ---
 
 ## F. Tratar de romperla con acciones
@@ -250,6 +293,48 @@ Horas en hora de México (UTC-6).
 - **Qué queda por revisar:** el nombre no tiene tope en la pantalla; solo lo frena la base. El aviso es amable, pero
   menciona el nombre interno del campo («nombre persona»). Ver S-04.
 
+### F3, F4 y F10 — ⏸️ no se hicieron
+- **F3 (Atrás después de crear un pedido):** no la hice para no crear otro pedido de prueba en QA. F2 ya mostró que el
+  doble clic no duplica. Se puede hacer a mano y cancelar el pedido después.
+- **F4 (dos pestañas):** el navegador de pruebas trabaja con una sola pestaña.
+- **F10 (editar la entrega):** el único pedido de la cuenta (#246) es para recoger en el local, no tiene entrega que editar.
+
+### F6. Cambiar contraseña con datos malos — ⏸️ para hacer a mano
+- **Se tenía que hacer:** contraseña actual equivocada, nueva corta y confirmación distinta.
+- **Se hizo:** nada; no escribo contraseñas ni de prueba.
+- **Cómo hacerla a mano:** en `/clientes/cambiar-password` escribe una actual equivocada → debe decir que no coincide
+  sin cerrar la sesión; una nueva de 5 letras → debe pedir mínimo 8; nueva y confirmación distintas → no debe dejar
+  guardar.
+
+---
+
+## G. Cerrar sesión
+
+### G1. Cerrar sesión y Atrás — ✅
+- **Se tenía que hacer:** cerrar sesión y presionar Atrás varias veces sin volver a ver nada de la cuenta.
+- **Se hizo (16:06):** en «Mis pedidos» abrí el menú de la cuenta, le di «Salir» y presioné Atrás tres veces.
+- **Se encontró:** «Salir» llevó a `/login`. El primer Atrás se quedó en el login (no volvió a «Mis pedidos»); los
+  siguientes llevaron a `/home` y `/qr`, que son públicas, ya sin el menú del cliente.
+
+### G2. Abrir rutas con sesión después de salir — ✅
+- **Se tenía que hacer:** tras salir, escribir rutas que piden sesión y que todas manden al login.
+- **Se hizo:** escribí `/clientes/mis-datos` y `/favoritos` (cada una recarga la app).
+- **Se encontró:** las dos mandaron a `/login`. Como cada una recarga la app y aun así no volvió la sesión, el cierre
+  de sesión sí anuló la renovación del token, no solo lo borró de la pantalla. ✅
+- **Nota:** después de entrar no regresa a la página que se pedía (el login no guarda a dónde iba). Detalle menor.
+
+### G3, G4 y G5
+- **G3 (salir en una pestaña):** ⏸️, el navegador de pruebas usa una sola pestaña.
+- **G4 (sesión vencida):** ⏸️, no esperé a que venciera el token.
+- **G5 (recargar en las rutas de B):** ✅, cada prueba de B se abrió escribiendo la ruta (o sea, recargando) y ninguna
+  perdió la sesión.
+
+---
+
+## H e I. Pruebas a la API — ⏸️
+Necesitan mandar llamadas con el token del cliente (Postman). Desde aquí no se puede: el navegador no deja copiar el
+token y la terminal no llega a QA. La más importante es **H19**, que confirma S-03.
+
 ---
 
 ## Hallazgos
@@ -296,3 +381,35 @@ Horas en hora de México (UTC-6).
   código no exista.
 - **Recomendación:** que la página pregunte al back si el código existe y, si no, diga «Este código no existe». En la
   caja, confirmar que al escanear siempre se valide contra el back (no contra lo que dice la imagen).
+
+### S-07 — El armador de ramos acepta más flores de las que hay (baja)
+- **Qué pasa:** «¿Cuántas flores quieres?» acepta 999999 y dice «Cantidad aceptada», aunque solo hay 1000 por color.
+  Con `-5`, «Validar» no hace nada y no dice por qué.
+- **Recomendación:** que «Validar» compare contra lo disponible y diga «Solo hay 3000 flores» (o el tope que se
+  decida por ramo), y que con 0 o negativo diga «Escribe una cantidad mayor a 0». Revisar que el back haga la misma
+  validación al guardar el pedido.
+
+---
+
+## Recomendaciones, de la más a la menos urgente
+
+1. **S-03:** cerrar `POST /v1/clientes/save` para clientes en el back (o que use siempre su propio cliente) y
+   confirmarlo con H19 en Postman. Es lo único que podría dejar a un cliente tocar datos de otro.
+2. **S-02 y D3:** poner `PantallaGuard` a `/escaner-celular`, `/escaner-qr` y `/clientes/agregar`, para que solo las
+   abra el personal.
+3. **S-04 y S-07:** topes en los campos de texto y en las cantidades, en la pantalla y en el back.
+4. **S-05 y S-01:** textos de cliente en «Mis pedidos», «Cargando…» mientras llega la lista, y que `/usuarios` no deje
+   la pantalla en blanco.
+5. **S-06:** que la página del código de campaña pregunte si el código existe.
+6. **B7:** probar el chat con soporte desde un teléfono y, si no conecta, poner un aviso tras unos segundos.
+
+## Lo que quedó en QA por estas pruebas
+- Pedido **#246** de `qa.reg.01` (mochila, $250, recoger en el local, sin pagar). Aparta esa pieza; se puede cancelar
+  desde administración.
+- La «BOLSA TOTE BAG» quedó en favoritos de `qa.reg.01`.
+- «Mis datos» de `qa.reg.01` quedó con el nombre «Qa».
+
+## Lo que falta hacer a mano
+- H e I en Postman (sobre todo H19).
+- F6 (contraseña con datos malos), F3, F4 y G3.
+- Chat con soporte (B7) desde un teléfono.
