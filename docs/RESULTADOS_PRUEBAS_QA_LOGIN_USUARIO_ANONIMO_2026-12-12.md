@@ -148,6 +148,10 @@ Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador li
 | `/ventas/venta` | ✅ → `/login` | Se queda un círculo de carga encima del login un rato |
 | `/gastos/buscar` | ✅ → `/login` | Mismo círculo de carga encima |
 | `/abonos` | ✅ → `/login` | |
+| `/carga-imagenes` | ✅ → `/login` | |
+| `/reportes` | ✅ → `/login` | |
+| `/dashboard` | ✅ → `/login` | Círculo de carga encima del login |
+| `/rifas/agregar` | ✅ → `/login` | |
 
 ---
 
