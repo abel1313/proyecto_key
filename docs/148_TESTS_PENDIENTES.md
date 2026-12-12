@@ -7,6 +7,17 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-12 Recomendaciones de la re-prueba de `a40b915`: correo en segundo plano (H-10), Javadoc de `SecurityConfig` y espera del despliegue en QA
+Dónde vive: `UsuarioVerificacionService.enviarCodigoVerificacion` → `EmailService.enviarCodigoVerificacionEnSegundoPlano` (`@Async("correoCodigosExecutor")`); `AsyncConfig.correoCodigosExecutor`; `SecurityConfig.respuestaConCodigo` (solo cambió de lugar); `.github/workflows/producto-actions-qa.yml` (paso «Deploy to QA»).
+
+Debe comprobar:
+- [ ] `POST /v1/auth/enviar-codigo-verificacion` con una cuenta que sí falta verificar → 200 casi al instante (no espera al servidor de correo) y el correo llega con el código; con una cuenta inventada → 200 en un tiempo parecido (medir varias veces con `curl -w '%{time_total}'`; ya no debe haber diferencia de segundos).
+- [ ] Con el servidor de correo caído → sigue respondiendo 200 y en el log sale WARN «El correo con el codigo de verificacion no salio hacia …»; el código queda guardado y se puede pedir otro.
+- [ ] El hilo del envío se llama `correo-codigos-N` en el log. Con más de 54 envíos a la vez (4 hilos + cola de 50) los sobrantes se descartan con error en el log y la petición sigue dando 200.
+- [ ] El código recibido por correo sirve en `POST /v1/auth/verificar-correo` (el guardado en base ya está hecho cuando llega el correo).
+- [ ] Workflow QA: después del push a `qa`, el paso «Deploy to QA» no termina hasta que el pod nuevo queda listo; si el pod no arranca en 10 minutos, el workflow queda en rojo.
+**Pendiente conocido:** `PasswordResetService.solicitarReset` («Olvidé mi contraseña») manda el correo dentro de la petición, con la misma pista de tiempo; no se tocó.
+
 ### 2026-12-12 Hallazgos de QA del login anónimo en el back: H-10, H-13, H-12, H-15
 Dónde vive: `AuthController.enviarCodigoVerificacionUsuario` y `validarToken`; `ExceptionGlobal.encabezadoFaltante` y `parametroConTipoInvalido`; `SecurityConfig.respuestaConCodigo` (`authenticationEntryPoint` y `accessDeniedHandler`); `ProductosControllerImpl.obtenerProductos` y `buscarNombreOrCodigoBarra`.
 

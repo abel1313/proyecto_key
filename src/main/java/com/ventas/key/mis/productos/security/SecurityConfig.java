@@ -73,15 +73,6 @@ public class SecurityConfig {
         return authorities;
     }
 
-    /**
-     * Fase 2 de permisos de accion (2026-08-27): igual que {@link #pantalla}, pero para las
-     * operaciones de ESCRITURA (crear/editar/borrar) de una pantalla -- exige la authority
-     * "PANTALLA_&lt;ruta&gt;_ESCRIBIR" que {@link JwtAuthenticationFilter} solo agrega cuando el
-     * rol tiene esa pantalla en rol_submenu_escritura, no solo en rol_submenu. Antes de esto,
-     * dar de alta una pantalla alcanzaba automaticamente para escribir en ella; ahora es un
-     * segundo permiso explicito. Los GET de cada bloque siguen pidiendo {@link #pantalla} (ver
-     * la pantalla no cambia), solo los metodos que modifican datos piden este.
-     */
     // H-12 (QA 2026-12-12): el constructor de ResponseGeneric pone code=404 cuando data es null,
     // asi que un 401/403 HTTP llevaba "code":404 en el cuerpo. Aqui el code coincide con el HTTP.
     private static ResponseGeneric<Void> respuestaConCodigo(int codigo, String mensaje) {
@@ -91,6 +82,15 @@ public class SecurityConfig {
         return respuesta;
     }
 
+    /**
+     * Fase 2 de permisos de accion (2026-08-27): igual que {@link #pantalla}, pero para las
+     * operaciones de ESCRITURA (crear/editar/borrar) de una pantalla -- exige la authority
+     * "PANTALLA_&lt;ruta&gt;_ESCRIBIR" que {@link JwtAuthenticationFilter} solo agrega cuando el
+     * rol tiene esa pantalla en rol_submenu_escritura, no solo en rol_submenu. Antes de esto,
+     * dar de alta una pantalla alcanzaba automaticamente para escribir en ella; ahora es un
+     * segundo permiso explicito. Los GET de cada bloque siguen pidiendo {@link #pantalla} (ver
+     * la pantalla no cambia), solo los metodos que modifican datos piden este.
+     */
     private static String[] pantallaEscribir(String... rutas) {
         String[] authorities = new String[rutas.length + 1];
         authorities[0] = "ROLE_ADMIN";

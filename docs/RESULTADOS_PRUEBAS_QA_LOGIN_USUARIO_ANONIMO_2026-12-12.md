@@ -415,3 +415,19 @@ El navegador no deja ver el código HTTP real; R1 a R3 se dan por buenos por el 
 **Bloqueo de IP y límite de peticiones**
 - En estas pruebas no se bloqueó ninguna IP. Tampoco se cambió ninguna configuración del servidor: las pruebas fueron desde un navegador en la nube y con el límite apagado nada las detuvo.
 - Recomendación: dejar el límite apagado mientras sigan las pruebas, para que no bloquee a quien prueba. Al terminar, encenderlo en QA (`rateLimitHabilitado`) y correr la sección F una sola vez, antes de pasar a `main`.
+
+---
+
+## Recomendaciones aplicadas en el back (2026-12-12)
+
+| Recomendación | Qué se hizo |
+|---|---|
+| Javadoc fuera de lugar en `SecurityConfig` | `respuestaConCodigo` se movió arriba del Javadoc de `pantallaEscribir`; cada comentario vuelve a documentar su método. |
+| H-10: pista por el tiempo de respuesta | El correo del código sale en segundo plano (`EmailService.enviarCodigoVerificacionEnSegundoPlano`, pool `correoCodigosExecutor` en `AsyncConfig`). Si el correo falla, queda WARN en el log. |
+| Despliegue en QA sin esperar al pod | `producto-actions-qa.yml` ahora corre `kubectl rollout status … --timeout=600s` después del restart. |
+
+**No se hizo (queda para decidir):**
+- H-08 `/demo-tablas` pública: es del repo del front, no se tocó.
+- Encender el límite de peticiones en QA: se deja apagado mientras sigan las pruebas, como se recomendó.
+- `localStorage` para el token: riesgo anotado, cambio grande de front y back.
+- El mismo envío síncrono en «Olvidé mi contraseña» (`PasswordResetService.solicitarReset`) y el mismo workflow en `producto-actions.yml` (prod): no estaban en la recomendación; se dejaron sin tocar.

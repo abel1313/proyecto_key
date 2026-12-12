@@ -75,7 +75,8 @@ public class UsuarioVerificacionService {
         usuario.setCodigoVerificacionExpira(LocalDateTime.now().plusMinutes(CODIGO_EXPIRA_MINUTOS));
         usuario.setIntentosCodigoVerificacion(0);
         usuarioRepository.save(usuario);
-        emailService.enviarCodigoVerificacion(usuario.getEmail(), codigo);
+        // En segundo plano (H-10): la respuesta no espera al correo, asi el tiempo es igual para todas las cuentas.
+        emailService.enviarCodigoVerificacionEnSegundoPlano(usuario.getEmail(), codigo);
     }
 
     /**

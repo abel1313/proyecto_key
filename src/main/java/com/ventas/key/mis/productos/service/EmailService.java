@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -300,6 +301,19 @@ public class EmailService {
                 + "<p style=\"margin:0;color:#6b7280;font-size:13px;\">Vence en 15 minutos. Si tú no "
                 + "solicitaste esta verificación, ignora este correo.</p>";
         return enviarTicket(destinatario, asunto, html);
+    }
+
+    /**
+     * Igual que {@link #enviarCodigoVerificacion} pero en segundo plano: quien llama no espera al
+     * servidor de correo. Si el envío falla solo queda en el log (WARN) -- quien lo pidió no se entera,
+     * a propósito, para que la respuesta sea la misma exista o no la cuenta (H-10).
+     */
+    @Async("correoCodigosExecutor")
+    public void enviarCodigoVerificacionEnSegundoPlano(String destinatario, String codigo) {
+        boolean salio = enviarCodigoVerificacion(destinatario, codigo);
+        if (!salio) {
+            log.warn("El correo con el codigo de verificacion no salio hacia {}", destinatario);
+        }
     }
 
     /**
