@@ -17,9 +17,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.stream.Collectors;
@@ -102,6 +104,22 @@ public class ExceptionGlobal {
     public ResponseEntity<ResponseGeneric<Void>> parametroFaltante(MissingServletRequestParameterException ex) {
         log.warn("Parametro requerido faltante: {}", ex.getMessage());
         return build(HttpStatus.BAD_REQUEST, "Falta el parámetro requerido: " + ex.getParameterName());
+    }
+
+    // H-13 (QA 2026-12-12): un @RequestHeader obligatorio que no llega lanza esta excepcion antes
+    // de entrar al metodo; sin handler propio caia en el catch-all y salia como 500.
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ResponseGeneric<Void>> encabezadoFaltante(MissingRequestHeaderException ex) {
+        log.warn("Encabezado requerido faltante: {}", ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "Falta el encabezado requerido: " + ex.getHeaderName());
+    }
+
+    // H-15 (QA 2026-12-12): ?page=abc es RuntimeException, caia en el handler de abajo y el
+    // mensaje tecnico se convertia en "No se pudo guardar el cambio" aunque fuera una consulta.
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ResponseGeneric<Void>> parametroConTipoInvalido(MethodArgumentTypeMismatchException ex) {
+        log.warn("Parametro con valor invalido: {}", ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "El parámetro " + ex.getName() + " tiene un valor inválido");
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

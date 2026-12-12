@@ -265,7 +265,7 @@ No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP 
 
 ## Recomendaciones: qué hacer con cada hallazgo
 
-Para el back, la causa la confirmé leyendo el código de la rama `qa` (12-dic-2026). Para el front no tengo ese repo aquí, así que esas recomendaciones salen de lo que se vio en pantalla y hay que confirmarlas en el código del front. **Ninguna está aplicada todavía**; cada cambio que se haga debe dejar su entrada en `TESTS_PENDIENTES.md`.
+Para el back, la causa la confirmé leyendo el código de la rama `qa` (12-dic-2026). Para el front no tengo ese repo aquí, así que esas recomendaciones salen de lo que se vio en pantalla y hay que confirmarlas en el código del front. **Las del back se aplicaron el 12-dic-2026 (ver la sección «Lo que se hizo» al final); las del front siguen pendientes.** Cada cambio que se haga debe dejar su entrada en `TESTS_PENDIENTES.md`.
 
 ### Orden sugerido
 
@@ -337,4 +337,34 @@ Para el back, la causa la confirmé leyendo el código de la rama `qa` (12-dic-2
 ### Lo que sigue pendiente de probar
 
 Las pruebas con contraseña, con cuentas C1–C4 y ADMIN, con un buzón de correo real y los POST a la API las tiene que hacer una persona. Están marcadas ⛔ en cada sección.
+
+---
+
+## Lo que se hizo (2026-12-12, rama `qa`, solo back)
+
+Se aplicaron las recomendaciones del **back**. El repo del front no se tocó (regla del dueño), así que las del front quedan pendientes. `mvn compile` pasa sin errores. **No se probó en QA todavía**: falta subir y correr los "Debe comprobar".
+
+| Hallazgo | Qué se cambió | Dónde |
+|---|---|---|
+| **H-10** (seguridad) | `enviar-codigo-verificacion` responde siempre `200` con el mismo texto: *«Si la cuenta existe y falta verificarla, enviamos un codigo al correo registrado»*. El motivo real ("no encontrado", "ya verificado", "sin correo") solo va al log. | `AuthController.enviarCodigoVerificacionUsuario` |
+| **H-13** | `GET /v1/auth/validar` ya acepta que falte el encabezado y responde `401` «Token inválido». Además, un handler general: cualquier encabezado obligatorio que falte da `400` «Falta el encabezado requerido: X» en vez de 500. | `AuthController.validarToken`, `ExceptionGlobal.encabezadoFaltante` |
+| **H-12** | Los `401` y `403` de seguridad ahora llevan `code` 401 y 403 en el cuerpo (antes 404). No se cambió el constructor de `ResponseGeneric`, como se recomendó. | `SecurityConfig.respuestaConCodigo` |
+| **H-15** | `page=abc` (o cualquier parámetro con tipo equivocado) da `400` «El parámetro page tiene un valor inválido». | `ExceptionGlobal.parametroConTipoInvalido` |
+| `page=0` / `-1` | Se acota a mínimo 1, igual que ya se hacía con `size`. | `ProductosControllerImpl.obtenerProductos` y `buscarNombreOrCodigoBarra` |
+| **H-14** | Nada que hacer (el tope de 200 ya existía). | — |
+| Ruta inexistente → "Token inválido" | Nada que hacer (comportamiento normal de Spring Security). | — |
+
+**Lo que no se hizo y por qué**
+- **`habilitado: "\u0000"` en `obtenerProductos`:** no se tocó. Es un `char` en `ProductoDTO` que el admin usa como `'0'/'1'`; cambiarlo a `boolean` cambia el contrato y puede romper el front. En el catálogo público simplemente no se llena. Queda por decidir con el front.
+- **Todo el front (H-01 a H-09, H-11, parte del front de H-10):** no se tocó el repo `producto_venta_online`.
+
+**Cambio de contrato para el front (H-10):** `enviar-codigo-verificacion` ya no devuelve `400` con «ya esta verificado». Si el front dependía de eso para mandar al login, hay que ofrecer siempre la liga **Iniciar sesión**. Anotado en `docs/019_CAMBIOS_FRONT_2.md`.
+
+**Documentado también en:** `docs/019_CAMBIOS_FRONT_2.md` (contrato para el front) y `docs/148_TESTS_PENDIENTES.md` (qué debe comprobar cada cambio).
+
+**Para comprobar en QA después de subir:**
+1. `POST /v1/auth/enviar-codigo-verificacion` con un usuario inventado → `200` y el texto genérico (antes `400` "Usuario no encontrado").
+2. `GET /v1/auth/validar` sin token → `401` (antes `500`).
+3. `GET /v1/usuarios` sin token → HTTP 401 y `"code":401`.
+4. `obtenerProductos?page=abc` → `400` con el nombre del parámetro; `?page=0` → página 1.
 

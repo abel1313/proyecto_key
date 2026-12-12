@@ -554,3 +554,16 @@ ninguno requiere nada del front:
    ni una recién reseteada por admin. Quitado el mínimo de longitud en el login (igual que ya
    tenía la contraseña, por el mismo motivo: exigir un mínimo ahí no aporta seguridad, solo
    rompe cuentas viejas).
+
+---
+
+## ✅ BACK — respuestas más claras en login y catálogo (2026-12-12, rama `qa`)
+
+Salió de las pruebas de QA del login anónimo (`docs/RESULTADOS_PRUEBAS_QA_LOGIN_USUARIO_ANONIMO_2026-12-12.md`).
+
+1. **`POST /v1/auth/enviar-codigo-verificacion` ya no dice si el usuario existe (H-10).** Antes devolvía `400` con «Usuario no encontrado», «El correo ya esta verificado» o «El usuario no tiene correo registrado». Ahora responde **siempre `200`** con el texto «Si la cuenta existe y falta verificarla, enviamos un codigo al correo registrado». El `429` por exceso de intentos no cambia.
+   - **El front:** debe mostrar ese mismo texto y no armar uno propio. Si dependía del `400` «ya esta verificado» para mandar al login, ya no le llega: que ofrezca siempre la liga **Iniciar sesión** en la pantalla de verificar el correo.
+2. **`GET /v1/auth/validar` sin encabezado `Authorization` responde `401` «Token inválido»** (antes `500`).
+3. **Cualquier endpoint con un encabezado obligatorio que falte responde `400` «Falta el encabezado requerido: X»** (antes `500`).
+4. **El cuerpo de los `401` y `403` de seguridad trae `code` 401 y 403** (antes decía `404`). Si el front leía `code` del cuerpo, ahora coincide con el estado HTTP; el interceptor que usa el estado HTTP no se afecta.
+5. **`obtenerProductos` y `buscarNombreOrCodigoBarra`:** `page=abc` responde `400` «El parámetro page tiene un valor inválido» (antes «No se pudo guardar el cambio…»); `page=0` o `page=-1` devuelven la página 1 (antes error en inglés).

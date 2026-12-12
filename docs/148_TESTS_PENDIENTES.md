@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-12 Hallazgos de QA del login anónimo en el back: H-10, H-13, H-12, H-15
+Dónde vive: `AuthController.enviarCodigoVerificacionUsuario` y `validarToken`; `ExceptionGlobal.encabezadoFaltante` y `parametroConTipoInvalido`; `SecurityConfig.respuestaConCodigo` (`authenticationEntryPoint` y `accessDeniedHandler`); `ProductosControllerImpl.obtenerProductos` y `buscarNombreOrCodigoBarra`.
+
+Debe comprobar:
+- [ ] H-10: `POST /v1/auth/enviar-codigo-verificacion` con usuario inexistente, con usuario ya verificado y con usuario sin correo → los tres responden 200 con el mismo texto («Si la cuenta existe y falta verificarla…»). En el log queda el motivo real. Con usuario que sí falta verificar → 200, mismo texto y llega el correo. El 429 por límite de intentos sigue igual.
+- [ ] H-13: `GET /v1/auth/validar` sin encabezado → 401 «Token inválido» (ya no 500); con `Bearer basura` → 401; con token de acceso bueno → 200; con refresh token → 401.
+- [ ] H-13 (general): cualquier endpoint con `@RequestHeader` obligatorio sin el encabezado → 400 «Falta el encabezado requerido: X» (no 500).
+- [ ] H-12: sin token → HTTP 401 y `"code":401` en el cuerpo; con token sin permiso → HTTP 403 y `"code":403`.
+- [ ] H-15: `obtenerProductos?page=abc` → 400 «El parámetro page tiene un valor inválido» (ya no «No se pudo guardar el cambio»); lo mismo con `size=abc` y en `buscarNombreOrCodigoBarra`.
+- [ ] Página mínima: `obtenerProductos?page=0` y `?page=-1` → 200 con la página 1; `buscarNombreOrCodigoBarra` igual.
+**Tests existentes que quedaron viejos:** cualquier prueba de `AuthController.enviarCodigoVerificacionUsuario` que espere 400 con «Usuario no encontrado» / «El correo ya esta verificado» (no se tocó ninguno; no se revisó si existen).
+
 ### 2026-12-10 F3/F4/F6/F7 — Bot WhatsApp: «me la apartas», «solo quiero 2», «muéstramelas» y «¿tienes bolsas?» (5 a 10 artículos)
 
 Dónde vive: `LecturaDeCompra.pideEseArticulo`, `pideVerLaLista`, `DICE_CANTIDAD`, `QUIERE_UN_NUMERO`; `PedidoPorWhatsappService` (`confirma` en la confirmación pendiente, rama de elección con lista a la vista, `alBuscarArticuloPorNombre`, `alNoEncontrarloPorNombre`);

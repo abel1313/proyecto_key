@@ -82,6 +82,15 @@ public class SecurityConfig {
      * segundo permiso explicito. Los GET de cada bloque siguen pidiendo {@link #pantalla} (ver
      * la pantalla no cambia), solo los metodos que modifican datos piden este.
      */
+    // H-12 (QA 2026-12-12): el constructor de ResponseGeneric pone code=404 cuando data es null,
+    // asi que un 401/403 HTTP llevaba "code":404 en el cuerpo. Aqui el code coincide con el HTTP.
+    private static ResponseGeneric<Void> respuestaConCodigo(int codigo, String mensaje) {
+        ResponseGeneric<Void> respuesta = new ResponseGeneric<>();
+        respuesta.setCode(codigo);
+        respuesta.setMensaje(mensaje);
+        return respuesta;
+    }
+
     private static String[] pantallaEscribir(String... rutas) {
         String[] authorities = new String[rutas.length + 1];
         authorities[0] = "ROLE_ADMIN";
@@ -146,14 +155,14 @@ public class SecurityConfig {
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.getWriter().write(objectMapper.writeValueAsString(
-                                    new ResponseGeneric<>(null, "Token inválido o expirado")));
+                                    respuestaConCodigo(401, "Token inválido o expirado")));
                         })
                         // Autenticado pero sin el rol/permiso requerido -> 403
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.getWriter().write(objectMapper.writeValueAsString(
-                                    new ResponseGeneric<>(null, "No tiene permisos para acceder a este recurso")));
+                                    respuestaConCodigo(403, "No tiene permisos para acceder a este recurso")));
                         })
                 )
                 .authorizeHttpRequests(auth -> auth

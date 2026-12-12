@@ -59,6 +59,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AuthController {
 
+    /** Respuesta unica de enviar-codigo-verificacion: no revela si la cuenta existe (H-10). */
+    private static final String MENSAJE_CODIGO_DE_VERIFICACION =
+            "Si la cuenta existe y falta verificarla, enviamos un codigo al correo registrado";
+
     private final AuthenticationManager authManager;
     private final JwtUtil jwtUtil;
     private final RegistroService registroService;
@@ -315,11 +319,13 @@ public class AuthController {
         }
         try {
             usuarioVerificacionService.enviarCodigoVerificacion(request.getUserName(), request.isForzarNuevo());
-            return ResponseEntity.ok("Codigo enviado al correo registrado");
         } catch (Exception e) {
-            log.warn("Error al enviar codigo de verificacion para {}: {}", request.getUserName(), e.getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+            // H-10 (QA 2026-12-12): el motivo real ("Usuario no encontrado", "ya esta verificado",
+            // "sin correo") deja adivinar que cuentas existen. Va solo al log; quien llama recibe
+            // siempre la misma respuesta, igual que en "Olvide mi contrasena".
+            log.warn("Codigo de verificacion no enviado para {}: {}", request.getUserName(), e.getMessage());
         }
+        return ResponseEntity.ok(MENSAJE_CODIGO_DE_VERIFICACION);
     }
 
     @Operation(summary = "Verificar correo con codigo (registro)", description = "Valida el codigo de 6 digitos enviado al correo del usuario. Si es correcto y no expiro, marca el correo como verificado, habilita el login, y auto-crea el Cliente vinculado la primera vez. Limitado a 5 intentos por IP y 5 por usuario cada 15 minutos; ademas el propio codigo se invalida tras 5 fallos.")
@@ -534,7 +540,12 @@ public class AuthController {
     })
     @GetMapping("/validar")
     public ResponseEntity<?> validarToken(
-            @Parameter(description = "Bearer token JWT", required = true) @RequestHeader("Authorization") String authHeader) {
+            @Parameter(description = "Bearer token JWT", required = true) @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        // H-13 (QA 2026-12-12): con el encabezado obligatorio, Spring fallaba antes de entrar al
+        // metodo y la respuesta salia como 500. Sin encabezado es simplemente un token invalido.
+        if (authHeader == null || authHeader.isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Token inválido");
+        }
         try {
             String token = authHeader.replace("Bearer ", "");
             // Un refresh token no sirve para autenticar (el filtro JWT los rechaza), asi que
