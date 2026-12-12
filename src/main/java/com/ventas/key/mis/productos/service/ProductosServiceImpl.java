@@ -254,9 +254,12 @@ public class ProductosServiceImpl extends
         // matcheado por código. Reusa buscarProductosAdmin (mismo patrón OR ya probado en el
         // filtro de admin): el público fija stock>0 + con imagen + habilitado (tri-state en TRUE
         // en vez de null).
+        // X3 (QA 2026-12-12): "%" o "_" sueltos eran comodines del LIKE y "%" devolvia todo el
+        // catalogo. Se escapan para que se busquen como texto.
+        String textoBuscadoSinComodines = escaparComodinesDeLike(nombre);
         Page<Producto> resultado = verTodos
-                ? iProductosRepository.buscarProductosAdmin(nombre, null, null, null, null, null, null, null, null, pageable)
-                : iProductosRepository.buscarProductosAdmin(nombre, true, true, true, null, null, null, null, null, pageable);
+                ? iProductosRepository.buscarProductosAdmin(textoBuscadoSinComodines, null, null, null, null, null, null, null, null, pageable)
+                : iProductosRepository.buscarProductosAdmin(textoBuscadoSinComodines, true, true, true, null, null, null, null, null, pageable);
 
         if (resultado.isEmpty()) {
             throw new ExceptionDataNotFound("No se encontraron productos con la búsqueda: \"" + nombre + "\"");
@@ -276,6 +279,18 @@ public class ProductosServiceImpl extends
             });
         }
         return pagina;
+    }
+
+    /**
+     * Antepone la diagonal invertida a "\\", "%" y "_" para que el LIKE los tome como texto. Se
+     * apoya en que MySQL usa "\\" como caracter de escape del LIKE cuando la consulta no dice
+     * ESCAPE (es el valor por defecto, salvo con sql_mode NO_BACKSLASH_ESCAPES).
+     */
+    static String escaparComodinesDeLike(String textoBuscado) {
+        if (textoBuscado == null) {
+            return null;
+        }
+        return textoBuscado.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private PginaDto<List<ProductoDTO>> buildPagina(Page<Producto> pagina, int page, boolean isAdmin) {

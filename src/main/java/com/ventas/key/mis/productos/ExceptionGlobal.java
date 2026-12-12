@@ -23,6 +23,9 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.validation.FieldError;
+import jakarta.validation.ConstraintViolation;
 
 import java.util.stream.Collectors;
 
@@ -89,10 +92,43 @@ public class ExceptionGlobal {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ResponseGeneric<Void>> validacionFallida(MethodArgumentNotValidException ex) {
         String errores = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+                .map(ExceptionGlobal::mensajeDeCampoParaUsuario)
                 .collect(Collectors.joining(", "));
         log.warn("Validacion fallida: {}", errores);
         return build(HttpStatus.BAD_REQUEST, "Datos invalidos: " + errores);
+    }
+
+    /**
+     * R-09 (QA 2026-12-12): el mensaje salia como "userName: El nombre de usuario no puede...",
+     * con el nombre interno del campo en ingles delante. Si el mensaje lo escribimos nosotros
+     * (message = "..." en la anotacion) ya dice de que campo habla y va solo. Si es el mensaje
+     * por defecto de Bean Validation ("{jakarta.validation...}", ej. "must not be null"), se deja
+     * el nombre del campo para que se sepa cual fallo.
+     */
+    private static String mensajeDeCampoParaUsuario(FieldError errorDeCampo) {
+        if (esMensajePropio(errorDeCampo)) {
+            return errorDeCampo.getDefaultMessage();
+        }
+        return errorDeCampo.getField() + ": " + errorDeCampo.getDefaultMessage();
+    }
+
+    private static boolean esMensajePropio(FieldError errorDeCampo) {
+        if (!errorDeCampo.contains(ConstraintViolation.class)) {
+            return false;
+        }
+        String plantillaDelMensaje = errorDeCampo.unwrap(ConstraintViolation.class).getMessageTemplate();
+        return plantillaDelMensaje != null && !plantillaDelMensaje.startsWith("{");
+    }
+
+    /**
+     * X11 (QA 2026-12-12): una ruta que no existe (ej. /v1/productos/noExiste) caia en el
+     * catch-all de Exception y respondia 500 "Error interno del servidor", y dejaba un error en
+     * el log por cada escaneo de rutas. Es un 404.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ResponseGeneric<Void>> recursoNoEncontrado(NoResourceFoundException ex) {
+        log.debug("Ruta inexistente: {}", ex.getResourcePath());
+        return build(HttpStatus.NOT_FOUND, "Recurso no encontrado");
     }
 
     // Sin este handler, un @RequestParam obligatorio que no llega (ej. varianteId en los

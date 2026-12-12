@@ -34,6 +34,8 @@ public class ProductosControllerImpl {
         return ResponseEntity.status(HttpStatus.OK).body(this.pServiceImpl.getAll(Math.min(Math.max(size, 1), 200), Math.max(page, 1)) );
     }
 
+    private static final int LARGO_MAXIMO_DE_BUSQUEDA = 100;
+
     @GetMapping("buscarNombreOrCodigoBarra")
     public ResponseEntity<PginaDto<List<ProductoDTO>>> buscarNombreOrCodigoBarra(
             @RequestParam(defaultValue = "10") int size,
@@ -42,6 +44,11 @@ public class ProductosControllerImpl {
             // Agregar articulo: tambien sin stock, deshabilitados y dados de baja (permiso
             // "ver-todos-los-modelos" en tienda/venta, o admin). Sin el permiso no cambia nada.
             @RequestParam(defaultValue = "false") boolean todos) {
+        // X4 (QA 2026-12-12): un texto de miles de caracteres viajaba a tres LIKE y a la llave de
+        // la cache. Ningun nombre ni codigo de barras pasa de 100.
+        if (nombre.length() > LARGO_MAXIMO_DE_BUSQUEDA) {
+            throw new IllegalArgumentException("La busqueda no puede pasar de " + LARGO_MAXIMO_DE_BUSQUEDA + " caracteres");
+        }
         log.info("buscarNombreOrCodigoBarras {} page {} nombre {} todos {}", size, page, nombre, todos);
         return ResponseEntity.status(HttpStatus.OK).body(this.pServiceImpl.findNombreOrCodigoBarra(Math.min(Math.max(size, 1), 200), Math.max(page, 1), nombre, todos) );
     }

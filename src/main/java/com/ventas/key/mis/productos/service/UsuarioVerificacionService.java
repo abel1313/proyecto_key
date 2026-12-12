@@ -31,6 +31,17 @@ public class UsuarioVerificacionService {
     private static final int CODIGO_EXPIRA_MINUTOS = 15;
     /** Intentos fallidos permitidos por codigo antes de invalidarlo — corta la fuerza bruta de los 6 digitos. */
     private static final int MAX_INTENTOS_CODIGO = 5;
+    /**
+     * Segundos minimos entre dos correos de codigo a la misma cuenta, aunque el limite por IP este
+     * apagado (R-01, QA 2026-12-12): sin esto, cualquiera que abriera la liga de verificar y
+     * presionara "Reenviar" sin parar llenaba el correo de una cuenta sin verificar.
+     */
+    private static final int SEGUNDOS_ENTRE_REENVIOS = 60;
+    static final String MENSAJE_CODIGO_INVALIDO = "Codigo de verificacion invalido";
+    static final String MENSAJE_CODIGO_EXPIRADO = "El codigo de verificacion expiro, solicita uno nuevo";
+    static final String MENSAJE_SIN_CODIGO_VIGENTE = "El codigo ya no es valido, solicita uno nuevo";
+    static final String MENSAJE_INTENTOS_AGOTADOS =
+            "Codigo de verificacion invalido. Ya no quedan intentos, solicita un codigo nuevo";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final IUsuarioRepository usuarioRepository;
@@ -70,6 +81,11 @@ public class UsuarioVerificacionService {
         if (yaVigente) {
             return;
         }
+        if (codigoRecienEnviado(usuario)) {
+            log.warn("Reenvio de codigo ignorado: el anterior salio hace menos de {} s, usuario id: {}",
+                    SEGUNDOS_ENTRE_REENVIOS, usuario.getId());
+            return;
+        }
         String codigo = String.format("%06d", RANDOM.nextInt(1_000_000));
         usuario.setCodigoVerificacion(codigo);
         usuario.setCodigoVerificacionExpira(LocalDateTime.now().plusMinutes(CODIGO_EXPIRA_MINUTOS));
@@ -89,18 +105,24 @@ public class UsuarioVerificacionService {
     public void verificarCorreo(String usernameOEmail, String codigo) {
         Usuario usuario = buscarPorUsernameOEmail(usernameOEmail);
         if (Boolean.TRUE.equals(usuario.getCorreoVerificado())) {
-            return;
+            // R-03 (QA 2026-12-12): antes respondia exito con cualquier codigo. Como una cuenta
+            // que no existe responde "invalido", la diferencia dejaba saber que usuarios y que
+            // correos tienen cuenta verificada. Ahora responde igual que un codigo equivocado.
+            throw new ExceptionCodigoInvalido(MENSAJE_CODIGO_INVALIDO);
         }
         // Expiracion antes que la comparacion del codigo: si ya expiro no se quema intento, y el
         // usuario legitimo recibe el mensaje que le dice que pida uno nuevo.
-        if (usuario.getCodigoVerificacion() == null
-                || usuario.getCodigoVerificacionExpira() == null
+        if (usuario.getCodigoVerificacion() == null) {
+            // R-10: aqui se llega tambien despues de agotar los intentos; decir "expiro" confundia.
+            throw new ExceptionCodigoInvalido(MENSAJE_SIN_CODIGO_VIGENTE);
+        }
+        if (usuario.getCodigoVerificacionExpira() == null
                 || LocalDateTime.now().isAfter(usuario.getCodigoVerificacionExpira())) {
-            throw new ExceptionCodigoInvalido("El codigo de verificacion expiro, solicita uno nuevo");
+            throw new ExceptionCodigoInvalido(MENSAJE_CODIGO_EXPIRADO);
         }
         if (!usuario.getCodigoVerificacion().equals(codigo)) {
-            registrarIntentoFallido(usuario);
-            throw new ExceptionCodigoInvalido("Codigo de verificacion invalido");
+            boolean intentosAgotados = registrarIntentoFallido(usuario);
+            throw new ExceptionCodigoInvalido(intentosAgotados ? MENSAJE_INTENTOS_AGOTADOS : MENSAJE_CODIGO_INVALIDO);
         }
         usuario.setCorreoVerificado(true);
         usuario.setCodigoVerificacion(null);
@@ -126,12 +148,13 @@ public class UsuarioVerificacionService {
      * /solicitar-cambio-correo. Sirve para los dos flujos porque ambos comparten el mismo par de
      * campos {@code codigoVerificacion} / {@code codigoVerificacionExpira}.
      */
-    private void registrarIntentoFallido(Usuario usuario) {
+    private boolean registrarIntentoFallido(Usuario usuario) {
         int intentos = usuario.getIntentosCodigoVerificacion() == null ? 0 : usuario.getIntentosCodigoVerificacion();
         intentos++;
         usuario.setIntentosCodigoVerificacion(intentos);
 
-        if (intentos >= MAX_INTENTOS_CODIGO) {
+        boolean intentosAgotados = intentos >= MAX_INTENTOS_CODIGO;
+        if (intentosAgotados) {
             usuario.setCodigoVerificacion(null);
             usuario.setCodigoVerificacionExpira(null);
             usuario.setIntentosCodigoVerificacion(0);
@@ -139,6 +162,19 @@ public class UsuarioVerificacionService {
                     MAX_INTENTOS_CODIGO, usuario.getId());
         }
         usuarioRepository.save(usuario);
+        return intentosAgotados;
+    }
+
+    /**
+     * true si el codigo vigente se genero hace menos de {@link #SEGUNDOS_ENTRE_REENVIOS}. No hay
+     * columna con la hora de envio: se deduce de la expiracion, que siempre es envio + 15 min.
+     */
+    private boolean codigoRecienEnviado(Usuario usuario) {
+        if (usuario.getCodigoVerificacion() == null || usuario.getCodigoVerificacionExpira() == null) {
+            return false;
+        }
+        LocalDateTime horaDeEnvio = usuario.getCodigoVerificacionExpira().minusMinutes(CODIGO_EXPIRA_MINUTOS);
+        return LocalDateTime.now().isBefore(horaDeEnvio.plusSeconds(SEGUNDOS_ENTRE_REENVIOS));
     }
 
     /**
@@ -211,8 +247,8 @@ public class UsuarioVerificacionService {
             throw new ExceptionCodigoInvalido("El codigo de verificacion expiro, solicita uno nuevo");
         }
         if (!usuario.getCodigoVerificacion().equals(codigo)) {
-            registrarIntentoFallido(usuario);
-            throw new ExceptionCodigoInvalido("Codigo de verificacion invalido");
+            boolean intentosAgotados = registrarIntentoFallido(usuario);
+            throw new ExceptionCodigoInvalido(intentosAgotados ? MENSAJE_INTENTOS_AGOTADOS : MENSAJE_CODIGO_INVALIDO);
         }
         // Mismo chequeo que solicitarCambioCorreo, pero repetido aqui porque un correoPendiente
         // ya pudo quedar guardado en conflicto ANTES de ese fix (o alguien mas tomo ese correo

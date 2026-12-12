@@ -567,3 +567,29 @@ Salió de las pruebas de QA del login anónimo (`docs/RESULTADOS_PRUEBAS_QA_LOGI
 3. **Cualquier endpoint con un encabezado obligatorio que falte responde `400` «Falta el encabezado requerido: X»** (antes `500`).
 4. **El cuerpo de los `401` y `403` de seguridad trae `code` 401 y 403** (antes decía `404`). Si el front leía `code` del cuerpo, ahora coincide con el estado HTTP; el interceptor que usa el estado HTTP no se afecta.
 5. **`obtenerProductos` y `buscarNombreOrCodigoBarra`:** `page=abc` responde `400` «El parámetro page tiene un valor inválido» (antes «No se pudo guardar el cambio…»); `page=0` o `page=-1` devuelven la página 1 (antes error en inglés).
+
+---
+
+## ✅ BACK — correcciones de las pruebas QA de registro y ronda exploratoria (2026-12-12, rama `qa-correcciones-qa-2026-12-12` → `qa`)
+
+Salió de `docs/RESULTADOS_PRUEBAS_QA_REGISTRO_2026-12-12.md` y de la ronda exploratoria (X1–X17). No cambia ninguna URL ni la forma de las respuestas; cambian códigos de estado y textos.
+
+1. **`POST /v1/auth/verificar-correo` con una cuenta ya verificada responde `400` «Codigo de verificacion invalido» (R-03).** Antes respondía `200` con cualquier código, y eso dejaba saber qué cuentas y correos existen.
+   - **El front:** si alguien con la cuenta ya verificada cae en esa pantalla, verá «código inválido». Conviene que la pantalla siempre ofrezca la liga **Iniciar sesión** (ya se pidió en el punto 1 de la entrada anterior).
+2. **El código de verificación tiene que ser de 6 dígitos (R-02).** Con letras o con otro largo responde `400` «Datos invalidos: El codigo debe tener 6 digitos» y **ya no gasta intento**.
+   - **El front (pendiente, no se tocó):** `inputmode="numeric"`, `maxlength="6"` y quitar lo que no sea dígito al escribir o pegar.
+3. **Mensajes nuevos al verificar (R-10):**
+   - Al 5.º código equivocado: «Codigo de verificacion invalido. Ya no quedan intentos, solicita un codigo nuevo».
+   - Con el código ya anulado (por intentos o porque nunca se mandó): «El codigo ya no es valido, solicita uno nuevo». «El codigo de verificacion expiro…» queda solo para el código vencido de verdad.
+   - **No se dice cuántos intentos quedan**, a propósito: el número confirmaría que la cuenta existe.
+   - **El front (pendiente):** al tocar **Reenviar código**, mostrar «Te enviamos un código nuevo».
+4. **Reenviar el código a la misma cuenta tiene una espera de 60 s en el back (R-01)**, aunque el límite por IP esté apagado. Dentro de esos 60 s responde el mismo `200` de siempre pero no manda otro correo; el código anterior sigue sirviendo. El contador «Reenviar en 60s» del front ya coincide.
+   - **El front (pendiente):** mandar el código automático al abrir la pantalla solo si viene del registro, no al abrir la liga en cualquier pestaña.
+5. **Los errores de validación ya no llevan el nombre interno del campo cuando el mensaje es propio (R-09).** Antes «Datos invalidos: userName: El nombre de usuario no puede llevar…»; ahora «Datos invalidos: El nombre de usuario no puede llevar…». Si el front recortaba el `campo:` del texto, ya no hace falta.
+6. **Registro: el correo necesita un punto en el dominio (B2.4).** `abc@dominio` → `400` «Datos invalidos: El email debe tener un formato valido».
+7. **Ruta que no existe → `404` «Recurso no encontrado» (X11)**, antes `500` «Error interno del servidor».
+8. **`buscarNombreOrCodigoBarra`:**
+   - Más de 100 caracteres en `nombre` → `400` «La busqueda no puede pasar de 100 caracteres» (X4). **El front:** `maxlength="100"` en el buscador.
+   - `%` y `_` se buscan como texto (X3). Antes `%` devolvía todo el catálogo.
+
+**Queda para el final, sin código todavía (decisión del dueño, 2026-12-12): correo único por cuenta (R-08).** Hoy dos cuentas pueden registrarse con el mismo correo y verificar u «Olvidé mi contraseña» por correo toman la primera. Se va a bloquear el correo repetido al registrar, pero no en QA por ahora. Anotado en `docs/074_PENDIENTES_2026-11-27.md` §1.2.

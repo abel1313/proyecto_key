@@ -22,6 +22,9 @@ public class RegistroRequest {
 
     @NotBlank(message = "El email es obligatorio")
     @Email(message = "El email debe tener un formato valido")
+    // B2.4 (QA 2026-12-12): @Email acepta "usuario@dominio" sin punto; ese correo nunca recibe el
+    // codigo y la cuenta queda sin poder verificarse.
+    @Pattern(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", message = "El email debe tener un formato valido")
     @Size(max = 150, message = "El email no puede superar los 150 caracteres")
     private String email;
 
