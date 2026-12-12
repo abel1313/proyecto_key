@@ -1,0 +1,264 @@
+# Resultados — pruebas del login como usuario anónimo (QA, 2026-12-12)
+
+Basado en `docs/PRUEBAS_QA_LOGIN_USUARIO_ANONIMO_2026-12-11.md` (rama `qa`). Ese documento **no se modificó**;
+aquí se anota lo que salió de verdad en cada prueba.
+
+## Resumen (2026-12-12)
+
+- **Lo que sí funciona bien:** las páginas de administración y de cliente sin sesión mandan a `/login` (22 de 22 URLs probadas); la API no da datos privados sin token; el catálogo público no muestra el precio de costo.
+- **Lo más importante a revisar:**
+  - **H-10 (seguridad):** `/login/verificar-correo` dice "Usuario no encontrado" cuando el usuario no existe, así que cualquiera puede averiguar qué usuarios están registrados.
+  - **H-13:** `GET /v1/auth/validar` sin token responde "Error interno del servidor" (500).
+  - **H-07:** la tienda abre con el filtro JUGUETES marcado pero muestra bolsas, carteras y termos.
+  - **H-01:** las imágenes de presentación del login se rompen.
+- **Bloqueado (necesita a una persona o datos):** todo lo que pide escribir una contraseña (A2, A3, A5, sección B, C3–C5, registro completo), las cuentas C1–C4 y ADMIN, un buzón real para los códigos, y los POST a la API.
+- **Hallazgos:** 15 en total (H-01 a H-15), en la tabla del final.
+
+## Cómo se probó
+
+| Qué | Detalle |
+|---|---|
+| Ambiente | Front QA `https://qa.shop.novedades-jade.com.mx` · API `https://qa.backend.novedades-jade.com.mx/mis-productos` |
+| Navegador | Chromium en la nube, sin sesión (sin token ni cookies propias), zona horaria del navegador UTC |
+| Hora de las pruebas | 2026-12-12 desde las 05:10 UTC (23:10 del 11-dic, hora de CDMX) |
+| Datos de prueba | Correo inventado `qa.prueba.inexistente@example.com` (dominio reservado, no recibe correo). **No se usaron cuentas reales ni se crearon cuentas** |
+
+### Límites de esta ronda (por qué algunas pruebas quedan ⛔ bloqueadas)
+
+- **El navegador de pruebas no escribe en campos de contraseña** (es una regla de seguridad del navegador, no de la app).
+  Todo lo que necesita escribir una contraseña (Entrar, ojito con texto, nueva contraseña, registro completo) queda
+  para que lo haga una persona.
+- **No hay cuentas C1–C4 ni ADMIN** ni buzón de correo real: B1–B7, C4, D3, la parte "Cliente (C1)" de la sección H y
+  todo lo que pide un código de correo real queda bloqueado.
+- **No se pueden mandar POST a la API a mano** (no hay `curl` hacia el back de QA desde aquí; la red no lo deja). Las
+  peticiones GET sí se probaron abriéndolas en el navegador.
+- **No hay pestaña Red ni consola** en este navegador: no se pueden contar peticiones ni bloquearlas (A2, B8, C7 a medias).
+- **No se crean cuentas** (D3, D4, E4.15, E4.16) sin que el dueño lo pida: crear una cuenta es decisión suya.
+
+Leyenda: ✅ pasa · ❌ falla · ⚠️ pasa pero con algo que anotar · ⛔ bloqueada (no se pudo probar) · ➖ no aplica en QA
+
+---
+
+## A. Pantalla de Login
+
+### A1. Abrir el login sin sesión — ⚠️
+- **Hice:** abrir `/login` sin sesión.
+- **Salió:** pantalla dividida; leyenda **Bolsas Key · Tu tienda de moda y accesorios**; ícono de bolsa, **Bolsas Key**,
+  **Inicia sesión para continuar**; estado **Local cerrado — abrimos a las 11:00 a.m.** (a.m./p.m. correcto, sin `null`);
+  campos **Usuario** (*Ingresa tu usuario*) y **Contraseña** (*Ingresa tu contraseña*) con ojito; **Entrar**;
+  **¿Olvidaste tu contraseña?** y **¿No tienes cuenta? Regístrate aquí**; mapa *Luvianos, Estado de México, salida a
+  hermiltepec* con **Cómo llegar**; íconos de Facebook, Instagram y TikTok (WhatsApp no sale: se entiende que no está
+  configurado). No pidió token.
+- **Lo que no está bien (ver Hallazgo H-01):** las 3 imágenes de la izquierda salen **rotas** (ícono de imagen rota con
+  el texto `imagen 1`, `imagen 2`, `imagen 3` sobre un fondo de color) con las leyendas *COACH*, *Bolsa de mano*,
+  *Bolsa coach*. En la primera carga se vieron un instante las imágenes de respaldo (jeans) y luego se cambiaron por
+  las rotas. Pasó en 3 cargas seguidas. En `/usuarios/registrar` sí se ven bien (allí salen las de respaldo,
+  *Nueva colección*).
+
+### A2. El login no se rompe si fallan los datos de adorno — ⛔
+- No se pueden bloquear peticiones en este navegador. Lo que sí se comprobó: `GET /v1/presentacion/imagenes?tipo=LOGIN`
+  responde 200 sin token con 3 imágenes (ids 1, 2 y 3); al abrir directo `/v1/presentacion/imagenes/1/imagen?v=...` el
+  navegador marca **ERR_ABORTED** (relacionado con H-01).
+
+### A3. Modo noche — ⛔ (a medias)
+- El sitio ya abrió en modo oscuro (botón ☀️ en el menú). En `/login` el menú lateral queda **tapado** por el panel de
+  imágenes y el botón ☀️ no se puede tocar (el clic lo recibe otro elemento). El fondo se ve azul marino con líneas,
+  todo se lee. No se pudo desactivar WebGL.
+
+### A4. Botón Entrar con campos vacíos — ✅ (parte vacía) / ⛔ (espacios)
+- **Hice:** dejar ambos vacíos → **Entrar** deshabilitado ✅. Escribir solo espacios en Usuario y dejar Contraseña
+  vacía → sigue deshabilitado ✅.
+- La parte "espacios en ambos campos" pide escribir en Contraseña → ⛔.
+- Nota: el botón deshabilitado se ve casi negro, no gris; cuesta distinguirlo del habilitado (ver H-05).
+
+### A5. Ojito de la contraseña — ⛔
+- Pide escribir una contraseña.
+
+---
+
+## B. Entrar con usuario y contraseña — ⛔ toda la sección
+B1–B9 piden escribir una contraseña y, la mayoría, una cuenta C1–C4. No se pudo hacer ninguna.
+
+---
+
+## C. ¿Olvidaste tu contraseña?
+
+### C1. Llegar a la pantalla — ✅
+- **Hice:** en el login, tocar **¿Olvidaste tu contraseña?**
+- **Salió:** `/login/olvide-password`, **Restablecer contraseña** · *Ingresa tu correo y te enviaremos un código de
+  verificación.* · **← Volver al login** apunta a `/login`.
+
+### C2. Paso 1: validar el correo — ✅ (con correo inexistente)
+- Vacío → **Enviar código** deshabilitado ✅.
+- `abc` y salir del campo → **Ingresa un correo válido.** y botón deshabilitado ✅.
+- `qa.prueba.inexistente@example.com` (no existe) → pasa al paso 2 sin error: *Revisa tu correo
+  **qa.prueba.inexistente@example.com** e ingresa el código de 6 dígitos que enviamos.* ✅ (no revela si existe).
+- Con un correo real (C1) → ⛔ (no hay cuenta de prueba).
+
+### C3. Paso 2: reglas de los campos — ✅ (código) / ⛔ (contraseñas)
+- **Hice:** escribir `12ab5678` en el código y salir → **El código debe ser de exactamente 6 dígitos.** y
+  **Restablecer contraseña** deshabilitado ✅. (El navegador oculta el valor del campo de código, así que no se pudo
+  ver si se quedaron letras o si cortó a 6.)
+- Nueva contraseña de 7 caracteres, confirmar distinta, contraseña débil → ⛔ (campos de contraseña).
+
+### C4. Restablecer con el código bueno — ⛔ (cuenta y correo reales)
+
+### C5. Código malo, vencido o de otra cuenta — ⛔
+- Para mandar un código malo el botón pide también la nueva contraseña.
+
+### C6. Cambiar de correo en pleno proceso — ⚠️
+- **← Cambiar correo** → regresa al paso 1 con el correo escrito y sin mensaje de error ✅.
+- **Recargar en el paso 2** → vuelve al paso 1 con el campo **vacío** (lo que el documento anticipa) ✅.
+- **Lo que no está bien (H-02):** después de **Cambiar correo**, volver a **Enviar código** muestra el paso 2 con el
+  **código anterior todavía escrito** y con los mensajes rojos *El código debe ser de exactamente 6 dígitos.* y
+  *Mínimo 8 caracteres.* sin haber tocado los campos.
+
+### C7. Botones durante el envío — ⚠️ (a medias)
+- Doble clic en **Enviar código**: pasó una sola vez al paso 2, sin errores. Sin pestaña Red no se pudo contar cuántas
+  peticiones salieron.
+
+### C8. Mensaje con límite de intentos — ➖ (el límite está apagado en QA)
+
+---
+
+## D. Registrarse (`/usuarios/registrar`)
+
+### D1. Llegar al registro — ✅ (parte anónima)
+- Escribir `/usuarios/registrar` sin sesión → abre ✅. Título **Crea tu cuenta para comenzar**, mismas imágenes de
+  respaldo que el login.
+- Partes "con sesión" → ⛔.
+- Nota (H-04): aquí el menú lateral **sí** se ve y tapa el borde izquierdo de las imágenes (la leyenda se lee
+  *"as Key"*). En `/login` pasa lo contrario: el panel tapa al menú.
+
+### D2. Reglas de los campos — ⚠️
+- Formulario vacío → **Registrarse** deshabilitado ✅.
+- Usuario vacío y salir → **Campo requerido** ✅. Correo vacío y salir → **Campo requerido** ✅.
+- Correo `abc` → **Formato inválido** ✅.
+- **Usuario de 2 caracteres (`ab`) → no sale ningún mensaje** (H-03). El front no dice *Mínimo 4 caracteres* ni nada;
+  no se pudo ver qué responde el back porque mandar el formulario pide contraseña.
+- Casillas: hay dos, **Acepto el aviso de privacidad para crear mi cuenta** y **Acepto los Términos y condiciones de
+  compra**. Al marcar y desmarcar sale *Debes aceptar el aviso de privacidad para registrarte* y *Debes aceptar los
+  Términos y condiciones para registrarte* ✅. (Detalle menor: el de Términos solo aparece al salir de la casilla.)
+- **Leer el aviso de privacidad completo** → abre `/privacidad` en **ventana nueva** y la casilla **no** se marca ✅.
+  La página abre sin sesión con el aviso completo.
+- Requisitos de contraseña, barra de fuerza y confirmar → ⛔.
+
+### D5. Verificar el correo (`/login/verificar-correo`) — ⚠️ (parte anónima)
+
+| Haces | Qué salió | Resultado |
+|---|---|---|
+| Entrar **sin** `?u=` | Manda a `/login` | ✅ |
+| Entrar con `?u=usuarioquenoexiste` (forzar falla) | Se ve la pantalla completa (✉️, **Verifica tu correo**, 6 casillas, *El código vence en 15 minutos.*, **Verificar y entrar** deshabilitado, **Reenviar código**, **← Volver al login**). Dice "Enviamos un código… al correo vinculado a usuarioquenoexiste" y a los ~3 s sale en rojo **⚠️ Usuario no encontrado** | ⚠️ Ver H-10 |
+| Escribir `abc12` en el código | Solo quedan `12`; las letras no entran | ✅ |
+| Con 2 dígitos | **Verificar y entrar** sigue deshabilitado | ✅ |
+| Completar 6 dígitos (`120000`) y **Verificar y entrar** | Botón cambia a **Verificando…**, luego **⚠️ Codigo de verificacion invalido** | ✅ (el mensaje no lleva acentos: "Codigo", "verificacion") |
+| Código correcto, vencido, 5 fallos, reenviar, liga en otra pestaña, recargar | Necesitan una cuenta nueva y su correo | ⛔ |
+
+### D6. Volver al login desde registro — ⚠️
+
+| Haces | Qué salió | Resultado |
+|---|---|---|
+| Buscar **¿Ya tienes cuenta? Iniciar sesión** al final del registro | Sí está, pero el navegador lo ve como texto normal: no es liga y no tiene manita de clic. No se llega con la tecla Tab | ⚠️ |
+| Tocar esa línea | Se queda en `/usuarios/registrar` | ⚠️ Ver H-11. Mi clic cae en el centro de la línea; puede que solo la palabra "Iniciar sesión" responda. Vale la pena que lo pruebe una persona con el dedo o el mouse |
+
+---
+
+## H. Páginas protegidas y públicas sin sesión
+
+### H1. Páginas de administración sin sesión → deben mandar a `/login` — ✅ (muestra de 16 URLs)
+
+Cada URL se abrió escribiéndola directo en la barra, sin sesión (navegador limpio).
+
+| URL | Resultado | Nota |
+|---|---|---|
+| `/productos/buscar` | ✅ → `/login` | La **primera** vez la página se quedó congelada en blanco (ni captura se pudo tomar). Al cerrar y abrir otra ventana sí mandó a `/login`. Ver H-06 |
+| `/productos/agregar` | ✅ → `/login` | |
+| `/productos/campanas` | ✅ → `/login` | |
+| `/ventas/venta` | ✅ → `/login` | Se queda un círculo de carga encima del login un rato |
+| `/gastos/buscar` | ✅ → `/login` | Mismo círculo de carga encima |
+| `/abonos` | ✅ → `/login` | |
+| `/carga-imagenes` | ✅ → `/login` | |
+| `/reportes` | ✅ → `/login` | |
+| `/dashboard` | ✅ → `/login` | Círculo de carga encima del login |
+| `/rifas/agregar` | ✅ → `/login` | |
+| `/admin/negocio` | ✅ → `/login` | |
+| `/usuarios/buscar` | ✅ → `/login` | Aquí se volvieron a ver las 3 imágenes rotas (H-01) |
+| `/tienda/venta` | ✅ → `/login` | Imágenes rotas otra vez (H-01) |
+| `/clientes/mostrar/1` | ✅ → `/login` | |
+| `/flores/zonas` | ✅ → `/login` | |
+| `/pedidos/historial-mp` | ✅ → `/login` | |
+
+**Resumen H1:** 16 de 16 URLs probadas mandan a `/login` sin sesión. No se probó cada página de `/admin/*` (12) ni todas las de `/flores/*`; se tomó una muestra de cada grupo. En la pantalla final ninguna mostró contenido de admin (no se puede ver si algo parpadea antes de la redirección).
+
+### H2. Páginas de cliente sin sesión → deben mandar a `/login` — ✅ (muestra de 6 URLs)
+
+| URL | Resultado | Nota |
+|---|---|---|
+| `/pedidos/mis-pedidos` | ✅ → `/login` | |
+| `/clientes/mi-perfil` | ✅ → `/login` | |
+| `/favoritos` | ✅ → `/login` | |
+| `/chat` | ✅ → `/login` | El botón 💬 del asistente sigue en la esquina; la página `/chat` sí se bloquea |
+| `/pedidos/pago-resultado` | ✅ → `/login` | Sin parámetros |
+| `/escaner-qr` | ✅ → `/login` | |
+
+**Resumen H2:** 6 de 6 mandan a `/login`. No se probaron `/clientes/agregar`, `/clientes/mis-datos`, `/clientes/cambiar-password`, `/clientes/agregar-compra`, `/promociones`, `/escaner-celular` ni `/pedidos` solo.
+
+### H3. Páginas públicas sin sesión → deben abrir sin pedir login — ✅ con 2 ⚠️
+
+| URL | Resultado | Nota |
+|---|---|---|
+| `/` | ✅ → `/tienda/buscar` | Muestra la tienda sin pedir login (página 1 de 12). Ver H-07 por el filtro |
+| `/admin/inventado` (no existe) | ✅ → `/no-encontrada` | Sale "Error 404 — Esta página no existe" con botones **Ir a la tienda** y **Regresar**. No manda a login ni dice "no disponible" |
+| `/demo-tablas` | ⚠️ abre sin login | Es una página interna de desarrollo ("Demo: Comparar Tablas (Frameworks disponibles)… ¿Empezamos con este framework?"). Cualquiera la puede ver. Ver H-08 |
+| `/tienda/detalle/999999` (forzar falla: producto que no existe) | ✅ | Sale "No se pudo cargar el producto." con botón **Ir a la tienda**. No se rompe la página |
+| `/codigo-campana/esto-no-es-un-uuid` (forzar falla) | ✅ | Abre sin login y dice "Esta liga no trae un código válido." |
+| `/flores` | ✅ → `/flores/ramos` | Abre sin login: "Por ahora no hay ramos armados disponibles." con botón **Armar el mío** |
+| `/ruleta` | ⚠️ abre sin login, pero en blanco | Después de 5 s solo se ve la barra de arriba y el pie de página; ni ruleta ni mensaje. Ver H-09 |
+| `/home` | ✅ | Logo, "Tienda en línea — Novedades Jade" y botón **Ver la tienda** |
+| `/tienda/carrito` | ✅ | Carrito vacío, total $0.00, "Limpiar carrito" y "Generar pedido" deshabilitados. Detalle: la tabla tiene una columna "Stock orig." que quizá no le sirve al cliente |
+| `/privacidad` | ✅ | Aviso de privacidad completo (última actualización 10-nov-2026) |
+| `/eliminar-datos` | ✅ | Pasos para pedir el borrado por correo (última actualización 24-sep-2026) |
+
+No probé `/qr`, `/termConditions`, `/tiktok/callback` ni `/flores/configurar`.
+
+### H5 / E4. La API sin token (solo GET, abiertas en el navegador) — ✅ no filtra datos, con ⚠️ y un ❌
+
+No se pueden hacer POST desde aquí, y el navegador no deja ver el código HTTP real, solo lo que trae la respuesta.
+
+| Petición | Esperado | Qué salió | Resultado |
+|---|---|---|---|
+| `GET /v1/auth/mi-perfil` sin token | 401 | `{"mensaje":"Token inválido o expirado","code":404,"data":null,"lista":null}` | ✅ no da datos / ⚠️ el cuerpo dice `code: 404`, no 401. Ver H-12 |
+| `GET /v1/usuarios` sin token | 401 | Mismo mensaje, `code: 404` | ✅ no da datos / ⚠️ H-12 |
+| `GET /v1/pedidos` sin token | 401 | Mismo mensaje, `code: 404` | ✅ no da datos / ⚠️ H-12 |
+| `GET /v1/ruta-que-no-existe` (ruta inventada, para forzar error) | 404 de "no existe" | También dice "Token inválido o expirado", `code: 404` | ⚠️ El filtro de token responde antes de revisar si la ruta existe, así que una ruta protegida y una inexistente se ven igual. No filtra datos; explica por qué H-12 sale con 404 |
+| `GET /v1/auth/validar` sin token (forzar error) | 401 o 405 si solo acepta POST | `{"mensaje":"Error interno del servidor","code":500,...}` | ❌ Ver H-13 |
+| `GET /v1/negocio/estado` (pública) | 200 con horario | 200: abierto=false, horarios 11:00–18:00 y fin de semana 16:00–17:00, redes sociales | ✅ No trae nada privado. `whatsappUrl` viene vacío |
+| `GET /v1/negocio/contactos` (pública) | 200 con contacto | 200: redes, dirección pública del negocio y coordenadas | ✅ Datos públicos del negocio. `whatsappUrl` vacío |
+| `GET /v1/productos/obtenerProductos` (pública) | 200 con catálogo, sin costo | 200: página 1 de 15, 150 productos; `precioCosto` viene `null` | ✅ No expone el costo. Detalle: `habilitado` llega como el carácter nulo `"\u0000"` en todos, que parece un campo mal mapeado (sin impacto visible) |
+| `obtenerProductos?page=-1` y `?page=0` (forzar error) | 400 con mensaje claro | 400 "Page index must not be less than zero" | ✅ rechaza / ⚠️ el mensaje es el texto interno de Spring, en inglés. La paginación empieza en 1, así que `page=0` también falla |
+| `obtenerProductos?page=abc` (forzar error) | 400 "parámetro inválido" | 400 "No se pudo guardar el cambio. Revisa los datos e intenta de nuevo…" | ⚠️ Ver H-15: es una consulta, no se guarda nada |
+| `obtenerProductos?page=1&size=100000` (forzar carga grande) | Un tope de tamaño de página | Devolvió los 150 productos en una sola respuesta (~80 KB) | ⚠️ Ver H-14 |
+
+---
+
+## Hallazgos
+
+| # | Prueba | Qué hice | Qué esperaba | Qué salió | Gravedad |
+|---|---|---|---|---|---|
+| H-01 | A1, A2 | Abrir `/login` sin sesión (3 veces) | 3 imágenes de presentación, o las de respaldo si fallan | Las 3 imágenes salen rotas (ícono roto + texto `imagen 1/2/3`); la imagen directa da ERR_ABORTED. El respaldo no entra porque la lista sí respondió. **Actualización (H1):** se repitió varias veces. Lo que pasa: primero se ven las imágenes de respaldo y luego, cuando llegan los nombres de la API (COACH, Bolsa de mano, Bolsa coach), las imágenes cambian y salen rotas. Depende de en qué momento mires la pantalla | 🟡 Media (se ve mal la primera pantalla) |
+| H-02 | C6 | Paso 2 → **Cambiar correo** → **Enviar código** otra vez | Paso 2 limpio | Sigue el código viejo y salen errores rojos sin tocar nada | 🟢 Baja |
+| H-03 | D2 | Usuario `ab` en registro | Mensaje *Mínimo 4 caracteres* (según el texto del front) o al menos algo | Ningún mensaje; el front lo acepta | 🟢 Baja (confirma el ⚠️ del documento) |
+| H-04 | A3, D1 | Ver el menú lateral en `/login` y en `/usuarios/registrar` | Mismo acomodo en las dos | En login el panel tapa al menú (no se puede tocar ☀️); en registro el menú tapa el borde de las imágenes | 🟢 Baja |
+| H-05 | A4 | Ver **Entrar** deshabilitado | Botón gris | Casi negro, se confunde con habilitado | 🟢 Baja |
+| H-06 | H1 | Abrir `/productos/buscar` sin sesión (primera visita) | Mandar a `/login` | La página se quedó en blanco y congelada; con ventana nueva sí funcionó. Pasó 1 de 1 veces en la primera visita, no se repitió | 🟢 Baja (intermitente) |
+| H-07 | H3 | Abrir `/` sin sesión → cae en `/tienda/buscar` | Si dice "Filtros: 1 activo JUGUETES", que salgan juguetes | El filtro marca **JUGUETES** desde el inicio, pero la lista trae mochila, bolsa tote, carteras COACH y un termo (solo los hot wheels son juguete). Además, por un momento sale "No se encontraron productos" antes de cargar | 🟡 Media (el cliente ve un filtro que no corresponde) |
+| H-08 | H3 | Abrir `/demo-tablas` sin sesión | Que no exista en el sitio que ve el cliente, o que pida login | Abre una página de pruebas de desarrollo con texto interno ("¿Empezamos con este framework?") | 🟢 Baja (no muestra datos, pero se ve poco profesional) |
+| H-09 | H3 | Abrir `/ruleta` sin sesión y esperar 5 s | La ruleta, o un mensaje tipo "no hay ruleta activa" | Página vacía: solo la barra de categorías y el pie. No sé si es porque no hay ruleta activa en QA | 🟢 Baja (falta un mensaje para el cliente) |
+| H-10 | D5 | Abrir `/login/verificar-correo?u=usuarioquenoexiste` | Un mensaje que no diga si el usuario existe (como hace "Olvidé mi contraseña" en C2) | Sale **Usuario no encontrado**. Así cualquiera puede probar nombres de usuario y saber cuáles existen. Además, la pantalla dice "Enviamos un código" antes de saber si el usuario existe. Al verificar, en cambio, responde "Codigo de verificacion invalido" (no es consistente) | 🟡 Media (seguridad: deja adivinar usuarios) |
+| H-11 | D6 | Tocar **¿Ya tienes cuenta? Iniciar sesión** en el registro | Ir a `/login` | No es liga ni botón; no se alcanza con Tab y al tocar la línea no pasó nada | 🟢 Baja (falta confirmarlo a mano; si de verdad no funciona, sube a Media) |
+| H-12 | H5 | Pedir `/v1/auth/mi-perfil` y `/v1/usuarios` sin token | Respuesta 401 | El cuerpo trae `"code":404` con "Token inválido o expirado". No se ven datos, pero el número no coincide (no pude ver el código HTTP real) | 🟢 Baja |
+| H-13 | H5 | Abrir `GET /v1/auth/validar` sin token | Un rechazo claro (401, o 405 si solo acepta POST) | "Error interno del servidor", `code: 500` | 🟡 Media: un 500 con una petición tan simple indica que la excepción no se está atrapando; conviene revisar el log del backend a esa hora |
+| H-14 | H5 | Pedir `obtenerProductos?page=1&size=100000` sin sesión | Un tope (por ejemplo 50 o 100 por página) | Acepta cualquier tamaño y devuelve todo el catálogo de golpe | 🟢 Baja en QA (150 productos); en producción, cualquiera podría pedir páginas enormes y cargar el servidor |
+| H-15 | H5 | Pedir `obtenerProductos?page=abc` | "Parámetro inválido" o parecido | "No se pudo guardar el cambio…", aunque solo es una consulta | 🟢 Baja: mensaje genérico que confunde a quien lo lea |
+
+*(Se va llenando conforme avanzan las pruebas.)*
