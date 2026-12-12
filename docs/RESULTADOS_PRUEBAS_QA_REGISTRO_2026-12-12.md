@@ -70,6 +70,8 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 | R-F5 | ✅ ⚠️ | `qa.reg.03` sin verificar: `000001` a `000005` → cada uno *Codigo de verificacion invalido*. El 6.º intento con el **código bueno** → **El codigo de verificacion expiro, solicita uno nuevo**. El bloqueo funciona, pero el mensaje dice *expiró* cuando en realidad se acabaron los intentos, y antes de eso no avisa cuántos intentos quedan. Ver R-10. |
 | R-F7 | ✅ ⚠️ | **Reenviar código** (ya activo tras el bloqueo) → *Enviando…*, se vacía la caja y vuelve el contador *Reenviar en 59s*. No aparece ningún aviso de *Te enviamos un código nuevo*. |
 | R-F7 (código viejo) | ✅ | Después del reenvío, el código anterior → *Codigo de verificacion invalido*. Solo sirve el nuevo. |
+| R-F12 | ✅ | Login con `qa.reg.03` **sin verificar** (contraseña correcta) → no entra a la tienda: lo manda a **Verifica tu correo** de `qa.reg.03` y manda un código nuevo (contador *Reenviar en 60s*). Con ese código: **Verificando…** y entra solo a `/tienda/buscar` (otra vez con el filtro JUGUETES puesto, R-05). |
+| Login usuario mal escrito | ✅ | Usuario que no existe + contraseña → *Usuario o contraseña incorrectos*, sin decir cuál de los dos falló. |
 | Con sesión | ✅ | Abrir `/login/verificar-correo?u=qa.reg.01` estando dentro manda a la tienda. |
 
 ## G. Lo que queda creado
@@ -104,7 +106,7 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 |---|---|---|---|
 | `qa.reg.01` | correo de pruebas | Sí | Creada 12/12/2026 11:21 (CDMX). Tiene cliente vinculado. |
 | `qa.reg.02` | correo de pruebas (mismo) | Sí | Creada 12/12/2026 ~11:30 (CDMX). |
-| `qa.reg.03` | correo de pruebas (mismo) | No (por ahora) | Creada 12/12/2026 11:56 (CDMX). Usada para 5 fallos y reenvío. |
+| `qa.reg.03` | correo de pruebas (mismo) | Sí | Creada 12/12/2026 11:56 (CDMX). Usada para 5 fallos, reenvío y login sin verificar; verificada 12:12. |
 
 ## Lo que queda bloqueado para mí
 
@@ -112,3 +114,10 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 - Toda la sección C (API) y J (límite apagado en QA).
 - K (celular, teclado, otros navegadores).
 - G1 con ADMIN y M (limpieza): necesitan la cuenta de administrador.
+- L (correos): falta que el dueño diga cuántos correos llegaron por registro, de qué remitente, con qué asunto y si cayeron en spam.
+
+## Resumen de seguridad del registro
+
+- **Lo que está bien:** usuario repetido (aunque cambie mayúsculas) se rechaza; signos HTML en el usuario se rechazan en el back; `?u=` con HTML se muestra como texto; 5 códigos malos bloquean el código; reenviar invalida el anterior; una cuenta sin verificar no entra; el login no dice si el usuario existe.
+- **Lo que hay que arreglar primero (Media):** R-03 (cuenta verificada + cualquier código = éxito, deja saber qué correos tienen cuenta), R-08 (correo repetido: verificar y olvidé actúan sobre la primera cuenta) y R-01 (la liga de verificar manda correos a cualquiera sin límite en QA). Encender el límite por IP y por usuario en prod (`rateLimitHabilitado`).
+- **Después (Baja):** R-02, R-04, R-09, R-10 y los textos R-07.
