@@ -49,6 +49,7 @@ queda para hacerlo con Postman o `curl` desde una máquina normal.
 
 | # | Resultado | Notas |
 |---|---|---|
+| R-E2 | ✅ | `QA.REG.01` (mayúsculas) con `qa.reg.01` ya existente → aviso **Error · El nombre de usuario ya está en uso**. El usuario se compara sin importar mayúsculas. El formulario conserva lo escrito. |
 | R-E3 registro | ⚠️ | `qa.reg.02` con el **mismo** correo que `qa.reg.01`: deja registrar sin decir nada y llega otro código. |
 | R-E3 por correo | ❌ 🟡 | Verificar escribiendo el **correo** en `?u=` con el código de `qa.reg.02` → **¡Correo verificado!**, pero `qa.reg.02` **sigue sin verificar** (después, `000000` en `qa.reg.02` dice *invalido*). El back tomó la primera cuenta con ese correo (`qa.reg.01`, ya verificada) y respondió éxito sin revisar el código. Ver R-08. |
 | R-E3 por usuario | ✅ | Con `?u=qa.reg.02` y el mismo código: verifica. Como la pestaña ya no tenía la contraseña en memoria, sale **¡Correo verificado! · Ya puedes iniciar sesión** con **Ir al login** (igual que R-F3). |
