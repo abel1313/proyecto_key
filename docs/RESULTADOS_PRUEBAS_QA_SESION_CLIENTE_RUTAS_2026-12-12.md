@@ -618,7 +618,53 @@ Detalle menor que salió: cuando niega, la respuesta trae `HTTP 403` pero el cue
 seguridad, pero el número del cuerpo no coincide con el de la respuesta. Viene de `ResponseGeneric(data, mensaje)`, que
 pone 404 siempre que `data` es nulo.
 
-Falta de H: H3 a H8, H10 a H18, H19 D y E, H23 a H25 y H26 a H30.
+### Segunda y tercera corrida (2026-12-13, mismo día)
+Cuenta de cliente: **qa.reg.03**. «C2» = cliente **71** (Juan) con su pedido **241**, tomados de la lista de pedidos
+con la cuenta del dueño. Como no se tenía el usuario de C2, las rutas por usuario se probaron con el usuario 1.
+
+| # | Qué se mandó | Qué salió | |
+|---|---|---|---|
+| H3 | `clientes/buscarPorIdCliente/71` | `403` «No autorizado» | ✅ |
+| H4 | `clientes/admin/detalle/71` | `403` «No autorizado» | ✅ |
+| H5 | `pedidos/findPedido/71?page=0&size=5` | `200` con lista **vacía**: solo enseña los pedidos propios | ✅ |
+| H6 | `pedidos/findPedido/241/71?page=0&size=5` | `200` con lista vacía | ✅ |
+| H7 | `pedidos/241/detalle` | `400` «No puedes ver el detalle de un pedido que no es tuyo» | ✅ |
+| H8 | `PUT pedidos/241/entrega` | `400` «No puedes editar la entrega de un pedido que no es tuyo» | ✅ |
+| H10 | `POST pedidos/save`, `PUT pedidos/update/1`, `DELETE pedidos/delete` | `403` en las tres | ✅ |
+| H11 | `PUT pedidos/confirmar/241` | `403` | ✅ |
+| H12 | `usuarios/buscarClientePorIdUsuario/1` | `403` | ✅ |
+| H13 | `PUT usuarios/{su propio id}/rol/1` | `403` | ✅ |
+| H14 | `chat/historial/usuario/1` y `chat/historial/cliente/71` | `403` «No autorizado» en las dos | ✅ |
+| H16 | `pagos-tarjeta/pedido/241/meses` | `404` «No se encontró el pedido o el cobro» | ✅ |
+| H17 | `POST pagos-tarjeta/1/devolver` | `403` | ✅ |
+| H18 | `GET preferencias-filtro/admin-lo-que-sea` | `403` «Guardar filtros es solo para el personal de la tienda» | ✅ |
+| H19 D | nombre de 101 letras con su propio usuario | `400` «El campo «Nombre» admite hasta 100 letras.» | ✅ |
+| H19 E | `POST pedidos/savePedido` con una cuenta sin datos | `400` «Debes completar tus datos (nombre, apellido paterno, telefono)…» | ✅ |
+| H23 | `POST productos/save`, `DELETE productos/deleteBy/1`, `PUT variantes/1/habilitar` | `403` en las tres | ✅ |
+| H24 | `escaner/sesiones/1` y `/1/codigos` | `410` «La conexión con el celular ya no está activa…»: una sesión vieja no enseña códigos | ✅ (no se probó con una activa) |
+| H25 | `POST escaner/canal/fotos` | `403` | ✅ |
+| H26 | token con `roles` cambiado a `ROLE_ADMIN`, misma firma | `401` | ✅ |
+| H27 | token con pantallas de admin agregadas | `401` | ✅ |
+| H28 | token sin firma (`alg: none`) | `401` | ✅ |
+| — | control: el mismo token sin tocar | `403` (cliente real) | ✅ |
+| I1 | `actuator/env` sin token | `401` | ✅ |
+
+**Resultado de H e I: ningún hallazgo de seguridad.** Un cliente no ve ni cambia datos de otros, no entra a nada de
+admin, y un token alterado no sirve.
+
+Sin correr, y por qué:
+- **H15** (conversación de chat ajena por su `sesionId`): no se tenía un `sesionId` de otra cuenta.
+- **H16** con un intento de pago real de otra cuenta: no se tenía el número; con el pedido 241 dio 404.
+- **H18** guardar con texto enorme: ya el `GET` de un cliente da 403, así que el guardado ni se alcanza.
+- **H29** (token vencido) y **H30** (token después de cerrar sesión): necesitan esperar 16 minutos o entrar guardando
+  la cookie. Según el código, el `refresh` después de cerrar sesión da 401 y el token corto sigue sirviendo hasta sus
+  15 minutos.
+
+Detalles menores (no de seguridad):
+- En varias respuestas el número de la respuesta y el `code` del cuerpo no coinciden (`HTTP 403`/`400` con
+  `"code":404`), por `ResponseGeneric(data, mensaje)`.
+- «No puedes ver el detalle…» y «No puedes editar la entrega…» salen con `400`; lo propio sería `403`
+  (`PedidoServiceImpl` lanza `RuntimeException`).
 
 ### Cómo anotar el resultado
 Pegar en el hilo de pruebas el bloque que salga (`HTTP 403` y lo que siga) o solo los que no den lo esperado.
