@@ -208,6 +208,11 @@ public class ClienteControllerImpl extends AbstractController<
      * con el nombre interno de la columna. Ahora se frena aquí con el nombre que ve el cliente.
      * Regresa {@code null} si todo cabe.
      */
+    /** Arma el aviso «El campo «X» admite hasta N letras.» con el nombre que ve el cliente. */
+    private static String avisoDeTextoMuyLargo(String nombreEnPantalla, int largoMaximo) {
+        return "El campo «" + nombreEnPantalla + "» admite hasta " + largoMaximo + " letras.";
+    }
+
     private static String avisoSiHayTextoMuyLargo(Cliente cliente) {
         Map<String, String> nombresConSuTexto = new LinkedHashMap<>();
         nombresConSuTexto.put("Nombre", cliente.getNombrePersona());
@@ -216,7 +221,7 @@ public class ClienteControllerImpl extends AbstractController<
         nombresConSuTexto.put("Apellido materno", cliente.getApeidoMaterno());
         for (Map.Entry<String, String> campo : nombresConSuTexto.entrySet()) {
             if (campo.getValue() != null && campo.getValue().length() > LARGO_MAXIMO_DE_NOMBRE) {
-                return "El campo «" + campo.getKey() + "» admite hasta " + LARGO_MAXIMO_DE_NOMBRE + " letras.";
+                return avisoDeTextoMuyLargo(campo.getKey(), LARGO_MAXIMO_DE_NOMBRE);
             }
         }
         for (Direccion direccion : Optional.ofNullable(cliente.getListDirecciones()).orElse(Set.of())) {
@@ -226,11 +231,11 @@ public class ClienteControllerImpl extends AbstractController<
             partesDeLaDireccion.put("Municipio", direccion.getMunicipio());
             for (Map.Entry<String, String> parte : partesDeLaDireccion.entrySet()) {
                 if (parte.getValue() != null && parte.getValue().length() > LARGO_MAXIMO_DE_NOMBRE) {
-                    return "El campo «" + parte.getKey() + "» admite hasta " + LARGO_MAXIMO_DE_NOMBRE + " letras.";
+                    return avisoDeTextoMuyLargo(parte.getKey(), LARGO_MAXIMO_DE_NOMBRE);
                 }
             }
             if (direccion.getReferencias() != null && direccion.getReferencias().length() > LARGO_MAXIMO_DE_REFERENCIAS) {
-                return "El campo «Referencias» admite hasta " + LARGO_MAXIMO_DE_REFERENCIAS + " letras.";
+                return avisoDeTextoMuyLargo("Referencias", LARGO_MAXIMO_DE_REFERENCIAS);
             }
         }
         return null;

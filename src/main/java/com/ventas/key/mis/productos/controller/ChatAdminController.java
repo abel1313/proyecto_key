@@ -24,6 +24,8 @@ import java.util.Optional;
 @RequestMapping("/v1/chat")
 public class ChatAdminController {
 
+    private static final String NO_AUTORIZADO = "No autorizado";
+
     private final IChatSesionService sesionService;
     private final IChatMensajeService mensajeService;
     private final ChatVivoBotService botService;
@@ -79,7 +81,7 @@ public class ChatAdminController {
         if (!AuthenticationUtils.isAdminContext()) {
             Usuario actual = AuthenticationUtils.currentUsuario();
             if (!actual.getId().equals(usuarioId)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ResponseGeneric<>(null, "No autorizado"));
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ResponseGeneric<>(null, NO_AUTORIZADO));
             }
         }
         return ResponseEntity.ok(new ResponseGeneric<>(mensajeService.obtenerHistorialPorUsuarioId(usuarioId, pagina, size)));
@@ -96,7 +98,7 @@ public class ChatAdminController {
             boolean esDueno = actual.getCliente() != null
                     && String.valueOf(actual.getCliente().getId()).equals(clienteId);
             if (!esDueno) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ResponseGeneric<>(null, "No autorizado"));
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ResponseGeneric<>(null, NO_AUTORIZADO));
             }
         }
         return ResponseEntity.ok(new ResponseGeneric<>(mensajeService.obtenerHistorialPorClienteId(clienteId, pagina, size)));
@@ -120,7 +122,7 @@ public class ChatAdminController {
                     .map(usuarioActual -> usuarioDuenoDelChat.equals(usuarioActual.getId()))
                     .orElse(false);
             if (!esElDueno) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ResponseGeneric<>(null, "No autorizado"));
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ResponseGeneric<>(null, NO_AUTORIZADO));
             }
         }
         return ResponseEntity.ok(new ResponseGeneric<>(mensajeService.obtenerHistorialPaginado(sesionId, pagina, size)));

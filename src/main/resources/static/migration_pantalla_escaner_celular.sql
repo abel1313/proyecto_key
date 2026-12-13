@@ -9,29 +9,28 @@
 -- Idempotente: se puede correr dos veces.
 -- ============================================================
 
-INSERT INTO submenu (menu_id, nombre, ruta, icono, descripcion, orden, tiene_escritura)
-SELECT b.menu_id, 'Escáner del celular', 'escaner-celular', '📷',
-       'El celular lee códigos de barras, el QR del código de cliente y toma fotos, y los manda a la computadora de la misma cuenta.',
-       b.orden + 1, 0
-FROM submenu b
-WHERE b.ruta = 'tienda/venta-directa'
-  AND NOT EXISTS (SELECT 1 FROM submenu e WHERE e.ruta = 'escaner-celular');
+SET @ruta_escaner := 'escaner-celular';
+SET @ruta_de_la_pantalla_vecina := COALESCE(
+        (SELECT vecina.ruta FROM submenu vecina WHERE vecina.ruta = 'tienda/venta-directa' LIMIT 1),
+        'tienda/buscar');
 
 INSERT INTO submenu (menu_id, nombre, ruta, icono, descripcion, orden, tiene_escritura)
-SELECT b.menu_id, 'Escáner del celular', 'escaner-celular', '📷',
+SELECT vecina.menu_id, 'Escáner del celular', @ruta_escaner, '📷',
        'El celular lee códigos de barras, el QR del código de cliente y toma fotos, y los manda a la computadora de la misma cuenta.',
-       b.orden + 1, 0
-FROM submenu b
-WHERE b.ruta = 'tienda/buscar'
-  AND NOT EXISTS (SELECT 1 FROM submenu e WHERE e.ruta = 'escaner-celular');
+       vecina.orden + 1, 0
+FROM submenu vecina
+WHERE vecina.ruta = @ruta_de_la_pantalla_vecina
+  AND NOT EXISTS (SELECT 1 FROM submenu existente WHERE existente.ruta = @ruta_escaner)
+ORDER BY vecina.id
+LIMIT 1;
 
 INSERT INTO rol_submenu (rol_id, submenu_id)
-SELECT ro.id, s.id
-FROM roles ro
-CROSS JOIN submenu s
-WHERE s.ruta = 'escaner-celular'
-  AND ro.nombre_rol = 'ROLE_ADMIN'
-  AND NOT EXISTS (SELECT 1 FROM rol_submenu e WHERE e.rol_id = ro.id AND e.submenu_id = s.id);
+SELECT rol.id, pantalla.id
+FROM roles rol
+CROSS JOIN submenu pantalla
+WHERE pantalla.ruta = @ruta_escaner
+  AND rol.nombre_rol = 'ROLE_ADMIN'
+  AND NOT EXISTS (SELECT 1 FROM rol_submenu existente WHERE existente.rol_id = rol.id AND existente.submenu_id = pantalla.id);
 
 -- ============================================================
 -- VERIFICACIÓN

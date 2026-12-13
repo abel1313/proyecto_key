@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.exeption.ExceptionOperacionNoPermitida;
 import com.ventas.key.hexagonal.grupopedido.dominio.modelo.GrupoPedidos;
 import com.ventas.key.hexagonal.grupopedido.dominio.puerto.entrada.ConsultarGruposCasoUso;
@@ -82,6 +83,9 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         Optional<Pedido>,
         Integer,
         PginaDto<List<Pedido>>> implements IPedidoService {
+
+    private static final String DEBES_COMPLETAR_TUS_DATOS =
+            "Debes completar tus datos (nombre, apellido paterno, telefono) antes de generar un pedido";
 
     private final ObjectMapper objectMapper;
     private final IClienteRepository iClienteRepository;
@@ -232,7 +236,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         // QA 2026-12-12: una cuenta sin cliente manda el pedido sin id de cliente; antes eso
         // tronaba con un error técnico. Ahora dice qué falta.
         if (requestG.getCliente() == null || requestG.getCliente().getId() <= 0) {
-            throw new RuntimeException("Debes completar tus datos (nombre, apellido paterno, telefono) antes de generar un pedido");
+            throw new ExceptionErrorInesperado(DEBES_COMPLETAR_TUS_DATOS);
         }
         Cliente cliente = this.iClienteRepository.findById(requestG.getCliente().getId())
                 .orElseThrow(() -> new ExceptionDataNotFound("No se encontró el cliente del pedido"));
@@ -240,7 +244,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             throw new RuntimeException("Debes verificar tu correo antes de generar un pedido");
         }
         if (!Boolean.TRUE.equals(cliente.getDatosCompletos())) {
-            throw new RuntimeException("Debes completar tus datos (nombre, apellido paterno, telefono) antes de generar un pedido");
+            throw new RuntimeException(DEBES_COMPLETAR_TUS_DATOS);
         }
         // El cliente, el estado y el tipo del pedido los manda el front, y el front no es de confiar: quien no es administrador solo puede pedir A SU
         // NOMBRE, y solo en los estados/tipos que usa el cliente (Pendiente; APARTADO con anticipo en flores). Antes un usuario comun podia crear
