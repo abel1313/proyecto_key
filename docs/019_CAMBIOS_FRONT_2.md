@@ -593,3 +593,16 @@ Salió de `docs/RESULTADOS_PRUEBAS_QA_REGISTRO_2026-12-12.md` y de la ronda expl
    - `%` y `_` se buscan como texto (X3). Antes `%` devolvía todo el catálogo.
 
 **Queda para el final, sin código todavía (decisión del dueño, 2026-12-12): correo único por cuenta (R-08).** Hoy dos cuentas pueden registrarse con el mismo correo y verificar u «Olvidé mi contraseña» por correo toman la primera. Se va a bloquear el correo repetido al registrar, pero no en QA por ahora. Anotado en `docs/074_PENDIENTES_2026-11-27.md` §1.2.
+
+
+---
+
+## ✅ BACK — correcciones de seguridad para clientes (2026-12-12, rama `correcciones-seguridad-clientes-2026-12-12` → `qa`)
+
+Salió de `docs/RESULTADOS_PRUEBAS_QA_SESION_CLIENTE_RUTAS_2026-12-12.md`. No cambia ninguna URL ni la forma de las respuestas.
+
+1. **`POST /v1/clientes/save` y `PUT /v1/clientes/update`:** si quien guarda no es administrador y su cuenta aún no tiene cliente, se ignora el `id` que venga en el cuerpo (se crea uno nuevo para su cuenta). Textos largos → `400` «El campo «Nombre» admite hasta 100 letras.» (nombres, calle, colonia y municipio: 100; referencias: 255). **El front:** `maxlength` igual en «Mis datos» (ya se puso).
+2. **`GET /v1/chat/historial/{sesionId}`:** si la conversación es de alguien con cuenta, solo la lee esa cuenta o el administrador (`403` «No autorizado»). El front no usa esta ruta hoy (usa `/historial/usuario/{id}` y la de admin).
+3. **`POST /v1/pedidos/savePedido` sin cliente (`cliente.id` 0):** `400` «Debes completar tus datos…» en vez de un error técnico.
+4. **`/v1/escaner/canal/**` pide la pantalla `escaner-celular`** (antes bastaba la sesión). Hay que correr `migration_pantalla_escaner_celular.sql`; **el front** pone `PantallaGuard` en `/escaner-celular` y `/escaner-qr` (ya se puso). A otro rol se le da en Gestión de roles.
+5. **`POST /v1/precio-cantidad/calcular` sigue pidiendo sesión.** **El front** ya no lo llama sin sesión: antes el `401` hacía que el carrito anónimo mandara al login.

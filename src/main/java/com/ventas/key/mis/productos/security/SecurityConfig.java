@@ -198,7 +198,9 @@ public class SecurityConfig {
                         // El canal de la CUENTA (PC y celular de la misma persona, sin QR) exige sesion iniciada; el resto del escaner es publico.
                         // Las FOTOS pesan (hasta ~500 KB cada una): solo el administrador (quien da de alta productos) puede mandarlas.
                         .requestMatchers(HttpMethod.POST, "/v1/escaner/canal/fotos").hasRole("ADMIN")
-                        .requestMatchers("/v1/escaner/canal/**").authenticated()
+                        // Desde 2026-12-12 el canal pide la pantalla 'escaner-celular' (solo ROLE_ADMIN de entrada; se da a otro
+                        // rol en Gestion de roles). Antes bastaba la sesion y un cliente podia usarlo. Ver migration_pantalla_escaner_celular.sql.
+                        .requestMatchers("/v1/escaner/canal/**").hasAnyAuthority(pantalla("escaner-celular"))
                         .requestMatchers("/v1/escaner/**").permitAll()
 
                         // ── Destinos del generador de QR ──────────────────────────────────

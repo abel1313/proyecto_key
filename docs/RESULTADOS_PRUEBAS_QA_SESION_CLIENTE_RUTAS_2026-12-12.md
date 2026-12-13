@@ -337,6 +337,61 @@ token y la terminal no llega a QA. La más importante es **H19**, que confirma S
 
 ---
 
+## J. Pedidos sin sesión y con cuenta, y revisión de lo que marcó el dueño (2026-12-12, segunda ronda)
+
+### J1. Pedido sin sesión — ⚠️ (corregido en el front)
+- **Se tenía que hacer:** sin sesión, agregar un artículo, abrir el carrito y tocar «Generar pedido». Lo esperado es
+  que avise «Para poder generar un pedido es necesario registrarse» y ofrezca el registro.
+- **Se hizo:** sin sesión agregué el hot wheels azul ($60) y abrí `/tienda/carrito`.
+- **Se encontró:** el carrito se vio un momento y la app mandó sola al login, sin decir por qué. No alcancé a tocar
+  «Generar pedido». La causa: el carrito pide el precio de grupo a `POST /v1/precio-cantidad/calcular`, que pide
+  sesión; responde 401 y el front, al no poder renovar la sesión, manda al login. El aviso de «regístrate» nunca se ve.
+  El back sí está bien cerrado: `savePedido` pide sesión.
+- **Corrección:** el carrito ya no pide el precio de grupo sin sesión (lo pide en cuanto la hay).
+
+### J2. ¿Se conserva el carrito al entrar? — ⚠️ (corregido en el front)
+- **Se tenía que hacer:** el visitante que armó su carrito y luego entra con su cuenta debería encontrar su carrito.
+- **Se hizo:** con 1 artículo en el carrito sin sesión, entré con qa.reg.01 y abrí el carrito.
+- **Se encontró:** «El carrito está vacío». Al entrar se vacía siempre el carrito, para que no quede el de otra cuenta.
+- **Corrección:** se marca si el carrito se armó sin sesión; ese se conserva al entrar. Uno armado con sesión se
+  sigue vaciando al entrar.
+
+### J3. Pedido con cuenta que tiene sus datos completos — ✅
+- **Se hizo:** con qa.reg.01 (datos completos) agregué el hot wheels azul y toqué «Generar pedido».
+- **Se encontró:** salió «Confirmar pedido de artículos — 1 artículo — Total: $60.00». Toqué **Cancelar**: no se creó
+  pedido. (El 12/12 ya se había creado el #246 con esta cuenta, ver B.)
+
+### J4. Pedido con cuenta sin datos — ✅
+- **Se tenía que hacer:** con una cuenta registrada y verificada pero sin nombre ni teléfono, «Generar pedido» debe
+  pedir completar los datos y no crear pedido.
+- **Se hizo:** entré con qa.reg.03 (registrada y verificada, sin datos de cliente), agregué el hot wheels azul ($60.00),
+  elegí «En el local» y toqué «Generar pedido».
+- **Se encontró:** salió el aviso «Completa tus datos — Para hacer tu pedido necesitamos tu nombre, apellidos y
+  teléfono. Tu correo ya está verificado», con «Completar mis datos» y «Cancelar». No salió «Confirmar pedido» y no se
+  creó pedido. «Completar mis datos» abrió `/clientes/mis-datos?volver=/tienda/carrito` con el correo ya puesto y
+  marcado ✅ Verificado, y el aviso «Al guardar regresas a tu carrito». El carrito siguió con su artículo.
+- **Leído en el código:** el front revisa `datosCompletos` antes de pedir; el back rechaza con «Debes completar tus
+  datos…». Si la cuenta no tiene cliente, el back respondía un error poco claro; ahora dice lo mismo.
+- **Pendiente para Postman (H):** mandar `POST` del pedido directo con el token de una cuenta sin datos: con la
+  corrección de esta rama debe responder 400 «Debes completar tus datos…».
+
+### J5. Revisión de lo que marcó el dueño
+- **Firma del token:** el back sí la revisa en cada llamada (`JwtUtil` valida la firma con la llave secreta). El front
+  no puede, porque no tiene la llave; sus candados solo esconden pantallas. Está bien así.
+- **Promociones:** crear, cambiar y borrar pide la pantalla de administración de promociones; ver las activas es
+  público. Está bien.
+- **Código de campaña (E7):** la página no llama al servidor ni muestra datos de nadie; solo dibuja el QR del código
+  que viene en la dirección. No da información sensible.
+- **`GET /v1/chat/historial/{sesionId}`:** bastaba conocer el id de la conversación. **Corregido:** si la conversación
+  es de alguien con cuenta, solo la lee esa cuenta o el administrador.
+- **Alta de clientes (S-03):** ver la corrección en S-03. `/clientes/agregar` queda solo para administrador.
+- **`/escaner-celular` y `/escaner-qr`:** nueva pantalla «Escáner del celular», solo de administrador y configurable
+  en Gestión de roles; el back también la pide en el canal del escáner.
+- **D6 `/usuarios`:** mandaba a `agregar`, que no existe, y quedaba en blanco. Ahora sin sesión abre el registro y
+  con sesión manda a la tienda.
+- **Armador de ramos (S-07), nombre de 300 letras (S-04) y textos de «Mis pedidos» (S-05):** corregidos.
+- **S-06 (código de campaña que no existe):** se deja como está; no muestra datos y al cobrar se valida contra el back.
+
 ## Hallazgos
 
 ### S-01 — `/usuarios` deja la pantalla en blanco (baja)
@@ -351,6 +406,11 @@ token y la terminal no llega a QA. La más importante es **H19**, que confirma S
 - **Recomendación:** ponerles `PantallaGuard` con su pantalla en el menú de permisos, igual que el resto de las de la tienda.
 
 ### S-03 — Un cliente puede guardar cualquier cliente con `POST /v1/clientes/save` (alta, sin confirmar en vivo)
+- **Corrección del 2026-12-12 (revisión del código después de entregar este documento):** el análisis de abajo se
+  quedó corto. `ClienteControllerImpl.save` (el que atiende la ruta, no `ClienteServiceImpl`) ya revisaba que el
+  `usuario.id` fuera el de la sesión y, si la cuenta ya tiene cliente, usaba siempre el suyo. **Faltaba un solo caso:**
+  una cuenta **sin cliente todavía** podía mandar el `id` de otro cliente y pisarlo. Se cerró en la rama
+  `correcciones-seguridad-clientes-2026-12-12`, y `/clientes/agregar` quedó solo para administrador. Ver sección J.
 - **Qué pasa (leído en el código):** `SecurityConfig` deja `/v1/clientes/**` en «con sesión» (solo `getAll`, `getOne`,
   `buscar`, `update` y `DELETE` piden permiso), y `ClienteServiceImpl.save()` hace `super.save(req)` sin revisar nada.
   Con JPA, si el cuerpo trae un `id` que ya existe, **actualiza ese cliente**. O sea, con su token un cliente podría
