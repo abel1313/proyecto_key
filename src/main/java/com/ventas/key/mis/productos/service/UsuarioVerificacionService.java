@@ -221,7 +221,7 @@ public class UsuarioVerificacionService {
             // Si el correo no salio de verdad, no dejamos el codigo pendiente guardado - si no,
             // el siguiente intento lo veria como "yaVigente" y le diria al usuario que revise su
             // bandeja cuando nunca le llego nada. @Transactional hace rollback del save de arriba.
-            throw new RuntimeException("No se pudo enviar el correo de verificacion, intenta de nuevo en unos minutos");
+            throw new RuntimeException("No se pudo enviar el correo de verificación, intenta de nuevo en unos minutos");
         }
         return true;
     }

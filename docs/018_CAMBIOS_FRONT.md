@@ -10,6 +10,14 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-13 — Correcciones de las pruebas QA del cliente (sin cambio de rutas ni de forma de respuesta)
+
+- `GET /v1/variantes/imagenes/{id}/paginado`: la segunda visita a un artículo ya no regresa error. Venía de la caché de Redis (la página se guardaba como `ArrayList$SubList`, que no se puede volver a leer). El front no cambia; el detalle del artículo ya muestra las fotos al entrar por liga.
+- `PUT /v1/auth/cambiar-password`: nuevo 400 «La contraseña nueva tiene que ser distinta de la actual». Ojo: este endpoint y `PUT /v1/auth/mi-perfil` responden el error como **texto plano** en el body (no `{ mensaje }`), así que el front tiene que leer `err.error` cuando es string.
+- Mensajes con acento y ñ: «contraseña», «verificación», «reseñar», «ningún tamaño de ramo», «Comunícate», «día», «todavía». Nadie en el front compara esos textos.
+
+---
+
 ## 2026-12-02 — Filtros por defecto de tienda/buscar y productos/buscar (configurables)
 
 Antes `JUGUETES` estaba fijo en el código del front. Ahora hay una pantalla **Sistema → 🔎 Filtros por defecto** (ruta `admin/filtros-defecto`, solo ROLE_ADMIN): por cada filtro se elige su valor y una casilla **Tienda** y/o **Productos** dice en cuál pantalla viene puesto.

@@ -108,7 +108,11 @@ public class PasswordResetService {
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
         if (!passwordEncoder.matches(passwordActual, usuario.getPassword())) {
-            throw new RuntimeException("La contrasena actual es incorrecta");
+            throw new RuntimeException("La contraseña actual es incorrecta");
+        }
+        // QA 2026-12-13 (M11-4): cambiarla por la misma no protege nada si alguien más la conoce.
+        if (passwordEncoder.matches(nuevaPassword, usuario.getPassword())) {
+            throw new RuntimeException("La contraseña nueva tiene que ser distinta de la actual");
         }
 
         usuario.setPassword(passwordEncoder.encode(nuevaPassword));

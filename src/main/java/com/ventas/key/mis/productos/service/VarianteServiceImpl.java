@@ -535,7 +535,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
             vacio.setPagina(pagina);
             vacio.setTotalPaginas(0);
             vacio.setTotalRegistros(0);
-            vacio.setT(List.of());
+            vacio.setT(new ArrayList<>());
             return vacio;
         }
 
@@ -563,14 +563,20 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
         List<ImagenUpdateDto> dtos = buildImagenUpdateDtos(conImagen);
         int fromIndex = (pagina - 1) * size;
         int toIndex = Math.min(fromIndex + size, dtos.size());
-        List<ImagenUpdateDto> paginado = fromIndex >= dtos.size() ? List.of() : dtos.subList(fromIndex, toIndex);
+        // Copia en ArrayList a proposito (QA 2026-12-13, M2-7): este metodo es @Cacheable y Redis
+        // guarda el nombre de la clase. subList() es ArrayList$SubList, que Jackson no sabe volver
+        // a armar: la 1a visita traia las fotos y la 2a, leyendo de la cache, fallaba y el detalle
+        // decia "Sin imagenes disponibles".
+        List<ImagenUpdateDto> imagenesDeLaPagina = fromIndex >= dtos.size()
+                ? new ArrayList<>()
+                : new ArrayList<>(dtos.subList(fromIndex, toIndex));
         int totalPaginas = size == 0 ? 0 : (int) Math.ceil((double) dtos.size() / size);
 
         PginaDto<List<ImagenUpdateDto>> resultado = new PginaDto<>();
         resultado.setPagina(pagina);
         resultado.setTotalPaginas(totalPaginas);
         resultado.setTotalRegistros(dtos.size());
-        resultado.setT(paginado);
+        resultado.setT(imagenesDeLaPagina);
         return resultado;
     }
 

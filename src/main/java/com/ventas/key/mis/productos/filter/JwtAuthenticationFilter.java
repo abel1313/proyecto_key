@@ -214,7 +214,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         ResponseGeneric<String> cuerpo =
-                new ResponseGeneric<>((String) null, "Debes cambiar tu contrasena temporal antes de continuar");
+                new ResponseGeneric<>((String) null, "Debes cambiar tu contraseña temporal antes de continuar");
         response.getWriter().write(objectMapper.writeValueAsString(cuerpo));
     }
 }
