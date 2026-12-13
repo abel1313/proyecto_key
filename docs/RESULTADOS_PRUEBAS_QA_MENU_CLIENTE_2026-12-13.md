@@ -18,6 +18,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | 7. ❤️ Favoritos | ✅ agregar, ver y quitar funcionan y se guardan; cada cliente solo ve los suyos; 1 detalle de vista (⚠️) |
 | 8. 💬 Chat | ❌ el chat con soporte se quedó en «Conectando…» desde mi navegador (falta confirmar desde un teléfono); ✅ el asistente virtual contesta y no dice cómo está hecho; 1 detalle de vista (⚠️) |
 | 9. 📱 Código QR | ✅ genera los QR y no acepta enlaces con código; 2 detalles (⚠️) y 1 decisión para el dueño |
+| 10. 🌙 Modo claro / oscuro | ✅ el botón cambia el tema al momento; ⚠️ no recuerda lo que eligió el cliente al recargar |
 
 ---
 
@@ -533,3 +534,19 @@ Cuenta: `qa.reg.03` (cliente normal, sin pedidos hechos). No se creó ningún pe
   por la tienda, y no guarda nada en el servidor.
 - **Qué se puede hacer:** si el QR es para que los clientes compartan la tienda, dejarlo y quizá quitar
   «Enlace libre» para ellos; si es una herramienta para vender, dejarlo solo para el administrador.
+
+---
+
+## 10. 🌙 Modo claro / oscuro (botón ☀️ / 🌙 del menú)
+
+### M10-1 ✅ El botón cambia el tema
+- **Se hizo:** con el tema oscuro puesto, se tocó «☀️ Modo claro».
+- **Se encontró:** la tienda cambió a colores claros al momento y el botón pasó a decir «🌙 Modo oscuro».
+
+### M10-2 ⚠️ No recuerda lo que eligió el cliente
+- **Se hizo:** después de elegir el modo claro, se recargó la página.
+- **Se encontró:** regresó al modo oscuro. La tienda escoge el tema según la hora del aparato (oscuro de
+  las 7 de la noche a las 6 de la mañana) y no guarda lo que el cliente eligió. Quien prefiera el modo
+  claro de noche tiene que cambiarlo cada vez que abre la tienda.
+- **Qué se puede hacer:** guardar la elección en el navegador (por ejemplo `localStorage`) y usar la hora
+  solo cuando el cliente nunca ha elegido.
