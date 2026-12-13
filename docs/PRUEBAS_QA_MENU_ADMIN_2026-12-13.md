@@ -142,8 +142,8 @@ Guías propias: [048](048_GUIA_PRUEBAS_FLETES_QA.md) y
 | # | Prueba | Debe pasar |
 |---|---|---|
 | 1.9.1 | Subir un Excel con el formato que pide la pantalla, con 2 renglones `QA` | Crea esos 2 y dice cuántos cargó |
-| 1.9.3 | Subir el mismo Excel otra vez | No duplica los productos |
-| 1.9.2 | Subir un archivo que no es Excel o un Excel con columnas cambiadas | Lo rechaza diciendo qué está mal |
+| 1.9.2 | Subir el mismo Excel otra vez | No duplica los productos |
+| 1.9.3 | Subir un archivo que no es Excel o un Excel con columnas cambiadas | Lo rechaza diciendo qué está mal |
 
 ### Al terminar el menú 1
 
