@@ -15,6 +15,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | 4. 📋 Mis pedidos | ✅ solo deja ver los pedidos propios y aguanta los intentos de romperlo; 2 detalles menores (⚠️) |
 | 5. 🌹 Ramos de flores y Arma tu ramo | ✅ las cuentas y los límites funcionan; ❌ en QA no se puede pedir un ramo armado porque falta configurar tamaños de ramo; detalles de texto (⚠️) |
 | 6. 🎁 Promociones activas | ✅ muestra bien que no hay promociones y no deja entrar a la pantalla de administración; falta probar con una promoción activa |
+| 7. ❤️ Favoritos | ✅ agregar, ver y quitar funcionan y se guardan; cada cliente solo ve los suyos; 1 detalle de vista (⚠️) |
 
 ---
 
@@ -428,3 +429,34 @@ Cuenta: `qa.reg.03` (cliente normal, sin pedidos hechos). No se creó ningún pe
   promociones activas.
 - **Qué se puede hacer:** dar de alta en QA una promoción de prueba vigente (con el botón 🧪 si ya existe
   para promociones) y repetir este menú.
+
+---
+
+## 7. ❤️ Favoritos (`/favoritos`)
+
+### M7-1 ✅ Sin favoritos, la pantalla lo explica
+- **Se encontró:** «💔 Todavía no tienes favoritos. Toca el corazón de cualquier producto en el catálogo
+  para guardarlo aquí.» con el botón «Ir al catálogo», que sí lleva a la Tienda.
+
+### M7-2 ✅ Agregar favoritos desde la Tienda
+- **Se hizo:** en la Tienda se tocó el corazón 🤍 del Termo y del hot wheels AZUL (este último agotado).
+- **Se encontró:** el corazón cambia a ❤️ al momento, sin abrir las fotos del producto. Al entrar a
+  Favoritos salen los dos, con su precio y sus botones.
+
+### M7-3 ✅ Quitar un favorito se guarda
+- **Se hizo:** en Favoritos se tocó el ❤️ del Termo y luego se recargó la página.
+- **Se encontró:** el Termo ya no aparece después de recargar; se quedó solo el hot wheels. Los favoritos
+  se guardan en el servidor, no solo en el navegador.
+
+### M7-4 ✅ (revisado en el código) Cada cliente solo toca sus favoritos
+- **Se revisó:** agregar, quitar y listar favoritos usan siempre al cliente de la sesión; no se le puede
+  mandar el número de otro cliente. Si el artículo no existe, responde «No existe el artículo».
+
+### M7-5 ⚠️ Un artículo agotado dice «1 pzas»
+- **Se encontró:** en Favoritos, el hot wheels AZUL dice «1 pzas» y al mismo tiempo el botón «🚫 Sin stock».
+  Esa pieza es la que ya está en el carrito de esta cuenta; en la Tienda el mismo artículo dice «Agotado».
+- **Qué se puede hacer:** que Favoritos muestre lo mismo que la Tienda («Agotado» o «Ya está en tu
+  carrito») para no confundir.
+
+### Datos que quedaron en QA
+- La cuenta `qa.reg.03` tiene de favorito el hot wheels AZUL. Se borra junto con la cuenta.
