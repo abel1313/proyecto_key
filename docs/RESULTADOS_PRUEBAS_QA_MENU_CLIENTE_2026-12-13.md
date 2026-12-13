@@ -10,6 +10,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | Menú | Resultado |
 |---|---|
 | 1. 🏠 Inicio | ✅ funciona; 4 detalles menores (⚠️) |
+| 2. 🛍️ Tienda | ✅ funciona y aguanta los intentos de romperla; 1 falla de imágenes (❌) y varios detalles (⚠️) |
 
 ---
 
@@ -72,3 +73,116 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 ### Observaciones para el menú de la cuenta (se prueban en el menú 11)
 - El menú de la cuenta del cliente trae **«Agregar mi compra»** (`/clientes/agregar-compra`), además de
   Mis datos, Cambiar contraseña y Mi perfil. Se revisa ahí qué deja hacer.
+
+---
+
+## 2. 🛍️ Tienda (`/tienda/buscar` y `/tienda/detalle/:id`)
+
+### M2-1 ✅ La tienda carga con artículos, filtros y carrito
+- **Se tenía que hacer:** entrar a la tienda y ver artículos con foto, precio, buscador, filtros y el carrito.
+- **Se hizo:** se abrió `/tienda/buscar` con la cuenta de cliente.
+- **Se encontró:** la lista carga con paginación (20 páginas sin filtro), buscador, categoría, precio
+  mínimo y máximo, y el carrito con 1 artículo. **No aparece ningún botón de admin** (editar, borrar,
+  costo, stock de bodega).
+
+### M2-2 ⚠️ El filtro de categoría funciona, pero los datos de QA están revueltos
+- **Se tenía que hacer:** elegir una categoría y que solo salgan artículos de esa categoría.
+- **Se hizo:** se probó con el filtro que ya venía puesto («JUGUETES»), sin filtro y con «BOLSA».
+- **Se encontró:**
+  - El cliente entra con **«JUGUETES» ya puesto** (filtro por defecto o preferencia guardada) y ahí salen
+    **bolsas, carteras y un termo** (12 páginas). Sin filtro salen 20 páginas; con «BOLSA», solo 1 artículo.
+  - El filtro sí hace su trabajo: en QA la mayoría de bolsas y carteras **están capturadas como JUGUETES**
+    (parece que quedó de las pruebas de la campaña de Reyes).
+  - La lista de categorías trae repetidas o parecidas: **PANTALON y PANTALONES**, **BOLSA** (y la cinta
+    de arriba dice «Bolsas»).
+- **Qué se puede hacer:** en QA, corregir la categoría de las bolsas y carteras y quitar «JUGUETES» del
+  filtro por defecto si ya no aplica; unificar PANTALON/PANTALONES y BOLSA/BOLSAS (en prod revisar lo mismo).
+
+### M2-3 ✅ Búsqueda por código
+- **Se tenía que hacer:** buscar por código de barras y que salgan los artículos con ese código.
+- **Se hizo:** se buscó «CHC-002».
+- **Se encontró:** 4 carteras con ese código.
+
+### M2-4 ✅ Búsquedas para intentar romperla (inyección, HTML, comodines, texto largo)
+- **Se tenía que hacer:** que textos raros no truenen la pantalla, no ejecuten código ni regresen todo el catálogo.
+- **Se hizo:** se buscaron, uno por uno:
+  1. `' OR 1=1 --`
+  2. `<img src=x onerror=alert(1)><b>negrita</b>`
+  3. un texto de ~600 letras terminado en `%_`
+  4. `%%%`
+- **Se encontró:**
+  1. «No se encontraron productos con "' OR 1=1 --"». No regresa todo el catálogo.
+  2. Se muestra como texto plano (en mayúsculas), **no corre ningún código** ni pone negritas.
+  3. «No se encontraron». La pantalla no se rompe.
+  4. «No se encontraron». Los comodines `%` no traen todo.
+
+### M2-5 ⚠️ Filtro de precio: mínimo mayor que máximo no avisa
+- **Se tenía que hacer:** con mínimo mayor que máximo, avisar que el rango está al revés; con negativos, no truena.
+- **Se hizo:** mínimo 500 y máximo 100; luego -50 y -1.
+- **Se encontró:** en los dos casos dice «No se encontraron productos» y no truena, pero **no explica**
+  que el mínimo es mayor que el máximo ni que no hay precios negativos.
+- **Qué se puede hacer:** mostrar «El precio mínimo no puede ser mayor que el máximo» y no aceptar negativos.
+
+### M2-6 ✅ Detalle del artículo
+- **Se tenía que hacer:** al pulsar la foto de un artículo abrir su detalle con fotos, precio, existencia,
+  tallas/colores del mismo producto y botones de carrito; sin costo ni botones de admin.
+- **Se hizo:** se pulsó la foto de «Great Jeans talla 9/29 AZUL» desde la lista.
+- **Se encontró:** abre `/tienda/detalle/76?productoId=270` con 4 fotos en carrusel, $350.00, «2 unidades»,
+  20 botones de talla y color del mismo jean, código de barras, «Agregar al carrito», «Quitar del carrito»
+  (apagado) y «⭐ Reseñas». **No muestra costo ni nada de admin.**
+
+### M2-7 ❌ Al abrir el detalle por su liga (o al volver a entrar) salen «Sin imágenes disponibles»
+- **Se tenía que hacer:** el mismo artículo debe verse con sus fotos aunque se entre pegando la liga
+  (por ejemplo, alguien que la recibe por WhatsApp).
+- **Se hizo:** se abrió directo `/tienda/detalle/76?productoId=270`, el mismo artículo que antes sí tenía 4 fotos.
+- **Se encontró:** la primera vez (desde la lista) salieron las 4 fotos; al entrar de nuevo con la liga
+  directa, el recuadro dice **«Sin imágenes disponibles»**, y se quedó así.
+- **Qué se puede hacer:** revisar en `detalle` de qué depende cargar las imágenes (parece que solo las trae
+  cuando se llega desde la lista) y pedirlas siempre al back por el id del artículo.
+
+### M2-8 ✅ Liga del detalle alterada
+- **Se tenía que hacer:** si alguien cambia la liga a un artículo que no existe o con letras, no debe
+  tronar ni enseñar datos que no debe.
+- **Se hizo:** se abrieron tres ligas a mano:
+  1. `/tienda/detalle/999999?productoId=270` (artículo que no existe, producto que sí)
+  2. `/tienda/detalle/abc?productoId=xyz` (letras)
+  3. `/tienda/detalle/1?productoId=999999` (producto que no existe)
+- **Se encontró:**
+  1. Abre el primer artículo de ese producto («Artículo #42», sin fotos). No truena.
+  2. «El parámetro productoId tiene un valor inválido» con botón «Ir a la tienda». No truena.
+  3. «Este producto ya no está disponible.» con botón «Ir a la tienda».
+- **Qué se puede hacer (⚠️ menor):** en el caso 2, cambiar el mensaje técnico por algo como
+  «No encontramos ese artículo»; en el caso 1, avisar que el artículo pedido ya no está en vez de cambiarlo
+  por otro sin decir nada.
+
+### M2-9 ✅ Agregar y quitar del carrito, sin pasar la existencia
+- **Se tenía que hacer:** agregar suma al carrito, no deja agregar más de lo que hay, y quitar resta.
+- **Se hizo:** en el jean de 2 unidades se pulsó «Agregar al carrito», luego «Agregar uno más», y después
+  «Quitar del carrito» dos veces.
+- **Se encontró:** el contador del carrito subió de 1 a 2 y a 3; al llegar a las 2 piezas el botón cambió a
+  **«Sin stock»** y se apagó. Al quitar, bajó a 2 y a 1, y «Quitar» se apagó. El carrito quedó como estaba.
+- **Detalle (⚠️ menor):** cuando ya tienes todas las piezas en tu carrito dice «Sin stock»; se entendería
+  mejor «Ya tienes todas en tu carrito».
+
+### M2-10 ✅ Reseñas: solo quien compró puede escribir
+- **Se tenía que hacer:** el cliente que no ha comprado ese artículo no debe poder dejar reseña.
+- **Se hizo:** se abrió «⭐ Reseñas» → «Escribir una reseña» y se pulsó «Guardar reseña».
+- **Se encontró:** el back la rechaza: «No se pudo guardar tu reseña. Solo puedes resenar productos que
+  hayas comprado».
+- **Qué se puede hacer (⚠️ menor):** escribir «reseñar» con ñ; y mostrar el botón «Escribir una reseña»
+  solo a quien sí compró, para no dejar llenar el formulario de balde.
+
+### M2-11 ⚠️ Detalles de texto y vista en la tienda
+- **Se encontró:**
+  - Dice «**1 unidades**» (debe ser «1 unidad»), en la tarjeta y en el detalle.
+  - La tarjeta le enseña al cliente «**Creado 22/09/2026 12:11**»; al cliente no le sirve.
+  - El detalle se titula «**Artículo #76**» en lugar del nombre («Great Jeans»), aunque la pestaña sí dice el nombre.
+  - El ícono 🗂️ del mensaje «No se encontraron productos» se encima con el texto.
+  - El botón 🤍 de favoritos queda encima del botón «Carrito» en la tarjeta.
+  - El buscador cambia todo a mayúsculas mientras escribes.
+  - «hot wheels AZUL» sale «Agotado / Sin stock» con «🛒 1 en carrito (máx. 1)»: el cliente ya tiene la
+    última pieza en su carrito. Está bien, pero se revisa en el menú 3.
+
+### M2-12 ⚠️ El tema claro no se guarda al cambiar de pantalla (se vuelve a probar en el menú 10)
+- **Se hizo:** en Inicio se pasó de oscuro a claro y luego se abrió la tienda.
+- **Se encontró:** la tienda abrió en **modo oscuro** otra vez. Se confirma en el menú 10.
