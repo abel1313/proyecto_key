@@ -13,6 +13,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | 2. 🛍️ Tienda | ✅ funciona y aguanta los intentos de romperla; 1 falla de imágenes (❌) y varios detalles (⚠️) |
 | 3. 🛒 Carrito y hacer pedido | ✅ funciona hasta antes de confirmar; detalles de vista y datos (⚠️) |
 | 4. 📋 Mis pedidos | ✅ solo deja ver los pedidos propios y aguanta los intentos de romperlo; 2 detalles menores (⚠️) |
+| 5. 🌹 Ramos de flores y Arma tu ramo | ✅ las cuentas y los límites funcionan; ❌ en QA no se puede pedir un ramo armado porque falta configurar tamaños de ramo; detalles de texto (⚠️) |
 
 ---
 
@@ -324,3 +325,78 @@ Cuenta: `qa.reg.03` (cliente normal, sin pedidos hechos). No se creó ningún pe
 - El detalle de un pedido propio, cancelar, pagar o cambiar la dirección de entrega: la cuenta no tiene
   pedidos y en las pruebas no se confirman pedidos. Se prueba cuando haya un pedido de prueba (por ejemplo,
   uno que arme el dueño o el administrador para `qa.reg.03`).
+
+---
+
+## 5. 🌹 Ramos de flores y Arma tu ramo (`/flores/ramos` y `/flores/configurar`)
+
+### M5-1 ✅ Ramos de flores sin ramos armados
+- **Se tenía que hacer:** ver la vitrina de ramos ya armados.
+- **Se hizo:** se abrió 🌹 Ramos de flores.
+- **Se encontró:** «🌷 Por ahora no hay ramos armados disponibles. ¡Vuelve pronto…!» y el botón «🌷 Armar el
+  mío», que lleva a Arma tu ramo. En QA no hay ramos dados de alta, así que no se pudo probar comprar uno.
+
+### M5-2 ✅ La cantidad de flores no acepta valores raros
+- **Se hizo:** en Arma tu ramo se eligió «Flor Eterna — $30.00 c/u» (la única flor que hay en QA) y se
+  escribieron cantidades a propósito malas.
+- **Se encontró:**
+  - `-5` → «Revisa la cantidad — Escribe una cantidad de flores mayor a 0, sin decimales.»
+  - `100000` → «No hay tantas flores — Por ahora solo hay 3000 flores de esta especie.»
+  - `7` → «✅ 7 flores — Cantidad aceptada tal cual, se cobra por unidad.»
+
+### M5-3 ✅ El reparto por colores no deja pasarse
+- **Se hizo:** con 7 flores, se repartieron entre Roja, Azul y Verde (1000 disponibles cada una); primero
+  10 flores en total y luego 4 + 3.
+- **Se encontró:** con 10 sale «Te pasaste por 3 flores»; con 4 + 3 sale «✅ Ya repartiste todas tus
+  flores». Si se cambia la cantidad de flores, el reparto se borra y hay que hacerlo otra vez (es lo
+  esperado); la frase y la zona sí se quedan.
+
+### M5-4 ✅ El precio se calcula solo
+- **Se encontró:** 7 flores → $210, 5 → $150, 1 → $30. Coincide con $30 por flor.
+
+### M5-5 ✅ La frase del listón no se puede usar para meter código
+- **Se hizo:** se escribió en la frase personalizada texto con etiquetas HTML y una imagen con código
+  escondido (`<img onerror=…>`), y luego un texto muy largo.
+- **Se encontró:** se muestra como texto normal, sin ejecutar nada, y se corta en unos 120 caracteres.
+  Sale el aviso de que una frase personalizada la tiene que aprobar el equipo y pide anticipo del 50%.
+
+### M5-6 ✅ Zona de entrega
+- **Se encontró:** las zonas son En el local, Tejupilco, Zacazonapan, Luvianos centro y Zona prueba qa,
+  con mapa opcional para la ubicación exacta y referencias. Al marcar «Voy a recoger en la tienda» se
+  desactiva la zona, como debe ser.
+
+### M5-7 ❌ En QA no se puede terminar un ramo armado
+- **Se tenía que hacer:** llegar hasta el botón «💐 Confirmar mi ramo» (sin confirmar el pedido).
+- **Se hizo:** se probaron 1, 5 y 7 flores con todo lo demás lleno.
+- **Se encontró:** con cualquier cantidad sale «⚠️ No tenemos configurado ningun tamano de ramo igual o
+  mayor a N flores para esta especie. Comunicate con el administrador…» y el botón «💐 Confirmar mi ramo»
+  se queda apagado. Además, más arriba la pantalla ya había dicho «Cantidad aceptada tal cual», así que
+  los dos mensajes se contradicen.
+- **Qué se puede hacer:**
+  - En QA, dar de alta los tamaños de ramo de «Flor Eterna» (en Flores → catálogos del administrador),
+    para poder probar el ramo completo.
+  - Revisar si en producción también falta, porque ahí un cliente no podría pedir su ramo.
+  - Corregir los acentos del aviso: «ningún tamaño», «Comunícate».
+  - Que el aviso salga junto a la cantidad, para que el cliente no vea «aceptada» y luego «no hay tamaño».
+
+### M5-8 ✅ Un cliente no puede abrir la edición de un pedido
+- **Se hizo:** se abrió a mano `/flores/configurar?pedidoId=1` (es como editar el ramo del pedido 1, que
+  no es de esta cuenta).
+- **Se encontró:** «Solo un administrador puede editar un pedido — Si quieres cambiar algo de tu ramo,
+  escríbenos y lo ajustamos.» y no deja hacer nada.
+- **Detalle (⚠️ menor):** por un momento se ve el título «✏️ Editar el ramo del pedido #1» antes de que
+  salga el aviso. Se puede ocultar el título hasta saber si quien entra es administrador.
+
+### M5-9 ✅ Las pantallas de flores del administrador no se abren
+- **Se hizo:** se abrieron a mano `/flores/ramos-admin` y `/flores/zonas`.
+- **Se encontró:** las dos regresan a la Tienda sin mostrar nada del administrador. Igual que en M4-5, no
+  dicen por qué (⚠️ menor).
+
+### M5-10 ⚠️ Detalles de texto en Arma tu ramo
+- Los pasos saltan del 3 al 5 (no hay paso 4).
+- Con 1 flor dice «1 flores», «Faltan 1 flores», «Reparte tus 1 flores»; debería decir «1 flor».
+
+### Lo que no se pudo probar
+- Confirmar un ramo armado y ver cómo llega a Mis pedidos, porque en QA falta el tamaño de ramo (M5-7) y en
+  las pruebas no se confirman pedidos.
+- Comprar un ramo de la vitrina, porque en QA no hay ramos armados.
