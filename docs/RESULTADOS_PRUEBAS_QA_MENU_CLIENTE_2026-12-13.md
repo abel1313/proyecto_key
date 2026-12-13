@@ -21,6 +21,49 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | 10. 🌙 Modo claro / oscuro | ✅ el botón cambia el tema al momento; ⚠️ no recuerda lo que eligió el cliente al recargar |
 | 11. 👤 Menú de la cuenta (Mis datos, Cambiar contraseña, Mi perfil, Agregar mi compra) | ✅ valida los datos, no guarda nada mal y cada quien solo toca lo suyo; ⚠️ algunos detalles de mensajes; ❓ revisar qué pasa al cambiar el nombre de usuario |
 
+
+## Re-prueba después de las correcciones (2026-12-13, tarde)
+
+Se volvió a probar en QA, con la misma cuenta de cliente, todo lo que se corrigió (back PR #18 y front PR #5). No se confirmó ningún pedido ni se guardaron datos.
+
+**Ya quedó bien ✅**
+- M2-7: las fotos del detalle cargan al abrirlo por su liga y al volver a entrar.
+- M2-5: precio mínimo 500 y máximo 100 → «El precio mínimo no puede ser mayor que el máximo.»; -5 → «Los precios no pueden ser negativos.».
+- M2-11: las tarjetas dicen «1 unidad» y «2 unidades».
+- M2-8: `/tienda/detalle/abc` → «No pudimos abrir este producto desde un enlace directo…»; liga con un artículo que no es del producto → muestra otro del mismo producto con el aviso «El artículo de esta liga ya no está disponible…»; producto que no existe → «Este producto ya no está disponible.».
+- M2-9: con la última pieza ya en el carrito, el detalle dice «Ya tienes todas en tu carrito» y el botón está apagado.
+- M4-5: entrar a una pantalla que no es para el cliente → regresa a la Tienda con «Esa pantalla no está disponible para tu cuenta.».
+- M3-2: el carrito tiene columna «Artículo» y ya no muestra código de barras ni stock al cliente.
+- M3-8: al «Generar pedido» el aviso lista cada artículo, el lugar de entrega y el total correcto (se canceló, no se confirmó).
+- M3-7: un código postal que no se encuentra muestra solo el aviso para escribir el municipio, sin «Buscando…» a la vez.
+- M4-7: un número de 11 dígitos en Mis pedidos → «No encontramos ese pedido entre los tuyos.», sin error.
+- M7-5: en Favoritos, lo que ya está todo en el carrito dice «Ya está en tu carrito» en la etiqueta y en el botón.
+- M8-4: el asistente muestra las negritas bien, sin asteriscos.
+- M9-4: en QR, un artículo que no existe → «No encontramos el artículo #…»; uno real → su nombre y la liga lleva el producto.
+- M10-2: el tema elegido (claro) se queda al recargar.
+- M1-6 y M1-7: en modo oscuro el carrito del menú se ve; el menú dice «Inicio».
+- M11 Mi perfil: un nombre de puros espacios muestra «Escribe tu nombre de usuario» y no deja guardar.
+- M5 Arma tu ramo: los pasos van numerados del 1 al 5 y con 1 flor acepta la cantidad.
+
+**Se encontró en la re-prueba y se corrigió otra vez (falta volver a probar cuando se suba a QA)**
+- El cliente seguía viendo «Creado» en las tarjetas de la Tienda (la condición usada también es verdadera para el cliente). Ahora solo lo ve quien tiene el permiso del filtro por fecha de creación.
+- Una tarjeta de la Tienda con todas sus piezas en el carrito decía «Agotado». Ahora dice «Ya está en tu carrito».
+- Lo agregado al carrito desde el detalle salía como «Artículo #42». Ahora lleva el nombre del producto. Lo que ya estaba guardado en el carrito antes del cambio sigue saliendo así hasta quitarlo y agregarlo de nuevo.
+- El detalle decía «Sin imágenes disponibles» mientras las fotos todavía cargaban. Ahora dice «Cargando imágenes…».
+- Arma tu ramo decía «Reparte tus 1 flor» y el aviso de tamaños decía «1 flores». Ahora dice «Elige el color de tu flor» y «1 flor».
+
+**No se pudo probar desde aquí**
+- Cambiar contraseña con la contraseña actual equivocada: hay que escribir contraseñas y eso lo hace el dueño.
+
+**Sigue pendiente de configuración o decisión del dueño**
+- Configurar en QA los tamaños de ramo (M5-7), las categorías (M2-2), los datos legales (M1-5) y la llave del servicio de códigos postales.
+- Crear una promoción para probar el menú 6.
+- Decidir: menú QR para clientes (M9-6), las dos pantallas de contraseña (M11-7) y «Escribir reseña» solo para quien compró (M2-10).
+- Chat con soporte (M8-1): confirmar desde un teléfono si se queda en «Conectando…».
+- En Mis datos, el campo Sexo aparece sin opción elegida; revisar si el valor guardado coincide con las opciones.
+- En producción, después de subir la corrección de fotos, hay que limpiar el caché de imágenes de Redis o esperar una hora.
+
+
 ---
 
 ## 1. 🏠 Inicio (`/home`)

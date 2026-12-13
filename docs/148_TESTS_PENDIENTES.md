@@ -7,6 +7,12 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-13 Re-prueba QA del menú del cliente: plural en el aviso de tamaños de ramo
+Dónde vive: `FlorPedidoServiceImpl` (aviso «No tenemos configurado ningún tamaño de ramo…», ahora con `textoDeFlores`).
+
+Debe comprobar:
+- [ ] Sin tamaños de ramo configurados para la especie, pedir fechas con cantidad 1 → el mensaje dice «… igual o mayor a 1 flor para esta especie…» (antes «1 flores»); con 5 → «5 flores».
+
 ### 2026-12-13 Correcciones de las pruebas QA menú por menú del cliente: M2-7, M11-4, acentos en mensajes
 Dónde vive: `VarianteServiceImpl.getImagenesPorVariantePaginado` (la página va en `new ArrayList<>(…)`, no en `subList` ni `List.of()`); `PasswordResetService.cambiarPassword` (rechaza la misma contraseña); textos de `CambiarPasswordRequest`, `RestablecerPasswordRequest`, `RegistroRequest`, `AuthRequest`, `AuthController.cambiarPassword`/`restablecer`, `JwtAuthenticationFilter`, `ClienteServiceImpl`, `UsuarioVerificacionService`, `ResenaServiceImpl`, `FlorPedidoServiceImpl.calcularPrecio`.
 
