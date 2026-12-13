@@ -361,11 +361,19 @@ token y la terminal no llega a QA. La más importante es **H19**, que confirma S
 - **Se encontró:** salió «Confirmar pedido de artículos — 1 artículo — Total: $60.00». Toqué **Cancelar**: no se creó
   pedido. (El 12/12 ya se había creado el #246 con esta cuenta, ver B.)
 
-### J4. Pedido con cuenta sin datos — pendiente de la segunda cuenta
+### J4. Pedido con cuenta sin datos — ✅
 - **Se tenía que hacer:** con una cuenta registrada y verificada pero sin nombre ni teléfono, «Generar pedido» debe
   pedir completar los datos y no crear pedido.
-- **Leído en el código:** el front revisa `datosCompletos` y manda a «Mis datos»; el back rechaza con «Debes
-  completar tus datos…». Si la cuenta no tiene cliente, el back respondía un error poco claro; ahora dice lo mismo.
+- **Se hizo:** entré con qa.reg.03 (registrada y verificada, sin datos de cliente), agregué el hot wheels azul ($60.00),
+  elegí «En el local» y toqué «Generar pedido».
+- **Se encontró:** salió el aviso «Completa tus datos — Para hacer tu pedido necesitamos tu nombre, apellidos y
+  teléfono. Tu correo ya está verificado», con «Completar mis datos» y «Cancelar». No salió «Confirmar pedido» y no se
+  creó pedido. «Completar mis datos» abrió `/clientes/mis-datos?volver=/tienda/carrito` con el correo ya puesto y
+  marcado ✅ Verificado, y el aviso «Al guardar regresas a tu carrito». El carrito siguió con su artículo.
+- **Leído en el código:** el front revisa `datosCompletos` antes de pedir; el back rechaza con «Debes completar tus
+  datos…». Si la cuenta no tiene cliente, el back respondía un error poco claro; ahora dice lo mismo.
+- **Pendiente para Postman (H):** mandar `POST` del pedido directo con el token de una cuenta sin datos: con la
+  corrección de esta rama debe responder 400 «Debes completar tus datos…».
 
 ### J5. Revisión de lo que marcó el dueño
 - **Firma del token:** el back sí la revisa en cada llamada (`JwtUtil` valida la firma con la llave secreta). El front
