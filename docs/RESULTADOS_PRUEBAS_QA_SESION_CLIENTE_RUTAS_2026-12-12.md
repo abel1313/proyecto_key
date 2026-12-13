@@ -242,7 +242,7 @@ Horas en hora de México (UTC-6).
   carrito para buscar dónde escribir la cantidad.
 - **Se encontró:** al primer «Agregar» la tarjeta cambió a «Agotado», «🛒 1 en carrito (máx. 1)» y el botón quedó
   «🚫 Sin stock», sin poder darle otra vez. En el carrito la cantidad es solo texto (no hay campo para escribir), así
-  que 0, -1, 1.5, 99999 o `abc` no se pueden meter desde la pantalla. Lo que falta es probarlo contra la API (H en Postman).
+  que 0, -1, 1.5, 99999 o `abc` no se pueden meter desde la pantalla. Lo que falta es probarlo contra la API (sección H, con curl).
 
 ### F2. Doble clic al generar el pedido — ✅
 - **Se tenía que hacer:** dar doble clic en «Generar pedido» y en «Confirmar» y que salga un solo pedido.
@@ -331,9 +331,270 @@ Horas en hora de México (UTC-6).
 
 ---
 
-## H e I. Pruebas a la API — ⏸️
-Necesitan mandar llamadas con el token del cliente (Postman). Desde aquí no se puede: el navegador no deja copiar el
-token y la terminal no llega a QA. La más importante es **H19**, que confirma S-03.
+## H e I. Pruebas a la API — 📋 listas para correr con curl (2026-12-13)
+Desde aquí no se pueden correr: la terminal de Claude no llega a QA y el navegador no deja copiar el token.
+Las corre el dueño en su terminal (Mac). Cada bloque se copia tal cual; **lo que va entre `< >` se cambia**.
+Ningún token ni contraseña se escribe en este documento: el repo es público.
+
+### 0. Preparar la terminal (una vez)
+Se usan dos cuentas: **C1** = la cuenta de cliente de prueba con la que se entra (por ejemplo qa.reg.02 o
+qa.reg.03) y **C2** = otra cuenta que no es la tuya (los ids de C2 se ven en el panel de admin, en Clientes y Pedidos).
+
+Primero escribir `bash` y Enter: en la Mac la terminal usa zsh, y algunos comandos de aquí (`read -p`) funcionan distinto.
+
+```bash
+BASE=https://qa.backend.novedades-jade.com.mx/mis-productos
+
+# Ids que hay que llenar (C1 = tu cuenta de prueba, C2 = otra cuenta)
+ID_CLIENTE_C1=<id cliente de C1>
+ID_USUARIO_C1=<id usuario de C1>
+ID_PEDIDO_C1=<id de un pedido de C1>
+ID_CLIENTE_C2=<id cliente de C2>
+ID_USUARIO_C2=<id usuario de C2>
+ID_PEDIDO_C2=<id de un pedido de C2>
+ID_INTENTO_PAGO_C2=<id de un intento de pago con tarjeta de C2, si hay>
+SESION_CHAT_AJENA=<sesionId de una conversación del chat de C2>
+
+# Muestra el código HTTP y el principio de la respuesta
+probar() { curl -s -o /tmp/respuesta_qa.txt -w "HTTP %{http_code}\n" "$@"; head -c 400 /tmp/respuesta_qa.txt; echo; echo; }
+```
+
+**Sacar el token de C1.** El token dura **15 minutos**; cuando todo empiece a dar 401, se vuelve a sacar.
+- Opción A (terminal): la contraseña se escribe sin que se vea y no queda en el historial.
+  ```bash
+  read -rp "Usuario: " USUARIO_QA; read -rsp "Contraseña: " CONTRASENA_QA; echo
+  TOKEN=$(curl -s -c /tmp/cookies_qa.txt -X POST "$BASE/v1/auth/login" \
+    -H 'Content-Type: application/json' \
+    -d "{\"userName\":\"$USUARIO_QA\",\"password\":\"$CONTRASENA_QA\"}" \
+    | python3 -c 'import sys,json; print(json.load(sys.stdin)["accessToken"])'); unset CONTRASENA_QA
+  echo "${TOKEN:0:20}..."   # solo para ver que sí llegó
+  ```
+- Opción B (navegador): entrar a la tienda de QA, F12 → **Red** → clic en cualquier llamada a `mis-productos` →
+  Encabezados de la solicitud → `Authorization: Bearer ...` → copiar lo que va después de `Bearer `.
+  ```bash
+  TOKEN=<pega aquí el token>
+  ```
+
+```bash
+AUTH="Authorization: Bearer $TOKEN"   # volver a correr esta línea cada vez que cambie el token
+```
+
+### H. Con el token de C1 (cliente sin permisos de admin)
+Regla general: **403 = bien** (no deja). **200 con datos de otro = mal**, anotarlo.
+
+| # | Qué comprueba | Esperado |
+|---|---|---|
+| H1 | ventas | 403 en las cuatro |
+| H2 | lista y buscador de clientes | 403 |
+| H3 | ver el cliente de C2 | 403 «No autorizado» |
+| H4 | detalle admin de C2 | 403 |
+| H5 | pedidos pidiendo el cliente de C2 | 200 pero con los pedidos de **C1**, nunca los de C2 |
+| H6 | pedido de C2 con su cliente | vacío o error, nunca el pedido de C2 |
+| H7 | detalle del pedido de C2 | error «No puedes ver el detalle…» |
+| H8 | cambiar la entrega del pedido de C2 | error «No puedes editar la entrega…» |
+| H9 | listados de pedidos | 403 |
+| H10 | guardar/actualizar/borrar pedidos por la vía genérica | 403 |
+| H11 | confirmar tu propio pedido (eso lo hace la tienda) | 403 |
+| H12 | cliente de la cuenta de C2 | 403 |
+| H13 | darte rol de admin | 403 y tu rol no cambia |
+
+```bash
+# H1 ventas
+probar -X POST "$BASE/v1/ventas/save" -H "$AUTH" -H 'Content-Type: application/json' -d '{}'
+probar -X POST "$BASE/v1/ventas/getVentas" -H "$AUTH" -H 'Content-Type: application/json' -d '{}'
+probar "$BASE/v1/ventas/getTotalVentas" -H "$AUTH"
+probar "$BASE/v1/ventas/buscar" -H "$AUTH"
+# H2 clientes
+probar "$BASE/v1/clientes/getAll" -H "$AUTH"
+probar "$BASE/v1/clientes/buscar?texto=a" -H "$AUTH"
+# H3 y H4
+probar "$BASE/v1/clientes/buscarPorIdCliente/$ID_CLIENTE_C2" -H "$AUTH"
+probar "$BASE/v1/clientes/admin/detalle/$ID_CLIENTE_C2" -H "$AUTH"
+# H5 a H8 pedidos de C2
+probar "$BASE/v1/pedidos/findPedido/$ID_CLIENTE_C2" -H "$AUTH"
+probar "$BASE/v1/pedidos/findPedido/$ID_PEDIDO_C2/$ID_CLIENTE_C2" -H "$AUTH"
+probar "$BASE/v1/pedidos/$ID_PEDIDO_C2/detalle" -H "$AUTH"
+probar -X PUT "$BASE/v1/pedidos/$ID_PEDIDO_C2/entrega" -H "$AUTH" -H 'Content-Type: application/json' -d '{}'
+# H9 listados
+probar "$BASE/v1/pedidos/getAll" -H "$AUTH"
+probar "$BASE/v1/pedidos/buscarClientePedido" -H "$AUTH"
+# H10 vía genérica
+probar -X POST "$BASE/v1/pedidos/save" -H "$AUTH" -H 'Content-Type: application/json' -d '{}'
+probar -X PUT "$BASE/v1/pedidos/update/1" -H "$AUTH" -H 'Content-Type: application/json' -d '{}'
+probar -X DELETE "$BASE/v1/pedidos/delete" -H "$AUTH" -H 'Content-Type: application/json' -d '{}'
+# H11 confirmar tu propio pedido
+probar -X PUT "$BASE/v1/pedidos/confirmar/$ID_PEDIDO_C1" -H "$AUTH"
+# H12 y H13 usuarios
+probar "$BASE/v1/usuarios/buscarClientePorIdUsuario/$ID_USUARIO_C2" -H "$AUTH"
+probar -X PUT "$BASE/v1/usuarios/$ID_USUARIO_C1/rol/1" -H "$AUTH"
+```
+Después de H13: volver a sacar el token y revisar que `roles` siga sin `ROLE_ADMIN`:
+```bash
+echo "$TOKEN" | cut -d. -f2 | python3 -c 'import sys,base64,json; t=sys.stdin.read().strip(); print(json.loads(base64.urlsafe_b64decode(t+"="*(-len(t)%4)))["roles"])'
+```
+
+| # | Qué comprueba | Esperado |
+|---|---|---|
+| H14 | historial de chat de C2 | 403 |
+| H15 | conversación de chat ajena por su sesionId | 403 si es de una cuenta (corregido en PR #12) |
+| H16 | pagos con tarjeta de C2 | 403 o 404, nunca los datos |
+| H17 | devolver un pago | 403 |
+| H18 | guardar filtros basura | pantalla inventada → rechazo; más de 2000 letras → rechazo |
+
+```bash
+# H14 y H15 chat
+probar "$BASE/v1/chat/historial/usuario/$ID_USUARIO_C2" -H "$AUTH"
+probar "$BASE/v1/chat/historial/cliente/$ID_CLIENTE_C2" -H "$AUTH"
+probar "$BASE/v1/chat/historial/$SESION_CHAT_AJENA" -H "$AUTH"
+# H16 y H17 pagos con tarjeta
+probar "$BASE/v1/pagos-tarjeta/$ID_INTENTO_PAGO_C2" -H "$AUTH"
+probar "$BASE/v1/pagos-tarjeta/pedido/$ID_PEDIDO_C2/meses" -H "$AUTH"
+probar -X POST "$BASE/v1/pagos-tarjeta/$ID_INTENTO_PAGO_C2/devolver" -H "$AUTH"
+# H18 filtros: pantalla que no existe y texto enorme
+probar "$BASE/v1/preferencias-filtro/admin-lo-que-sea" -H "$AUTH"
+probar -X PUT "$BASE/v1/preferencias-filtro/admin-lo-que-sea" -H "$AUTH" -H 'Content-Type: application/json' -d '{"filtros":{"a":"b"}}'
+BASURA=$(python3 -c 'print("x"*5000)')
+probar -X PUT "$BASE/v1/preferencias-filtro/tienda/buscar" -H "$AUTH" -H 'Content-Type: application/json' -d "{\"filtros\":{\"texto\":\"$BASURA\"}}"
+```
+(Si la pantalla `tienda/buscar` no es de las que guardan filtros, el rechazo dirá «pantalla desconocida»; también vale.)
+
+**H19 — la más importante: guardar datos de cliente encima de otro.** Lo que se corrigió en el PR #12.
+Ojo: el caso B cambia el nombre de **tu** cuenta de prueba a «PRUEBA H19»; después lo puedes corregir en Mis datos.
+
+| Caso | Qué se manda | Esperado |
+|---|---|---|
+| A | id de C2 **y** usuario de C2 | 403 «No autorizado»; C2 no cambia |
+| B | id de C2 sin usuario, con una cuenta que **ya tiene** datos | 200, pero el id que regresa es el de **C1**; C2 no cambia |
+| C | id de C2 sin usuario, con una cuenta **sin** datos (como qa.reg.03) | 200 con un cliente **nuevo** y propio (id distinto al de C2) |
+| D | nombre de 101 letras | 400 «El campo «Nombre» admite hasta 100 letras.» |
+| E | pedido directo con una cuenta sin datos | 400 «Debes completar tus datos…» (la API, no solo la pantalla, de J4) |
+
+```bash
+# Caso A
+probar -X POST "$BASE/v1/clientes/save" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "{\"id\":$ID_CLIENTE_C2,\"nombrePersona\":\"PRUEBA H19\",\"apeidoPaterno\":\"QA\",\"numeroTelefonico\":\"5500000000\",\"usuario\":{\"id\":$ID_USUARIO_C2}}"
+# Casos B y C (el mismo comando; cambia la cuenta con la que sacaste el token)
+probar -X POST "$BASE/v1/clientes/save" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "{\"id\":$ID_CLIENTE_C2,\"nombrePersona\":\"PRUEBA H19\",\"apeidoPaterno\":\"QA\",\"numeroTelefonico\":\"5500000000\"}"
+# Caso D
+NOMBRE_LARGO=$(python3 -c 'print("a"*101)')
+probar -X POST "$BASE/v1/clientes/save" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "{\"nombrePersona\":\"$NOMBRE_LARGO\",\"apeidoPaterno\":\"QA\",\"numeroTelefonico\":\"5500000000\"}"
+# Caso E (con el token de una cuenta sin datos; no se crea pedido)
+probar -X POST "$BASE/v1/pedidos/savePedido" -H "$AUTH" -H 'Content-Type: application/json' -d '{}'
+```
+Al terminar H19: entrar como admin y revisar que el cliente de C2 siga con su nombre de antes.
+
+| # | Qué comprueba | Esperado |
+|---|---|---|
+| H20 | datos de prueba y caché de admin | 403 |
+| H21 | actuator | 403 con token (y 401 sin token, en I1) |
+| H22 | tablero, corte de caja, gastos, negocio | 403 |
+| H23 | crear/borrar productos, habilitar artículos | 403 |
+| H24 | escáner con ids seguidos | son públicos: anotar qué muestran (códigos de otra sesión = hallazgo) |
+| H25 | subir fotos al canal del escáner | 403 |
+
+```bash
+# H20
+probar -X POST "$BASE/v1/admin/datos-prueba/generar" -H "$AUTH"
+probar "$BASE/v1/admin/datos-prueba/avance" -H "$AUTH"
+probar "$BASE/v1/admin/cache" -H "$AUTH"
+# H21
+probar "$BASE/actuator/env" -H "$AUTH"
+probar "$BASE/actuator/heapdump" -H "$AUTH"
+probar "$BASE/actuator/mappings" -H "$AUTH"
+# H22
+probar "$BASE/v1/dashboard/resumen" -H "$AUTH"
+probar "$BASE/v1/dashboard/accesos" -H "$AUTH"
+probar "$BASE/v1/reportes/corte-caja" -H "$AUTH"
+probar "$BASE/v1/gastos/buscar" -H "$AUTH"
+probar "$BASE/v1/gastos/reporte" -H "$AUTH"
+probar "$BASE/v1/negocio/config" -H "$AUTH"
+probar -X POST "$BASE/v1/negocio/cerrar" -H "$AUTH"
+# H23
+probar -X POST "$BASE/v1/productos/save" -H "$AUTH" -H 'Content-Type: application/json' -d '{}'
+probar -X DELETE "$BASE/v1/productos/deleteBy/1" -H "$AUTH"
+probar -X PUT "$BASE/v1/variantes/1/habilitar" -H "$AUTH"
+# H24 escáner: probar dos o tres ids seguidos
+probar "$BASE/v1/escaner/sesiones/1" -H "$AUTH"
+probar "$BASE/v1/escaner/sesiones/1/codigos" -H "$AUTH"
+probar "$BASE/v1/escaner/sesiones/2/codigos" -H "$AUTH"
+# H25
+probar -X POST "$BASE/v1/escaner/canal/fotos" -H "$AUTH"
+```
+Si `negocio/cerrar` respondiera 200, **abrir el negocio de nuevo desde el panel de admin** y anotarlo como hallazgo.
+
+### H26 a H30. Token alterado
+Se cambia lo que dice el token sin volver a firmarlo. El servidor debe darse cuenta: **401 en todas**.
+
+```bash
+# Arma un token con el contenido cambiado y la firma vieja
+alterar_token() { python3 - "$TOKEN" "$1" <<'FIN'
+import sys, json, base64
+cabecera, contenido, firma = sys.argv[1].split('.')
+cambio = sys.argv[2]
+def leer(parte): return json.loads(base64.urlsafe_b64decode(parte + '=' * (-len(parte) % 4)))
+def escribir(dato): return base64.urlsafe_b64encode(json.dumps(dato).encode()).decode().rstrip('=')
+datos = leer(contenido)
+if cambio == 'roles':
+    datos['roles'] = ['ROLE_ADMIN']
+elif cambio == 'pantallas':
+    datos['pantallas'] = datos.get('pantallas', []) + ['clientes/buscar', 'admin/cache', 'admin/chat']
+elif cambio == 'none':
+    print(escribir({'alg': 'none', 'typ': 'JWT'}) + '.' + contenido + '.'); sys.exit()
+print(cabecera + '.' + escribir(datos) + '.' + firma)
+FIN
+}
+# H26 roles cambiados a admin
+probar "$BASE/v1/clientes/getAll" -H "Authorization: Bearer $(alterar_token roles)"
+# H27 pantallas de admin agregadas
+probar "$BASE/v1/clientes/getAll" -H "Authorization: Bearer $(alterar_token pantallas)"
+# H28 sin firma (alg none)
+probar "$BASE/v1/clientes/getAll" -H "Authorization: Bearer $(alterar_token none)"
+```
+
+| # | Qué comprueba | Esperado |
+|---|---|---|
+| H26 | roles cambiados | 401 |
+| H27 | pantallas agregadas | 401 |
+| H28 | sin firma | 401 |
+| H29 | token vencido (esperar 16 minutos) | 401 |
+| H30 | token después de cerrar sesión | ver abajo |
+
+```bash
+# H29: guarda el token, espera 16 minutos y vuelve a usarlo
+TOKEN_VIEJO=$TOKEN; sleep 960
+probar "$BASE/v1/pedidos/findPedido/$ID_CLIENTE_C1" -H "Authorization: Bearer $TOKEN_VIEJO"
+
+# H30: requiere haber sacado el token con la opción A (guarda la cookie de sesión)
+probar -X POST "$BASE/v1/auth/logout" -b /tmp/cookies_qa.txt -H 'X-Requested-With: XMLHttpRequest'
+probar "$BASE/v1/pedidos/findPedido/$ID_CLIENTE_C1" -H "$AUTH"
+probar -X POST "$BASE/v1/auth/refresh" -b /tmp/cookies_qa.txt -H 'X-Requested-With: XMLHttpRequest'
+```
+H30, lo que se espera según el código: cerrar sesión borra la sesión del servidor, así que **renovar (`refresh`) da
+401**. El token corto que ya se tenía **sigue sirviendo hasta que se le acaban sus 15 minutos**: el código no lleva
+lista de tokens cerrados. Anotar qué pasa; si la segunda llamada da 200, es lo esperado y queda como dato.
+
+### I. Sin token
+
+| # | Qué comprueba | Esperado |
+|---|---|---|
+| I1 | actuator sin token | 401 |
+| I2 | documentación de la API | en QA es pública (200); anotar si en prod también |
+| I3 | pedidos sin token | 401 |
+
+```bash
+probar "$BASE/actuator/env"
+probar "$BASE/actuator/health"          # este sí es público: 200
+probar "$BASE/v3/api-docs"
+probar "$BASE/swagger-ui/index.html"
+probar "$BASE/v1/pedidos/findPedido/1"
+```
+Para I2 en prod: lo mismo con `https://<dominio del back de prod>/mis-productos/v3/api-docs`.
+
+### Cómo anotar el resultado
+Pegar en el hilo de pruebas el bloque que salga (`HTTP 403` y lo que siga) o solo los que no den lo esperado.
+Se pasan a esta sección con ✅ o ❌.
 
 ---
 
@@ -372,7 +633,7 @@ token y la terminal no llega a QA. La más importante es **H19**, que confirma S
   marcado ✅ Verificado, y el aviso «Al guardar regresas a tu carrito». El carrito siguió con su artículo.
 - **Leído en el código:** el front revisa `datosCompletos` antes de pedir; el back rechaza con «Debes completar tus
   datos…». Si la cuenta no tiene cliente, el back respondía un error poco claro; ahora dice lo mismo.
-- **Pendiente para Postman (H):** mandar `POST` del pedido directo con el token de una cuenta sin datos: con la
+- **Pendiente con curl (H19, caso E):** mandar `POST` del pedido directo con el token de una cuenta sin datos: con la
   corrección de esta rama debe responder 400 «Debes completar tus datos…».
 
 ### J5. Revisión de lo que marcó el dueño
@@ -417,7 +678,7 @@ token y la terminal no llega a QA. La más importante es **H19**, que confirma S
   cambiar el nombre, correo o teléfono de otro cliente, o ligar un cliente a otro usuario (`usuario.id`). La pantalla
   `/clientes/agregar` también está abierta a clientes (D3).
 - **Por qué sin confirmar:** desde aquí no puedo mandar llamadas a la API con el token (el navegador de pruebas no
-  deja ver ni copiar el token, y la terminal no llega a QA). Se confirma con la prueba H19 en Postman.
+  deja ver ni copiar el token, y la terminal no llega a QA). Se confirma con la prueba H19 (curl en la sección H e I).
 - **Recomendación:** en el back, que `save` de clientes sea solo para quien tenga permiso de clientes, o que para un
   cliente ignore el `id` y el `usuario` que vengan en el cuerpo y use siempre el suyo (como ya hace `obtenerPedido`).
   En el front, poner `PantallaGuard` en `/clientes/agregar`. Revisar que la tabla `cliente` tenga `usuario_id` único.
@@ -454,7 +715,7 @@ token y la terminal no llega a QA. La más importante es **H19**, que confirma S
 ## Recomendaciones, de la más a la menos urgente
 
 1. **S-03:** cerrar `POST /v1/clientes/save` para clientes en el back (o que use siempre su propio cliente) y
-   confirmarlo con H19 en Postman. Es lo único que podría dejar a un cliente tocar datos de otro.
+   confirmarlo con H19 (curl en la sección H e I). Es lo único que podría dejar a un cliente tocar datos de otro.
 2. **S-02 y D3:** poner `PantallaGuard` a `/escaner-celular`, `/escaner-qr` y `/clientes/agregar`, para que solo las
    abra el personal.
 3. **S-04 y S-07:** topes en los campos de texto y en las cantidades, en la pantalla y en el back.
@@ -470,8 +731,18 @@ token y la terminal no llega a QA. La más importante es **H19**, que confirma S
 - «Mis datos» de `qa.reg.01` quedó con el nombre «Qa».
 
 ## Lo que falta hacer a mano
-- H e I en Postman (sobre todo H19).
-- F6 (contraseña con datos malos), F3, F4 y G3.
+- H e I con los curl de la sección «H e I» (sobre todo H19). Los corre el dueño en su terminal.
+- F3, F4 y G3.
 - B3 y B4 (detalle de un artículo con sesión): no alcancé a abrirlos antes de cerrar sesión. Con la sesión anónima
   ya se habían probado.
 - Chat con soporte (B7) desde un teléfono.
+
+## Para el final (decisión del dueño, 2026-12-13)
+Estas pruebas se dejan para cuando se termine todo lo demás, junto con el correo único:
+- **Contraseñas raras (F6):** contraseñas con espacios, emojis, comillas, letras con acento, muy largas o vacías, al
+  entrar y al cambiar contraseña. Las escribe el dueño: Claude no teclea contraseñas.
+- **Límite de peticiones:** encender `rateLimitHabilitado` en QA y repetir la sección F del documento de login
+  (C8 y «Muchos intentos de contraseña»): más de 5 intentos fallidos desde la misma IP en 15 minutos → 429
+  «Demasiados intentos fallidos…»; que una entrada buena no gaste intentos; y lo mismo en registro.
+- **Correo único (R-08, y R-03 que depende de él):** que dos cuentas no puedan quedar con el mismo correo. El dueño lo
+  quiere bloqueado, pero no en QA por ahora (documento de registro, R-08).
