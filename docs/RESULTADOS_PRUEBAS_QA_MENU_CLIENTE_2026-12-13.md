@@ -17,6 +17,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | 6. 🎁 Promociones activas | ✅ muestra bien que no hay promociones y no deja entrar a la pantalla de administración; falta probar con una promoción activa |
 | 7. ❤️ Favoritos | ✅ agregar, ver y quitar funcionan y se guardan; cada cliente solo ve los suyos; 1 detalle de vista (⚠️) |
 | 8. 💬 Chat | ❌ el chat con soporte se quedó en «Conectando…» desde mi navegador (falta confirmar desde un teléfono); ✅ el asistente virtual contesta y no dice cómo está hecho; 1 detalle de vista (⚠️) |
+| 9. 📱 Código QR | ✅ genera los QR y no acepta enlaces con código; 2 detalles (⚠️) y 1 decisión para el dueño |
 
 ---
 
@@ -496,3 +497,39 @@ Cuenta: `qa.reg.03` (cliente normal, sin pedidos hechos). No se creó ningún pe
   verse en negritas.
 - **Qué se puede hacer:** convertir las negritas a formato en la burbuja del chat, o pedirle al asistente
   que no use asteriscos.
+
+---
+
+## 9. 📱 Código QR (`/qr`)
+
+### M9-1 ✅ QR de la tienda
+- **Se encontró:** la pestaña «🛍️ Tienda» muestra el QR que abre `/tienda/buscar`, con los botones «Copiar
+  enlace», «Copiar imagen» y «Descargar». El QR se arma en el mismo navegador; no se guarda nada.
+
+### M9-2 ✅ Enlace libre no acepta enlaces con código
+- **Se hizo:** en «🔗 Enlace libre» se escribió `javascript:alert(1)` y luego `https://example.com/prueba`.
+- **Se encontró:** con el primero dice «Escribe un enlace válido, por ejemplo https://…» y no hace QR. Con
+  el segundo sí arma el QR.
+
+### M9-3 ✅ Artículo solo acepta números
+- **Se hizo:** en «👜 Artículo» se escribió `12a`.
+- **Se encontró:** «Escribe el número del artículo (solo dígitos).» y no hace QR.
+
+### M9-4 ⚠️ Hace QR de un artículo que no existe
+- **Se hizo:** se escribió `99999999`.
+- **Se encontró:** arma el QR a `/tienda/detalle/99999999` sin avisar que ese artículo no existe.
+- **Qué se puede hacer:** preguntar al servidor si el artículo existe y mostrar su nombre junto al QR (así
+  también se sabe que es el correcto).
+
+### M9-5 ⚠️ La ayuda dice dónde ver el número, pero ahí no sale
+- **Se encontró:** debajo del campo dice «Lo ves en la tarjeta del artículo, en Tienda → Buscar», pero las
+  tarjetas de la Tienda muestran nombre, código de barras, color y marca, no el número del artículo.
+- **Qué se puede hacer:** mostrar el número en la tarjeta o en el detalle, o cambiar la ayuda; mejor aún,
+  dejar buscar el artículo por nombre en esta pantalla.
+
+### M9-6 ❓ Decisión para el dueño: ¿el cliente debe ver este menú?
+- **Se encontró:** «Código QR de la tienda» sale para todos (también sin cuenta) y deja hacer QR de
+  cualquier enlace. El QR es un cuadro blanco y negro sin logo, así que no se presta para hacerse pasar
+  por la tienda, y no guarda nada en el servidor.
+- **Qué se puede hacer:** si el QR es para que los clientes compartan la tienda, dejarlo y quizá quitar
+  «Enlace libre» para ellos; si es una herramienta para vender, dejarlo solo para el administrador.
