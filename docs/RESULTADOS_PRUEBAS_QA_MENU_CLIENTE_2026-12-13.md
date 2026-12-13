@@ -52,6 +52,14 @@ Se volvió a probar en QA, con la misma cuenta de cliente, todo lo que se corrig
 - El detalle decía «Sin imágenes disponibles» mientras las fotos todavía cargaban. Ahora dice «Cargando imágenes…».
 - Arma tu ramo decía «Reparte tus 1 flor» y el aviso de tamaños decía «1 flores». Ahora dice «Elige el color de tu flor» y «1 flor».
 
+**Segunda re-prueba, ya con front PR #6 y back PR #19 en QA (2026-12-13, ~20:55 UTC)**
+- ✅ El cliente ya no ve «Creado» en las tarjetas de la Tienda.
+- ✅ Una tarjeta con su única pieza en el carrito dice «Ya está en tu carrito» y el botón «🛒 En tu carrito» está apagado.
+- ✅ Lo agregado desde el detalle sale en el carrito con su nombre («Great Jeans»).
+- ✅ Arma tu ramo con 1 flor dice «Elige el color de tu flor», y el aviso de tamaños dice «… igual o mayor a 1 flor …».
+- ➖ «Cargando imágenes…» no se alcanzó a ver: las fotos cargaron enseguida y no hubo «Sin imágenes».
+- ⚠️ Nuevo: en el carrito, el botón 🖼 salía apagado para lo agregado desde el detalle. Corregido en el front PR #7 (falta probarlo cuando se suba).
+
 **No se pudo probar desde aquí**
 - Cambiar contraseña con la contraseña actual equivocada: hay que escribir contraseñas y eso lo hace el dueño.
 
