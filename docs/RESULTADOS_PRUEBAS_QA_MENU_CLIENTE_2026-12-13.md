@@ -14,6 +14,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | 3. 🛒 Carrito y hacer pedido | ✅ funciona hasta antes de confirmar; detalles de vista y datos (⚠️) |
 | 4. 📋 Mis pedidos | ✅ solo deja ver los pedidos propios y aguanta los intentos de romperlo; 2 detalles menores (⚠️) |
 | 5. 🌹 Ramos de flores y Arma tu ramo | ✅ las cuentas y los límites funcionan; ❌ en QA no se puede pedir un ramo armado porque falta configurar tamaños de ramo; detalles de texto (⚠️) |
+| 6. 🎁 Promociones activas | ✅ muestra bien que no hay promociones y no deja entrar a la pantalla de administración; falta probar con una promoción activa |
 
 ---
 
@@ -400,3 +401,30 @@ Cuenta: `qa.reg.03` (cliente normal, sin pedidos hechos). No se creó ningún pe
 - Confirmar un ramo armado y ver cómo llega a Mis pedidos, porque en QA falta el tamaño de ramo (M5-7) y en
   las pruebas no se confirman pedidos.
 - Comprar un ramo de la vitrina, porque en QA no hay ramos armados.
+
+---
+
+## 6. 🎁 Promociones activas (`/promociones`)
+
+### M6-1 ✅ Sin promociones, la pantalla lo dice claro
+- **Se tenía que hacer:** ver las promociones (combos) vigentes.
+- **Se hizo:** se abrió 📣 → 🎁 Promociones activas.
+- **Se encontró:** «🏷️ Promociones del momento — Combos exclusivos a precio especial» y abajo «😴 Por ahora
+  no hay promociones activas. ¡Vuelve pronto para descubrir nuevos combos!». En QA no hay promociones
+  vigentes. El submenú del cliente solo trae «Promociones activas», sin opciones del administrador.
+
+### M6-2 ✅ La pantalla de promociones del administrador no se abre
+- **Se hizo:** se abrió a mano `/admin/promociones`.
+- **Se encontró:** regresa a la Tienda sin mostrar nada. Igual que en M4-5 y M5-9, no dice por qué
+  (⚠️ menor).
+
+### M6-3 ✅ (revisado en el código) El precio de un combo lo decide el servidor
+- **Se revisó:** al guardar un pedido, el servidor busca la promoción por su número y usa su precio y su
+  vigencia; no cree el precio que mande la pantalla. Una línea normal se cobra al precio del catálogo.
+  Así, aunque alguien cambie el precio en su navegador, no se le cobra menos.
+
+### Lo que no se pudo probar
+- Ver el detalle de un combo, agregarlo al carrito, cambiar la cantidad y quitarlo, porque en QA no hay
+  promociones activas.
+- **Qué se puede hacer:** dar de alta en QA una promoción de prueba vigente (con el botón 🧪 si ya existe
+  para promociones) y repetir este menú.
