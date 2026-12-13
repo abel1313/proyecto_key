@@ -16,8 +16,8 @@ public class RegistroRequest {
     @Pattern(regexp = "^[^<>\"'&`]*$", message = "El nombre de usuario no puede llevar los signos < > \" ' & `")
     private String userName;
 
-    @NotBlank(message = "La contrasena es obligatoria")
-    @Size(min = 8, max = 200, message = "La contrasena debe tener entre 8 y 200 caracteres")
+    @NotBlank(message = "La contraseña es obligatoria")
+    @Size(min = 8, max = 200, message = "La contraseña debe tener entre 8 y 200 caracteres")
     private String password;
 
     @NotBlank(message = "El email es obligatorio")

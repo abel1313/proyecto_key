@@ -7,6 +7,15 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-13 Correcciones de las pruebas QA menú por menú del cliente: M2-7, M11-4, acentos en mensajes
+Dónde vive: `VarianteServiceImpl.getImagenesPorVariantePaginado` (la página va en `new ArrayList<>(…)`, no en `subList` ni `List.of()`); `PasswordResetService.cambiarPassword` (rechaza la misma contraseña); textos de `CambiarPasswordRequest`, `RestablecerPasswordRequest`, `RegistroRequest`, `AuthRequest`, `AuthController.cambiarPassword`/`restablecer`, `JwtAuthenticationFilter`, `ClienteServiceImpl`, `UsuarioVerificacionService`, `ResenaServiceImpl`, `FlorPedidoServiceImpl.calcularPrecio`.
+
+Debe comprobar:
+- [ ] M2-7: con Redis prendido, `GET /v1/variantes/imagenes/{id}/paginado?pagina=1&size=5` de un artículo con 4 fotos dos veces seguidas → las dos responden las 4 fotos (antes la 2.ª, leída de la caché, fallaba con «Cannot construct instance of java.util.ArrayList$SubList»). Con `pagina=9` (fuera de rango) dos veces → `t: []` las dos. Un artículo sin fotos dos veces → `totalPaginas 0`, `t: []`.
+- [ ] M11-4: `PUT /v1/auth/cambiar-password` con la actual correcta y la nueva igual a la actual → 400 «La contraseña nueva tiene que ser distinta de la actual» y no cierra las sesiones; con una nueva distinta → 200 y cierra las sesiones (como antes); con la actual mal → 400 «La contraseña actual es incorrecta».
+- [ ] Acentos: los mensajes salen con acento y ñ, sin caracteres raros (revisar que la respuesta venga en UTF-8): «La contraseña actual es obligatoria», «No se pudo enviar el correo de verificación…», «Solo puedes reseñar productos que hayas comprado», «No tenemos configurado ningún tamaño de ramo…», «Este tamaño de ramo (N flores) no se puede entregar de un día para otro.», «…todavía no tiene un plazo de entrega configurado. Comunícate…».
+**Tests existentes que quedaron viejos:** cualquier prueba que compare alguno de esos mensajes con el texto sin acento (no se revisó si existen).
+
 ### 2026-12-12 Correcciones de las pruebas QA de registro y ronda exploratoria: R-01, R-02, R-03, R-09, R-10, B2.4, X3, X4, X11
 Dónde vive: `UsuarioVerificacionService` (`verificarCorreo`, `enviarCodigoVerificacion`, `codigoRecienEnviado`, `registrarIntentoFallido` ahora devuelve si se agotaron los intentos, `confirmarCambioCorreo`); `VerificarCorreoUsuarioRequest.codigo`; `RegistroRequest.email`; `ExceptionGlobal` (`validacionFallida` → `mensajeDeCampoParaUsuario`, nuevo `recursoNoEncontrado`); `ProductosControllerImpl.buscarNombreOrCodigoBarra`; `ProductosServiceImpl.findNombreOrCodigoBarra` + `escaparComodinesDeLike`.
 

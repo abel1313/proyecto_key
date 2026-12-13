@@ -9,13 +9,13 @@ import lombok.Data;
 public class RestablecerPasswordRequest {
 
     @NotBlank(message = "El email es obligatorio")
-    @Email(message = "El email debe tener un formato valido")
+    @Email(message = "El email debe tener un formato válido")
     private String email;
 
-    @NotBlank(message = "El codigo es obligatorio")
+    @NotBlank(message = "El código es obligatorio")
     private String codigo;
 
-    @NotBlank(message = "La nueva contrasena es obligatoria")
-    @Size(min = 8, max = 200, message = "La contrasena debe tener entre 8 y 200 caracteres")
+    @NotBlank(message = "La nueva contraseña es obligatoria")
+    @Size(min = 8, max = 200, message = "La contraseña debe tener entre 8 y 200 caracteres")
     private String nuevaPassword;
 }

@@ -408,7 +408,7 @@ public class AuthController {
         }
         try {
             passwordResetService.restablecerPassword(request.getEmail(), request.getCodigo(), request.getNuevaPassword());
-            return ResponseEntity.ok("Contrasena actualizada correctamente");
+            return ResponseEntity.ok("Contraseña actualizada correctamente");
         } catch (ExceptionCodigoInvalido e) {
             log.warn("Error al restablecer password para {}: {}", request.getEmail(), e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
@@ -431,7 +431,7 @@ public class AuthController {
                                              Authentication authentication) {
         try {
             passwordResetService.cambiarPassword(authentication.getName(), request.getPasswordActual(), request.getNuevaPassword());
-            return ResponseEntity.ok("Contrasena actualizada correctamente");
+            return ResponseEntity.ok("Contraseña actualizada correctamente");
         } catch (Exception e) {
             log.warn("Error al cambiar password para {}: {}", authentication.getName(), e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());

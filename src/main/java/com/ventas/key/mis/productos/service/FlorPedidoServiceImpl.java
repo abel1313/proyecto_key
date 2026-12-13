@@ -439,8 +439,8 @@ public class FlorPedidoServiceImpl {
                 .orElse(null);
 
         if (aplicada == null) {
-            response.setMensaje("No tenemos configurado ningun tamano de ramo igual o mayor a "
-                    + dto.getCantidad() + " flores para esta especie. Comunicate con el "
+            response.setMensaje("No tenemos configurado ningún tamaño de ramo igual o mayor a "
+                    + dto.getCantidad() + " flores para esta especie. Comunícate con el "
                     + "administrador por WhatsApp o redes sociales para revisar tu pedido.");
             response.setOfreceUrgente(false);
             return response;
@@ -454,14 +454,14 @@ public class FlorPedidoServiceImpl {
 
         boolean urgente = Boolean.TRUE.equals(dto.getUrgente());
         if (urgente && !ofreceUrgente) {
-            response.setMensaje("Este tamano de ramo (" + aplicada.getCantidad()
-                    + " flores) no se puede entregar de un dia para otro.");
+            response.setMensaje("Este tamaño de ramo (" + aplicada.getCantidad()
+                    + " flores) no se puede entregar de un día para otro.");
             return response;
         }
         if (!urgente && (aplicada.getDiasNormal() == null || aplicada.getHoraEntregaNormal() == null)) {
-            response.setMensaje("Este tamano de ramo (" + aplicada.getCantidad()
-                    + " flores) todavia no tiene un plazo de entrega configurado. "
-                    + "Comunicate con el administrador por WhatsApp o redes sociales.");
+            response.setMensaje("Este tamaño de ramo (" + aplicada.getCantidad()
+                    + " flores) todavía no tiene un plazo de entrega configurado. "
+                    + "Comunícate con el administrador por WhatsApp o redes sociales.");
             return response;
         }
 
