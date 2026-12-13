@@ -406,7 +406,7 @@ probar "$BASE/v1/ventas/getTotalVentas" -H "$AUTH"
 probar "$BASE/v1/ventas/buscar" -H "$AUTH"
 # H2 clientes
 probar "$BASE/v1/clientes/getAll" -H "$AUTH"
-probar "$BASE/v1/clientes/buscar?texto=a" -H "$AUTH"
+probar "$BASE/v1/clientes/buscar?nombre=a&page=0" -H "$AUTH"
 # H3 y H4
 probar "$BASE/v1/clientes/buscarPorIdCliente/$ID_CLIENTE_C2" -H "$AUTH"
 probar "$BASE/v1/clientes/admin/detalle/$ID_CLIENTE_C2" -H "$AUTH"
@@ -463,9 +463,9 @@ Ojo: el caso B cambia el nombre de **tu** cuenta de prueba a «PRUEBA H19»; des
 
 | Caso | Qué se manda | Esperado |
 |---|---|---|
-| A | id de C2 **y** usuario de C2 | 403 «No autorizado»; C2 no cambia |
-| B | id de C2 sin usuario, con una cuenta que **ya tiene** datos | 200, pero el id que regresa es el de **C1**; C2 no cambia |
-| C | id de C2 sin usuario, con una cuenta **sin** datos (como qa.reg.03) | 200 con un cliente **nuevo** y propio (id distinto al de C2) |
+| A | id de C2 **y** usuario de C2 | 403 «No puedes modificar datos de otro usuario»; C2 no cambia |
+| B | id de C2 sin usuario, con una cuenta que **ya tiene** datos | 403 «No puedes modificar datos de otro usuario» (el código pide que `usuario.id` sea el tuyo; sin él no guarda nada); C2 no cambia |
+| C | id de C2 sin usuario, con una cuenta **sin** datos (como qa.reg.03) | 403, igual que B; C2 no cambia |
 | D | nombre de 101 letras | 400 «El campo «Nombre» admite hasta 100 letras.» |
 | E | pedido directo con una cuenta sin datos | 400 «Debes completar tus datos…» (la API, no solo la pantalla, de J4) |
 
@@ -580,7 +580,7 @@ lista de tokens cerrados. Anotar qué pasa; si la segunda llamada da 200, es lo 
 | # | Qué comprueba | Esperado |
 |---|---|---|
 | I1 | actuator sin token | 401 |
-| I2 | documentación de la API | en QA es pública (200); anotar si en prod también |
+| I2 | documentación de la API | anotar si responde; en QA `swagger-ui.html` pide sesión (401) |
 | I3 | pedidos sin token | 401 |
 
 ```bash
@@ -591,6 +591,34 @@ probar "$BASE/swagger-ui/index.html"
 probar "$BASE/v1/pedidos/findPedido/1"
 ```
 Para I2 en prod: lo mismo con `https://<dominio del back de prod>/mis-productos/v3/api-docs`.
+
+### Resultados de la primera corrida (2026-12-13, el dueño en su terminal)
+Cuenta de cliente: **qa.reg.03**. Cuenta con permisos para buscar: la del dueño. Cliente usado como «C2»: el número 1
+(«ASD ASD», registro de prueba).
+
+| # | Qué se mandó | Qué salió | |
+|---|---|---|---|
+| I3 | `findPedido/1` sin token | `HTTP 401` | ✅ |
+| I2 | `swagger-ui.html` en QA, sin token (desde el navegador de Claude) | `401` «Token inválido o expirado»: la documentación **no** es pública en QA | ✅ |
+| H2 | `clientes/getAll?page=0&size=5` | `HTTP 403` «No tiene permisos para acceder a este recurso» | ✅ |
+| H2 | `clientes/buscar?nombre=a` | `HTTP 403` | ✅ |
+| H1 | `ventas/getTotalVentas` | `HTTP 403` | ✅ |
+| H9 | `pedidos/getAll?page=0` | `HTTP 403` | ✅ |
+| H20 | `admin/datos-prueba/avance` | `HTTP 403` | ✅ |
+| H21 | `actuator/env` y `actuator/heapdump` | `HTTP 403` en los dos | ✅ |
+| H22 | `dashboard/resumen`, `gastos/buscar`, `negocio/config` | `HTTP 403` en los tres | ✅ |
+| H19 A | guardar sobre el cliente 1 diciendo `usuario.id = 1` | `HTTP 403` «No puedes modificar datos de otro usuario» | ✅ |
+| H19 B/C | guardar sobre el cliente 1 sin decir usuario | `HTTP 403` «No puedes modificar datos de otro usuario» | ✅ (más estricto de lo que decía la tabla) |
+| H19 | revisar el cliente 1 con la cuenta del dueño | sigue «ASD ASD ASD», sin cambios | ✅ |
+
+**S-03 queda cerrado:** un cliente no puede escribir encima de los datos de otro, ni diciendo otra cuenta ni sin decir
+ninguna.
+
+Detalle menor que salió: cuando niega, la respuesta trae `HTTP 403` pero el cuerpo dice `"code":404`. No es de
+seguridad, pero el número del cuerpo no coincide con el de la respuesta. Viene de `ResponseGeneric(data, mensaje)`, que
+pone 404 siempre que `data` es nulo.
+
+Falta de H: H3 a H8, H10 a H18, H19 D y E, H23 a H25 y H26 a H30.
 
 ### Cómo anotar el resultado
 Pegar en el hilo de pruebas el bloque que salga (`HTTP 403` y lo que siga) o solo los que no den lo esperado.
