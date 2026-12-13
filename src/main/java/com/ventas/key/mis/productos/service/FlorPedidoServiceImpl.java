@@ -440,7 +440,7 @@ public class FlorPedidoServiceImpl {
 
         if (aplicada == null) {
             response.setMensaje("No tenemos configurado ningún tamaño de ramo igual o mayor a "
-                    + dto.getCantidad() + " flores para esta especie. Comunícate con el "
+                    + textoDeFlores(dto.getCantidad()) + " para esta especie. Comunícate con el "
                     + "administrador por WhatsApp o redes sociales para revisar tu pedido.");
             response.setOfreceUrgente(false);
             return response;
@@ -499,5 +499,10 @@ public class FlorPedidoServiceImpl {
         response.setHorasDisponibles(List.of(primeraFechaValida.toLocalTime().toString()));
         response.setCargoUrgencia(cargo);
         return response;
+    }
+
+    /** «1 flor» o «5 flores» (re-prueba QA 2026-12-13: el aviso decía «1 flores»). */
+    private static String textoDeFlores(int cantidadDeFlores) {
+        return cantidadDeFlores + (cantidadDeFlores == 1 ? " flor" : " flores");
     }
 }
