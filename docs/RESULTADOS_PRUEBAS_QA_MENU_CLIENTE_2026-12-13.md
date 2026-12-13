@@ -19,6 +19,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | 8. 💬 Chat | ❌ el chat con soporte se quedó en «Conectando…» desde mi navegador (falta confirmar desde un teléfono); ✅ el asistente virtual contesta y no dice cómo está hecho; 1 detalle de vista (⚠️) |
 | 9. 📱 Código QR | ✅ genera los QR y no acepta enlaces con código; 2 detalles (⚠️) y 1 decisión para el dueño |
 | 10. 🌙 Modo claro / oscuro | ✅ el botón cambia el tema al momento; ⚠️ no recuerda lo que eligió el cliente al recargar |
+| 11. 👤 Menú de la cuenta (Mis datos, Cambiar contraseña, Mi perfil, Agregar mi compra) | ✅ valida los datos, no guarda nada mal y cada quien solo toca lo suyo; ⚠️ algunos detalles de mensajes; ❓ revisar qué pasa al cambiar el nombre de usuario |
 
 ---
 
@@ -550,3 +551,78 @@ Cuenta: `qa.reg.03` (cliente normal, sin pedidos hechos). No se creó ningún pe
   claro de noche tiene que cambiarlo cada vez que abre la tienda.
 - **Qué se puede hacer:** guardar la elección en el navegador (por ejemplo `localStorage`) y usar la hora
   solo cuando el cliente nunca ha elegido.
+
+---
+
+## 11. 👤 Menú de la cuenta (`/clientes/mis-datos`, `/clientes/cambiar-password`, `/clientes/mi-perfil`, `/clientes/agregar-compra`)
+
+### M11-1 ✅ Mis datos muestra los datos de la cuenta
+- **Se tenía que hacer:** abrir «Mis datos» y ver que salen los datos de quien entró, y de nadie más.
+- **Se hizo:** se abrió con la cuenta de prueba de cliente.
+- **Se encontró:** nombre, apellidos, fecha de nacimiento, correo con «✅ Verificado», teléfono, las dos
+  casillas de avisos por correo y la dirección guardada como predefinida. Todo es de esa misma cuenta.
+
+### M11-2 ✅ No deja guardar datos incompletos o mal escritos
+- **Se tenía que hacer:** forzar que falle: borrar el nombre y poner letras en el teléfono.
+- **Se hizo:** se dejó el nombre vacío y en el teléfono se escribió `55abc`; luego se tocó Guardar.
+- **Se encontró:** las letras del teléfono se quitan solas y avisa «Llevas 2 de 10 dígitos»; bajo el nombre
+  sale «Campo requerido». Al guardar salió «Faltan datos obligatorios — Revisa estos campos (están en
+  rojo): Nombre · Número de contacto» y no se guardó nada: al recargar volvieron los datos de antes.
+
+### M11-3 ✅ Cambiar el correo no se aplica hasta confirmar el código
+- **Se tenía que hacer:** comprobar que el correo nuevo no se queda puesto sin verificarlo.
+- **Se hizo:** se escribió un correo nuevo inventado (de un dominio que no recibe correos) y se salió del
+  campo.
+- **Se encontró:** salió «No se pudo cambiar el correo — No se pudo enviar el correo de verificacion,
+  intenta de nuevo en unos minutos» y el correo verificado de antes se quedó igual. En el código, el
+  correo nuevo queda «pendiente» y el código se manda al correo NUEVO; solo se cambia al confirmar ese
+  código. El servidor revisa que la cuenta sea la dueña en todo lo de correo y avisos.
+- ⚠️ Al mensaje le falta el acento: «verificacion» → «verificación».
+
+### M11-4 ✅ Cambiar contraseña no deja enviar el formulario incompleto
+- **Se tenía que hacer:** ver que pide los tres campos y que la nueva tenga al menos 8 caracteres.
+- **Se hizo:** se pasó por los tres campos sin escribir nada. (No se escribieron contraseñas: esta prueba
+  no cambia la contraseña de verdad.)
+- **Se encontró:** «Campo requerido.» en la actual, «Mínimo 8 caracteres.» en la nueva, y el botón
+  «Cambiar contraseña» sigue apagado. Por el código: si la confirmación no es igual a la nueva, avisa y no
+  deja enviar; si la actual está mal, el servidor contesta «La contrasena actual es incorrecta»; al
+  cambiarla, el servidor cierra todas las sesiones y la tienda pide volver a entrar.
+- ⚠️ El servidor deja poner como nueva la misma contraseña que ya tenía, y el mensaje de error no lleva
+  acentos («contrasena»).
+- **Qué se puede hacer:** rechazar que la nueva sea igual a la actual y corregir los acentos.
+- **Falta probar a mano:** cambiar la contraseña de verdad con una cuenta de prueba y confirmar que en
+  otro aparato la sesión se cierra sola.
+
+### M11-5 ⚠️ Mi perfil: con el usuario en blanco, Guardar no hace nada y no avisa
+- **Se tenía que hacer:** forzar que falle dejando vacío el nombre de usuario.
+- **Se hizo:** se dejó el campo solo con un espacio y se tocó «Guardar cambios».
+- **Se encontró:** no se guardó nada (bien), pero tampoco salió ningún aviso: el botón no hace nada. Con el
+  campo totalmente vacío sí sale el aviso y el botón se apaga; con solo espacios no.
+- **Qué se puede hacer:** tratar los espacios como campo vacío y mostrar «Escribe tu nombre de usuario».
+
+### M11-6 ❓ Mi perfil: revisar qué pasa después de cambiar el nombre de usuario
+- **Se tenía que hacer:** cambiar el nombre de usuario y seguir usando la tienda.
+- **Se hizo:** no se cambió, para no perder la cuenta de prueba. Se revisó el código.
+- **Se encontró:** el servidor no deja usar un nombre que ya tiene otra cuenta («Ese nombre de usuario ya
+  está en uso») ✅. Pero la sesión guarda el nombre de usuario de antes y, al cambiarlo, la tienda no pide
+  volver a entrar; es posible que lo siguiente que haga el cliente falle o lo saque de la sesión.
+- **Qué se puede hacer:** probarlo a mano con una cuenta de prueba (cambiar el usuario, ir a Mis pedidos y
+  a Favoritos); si falla, cerrar la sesión al guardar y pedir entrar con el usuario nuevo, como ya se hace
+  al cambiar la contraseña.
+
+### M11-7 ⚠️ Hay dos lugares para cambiar la contraseña
+- **Se encontró:** «Mi perfil» trae su propia sección «Cambiar contraseña» y además existe la pantalla
+  «Cambiar contraseña». Las dos hacen lo mismo.
+- **Qué se puede hacer:** dejar una sola, para que el cliente no se confunda y haya menos que mantener.
+
+### M11-8 ✅ Agregar mi compra rechaza un código inventado
+- **Se tenía que hacer:** forzar que falle con un código que no existe.
+- **Se hizo:** se escribió `CODIGO-FALSO-QA-123` y se tocó «Agregar compra».
+- **Se encontró:** «No encontramos ese código, revisa que esté bien copiado.» y no se agregó nada. El botón
+  está apagado mientras el campo está vacío.
+- Por el código: el código es largo y al azar (no se puede adivinar), sirve una sola vez, vence al terminar
+  el mes de la compra y solo lo puede usar la cuenta cuyo correo es el mismo de la compra ✅.
+- **Falta probar a mano:** con una venta real del local hecha a nombre de un correo de prueba, usar el
+  código del correo (debe agregarse), usarlo otra vez («Este código ya fue usado.») y usarlo desde otra
+  cuenta («Este código pertenece a otra cuenta.»).
+
