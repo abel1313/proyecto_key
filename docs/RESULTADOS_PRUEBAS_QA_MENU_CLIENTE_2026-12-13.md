@@ -11,6 +11,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 |---|---|
 | 1. 🏠 Inicio | ✅ funciona; 4 detalles menores (⚠️) |
 | 2. 🛍️ Tienda | ✅ funciona y aguanta los intentos de romperla; 1 falla de imágenes (❌) y varios detalles (⚠️) |
+| 3. 🛒 Carrito y hacer pedido | ✅ funciona hasta antes de confirmar; detalles de vista y datos (⚠️) |
 
 ---
 
@@ -186,3 +187,83 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 ### M2-12 ⚠️ El tema claro no se guarda al cambiar de pantalla (se vuelve a probar en el menú 10)
 - **Se hizo:** en Inicio se pasó de oscuro a claro y luego se abrió la tienda.
 - **Se encontró:** la tienda abrió en **modo oscuro** otra vez. Se confirma en el menú 10.
+
+---
+
+## 3. 🛒 Carrito y hacer pedido (`/tienda/carrito`)
+
+> Regla de esta prueba: se llega hasta el aviso «Confirmar pedido» y se pulsa **Cancelar**. No se generó ningún pedido.
+
+### M3-1 ✅ El carrito muestra lo que se agregó con su total
+- **Se tenía que hacer:** abrir el carrito y ver cada artículo con precio, cantidad, subtotal y total.
+- **Se hizo:** se abrió con el ícono del carrito del menú.
+- **Se encontró:** 1 renglón (código de barras, AZUL, $60.00 × 1 = $60.00), «1 unidad(es)» y
+  «Total: $60.00». Botones 🖼 (ver foto) y ➖ (quitar). No aparecen «Otro precio» ni «Cobrar ahora»,
+  que son de admin.
+
+### M3-2 ⚠️ El carrito no dice qué artículo es
+- **Se tenía que hacer:** que el cliente reconozca qué va a pedir.
+- **Se encontró:** la tabla trae **código de barras, color y «Stock orig.»**, pero **no el nombre**
+  («hot wheels»). Para saber qué es hay que pulsar 🖼. «Stock orig.» es un dato interno que al cliente no le sirve.
+- **Qué se puede hacer:** agregar la columna «Artículo» con el nombre (y talla si tiene) y quitar
+  «Stock orig.» y el código de barras para el cliente.
+
+### M3-3 ✅ Ver foto y limpiar carrito piden lo correcto
+- **Se hizo:** se pulsó 🖼; luego «🗑 Limpiar carrito» y en el aviso «Cancelar».
+- **Se encontró:** 🖼 abre la foto con su ✕ para cerrar. «Limpiar carrito» pregunta
+  «¿Limpiar carrito de artículos?» con Limpiar/Cancelar; con Cancelar el carrito se queda igual.
+
+### M3-4 ✅ Lugar de entrega y fecha para recoger
+- **Se tenía que hacer:** elegir dónde se entrega; si es «En el local», poder escoger día dentro de hoy + 3 días.
+- **Se hizo:** se revisó la lista de lugares y se abrió el calendario.
+- **Se encontró:** viene «En el local» ya elegido, con «🗺️ Cómo llegar» (Google Maps). Lista:
+  En el local, Tejupilco, Zacazonapan, Luvianos centro y **«Zona prueba qa»**. El calendario solo deja
+  del 13 al 16 de diciembre; los demás días están apagados.
+- **Detalle (⚠️ menor):** al abrir el carrito, la lista sale un momento solo con «Sin especificar»
+  hasta que carga. Revisar que «Zona prueba qa» no exista en prod.
+
+### M3-5 ✅ Sin datos completos no deja pedir y manda a completarlos
+- **Se tenía que hacer:** un cliente sin nombre, apellidos o teléfono no puede generar el pedido; se le
+  manda a Mis datos y al guardar regresa al carrito.
+- **Se hizo:** con la cuenta recién creada (sin datos) se pulsó «📋 Generar pedido».
+- **Se encontró:** «Completa tus datos — Para hacer tu pedido necesitamos tu nombre, apellidos y
+  teléfono». «Completar mis datos» abre Mis datos con el aviso «Al guardar regresas a tu carrito».
+
+### M3-6 ✅ Mis datos (desde el carrito) valida antes de guardar
+- **Se tenía que hacer:** no dejar guardar vacío ni datos inválidos.
+- **Se hizo:**
+  1. «Guardar cambios» con todo vacío.
+  2. Teléfono `55abc-12`.
+  3. Fecha de nacimiento `01/01/2030` y luego `31/02/1990`.
+  4. Datos ficticios válidos (nombre «Prueba Qa Tres», teléfono de 10 dígitos, dirección de prueba).
+- **Se encontró:**
+  1. «Faltan datos obligatorios» con la lista de campos en rojo.
+  2. Solo deja los números («5512») y avisa «Llevas 4 de 10 dígitos».
+  3. «La fecha de nacimiento no puede ser después de hoy» y «Esa fecha no existe. Revisa el día y el mes».
+  4. «Datos guardados — Ya puedes terminar tu pedido» y «🛒 Regresar al carrito» regresa al carrito.
+- **El correo** ya viene lleno con «✅ Verificado».
+
+### M3-7 ⚠️ En QA no se puede buscar el código postal
+- **Se hizo:** se escribió el CP 51400.
+- **Se encontró:** «No pudimos buscar el código postal en este momento. Escribe el municipio tú.» y deja
+  escribir colonia y municipio a mano (el plan B funciona). Unos segundos se ven a la vez «Buscando el
+  municipio…» y el aviso de error, con un círculo de carga encima de la dirección.
+- **Qué se puede hacer:** revisar que QA tenga la variable `DIPOMEX_API_KEY` (en prod también); quitar el
+  «Buscando…» en cuanto sale el error.
+
+### M3-8 ✅ Con datos completos pide confirmar con el total correcto
+- **Se tenía que hacer:** «Generar pedido» debe pedir confirmación mostrando lo que se va a pedir y el total.
+- **Se hizo:** ya con datos, se pulsó «📋 Generar pedido» y en el aviso se pulsó **Cancelar**.
+- **Se encontró:** «Confirmar pedido de artículos — 1 artículo(s) — 1 unidad(es) — Total: $60.00».
+  Con Cancelar no se generó nada y el carrito siguió igual.
+- **Detalle (⚠️ menor):** el aviso no dice qué artículos ni el lugar de entrega elegido; se entendería mejor
+  con la lista corta y «Entrega: En el local».
+
+### M3-9 ⚠️ Los botones de redes sociales tapan «Generar pedido»
+- **Se encontró:** en pantalla de computadora (1440 px de ancho), el botón redondo de **TikTok** queda
+  encima del final del botón «📋 Generar pedido». Se alcanza a pulsar, pero se ve tapado.
+- **Qué se puede hacer:** esconder los botones de redes en el carrito, o dejar más espacio a la derecha.
+
+### Observación
+- Para esta prueba la cuenta `qa.reg.03` quedó con datos ficticios (nombre «Prueba Qa Tres», teléfono
+  de prueba y una dirección de prueba). Se borra junto con la cuenta al final.
