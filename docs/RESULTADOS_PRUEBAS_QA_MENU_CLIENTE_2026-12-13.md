@@ -12,6 +12,7 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 | 1. 🏠 Inicio | ✅ funciona; 4 detalles menores (⚠️) |
 | 2. 🛍️ Tienda | ✅ funciona y aguanta los intentos de romperla; 1 falla de imágenes (❌) y varios detalles (⚠️) |
 | 3. 🛒 Carrito y hacer pedido | ✅ funciona hasta antes de confirmar; detalles de vista y datos (⚠️) |
+| 4. 📋 Mis pedidos | ✅ solo deja ver los pedidos propios y aguanta los intentos de romperlo; 2 detalles menores (⚠️) |
 
 ---
 
@@ -267,3 +268,59 @@ Marcas: ✅ salió como se esperaba · ⚠️ funciona pero hay un detalle · �
 ### Observación
 - Para esta prueba la cuenta `qa.reg.03` quedó con datos ficticios (nombre «Prueba Qa Tres», teléfono
   de prueba y una dirección de prueba). Se borra junto con la cuenta al final.
+
+---
+
+## 4. 📋 Mis pedidos (`/pedidos/mis-pedidos`)
+
+Cuenta: `qa.reg.03` (cliente normal, sin pedidos hechos). No se creó ningún pedido para esta prueba.
+
+### M4-1 ✅ Sin pedidos, lo dice claro
+- **Se tenía que hacer:** un cliente que nunca ha pedido debe ver un aviso, no una pantalla en blanco.
+- **Se hizo:** se abrió «📋 Mis pedidos» desde el menú.
+- **Se encontró:** buscador «Buscar por número de pedido…» y el aviso «Sin pedidos — Aún no tienes pedidos
+  registrados. Tus compras aparecerán aquí.». No salen filtros, ni lugares, ni nada de administrador.
+
+### M4-2 ✅ No deja ver pedidos de otros clientes con el buscador
+- **Se tenía que hacer:** si el cliente escribe el número de un pedido que no es suyo, no debe verlo.
+- **Se hizo:** se buscó el pedido **1** (casi seguro existe y es de otra persona) y un número enorme
+  (99999999999).
+- **Se encontró:** las dos veces «Sin pedidos — No encontramos ese pedido entre los tuyos.». No se ve nada
+  de otro cliente. Revisando el código: aunque el navegador mande el número de otro cliente, el servidor
+  usa siempre el cliente de la cuenta que entró (`PedidoServiceImpl.obtenerPedidoPorId`), así que no se
+  puede brincar desde el navegador.
+
+### M4-3 ✅ Texto raro en el buscador
+- **Se hizo:** se escribió `' OR 1=1 --` (un intento típico de colarse a la base de datos).
+- **Se encontró:** no busca nada y avisa debajo «Escribe solo el número de tu pedido (por ejemplo 15).».
+
+### M4-4 ✅ Cambiar el número en la dirección de la página
+- **Se tenía que hacer:** abrir `…/mis-pedidos?pedidoId=1` (pedido de otra persona) no debe mostrarlo.
+- **Se encontró:**
+  - `?pedidoId=1` → aviso «No se encontró el pedido #1 — Puede que ya no exista o que no tengas acceso a él.»
+  - `?pedidoId=abc` → no pasa nada raro: muestra la lista normal (vacía).
+
+### M4-5 ✅ Pantallas de pedidos que no son para el cliente
+- **Se hizo:** se abrió a mano `/pedidos/historial-mp` (historial de pagos de Mercado Pago, es de
+  administrador).
+- **Se encontró:** no la abre y lo regresa a la Tienda.
+- **Detalle (⚠️ menor):** lo regresa sin decir nada; podría salir un aviso corto «Esa pantalla no está
+  disponible para tu cuenta».
+
+### M4-6 ✅ Fingir que un pago salió bien no marca nada como pagado
+- **Se hizo:** se abrió a mano `/pedidos/pago-resultado?pedidoId=1&status=approved` (como si Mercado Pago
+  avisara que el pedido 1 se pagó).
+- **Se encontró:** «No encontramos ese pago — Revisa tus pedidos para ver cómo quedó.» con el botón «Ir a
+  Mis pedidos». La pantalla le pregunta al servidor y no cree lo que viene en la dirección.
+
+### M4-7 ⚠️ El buscador pregunta al servidor en cada tecla
+- **Se encontró:** al escribir un número de 11 dígitos, la pantalla manda una búsqueda por cada número que
+  se teclea (11 búsquedas). Con un número que no cabe (99999999999) el servidor responde con error, pero la
+  pantalla lo maneja bien y dice «No encontramos ese pedido…».
+- **Qué se puede hacer:** esperar medio segundo después de la última tecla antes de buscar (como ya lo hace
+  la búsqueda del administrador), y no mandar números de más de 9 dígitos.
+
+### Lo que no se pudo probar con esta cuenta
+- El detalle de un pedido propio, cancelar, pagar o cambiar la dirección de entrega: la cuenta no tiene
+  pedidos y en las pruebas no se confirman pedidos. Se prueba cuando haya un pedido de prueba (por ejemplo,
+  uno que arme el dueño o el administrador para `qa.reg.03`).
