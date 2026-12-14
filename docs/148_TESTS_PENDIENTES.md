@@ -25,7 +25,7 @@ Debe comprobar:
 - [ ] `GET /v1/usuarios/mi-menu` sin sesión → 401.
 - [ ] Sin la tabla `usuario_submenu_escritura` (migración sin correr) → el login sigue funcionando con lo del perfil y queda un aviso en el log.
 
-**Tests existentes que quedaron viejos:** `UsuarioServiceImplTest` crea el servicio con `new UsuarioServiceImpl(...)`; ahora el constructor pide además `IUsuarioSubmenuEscrituraRepository` (después de `usuarioSubmenuRepository`), así que ese test ya no compila. No se arregló (regla del dueño).
+**Tests existentes que quedaron viejos:** `UsuarioServiceImplTest` crea el servicio con `new UsuarioServiceImpl(...)`; ahora el constructor pide además `IUsuarioSubmenuEscrituraRepository` (después de `usuarioSubmenuRepository`), y el build de QA falló porque `-DskipTests` sí compilaba los tests. Con el sí del dueño (2026-12-14) se le agregó el mock del repositorio nuevo solo para que compile, y el Dockerfile pasó a `-Dmaven.test.skip=true`; sus casos no se revisaron.
 
 ### 2026-12-14 Pagos anulados de un pedido: solo el dueño, el administrador o quien puede anular
 Dónde vive: `AbonoServiceImpl.obtenerAbonosAnulados` → `revisarQuePuedeVerLosPagosDelPedido` (lanza `ExceptionSinPermiso`, sale 403).
@@ -1766,7 +1766,7 @@ pausa vencida y contesta el último mensaje del cliente sin responder.
 
 ## Tests existentes que quedaron viejos
 
-- **2026-12-14** `UsuarioServiceImplTest`: el constructor de `UsuarioServiceImpl` ahora pide `IUsuarioSubmenuEscrituraRepository`; el `new UsuarioServiceImpl(...)` del test ya no compila (✏️ Editar por persona, falla 1.3.4).
+- **2026-12-14** `UsuarioServiceImplTest`: el constructor de `UsuarioServiceImpl` ahora pide `IUsuarioSubmenuEscrituraRepository`; se le agregó el mock solo para que compile, con el sí del dueño, porque tumbó el build de QA; sus casos no se revisaron (✏️ Editar por persona, falla 1.3.4). Desde ese día el Dockerfile usa `-Dmaven.test.skip=true` y ya no compila los tests.
 
 **Revisión 2026-11-26:** el commit `75ccd8cc` (2026-11-02) ya actualizó `RolesControllerTest`, `CambiarTipoPedidoTest.pedidoEnGrupoNoCambia`, `VarianteStockDevolucionTest`, `VarianteStockValidacionTest` y `ChatbotComentariosTest` (se verificó leyendo el diff del commit: pasaron a 409 `ExceptionGlobal`, 422 `ExceptionStockInsuficiente`, «se cambia para todo el grupo», «Artículos habilitados correctamente.» y «Disponibilidad: sí hay»). Se marcan abajo con ✅; no se corrieron los tests en esta revisión (solo lectura).
 
