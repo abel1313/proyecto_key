@@ -5,6 +5,7 @@ import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
 import com.ventas.key.mis.productos.Utils.CacheNames;
 import com.ventas.key.mis.productos.Utils.CompradorDelPedido;
 import com.ventas.key.mis.productos.entity.*;
+import com.ventas.key.mis.productos.exeption.ExceptionSinPermiso;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.models.NotificacionRequest;
 import com.ventas.key.mis.productos.models.abonos.*;
@@ -238,15 +239,34 @@ public class AbonoServiceImpl implements IAbonoService {
 
     @Override
     public List<AbonoAnuladoResponse> obtenerAbonosAnulados(int pedidoId) {
-        if (!pedidoRepository.existsById(pedidoId)) {
-            throw new RuntimeException("Pedido no encontrado: " + pedidoId);
-        }
+        Pedido pedido = pedidoRepository.findById(pedidoId)
+                .orElseThrow(() -> new RuntimeException("Pedido no encontrado: " + pedidoId));
+        revisarQuePuedeVerLosPagosDelPedido(pedido);
         return abonoAnuladoRepository.findByPedidoIdOrderByFechaAnulacionDesc(pedidoId).stream().map(a -> {
             String quien = a.getAnuladoPorUsuario() == null ? null
                     : usuarioRepository.findById(a.getAnuladoPorUsuario()).map(Usuario::getUsername).orElse(null);
             return new AbonoAnuladoResponse(a.getId(), a.getPedidoId(), a.getMonto(), a.getFechaPago(),
                     a.getMetodoPago(), a.getNota(), a.getMotivoAnulacion(), a.getFechaAnulacion(), quien);
         }).toList();
+    }
+
+    /**
+     * QA 2026-12-14 (Perfiles y menús, «cada quien ve solo lo suyo»): SecurityConfig deja entrar a
+     * GET /v1/abonos/{pedidoId}/anulados con la pantalla de Mis pedidos, y con ella un cliente podía
+     * pedir los pagos anulados del pedido de OTRO cliente cambiando el número en la dirección.
+     * Pasan el administrador, quien tiene la acción «anular-abono» (puede anular pagos de cualquier
+     * pedido, así que también verlos) y el dueño del pedido.
+     */
+    private void revisarQuePuedeVerLosPagosDelPedido(Pedido pedido) {
+        if (AuthenticationUtils.tieneAccion("pedidos/mis-pedidos", "anular-abono")) {
+            return;
+        }
+        Cliente clienteDeLaCuenta = AuthenticationUtils.currentUsuario().getCliente();
+        boolean esSuPedido = clienteDeLaCuenta != null && pedido.getCliente() != null
+                && pedido.getCliente().getId().equals(clienteDeLaCuenta.getId());
+        if (!esSuPedido) {
+            throw new ExceptionSinPermiso("No puedes ver los pagos de un pedido que no es tuyo");
+        }
     }
 
     @Override

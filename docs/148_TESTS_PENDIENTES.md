@@ -7,6 +7,16 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-14 Pagos anulados de un pedido: solo el dueño, el administrador o quien puede anular
+Dónde vive: `AbonoServiceImpl.obtenerAbonosAnulados` → `revisarQuePuedeVerLosPagosDelPedido` (lanza `ExceptionSinPermiso`, sale 403).
+
+Debe comprobar:
+- [ ] Cliente A (sin ser admin, con la pantalla `pedidos/mis-pedidos`) pide `GET /v1/abonos/{pedidoId}/anulados` de SU pedido → 200 con la lista (vacía si no tiene).
+- [ ] Cliente A pide el de un pedido del cliente B → 403 «No puedes ver los pagos de un pedido que no es tuyo» (antes 200 con los pagos anulados de B, el monto y quién los anuló).
+- [ ] Cuenta sin cliente ligado → 403 en cualquier pedido.
+- [ ] ROLE_ADMIN, o un perfil con la acción `anular-abono` de Mis pedidos → 200 en cualquier pedido.
+- [ ] Pedido que no existe → error «Pedido no encontrado: N», como antes.
+
 ### 2026-12-13 Re-prueba QA del menú del cliente: plural en el aviso de tamaños de ramo
 Dónde vive: `FlorPedidoServiceImpl` (aviso «No tenemos configurado ningún tamaño de ramo…», ahora con `textoDeFlores`).
 
