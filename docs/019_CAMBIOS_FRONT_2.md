@@ -612,3 +612,14 @@ Salió de `docs/RESULTADOS_PRUEBAS_QA_SESION_CLIENTE_RUTAS_2026-12-12.md`. No ca
 ## ✅ BACK — los pagos anulados de un pedido solo los ve su dueño (2026-12-14, rama `fix/abonos-anulados-solo-del-dueno` → `qa`)
 
 1. **`GET /v1/abonos/{pedidoId}/anulados`:** ahora responde `403` «No puedes ver los pagos de un pedido que no es tuyo» si quien pregunta no es el dueño del pedido, ni administrador, ni tiene la acción `anular-abono` de Mis pedidos. Antes bastaba la pantalla de Mis pedidos para ver los de cualquier pedido cambiando el número. **El front:** no cambia nada; Mis pedidos ya solo lo pide para los pedidos que muestra.
+
+## ✅ BACK — Perfiles y menús: renombrar sin perder permisos, nombre repetido y ✏️ Editar por persona (2026-12-14, rama `fix/perfiles-y-menus-4-fallas` → `qa`)
+
+1. **Guardar un perfil (`POST`/`PUT` de Gestión de perfiles):** renombrar ya **no borra** sus pantallas ni acciones (el back solo cambia el nombre). Responde `409` con `mensaje` si el nombre va vacío, si ya lo tiene otro perfil (sin importar mayúsculas) o si se intenta renombrar `ROLE_ADMIN` o `ROLE_USUARIO`. **El front:** muestra ese `mensaje` como ya lo hace, y deshabilita el ✏️ de esos dos perfiles.
+2. **✏️ Editar por persona (nuevo, mismo esquema que las excepciones de Ver):**
+   - `GET /v1/usuarios/{usuarioId}/submenus/escritura/excepciones` → lista de `{id, submenu, concedido}`.
+   - `POST /v1/usuarios/{usuarioId}/submenus/{submenuId}/escritura?concedido=true|false` → crea o actualiza la excepción.
+   - `DELETE /v1/usuarios/{usuarioId}/submenus/{submenuId}/escritura` → la quita (vuelve a lo del perfil); `204`.
+   - Editar siempre queda dentro de Ver: dar Editar de una pantalla que la persona no ve no le da nada. Las acciones siguen siendo solo por perfil.
+   - Requiere `migration_usuario_submenu_escritura.sql`. La persona tiene que volver a entrar para que cambie su JWT.
+3. **Menú izquierdo de quien tiene sesión (nuevo):** `GET /v1/usuarios/mi-menu` → lista de `{nombre, ruta, icono, orden, grupoId, grupo, grupoIcono, grupoOrden}` con las pantallas que esa persona ve (lo mismo que su JWT). Cualquier cuenta con sesión; sin sesión, `401`. **El front:** pinta en «Otros menús» las que el menú fijo no conoce y que existen en la app (falla 1.1.3).

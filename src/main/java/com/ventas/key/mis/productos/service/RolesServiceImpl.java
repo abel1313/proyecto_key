@@ -28,6 +28,11 @@ public class RolesServiceImpl extends CrudAbstractServiceImpl<
 
     private static final String ROL_ADMIN = "ROLE_ADMIN";
 
+    // Perfiles que el código busca por su nombre: ROLE_ADMIN (permisos de administrador en todo el
+    // back) y ROLE_USUARIO (RegistroService se lo pone a cada cuenta nueva). Cambiarles el nombre
+    // rompe esas partes, así que no se dejan renombrar (falla 1.2.3 de QA, 2026-12-14).
+    private static final Set<String> PERFILES_QUE_NO_SE_RENOMBRAN = Set.of(ROL_ADMIN, "ROLE_USUARIO");
+
     // Rutas que ROLE_ADMIN nunca puede perder: son las pantallas que asignan permisos.
     // Si se le quitan y no queda ningun otro rol con acceso, nadie puede volver a
     // dárselas -- el sistema queda sin forma de administrarse a si mismo.
@@ -45,6 +50,53 @@ public class RolesServiceImpl extends CrudAbstractServiceImpl<
         this.submenuRepository = submenuRepository;
         this.usuarioRepository = usuarioRepository;
         this.accionSubmenuRepository = accionSubmenuRepository;
+    }
+
+    // Crear un perfil o cambiarle el nombre. Antes caía en el save genérico, que guardaba el
+    // cuerpo tal cual: al renombrar llegaba solo {id, nombreRol} y el perfil se quedaba sin
+    // pantallas, Editar ni acciones (falla 1.2.6 de QA, 2026-12-14), y dejaba nombres repetidos
+    // (falla 1.2.3). Aquí solo se toca el nombre; los permisos se cambian con sus propios endpoints.
+    @Transactional
+    @Override
+    public Roles save(Roles perfilRecibido) {
+        String nombreNuevo = nombreDePerfilValido(perfilRecibido.getNombreRol());
+        revisarQueElNombreNoEsteOcupado(nombreNuevo, perfilRecibido.getId());
+        if (perfilRecibido.getId() == null) {
+            Roles perfilNuevo = new Roles();
+            perfilNuevo.setNombreRol(nombreNuevo);
+            return rolRepository.save(perfilNuevo);
+        }
+        Roles perfilGuardado = rolRepository.findById(perfilRecibido.getId())
+                .orElseThrow(() -> new ExceptionDataNotFound("Rol no encontrado: " + perfilRecibido.getId()));
+        revisarQueSePuedeRenombrar(perfilGuardado, nombreNuevo);
+        perfilGuardado.setNombreRol(nombreNuevo);
+        return rolRepository.save(perfilGuardado);
+    }
+
+    private String nombreDePerfilValido(String nombreEscrito) {
+        String nombreSinEspacios = nombreEscrito == null ? "" : nombreEscrito.trim();
+        if (nombreSinEspacios.isEmpty()) {
+            throw new ExceptionOperacionNoPermitida("El nombre del perfil no puede ir vacío.");
+        }
+        return nombreSinEspacios;
+    }
+
+    private void revisarQueElNombreNoEsteOcupado(String nombreNuevo, Integer idDelPerfilQueSeGuarda) {
+        boolean ocupadoPorOtro = rolRepository.findAll().stream()
+                .anyMatch(perfil -> perfil.getNombreRol() != null
+                        && perfil.getNombreRol().trim().equalsIgnoreCase(nombreNuevo)
+                        && !perfil.getId().equals(idDelPerfilQueSeGuarda));
+        if (ocupadoPorOtro) {
+            throw new ExceptionOperacionNoPermitida("Ya existe un perfil llamado \"" + nombreNuevo + "\".");
+        }
+    }
+
+    private void revisarQueSePuedeRenombrar(Roles perfilGuardado, String nombreNuevo) {
+        String nombreActual = perfilGuardado.getNombreRol();
+        if (PERFILES_QUE_NO_SE_RENOMBRAN.contains(nombreActual) && !nombreActual.equals(nombreNuevo)) {
+            throw new ExceptionOperacionNoPermitida(
+                    "El perfil " + nombreActual + " no se puede renombrar: el sistema lo busca por ese nombre.");
+        }
     }
 
     @Transactional
