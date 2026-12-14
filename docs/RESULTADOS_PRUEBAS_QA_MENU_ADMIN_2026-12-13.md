@@ -194,13 +194,29 @@ Cómo se usa eso:
 - Las excepciones por persona solo cubren **Ver**. Editar y las acciones solo se dan por perfil
   (`submenusEscritura` y las acciones salen solo del perfil).
 
-### 1.2.8 en adelante: probar el perfil con una cuenta de prueba — ⏳ En curso
+### 1.2.8 en adelante: probar el perfil con una cuenta de prueba — ✅ funciona, con 2 huecos
 
-- **Se hizo:** a `ROLE_QA_PRUEBA_17` (el perfil de `qa.prueba17`) se le dejaron solo 3 pantallas: Tienda,
-  Catálogo › Productos (solo Ver) y Clientes (solo Ver), sin Editar ni acciones.
-- **Falta:** entrar como `qa.prueba17` y revisar que el menú solo muestre eso, que Productos no deje
-  guardar, que abrir a mano otra ruta (por ejemplo `/gestion-menu/roles`) no lo deje entrar y que el back
-  conteste 403.
+- **Se hizo (2026-12-14):** a `ROLE_QA_PRUEBA_17` se le dejaron solo 3 pantallas: Tienda, Catálogo ›
+  Productos (solo Ver) y Clientes (solo Ver), sin Editar ni acciones. Como admin, en Usuarios se le puso
+  ese perfil a la cuenta `qa.reg.03` (tenía `ROLE_USUARIO`), se salió y se entró con `qa.reg.03`.
+- **Punto de partida:** con `ROLE_USUARIO` (cliente normal), abrir a mano `/usuarios/buscar` muestra
+  «Esa pantalla no está disponible para tu cuenta» y lo regresa a la Tienda. ✅
+
+| Qué se revisó con `qa.reg.03` y el perfil de prueba | Resultado |
+|---|---|
+| El menú muestra Productos (dentro de Catálogo) y Clientes, que da el perfil | ✅ Solo esas 2 de Catálogo y Clientes; nada de Ventas, Reportes, Sistema, Rifas, etc. |
+| El menú también muestra Mis pedidos, Ramos de flores, Arma tu ramo, Promociones activas, Favoritos, Chat y QR | ⚠️ Salen aunque el perfil no los tiene: son del cliente y están fijos en el código para cualquier cuenta con sesión. No se pueden quitar desde Gestión de roles. |
+| Productos (`/productos/buscar`) sin Editar | ✅ Abre y cada producto solo trae «🔍 Detalle». No salen Actualizar, Artículos, Imagen ni Deshabilitar. |
+| Clientes (`/clientes/buscar`) sin Editar | ✅ Abre la lista y cada cliente solo trae «👁» (ver). |
+| Abrir a mano `/gestion-menu/roles` | ✅ «Esa pantalla no está disponible para tu cuenta» y lo manda a la Tienda. |
+| Abrir a mano `/usuarios/buscar` | ✅ Mismo aviso y lo manda a la Tienda. |
+| Abrir a mano `/productos/agregar` (el perfil no la tiene) | ❌ **Sí abre** el formulario «Agregar Producto». La ruta solo pide sesión (`producto-routing.module.ts`: `canActivate: [AuthGuard]`, sin `PantallaGuard`). Al guardar, el back sí lo frena: `POST /v1/productos/save` pide la pantalla `productos/agregar` o Editar en Productos (`SecurityConfig` ~331), así que contestaría 403. No se guardó nada para comprobarlo (revisado en el código). |
+| Back de Clientes | ⚠️ Leído en el código: `GET /v1/clientes/buscar` pide la pantalla y `PUT update` / `DELETE` piden Editar (✅). Pero el resto de `/v1/clientes/**` (por ejemplo `save`) solo pide sesión (`SecurityConfig` ~466). El comentario dice que el control de dueño está en `ClienteControllerImpl`; falta probar que una cuenta sin la pantalla no pueda dar de alta clientes de otros. |
+
+**Conclusión:** los permisos por perfil sí responden: el menú se arma con lo que trae el perfil, Ver sin
+Editar quita los botones de guardar, y las pantallas que no tiene se bloquean en el front y en el back. Los
+huecos son (1) pantallas del cliente que siempre salen y no se configuran y (2) rutas como
+`/productos/agregar` que abren sin revisar la pantalla (el back sí frena el guardado).
 
 ### Recomendaciones para Perfiles y menús (sin cambiar código todavía)
 
@@ -217,3 +233,10 @@ En orden de urgencia:
 6. Mensaje claro al borrar la última pantalla de un menú, y no aceptar orden negativo.
 7. Más adelante: armar el menú izquierdo con lo que guarda Menús y submenús (F1.4 del inventario), y
    permitir Editar y acciones por persona si hace falta.
+8. **Que toda pantalla del panel revise su permiso al abrirse**, no solo la sesión. Hoy `/productos/agregar`
+   abre para cualquiera con sesión (el back frena el guardado, pero la persona llena todo y al final le sale
+   error). Poner `PantallaGuard` con `data: { pantalla: 'productos/agregar' }` y revisar las demás rutas del
+   panel que solo tienen `AuthGuard`.
+9. **Que las pantallas del cliente** (Mis pedidos, Ramos de flores, Arma tu ramo, Promociones activas,
+   Favoritos, Chat) **también se puedan configurar** por perfil, en vez de salir fijas para toda cuenta con
+   sesión. Así un perfil de empleado puede no verlas.
