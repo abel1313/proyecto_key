@@ -121,6 +121,9 @@ se comprueba lo que ve.
 | 1.4.6 | 32 rutas del back solo dejan pasar a `ROLE_ADMIN`, sin importar las casillas (grupos de precio, campañas, fletes, ventas, pagos, pedidos de admin, corte de caja, revisión de ventas, imágenes, entre otras) | Si se le da esa pantalla a otro perfil, la ve pero el back le contesta 403 |
 | 1.4.7 | `ROLE_ADMIN` no tiene marcado **✏️ Editar** en Grupos de precio, Campañas, Fletes, Filtros por defecto y Ayuda contextual | Al admin no le afecta, pero las casillas no dicen lo que de verdad puede hacer |
 
+La lista completa de lo que está fijo para el admin, menú por menú, está en
+[INVENTARIO_FIJO_PARA_ADMIN_2026-12-14.md](INVENTARIO_FIJO_PARA_ADMIN_2026-12-14.md).
+
 ### Al terminar el menú 1
 
 `qa.reg.03` regresa a su rol de cliente sin excepciones, y se borran `QA PERFIL`, `QA MENU` y
