@@ -63,7 +63,224 @@ perfil, la pantalla sale pero el back contesta 403:
 **Recomendación:** cambiar esas reglas a `pantalla(...)` / `pantallaEscribir(...)` de su pantalla, como
 ya están las de productos, gastos o roles. `ROLE_ADMIN` sigue pasando siempre, así que al admin no le cambia nada.
 
-### Pendiente de este menú
+### Cómo está hecho Perfiles y menús (para tenerlo claro)
 
-1.1.3 a 1.1.7 (crear, validar y borrar `QA MENU` / `QA PANTALLA`), 1.2.2 a 1.2.12 (perfil `QA PERFIL`
-asignado a `qa.reg.03`) y 1.3 (excepciones por usuario).
+Hay tres pantallas y un dato que viaja en la sesión:
+
+| Pieza | Qué guarda | Dónde vive |
+|---|---|---|
+| **Menús y submenús** (`/gestion-menu`) | El catálogo: cada menú (grupo) y sus pantallas, con nombre, ruta, icono y orden | tablas `menu` y `submenu` |
+| **Gestión de roles** (`/gestion-menu/roles`) | Por perfil: qué pantallas **ve**, en cuáles **✏️ Edita** y qué **acciones** (botones y filtros) tiene | `rol_submenu`, `rol_submenu_escritura`, `rol_accion` |
+| **Usuarios → editar usuario** | El perfil de la persona y sus **excepciones**: darle o quitarle una pantalla solo a ella | `usuario_submenu` (columna `concedido`) |
+| **La sesión (JWT)** | Al entrar, el back calcula las pantallas que la persona tiene (perfil + excepciones) y las mete en la sesión | por eso, después de cambiar permisos, la persona tiene que **volver a entrar** |
+
+Cómo se usa eso:
+
+- **El back** revisa cada llamada con las reglas de `SecurityConfig`: `pantalla("ruta")` para leer y
+  `pantallaEscribir("ruta")` para guardar. `ROLE_ADMIN` pasa siempre. Las 32 reglas de arriba (1.4.6)
+  todavía piden `ROLE_ADMIN` a secas.
+- **El front** esconde lo que no se tiene: cada enlace del menú izquierdo sale solo si la ruta está en
+  las pantallas de la sesión. Pero **qué grupos y qué enlaces existen** está escrito en el código del menú
+  (`navbar`), no sale de Menús y submenús.
+
+### Qué se puede configurar y qué no (resumen para el dueño)
+
+| Se puede configurar hoy | No se puede, o tiene un riesgo |
+|---|---|
+| Crear perfiles nuevos | El menú izquierdo está escrito en el código: un menú o pantalla nueva no aparece sola (1.1.3) |
+| Darle a un perfil Ver, ✏️ Editar y acciones por pantalla | **Renombrar un perfil le borra todos sus permisos** (1.2.6). En `ROLE_ADMIN` sería grave |
+| Dar o quitar una pantalla (solo Ver) a una persona | A una persona no se le puede dar Editar ni acciones sueltas, solo por perfil (1.3.4) |
+| Crear menús y pantallas en el catálogo | Las acciones (botones) solo se crean con SQL; no hay pantalla para eso |
+| | `ROLE_ADMIN` se puede renombrar desde la pantalla (1.2.3) |
+| | Se pueden crear dos perfiles con el mismo nombre (1.2.3); un segundo `ROLE_USUARIO` rompería el registro de clientes |
+| | Se pueden crear dos pantallas con la misma ruta (1.1.4) |
+| | Borrar un menú o una pantalla le quita ese permiso a todos los perfiles y personas sin avisar (1.1.7) |
+| | Quien tenga ✏️ Editar en Usuarios puede ponerle `ROLE_ADMIN` a cualquiera, incluso a sí mismo |
+| | Quien tenga ✏️ Editar en Gestión de roles puede darle todo a su propio perfil |
+| | Las excepciones por persona solo las ve `ROLE_ADMIN` (la pantalla de editar usuario es solo de admin) |
+
+### 1.1.3 Crear `🧪 QA MENU` con la pantalla `QA PANTALLA` — ❌ No aparece en el menú izquierdo
+
+- **Se tenía que hacer:** crear un menú y una pantalla nuevos y ver si salen en el menú izquierdo.
+- **Se hizo:** se creó `🧪 QA MENU` y dentro `QA PANTALLA` con la ruta `qa/pantalla-prueba`.
+- **Se encontró:** los dos se guardan y salen en Gestión de roles y en las excepciones del usuario, pero
+  **nunca** salen en el menú izquierdo, ni después de recargar. El menú izquierdo es una lista fija del
+  front (`GROUP_ROUTES` en `navbar.component.ts`).
+
+### 1.1.4 Datos malos al crear — ⚠️ Pasa con observaciones
+
+- **Se tenía que hacer:** probar nombre vacío, ruta vacía, ruta repetida y orden negativo.
+- **Se hizo:** se intentó cada uno en el menú y en la pantalla.
+- **Se encontró:**
+  - Nombre de menú vacío: no deja ✅. Nombre de menú repetido: no deja, con aviso ✅.
+  - Pantalla con nombre o ruta vacíos: no deja ✅.
+  - **Orden −1: lo acepta** ⚠️.
+  - **Ruta repetida (`productos/buscar`): la acepta** ❌. Quedan dos pantallas con la misma ruta; dar una
+    y no la otra deja el permiso a medias. Se borró la repetida.
+
+### 1.1.5 Borrar la única pantalla de un menú — ⚠️ Pasa con observaciones
+
+- **Se tenía que hacer:** ver qué pasa al borrar la última pantalla de un menú.
+- **Se hizo:** se intentó borrar la única pantalla de `🧪 QA MENU`.
+- **Se encontró:** el back no deja (bien) ✅, pero el front solo dice «Error al eliminar el registro», sin
+  decir por qué ⚠️.
+
+### 1.1.6 Borrar una pantalla — ✅ Pasa
+
+- **Se hizo:** se borró la pantalla de ruta repetida. Pide confirmación y desaparece.
+
+### 1.1.7 Borrar un menú con pantallas dadas a un perfil — ✅ Pasa (con aviso pendiente)
+
+- **Se encontró en el código:** al borrar un menú o una pantalla, la base borra sola (en cascada) esa
+  pantalla de todos los perfiles y de las excepciones de cada persona, **sin avisar** a quién se le quitó.
+- **Se hizo (2026-12-14, 19:45, en la limpieza):** se borró `🧪 QA MENU`, que tenía la pantalla
+  `QA PANTALLA` (`/qa/pantalla-prueba`). Pide confirmación con el texto «Sus submenús se eliminan
+  también». El menú desapareció y `QA PANTALLA` no quedó suelta en «Sin grupo»: se borró junto con él ✅.
+  El aviso no dice cuántos perfiles o personas tenían esa pantalla ⚠️ (recomendación 3).
+
+### 1.2.2 Crear un perfil — ✅ Pasa
+
+- **Se hizo:** se creó `ROLE_QA_PERFIL`. Quedó con 0 pantallas.
+
+### 1.2.3 Nombre vacío o repetido, y tocar `ROLE_ADMIN` — ❌ Falla
+
+- **Se encontró:**
+  - Nombre vacío: no deja ✅.
+  - **Nombre repetido (`ROLE_CAJERO`): lo crea** ❌. Se borró el repetido.
+  - `ROLE_ADMIN`: el 🗑️ está apagado ✅, pero **el ✏️ sí deja cambiarle el nombre** ❌ (se canceló, no se
+    cambió). Varias partes del back buscan el perfil por el nombre `ROLE_ADMIN`.
+
+### 1.2.4 Marcar acciones antes de Ver — ✅ Pasa
+
+- Las acciones y Editar salen apagadas con el aviso «Primero hay que marcar Ver».
+
+### 1.2.5 Dar Productos (Ver, Editar y escanear) y avisar cambios sin guardar — ✅ Pasa
+
+- Al marcar sale «Cambios sin guardar en esta pantalla» con Descartar y 💾 Actualizar. Al guardar dice
+  «Actualizado» y el perfil pasa a «1 pantallas».
+
+### 1.2.6 Renombrar un perfil — ❌ Falla grave
+
+- **Se tenía que hacer:** cambiarle el nombre a un perfil que ya tiene permisos.
+- **Se hizo:** `ROLE_QA_PERFIL` (con Productos Ver, Editar y escanear) se renombró a `ROLE_QA_PERFIL2`.
+- **Se encontró:** el perfil quedó con **0 pantallas**, también después de recargar. El renombrar manda
+  solo `{id, nombreRol}` y el back guarda el perfil completo con las listas vacías
+  (`AbstractController.update` → `save`). **Si alguien renombra `ROLE_ADMIN`, el admin se queda sin nada.**
+
+### 1.2.7 Borrar un perfil que tiene personas — ✅ Protegido (visto en el código)
+
+- La confirmación dice «No se puede eliminar si hay usuarios con este rol asignado», y el back lo
+  bloquea desde el 2026-11-15 (`RolesServiceImpl.delete` cuenta las personas con ese perfil). No se
+  apretó «Sí, eliminar» sobre `ROLE_USUARIO` para no arriesgar el perfil de los clientes.
+
+### 1.3.1 Ver las excepciones de una persona — ✅ Pasa
+
+- **Se hizo:** se abrió `qa.prueba17` en Usuarios → editar.
+- **Se encontró:** sale su perfil (lista con todos, incluido `ROLE_ADMIN`) y «🔓 Excepciones de pantalla»,
+  agrupadas por menú. Cada pantalla es un botón de tres estados: «Según su rol», «✅ Se le dio acceso» y
+  «🚫 Se le quitó acceso».
+
+### 1.3.2 y 1.3.3 Dar y quitar una pantalla a una sola persona — ⚠️ Falta confirmar
+
+- **Se hizo:** se le dio clic tres veces a Catálogo › Productos.
+- **Se encontró:**
+  - 1.er clic: «✅ Se le dio acceso» y el grupo dice «1 excepción(es)» ✅.
+  - 2.º clic: debía cambiar a «🚫 Se le quitó acceso», pero **siguió diciendo «Se le dio acceso»**, sin
+    error ⚠️.
+  - 3.er clic: mostró un momento «🚫 Se le quitó acceso» y luego «Según su rol».
+  - En el back el cambio se guarda bien (busca la excepción y le cambia `concedido`). Parece que la
+    pantalla muestra el estado **un clic tarde**. Falta confirmarlo recargando la página entre clics.
+- Quedó sin excepciones.
+
+### 1.3.4 Dar Editar o una acción a una sola persona — ❌ No existe
+
+- Las excepciones por persona solo cubren **Ver**. Editar y las acciones solo se dan por perfil
+  (`submenusEscritura` y las acciones salen solo del perfil).
+
+### 1.2.8 en adelante: probar el perfil con una cuenta de prueba — ✅ funciona, con 2 huecos
+
+- **Se hizo (2026-12-14):** a `ROLE_QA_PRUEBA_17` se le dejaron solo 3 pantallas: Tienda, Catálogo ›
+  Productos (solo Ver) y Clientes (solo Ver), sin Editar ni acciones. Como admin, en Usuarios se le puso
+  ese perfil a la cuenta `qa.reg.03` (tenía `ROLE_USUARIO`), se salió y se entró con `qa.reg.03`.
+- **Punto de partida:** con `ROLE_USUARIO` (cliente normal), abrir a mano `/usuarios/buscar` muestra
+  «Esa pantalla no está disponible para tu cuenta» y lo regresa a la Tienda. ✅
+
+| Qué se revisó con `qa.reg.03` y el perfil de prueba | Resultado |
+|---|---|
+| El menú muestra Productos (dentro de Catálogo) y Clientes, que da el perfil | ✅ Solo esas 2 de Catálogo y Clientes; nada de Ventas, Reportes, Sistema, Rifas, etc. |
+| El menú también muestra Mis pedidos, Ramos de flores, Arma tu ramo, Promociones activas, Favoritos, Chat y QR | ⚠️ Salen aunque el perfil no los tiene: son del cliente y están fijos en el código para cualquier cuenta con sesión. No se pueden quitar desde Gestión de roles. |
+| Productos (`/productos/buscar`) sin Editar | ✅ Abre y cada producto solo trae «🔍 Detalle». No salen Actualizar, Artículos, Imagen ni Deshabilitar. |
+| Clientes (`/clientes/buscar`) sin Editar | ✅ Abre la lista y cada cliente solo trae «👁» (ver). |
+| Abrir a mano `/gestion-menu/roles` | ✅ «Esa pantalla no está disponible para tu cuenta» y lo manda a la Tienda. |
+| Abrir a mano `/usuarios/buscar` | ✅ Mismo aviso y lo manda a la Tienda. |
+| Abrir a mano `/productos/agregar` (el perfil no la tiene) | ❌ **Sí abre** el formulario «Agregar Producto». La ruta solo pide sesión (`producto-routing.module.ts`: `canActivate: [AuthGuard]`, sin `PantallaGuard`). Al guardar, el back sí lo frena: `POST /v1/productos/save` pide la pantalla `productos/agregar` o Editar en Productos (`SecurityConfig` ~331), así que contestaría 403. No se guardó nada para comprobarlo (revisado en el código). |
+| Back de Clientes | ⚠️ Leído en el código: `GET /v1/clientes/buscar` pide la pantalla y `PUT update` / `DELETE` piden Editar (✅). Pero el resto de `/v1/clientes/**` (por ejemplo `save`) solo pide sesión (`SecurityConfig` ~466). El comentario dice que el control de dueño está en `ClienteControllerImpl`; falta probar que una cuenta sin la pantalla no pueda dar de alta clientes de otros. |
+
+**Conclusión:** los permisos por perfil sí responden: el menú se arma con lo que trae el perfil, Ver sin
+Editar quita los botones de guardar, y las pantallas que no tiene se bloquean en el front y en el back. Los
+huecos son (1) pantallas del cliente que siempre salen y no se configuran y (2) rutas como
+`/productos/agregar` que abren sin revisar la pantalla (el back sí frena el guardado).
+
+**Qué decidió el dueño y qué se hizo (2026-12-14):**
+
+- **Hueco 1, corregido en el front** (PR #8 de `producto_venta_online`, a `qa`): si el perfil no tiene una
+  pantalla, no sale en el menú (ya pasaba) **y tampoco abre escribiendo la dirección**. La causa era que el
+  `PantallaGuard` puesto en el módulo completo dejaba pasar con cualquier pantalla del mismo grupo (con
+  «Productos» abría «Agregar producto»). Ahora cada pantalla pide la suya exacta en Productos, Configuración
+  (`admin/*`), Rifas, Gastos, Gestión de menú/roles y Reportes/Corte de caja. Actualizar y Detalle de
+  producto los cuida «Productos», y el alta de gasto «Gastos», porque se abren desde esa lista.
+  ✅ Probado en `qa` ya unido (2026-12-14, 19:22): con `qa.reg.03` y el perfil de prueba, abrir a mano
+  `/productos/agregar` da «Esa pantalla no está disponible para tu cuenta.» y regresa a la Tienda.
+  `/productos/buscar` sigue abriendo y su «🔍 Detalle» abre el detalle del producto.
+- **Hueco 2, se queda así:** las pantallas del cliente las ve toda cuenta con sesión. Lo que el dueño pidió
+  cuidar es que **cada quien vea solo lo suyo**. Revisado en el código del back:
+
+| Qué | Cómo se cuida | Resultado |
+|---|---|---|
+| Mis pedidos (`findPedido`, por cliente y por número) | Si no es admin, usa el cliente de la sesión e ignora el de la dirección | ✅ |
+| Detalle del pedido y cambiar datos de entrega | Si no es admin y el pedido no es suyo, lo rechaza | ✅ |
+| Buscar pedidos de todos (`buscarClientePedido`, `getAll`) | Solo administrador | ✅ |
+| Mis datos (`/v1/clientes/save`) | Si no es admin, solo puede guardar con su propia cuenta; el número de cliente que mande se ignora si aún no tiene | ✅ |
+| Ver un cliente por número, correo y preferencias | Solo el dueño o el admin (403 «No autorizado») | ✅ |
+| Favoritos | Siempre los de la cuenta de la sesión | ✅ |
+| Chat (historial por usuario, cliente o conversación) | Solo el dueño o el admin | ✅ |
+| Ramos de flores (detalle, revalidar, cancelar) | Solo el dueño o el admin | ✅ |
+| Pagos anulados de un pedido (`/v1/abonos/{pedido}/anulados`) | Bastaba la pantalla de Mis pedidos para ver los de cualquier pedido | ❌ → corregido en el PR #24 del back: solo dueño, admin o quien puede anular pagos |
+
+  El PR #24 ya está en `qa` (2026-12-14). La primera subida a QA falló porque el servidor de Maven
+  respondió «demasiadas peticiones» (429), no por el código; se volvió a correr y pasó.
+  ⏳ Falta confirmarlo con dos cuentas de cliente: que una no vea los pedidos, datos, favoritos ni pagos
+  anulados de la otra. Desde el navegador no se puede pedir el pedido de otro cambiando el número, así que
+  la parte de los pagos anulados se prueba llamando a la API con la sesión de un cliente (casos en
+  `docs/148_TESTS_PENDIENTES.md`).
+
+**Limpieza de QA (2026-12-14, 19:45, con la cuenta de administrador):**
+
+- `qa.reg.03` regresó a `ROLE_USUARIO` (su perfil de cliente) ✅.
+- Se borró el perfil de prueba `ROLE_QA_PERFIL2` (0 pantallas, nadie lo tenía) ✅.
+- Se borró el menú de prueba `🧪 QA MENU` con su pantalla (ver 1.1.7) ✅.
+- Se dejaron como estaban `ROLE_QA_PRUEBA_17`, `ROLE_QA_PRUEBA_18` y sus usuarios `qa.prueba17` y
+  `qa.prueba18`, porque son de pruebas anteriores; se borran solo si el dueño lo pide.
+
+### Recomendaciones para Perfiles y menús (sin cambiar código todavía)
+
+En orden de urgencia:
+
+1. **Renombrar un perfil no debe borrar sus permisos.** Que el renombrar solo cambie el nombre (un
+   método propio en `RolesServiceImpl`), y que `ROLE_ADMIN` no se pueda renombrar.
+2. **No dejar dos perfiles con el mismo nombre** ni dos pantallas con la misma ruta (validar en el back
+   y poner índice único en la base).
+3. **Avisar antes de borrar un menú o pantalla** cuántos perfiles y personas la tienen.
+4. **Cuidar quién puede dar `ROLE_ADMIN`:** que solo un `ROLE_ADMIN` pueda asignar `ROLE_ADMIN` o tocar
+   su propio perfil.
+5. **Arreglar el estado de las excepciones** (mostrar lo que el back guardó después de cada clic).
+6. Mensaje claro al borrar la última pantalla de un menú, y no aceptar orden negativo.
+7. Más adelante: armar el menú izquierdo con lo que guarda Menús y submenús (F1.4 del inventario), y
+   permitir Editar y acciones por persona si hace falta.
+8. **Que toda pantalla del panel revise su permiso al abrirse**, no solo la sesión. Hoy `/productos/agregar`
+   abre para cualquiera con sesión (el back frena el guardado, pero la persona llena todo y al final le sale
+   error). Poner `PantallaGuard` con `data: { pantalla: 'productos/agregar' }` y revisar las demás rutas del
+   panel que solo tienen `AuthGuard`.
+9. **Que las pantallas del cliente** (Mis pedidos, Ramos de flores, Arma tu ramo, Promociones activas,
+   Favoritos, Chat) **también se puedan configurar** por perfil, en vez de salir fijas para toda cuenta con
+   sesión. Así un perfil de empleado puede no verlas.
