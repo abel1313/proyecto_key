@@ -218,6 +218,34 @@ Editar quita los botones de guardar, y las pantallas que no tiene se bloquean en
 huecos son (1) pantallas del cliente que siempre salen y no se configuran y (2) rutas como
 `/productos/agregar` que abren sin revisar la pantalla (el back sí frena el guardado).
 
+**Qué decidió el dueño y qué se hizo (2026-12-14):**
+
+- **Hueco 1, corregido en el front** (PR #8 de `producto_venta_online`, a `qa`): si el perfil no tiene una
+  pantalla, no sale en el menú (ya pasaba) **y tampoco abre escribiendo la dirección**. La causa era que el
+  `PantallaGuard` puesto en el módulo completo dejaba pasar con cualquier pantalla del mismo grupo (con
+  «Productos» abría «Agregar producto»). Ahora cada pantalla pide la suya exacta en Productos, Configuración
+  (`admin/*`), Rifas, Gastos, Gestión de menú/roles y Reportes/Corte de caja. Actualizar y Detalle de
+  producto los cuida «Productos», y el alta de gasto «Gastos», porque se abren desde esa lista.
+  ⏳ Falta probarlo en `qa` cuando se una: con `qa.reg.03` y el perfil de prueba, `/productos/agregar` debe
+  dar el aviso y regresar a la Tienda.
+- **Hueco 2, se queda así:** las pantallas del cliente las ve toda cuenta con sesión. Lo que el dueño pidió
+  cuidar es que **cada quien vea solo lo suyo**. Revisado en el código del back:
+
+| Qué | Cómo se cuida | Resultado |
+|---|---|---|
+| Mis pedidos (`findPedido`, por cliente y por número) | Si no es admin, usa el cliente de la sesión e ignora el de la dirección | ✅ |
+| Detalle del pedido y cambiar datos de entrega | Si no es admin y el pedido no es suyo, lo rechaza | ✅ |
+| Buscar pedidos de todos (`buscarClientePedido`, `getAll`) | Solo administrador | ✅ |
+| Mis datos (`/v1/clientes/save`) | Si no es admin, solo puede guardar con su propia cuenta; el número de cliente que mande se ignora si aún no tiene | ✅ |
+| Ver un cliente por número, correo y preferencias | Solo el dueño o el admin (403 «No autorizado») | ✅ |
+| Favoritos | Siempre los de la cuenta de la sesión | ✅ |
+| Chat (historial por usuario, cliente o conversación) | Solo el dueño o el admin | ✅ |
+| Ramos de flores (detalle, revalidar, cancelar) | Solo el dueño o el admin | ✅ |
+| Pagos anulados de un pedido (`/v1/abonos/{pedido}/anulados`) | Bastaba la pantalla de Mis pedidos para ver los de cualquier pedido | ❌ → corregido en el PR #24 del back: solo dueño, admin o quien puede anular pagos |
+
+  ⏳ Falta confirmarlo en el navegador con dos cuentas de cliente: que una no vea los pedidos, datos ni
+  favoritos de la otra.
+
 ### Recomendaciones para Perfiles y menús (sin cambiar código todavía)
 
 En orden de urgencia:
