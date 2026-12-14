@@ -117,7 +117,9 @@ se comprueba lo que ve.
 | 1.4.2 | Las 4 pantallas de admin de **Flores** salen juntas si el perfil tiene cualquiera | No se puede dar solo una |
 | 1.4.3 | Las 4 pantallas de admin de **Marketing** salen juntas si el perfil tiene cualquiera | Igual que Flores |
 | 1.4.4 | Los grupos del menú izquierdo están escritos en el código del front | Un menú nuevo creado en Menús y submenús no aparece solo |
-| 1.4.5 | Dentro de las pantallas, solo unos pocos botones piden una acción de permiso | Los demás botones los ve cualquiera que tenga la pantalla |
+| 1.4.5 | Dentro de las pantallas, muchos botones sí piden una acción de permiso (filtros y botones de Productos, Categorías, Gastos, Usuarios, Menús, Roles, etc.) | Revisar en cada menú qué botones quedan sin acción y los ve cualquiera con la pantalla |
+| 1.4.6 | 32 rutas del back solo dejan pasar a `ROLE_ADMIN`, sin importar las casillas (grupos de precio, campañas, fletes, ventas, pagos, pedidos de admin, corte de caja, revisión de ventas, imágenes, entre otras) | Si se le da esa pantalla a otro perfil, la ve pero el back le contesta 403 |
+| 1.4.7 | `ROLE_ADMIN` no tiene marcado **✏️ Editar** en Grupos de precio, Campañas, Fletes, Filtros por defecto y Ayuda contextual | Al admin no le afecta, pero las casillas no dicen lo que de verdad puede hacer |
 
 ### Al terminar el menú 1
 
