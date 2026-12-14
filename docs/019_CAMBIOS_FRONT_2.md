@@ -606,3 +606,9 @@ Salió de `docs/RESULTADOS_PRUEBAS_QA_SESION_CLIENTE_RUTAS_2026-12-12.md`. No ca
 3. **`POST /v1/pedidos/savePedido` sin cliente (`cliente.id` 0):** `400` «Debes completar tus datos…» en vez de un error técnico.
 4. **`/v1/escaner/canal/**` pide la pantalla `escaner-celular`** (antes bastaba la sesión). Hay que correr `migration_pantalla_escaner_celular.sql`; **el front** pone `PantallaGuard` en `/escaner-celular` y `/escaner-qr` (ya se puso). A otro rol se le da en Gestión de roles.
 5. **`POST /v1/precio-cantidad/calcular` sigue pidiendo sesión.** **El front** ya no lo llama sin sesión: antes el `401` hacía que el carrito anónimo mandara al login.
+
+---
+
+## ✅ BACK — los pagos anulados de un pedido solo los ve su dueño (2026-12-14, rama `fix/abonos-anulados-solo-del-dueno` → `qa`)
+
+1. **`GET /v1/abonos/{pedidoId}/anulados`:** ahora responde `403` «No puedes ver los pagos de un pedido que no es tuyo» si quien pregunta no es el dueño del pedido, ni administrador, ni tiene la acción `anular-abono` de Mis pedidos. Antes bastaba la pantalla de Mis pedidos para ver los de cualquier pedido cambiando el número. **El front:** no cambia nada; Mis pedidos ya solo lo pide para los pedidos que muestra.
