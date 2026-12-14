@@ -244,8 +244,12 @@ huecos son (1) pantallas del cliente que siempre salen y no se configuran y (2) 
 | Ramos de flores (detalle, revalidar, cancelar) | Solo el dueño o el admin | ✅ |
 | Pagos anulados de un pedido (`/v1/abonos/{pedido}/anulados`) | Bastaba la pantalla de Mis pedidos para ver los de cualquier pedido | ❌ → corregido en el PR #24 del back: solo dueño, admin o quien puede anular pagos |
 
-  ⏳ Falta confirmarlo en el navegador con dos cuentas de cliente: que una no vea los pedidos, datos ni
-  favoritos de la otra.
+  El PR #24 ya está en `qa` (2026-12-14). La primera subida a QA falló porque el servidor de Maven
+  respondió «demasiadas peticiones» (429), no por el código; se volvió a correr y pasó.
+  ⏳ Falta confirmarlo con dos cuentas de cliente: que una no vea los pedidos, datos, favoritos ni pagos
+  anulados de la otra. Desde el navegador no se puede pedir el pedido de otro cambiando el número, así que
+  la parte de los pagos anulados se prueba llamando a la API con la sesión de un cliente (casos en
+  `docs/148_TESTS_PENDIENTES.md`).
 
 ### Recomendaciones para Perfiles y menús (sin cambiar código todavía)
 
