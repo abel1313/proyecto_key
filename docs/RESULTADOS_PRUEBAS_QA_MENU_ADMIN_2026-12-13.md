@@ -129,11 +129,14 @@ Cómo se usa eso:
 
 - **Se hizo:** se borró la pantalla de ruta repetida. Pide confirmación y desaparece.
 
-### 1.1.7 Borrar un menú con pantallas dadas a un perfil — ⏳ Se hace en la limpieza
+### 1.1.7 Borrar un menú con pantallas dadas a un perfil — ✅ Pasa (con aviso pendiente)
 
 - **Se encontró en el código:** al borrar un menú o una pantalla, la base borra sola (en cascada) esa
   pantalla de todos los perfiles y de las excepciones de cada persona, **sin avisar** a quién se le quitó.
-  Se probará al borrar `🧪 QA MENU` al final.
+- **Se hizo (2026-12-14, 19:45, en la limpieza):** se borró `🧪 QA MENU`, que tenía la pantalla
+  `QA PANTALLA` (`/qa/pantalla-prueba`). Pide confirmación con el texto «Sus submenús se eliminan
+  también». El menú desapareció y `QA PANTALLA` no quedó suelta en «Sin grupo»: se borró junto con él ✅.
+  El aviso no dice cuántos perfiles o personas tenían esa pantalla ⚠️ (recomendación 3).
 
 ### 1.2.2 Crear un perfil — ✅ Pasa
 
@@ -250,6 +253,14 @@ huecos son (1) pantallas del cliente que siempre salen y no se configuran y (2) 
   anulados de la otra. Desde el navegador no se puede pedir el pedido de otro cambiando el número, así que
   la parte de los pagos anulados se prueba llamando a la API con la sesión de un cliente (casos en
   `docs/148_TESTS_PENDIENTES.md`).
+
+**Limpieza de QA (2026-12-14, 19:45, con la cuenta de administrador):**
+
+- `qa.reg.03` regresó a `ROLE_USUARIO` (su perfil de cliente) ✅.
+- Se borró el perfil de prueba `ROLE_QA_PERFIL2` (0 pantallas, nadie lo tenía) ✅.
+- Se borró el menú de prueba `🧪 QA MENU` con su pantalla (ver 1.1.7) ✅.
+- Se dejaron como estaban `ROLE_QA_PRUEBA_17`, `ROLE_QA_PRUEBA_18` y sus usuarios `qa.prueba17` y
+  `qa.prueba18`, porque son de pruebas anteriores; se borran solo si el dueño lo pide.
 
 ### Recomendaciones para Perfiles y menús (sin cambiar código todavía)
 
