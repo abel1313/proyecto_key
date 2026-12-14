@@ -450,6 +450,8 @@ public class SecurityConfig {
                         // Antes publico: devolvia el id de cliente de CUALQUIER usuario. El front solo lo llama con sesion y con el id propio; el controlador
                         // ademas exige que sea el mismo usuario o un administrador (revision de seguridad 2026-11-05).
                         .requestMatchers(HttpMethod.GET, "/v1/usuarios/buscarClientePorIdUsuario/**").authenticated()
+                        // Menú izquierdo de quien tiene sesión: cada quien recibe solo sus pantallas (2026-12-14, falla 1.1.3).
+                        .requestMatchers(HttpMethod.GET, "/v1/usuarios/mi-menu").authenticated()
                         .requestMatchers(HttpMethod.GET, "/v1/usuarios/**").hasAnyAuthority(pantalla("usuarios/buscar"))
                         .requestMatchers("/v1/usuarios/**").hasAnyAuthority(pantallaEscribir("usuarios/buscar"))
 

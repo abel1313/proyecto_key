@@ -7,6 +7,26 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-14 Perfiles y menús: renombrar sin borrar permisos, nombre repetido y ✏️ Editar por persona (fallas 1.2.3, 1.2.6 y 1.3.4 de QA)
+Dónde vive: `RolesServiceImpl.save` (con `revisarQueElNombreNoEsteOcupado` y `revisarQueSePuedeRenombrar`) y `UsuarioServiceImpl.agregarEditarUsuario` / `quitarEditarUsuario` / `listarExcepcionesEditar` / `pantallasQuePuedeEditar` (lo usan `submenusEscritura` y `permisosEfectivos`, o sea el JWT). Tabla nueva `usuario_submenu_escritura`.
+
+Debe comprobar:
+- [ ] Renombrar un perfil que tiene Ver, Editar y acciones (`PUT` con solo `{id, nombreRol}`) → cambia el nombre y **conserva** sus pantallas de Ver, de Editar y sus acciones (antes se borraban todas).
+- [ ] Crear un perfil con un nombre que ya existe (`ROLE_CAJERO` dos veces, o `role_cajero` contra `ROLE_CAJERO`) → 409 «Ya existe un perfil llamado "…"» y no se crea.
+- [ ] Renombrar un perfil al nombre de otro → 409 «Ya existe un perfil llamado "…"»; guardarlo con su mismo nombre → pasa.
+- [ ] Nombre vacío o solo espacios → 409 «El nombre del perfil no puede ir vacío.»; con espacios alrededor se guarda sin ellos.
+- [ ] Renombrar `ROLE_ADMIN` o `ROLE_USUARIO` → 409 «El perfil … no se puede renombrar: el sistema lo busca por ese nombre.»
+- [ ] Persona sin Editar de una pantalla en su perfil + excepción `concedido = true` → el JWT trae la pantalla en `pantallasEscritura` y el back deja guardar.
+- [ ] Persona con Editar en su perfil + excepción `concedido = false` → la pantalla ya no está en `pantallasEscritura` (403 al guardar), pero la sigue viendo.
+- [ ] Excepción de Editar en una pantalla que la persona **no ve** → no le da Editar (Editar siempre va dentro de Ver).
+- [ ] Guardar dos veces la excepción de la misma pantalla → la segunda actualiza `concedido`, no duplica.
+- [ ] `DELETE /v1/usuarios/{id}/submenus/{submenuId}/escritura` → la persona vuelve a lo que diga su perfil.
+- [ ] `GET /v1/usuarios/mi-menu` (`UsuarioController.miMenu` → `UsuarioServiceImpl.pantallasDelMenu`, falla 1.1.3) con un perfil sin la pantalla `usuarios/buscar` → 200 con solo sus pantallas (las mismas del JWT, con Ver por persona sumado y quitado), cada una con su grupo; ordenadas por orden del grupo y luego de la pantalla, las sin grupo al final.
+- [ ] `GET /v1/usuarios/mi-menu` sin sesión → 401.
+- [ ] Sin la tabla `usuario_submenu_escritura` (migración sin correr) → el login sigue funcionando con lo del perfil y queda un aviso en el log.
+
+**Tests existentes que quedaron viejos:** `UsuarioServiceImplTest` crea el servicio con `new UsuarioServiceImpl(...)`; ahora el constructor pide además `IUsuarioSubmenuEscrituraRepository` (después de `usuarioSubmenuRepository`), así que ese test ya no compila. No se arregló (regla del dueño).
+
 ### 2026-12-14 Pagos anulados de un pedido: solo el dueño, el administrador o quien puede anular
 Dónde vive: `AbonoServiceImpl.obtenerAbonosAnulados` → `revisarQuePuedeVerLosPagosDelPedido` (lanza `ExceptionSinPermiso`, sale 403).
 
@@ -1745,6 +1765,8 @@ pausa vencida y contesta el último mensaje del cliente sin responder.
 ---
 
 ## Tests existentes que quedaron viejos
+
+- **2026-12-14** `UsuarioServiceImplTest`: el constructor de `UsuarioServiceImpl` ahora pide `IUsuarioSubmenuEscrituraRepository`; el `new UsuarioServiceImpl(...)` del test ya no compila (✏️ Editar por persona, falla 1.3.4).
 
 **Revisión 2026-11-26:** el commit `75ccd8cc` (2026-11-02) ya actualizó `RolesControllerTest`, `CambiarTipoPedidoTest.pedidoEnGrupoNoCambia`, `VarianteStockDevolucionTest`, `VarianteStockValidacionTest` y `ChatbotComentariosTest` (se verificó leyendo el diff del commit: pasaron a 409 `ExceptionGlobal`, 422 `ExceptionStockInsuficiente`, «se cambia para todo el grupo», «Artículos habilitados correctamente.» y «Disponibilidad: sí hay»). Se marcan abajo con ✅; no se corrieron los tests en esta revisión (solo lectura).
 

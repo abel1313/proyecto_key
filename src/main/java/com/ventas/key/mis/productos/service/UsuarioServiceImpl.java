@@ -6,6 +6,7 @@ import com.ventas.key.mis.productos.entity.Roles;
 import com.ventas.key.mis.productos.entity.Submenu;
 import com.ventas.key.mis.productos.entity.Usuario;
 import com.ventas.key.mis.productos.entity.UsuarioSubmenu;
+import com.ventas.key.mis.productos.entity.UsuarioSubmenuEscritura;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
 import com.ventas.key.mis.productos.exeption.ExceptionDuplicado;
@@ -23,6 +24,7 @@ import com.ventas.key.mis.productos.repository.IRolRepository;
 import com.ventas.key.mis.productos.repository.ISubmenuRepository;
 import com.ventas.key.mis.productos.repository.IUsuarioRepository;
 import com.ventas.key.mis.productos.repository.IUsuarioSubmenuRepository;
+import com.ventas.key.mis.productos.repository.IUsuarioSubmenuEscrituraRepository;
 import com.ventas.key.mis.productos.service.api.IUsuarioService;
 import java.util.HashSet;
 import java.util.Set;
@@ -43,12 +45,15 @@ import java.util.stream.Collectors;
 public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Usuario>, Optional<Usuario>, Integer, PginaDto<List<Usuario>>>
         implements IUsuarioService {
 
+    private static final org.slf4j.Logger BITACORA = org.slf4j.LoggerFactory.getLogger(UsuarioServiceImpl.class);
+
     private final PasswordEncoder passwordEncoder;
     private final IUsuarioRepository usuarioRepository;
     private final IRolRepository rolRepository;
     private final IPermisoRepository permisoRepository;
     private final ISubmenuRepository submenuRepository;
     private final IUsuarioSubmenuRepository usuarioSubmenuRepository;
+    private final IUsuarioSubmenuEscrituraRepository usuarioSubmenuEscrituraRepository;
     private final UsuarioVerificacionService usuarioVerificacionService;
     private final SesionRefreshService sesionRefreshService;
 
@@ -59,6 +64,7 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
                               IPermisoRepository permisoRepository,
                               ISubmenuRepository submenuRepository,
                               IUsuarioSubmenuRepository usuarioSubmenuRepository,
+                              IUsuarioSubmenuEscrituraRepository usuarioSubmenuEscrituraRepository,
                               UsuarioVerificacionService usuarioVerificacionService,
                               SesionRefreshService sesionRefreshService) {
         super(repoGenerico, error);
@@ -68,6 +74,7 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
         this.permisoRepository = permisoRepository;
         this.submenuRepository = submenuRepository;
         this.usuarioSubmenuRepository = usuarioSubmenuRepository;
+        this.usuarioSubmenuEscrituraRepository = usuarioSubmenuEscrituraRepository;
         this.usuarioVerificacionService = usuarioVerificacionService;
         this.sesionRefreshService = sesionRefreshService;
     }
@@ -332,6 +339,66 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
         return usuarioSubmenuRepository.findByUsuarioId(usuarioId);
     }
 
+    // ── Excepciones de ✏️ Editar por usuario (usuario_submenu_escritura, 2026-12-14) ─────────
+    // Igual que las de Ver de arriba, pero para Editar: concedido=true le da Editar aunque su rol
+    // no se lo dé, concedido=false se lo quita aunque su rol sí. Falla 1.3.4 de QA.
+
+    @Transactional
+    public UsuarioSubmenuEscritura agregarEditarUsuario(Integer usuarioId, Integer submenuId, boolean concedido) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ExceptionDataNotFound("Usuario no encontrado"));
+        Submenu submenu = submenuRepository.findById(submenuId)
+                .orElseThrow(() -> new ExceptionDataNotFound("Submenu no encontrado"));
+        UsuarioSubmenuEscritura excepcionDeEditar = usuarioSubmenuEscrituraRepository
+                .findByUsuarioIdAndSubmenuId(usuarioId, submenuId)
+                .orElseGet(() -> {
+                    UsuarioSubmenuEscritura nueva = new UsuarioSubmenuEscritura();
+                    nueva.setUsuario(usuario);
+                    nueva.setSubmenu(submenu);
+                    return nueva;
+                });
+        excepcionDeEditar.setConcedido(concedido);
+        return usuarioSubmenuEscrituraRepository.save(excepcionDeEditar);
+    }
+
+    @Transactional
+    public void quitarEditarUsuario(Integer usuarioId, Integer submenuId) {
+        usuarioSubmenuEscrituraRepository.findByUsuarioIdAndSubmenuId(usuarioId, submenuId)
+                .ifPresent(usuarioSubmenuEscrituraRepository::delete);
+    }
+
+    public List<UsuarioSubmenuEscritura> listarExcepcionesEditar(Integer usuarioId) {
+        return usuarioSubmenuEscrituraRepository.findByUsuarioId(usuarioId);
+    }
+
+    // Esto corre en cada login y en cada petición con sesión (JwtAuthenticationFilter). Si el back
+    // sube antes que migration_usuario_submenu_escritura.sql, la tabla no existe: en vez de tumbar
+    // el login de todos, se sigue solo con lo del rol y se avisa en el log.
+    private List<UsuarioSubmenuEscritura> excepcionesDeEditarSinRomperElLogin(Integer usuarioId) {
+        try {
+            return usuarioSubmenuEscrituraRepository.findByUsuarioId(usuarioId);
+        } catch (org.springframework.dao.DataAccessException faltaLaTabla) {
+            BITACORA.warn("No se pudieron leer las excepciones de Editar por persona (¿falta correr "
+                    + "migration_usuario_submenu_escritura.sql?): {}", faltaLaTabla.getMessage());
+            return List.of();
+        }
+    }
+
+    // Lo que el rol deja editar, más lo que se le dio a la persona, menos lo que se le quitó.
+    // Al final se queda solo con lo que la persona ve: Editar sin Ver no sirve.
+    private Set<Submenu> pantallasQuePuedeEditar(Usuario usuario, Set<Submenu> pantallasQueVe) {
+        Set<Submenu> editables = new HashSet<>(usuario.getRoles() != null
+                ? usuario.getRoles().getSubmenusEscritura() : Set.of());
+        List<UsuarioSubmenuEscritura> excepcionesDeEditar = excepcionesDeEditarSinRomperElLogin(usuario.getId());
+        excepcionesDeEditar.stream().filter(UsuarioSubmenuEscritura::getConcedido)
+                .forEach(excepcion -> editables.add(excepcion.getSubmenu()));
+        excepcionesDeEditar.stream().filter(excepcion -> !excepcion.getConcedido())
+                .forEach(excepcion -> editables.removeIf(submenu -> submenu.getId().equals(excepcion.getSubmenu().getId())));
+        Set<Integer> idsQueVe = pantallasQueVe.stream().map(Submenu::getId).collect(Collectors.toSet());
+        editables.removeIf(submenu -> !idsQueVe.contains(submenu.getId()));
+        return editables;
+    }
+
     public Set<Submenu> submenusEfectivos(Integer usuarioId) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ExceptionDataNotFound("Usuario no encontrado"));
@@ -345,13 +412,12 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
     }
 
     // Fase 2 de permisos de accion (2026-08-27): de las pantallas efectivas de arriba, cuales
-    // ademas dan ESCRIBIR (crear/editar/borrar). A diferencia de submenusEfectivos(), esto SOLO
-    // sale del rol -- las excepciones por usuario (usuario_submenu) siguen siendo nada mas de
-    // visibilidad, no tienen su propio nivel de accion todavia (no hay front para eso aun).
+    // ademas dan ESCRIBIR (crear/editar/borrar). Desde 2026-12-14 suma las excepciones de Editar
+    // por persona (usuario_submenu_escritura), ver pantallasQuePuedeEditar.
     public Set<Submenu> submenusEscritura(Integer usuarioId) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ExceptionDataNotFound("Usuario no encontrado"));
-        return usuario.getRoles() != null ? usuario.getRoles().getSubmenusEscritura() : Set.of();
+        return pantallasQuePuedeEditar(usuario, submenusEfectivos(usuarioId));
     }
 
     // Fase 3 de permisos (2026-08-27, piloto en Modelos): acciones puntuales dentro de una
@@ -398,8 +464,30 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
         excepciones.stream().filter(UsuarioSubmenu::getConcedido).forEach(e -> pantallas.add(e.getSubmenu()));
         excepciones.stream().filter(e -> !e.getConcedido())
                 .forEach(e -> pantallas.removeIf(s -> s.getId().equals(e.getSubmenu().getId())));
-        Set<Submenu> pantallasEscritura = usuario.getRoles() != null ? usuario.getRoles().getSubmenusEscritura() : Set.of();
+        Set<Submenu> pantallasEscritura = pantallasQuePuedeEditar(usuario, pantallas);
         Set<AccionSubmenu> acciones = usuario.getRoles() != null ? usuario.getRoles().getAcciones() : Set.of();
         return new PermisosEfectivosDto(pantallas, pantallasEscritura, acciones);
+    }
+
+    // Las pantallas que la persona ve, ya con su grupo, para pintar el menú izquierdo
+    // (2026-12-14, falla 1.1.3). Sale de lo mismo que el JWT (permisosEfectivos): si una
+    // pantalla está aquí, el back también la deja entrar.
+    public List<com.ventas.key.mis.productos.models.PantallaDelMenuDto> pantallasDelMenu(Usuario usuario) {
+        return permisosEfectivos(usuario).getPantallas().stream()
+                .map(pantalla -> new com.ventas.key.mis.productos.models.PantallaDelMenuDto(
+                        pantalla.getNombre(),
+                        pantalla.getRuta(),
+                        pantalla.getIcono(),
+                        pantalla.getOrden(),
+                        pantalla.getMenu() != null ? pantalla.getMenu().getId() : null,
+                        pantalla.getMenu() != null ? pantalla.getMenu().getNombre() : null,
+                        pantalla.getMenu() != null ? pantalla.getMenu().getIcono() : null,
+                        pantalla.getMenu() != null ? pantalla.getMenu().getOrden() : null))
+                .sorted(java.util.Comparator
+                        .comparing(com.ventas.key.mis.productos.models.PantallaDelMenuDto::grupoOrden,
+                                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                        .thenComparing(com.ventas.key.mis.productos.models.PantallaDelMenuDto::orden,
+                                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .toList();
     }
 }
