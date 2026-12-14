@@ -226,8 +226,9 @@ huecos son (1) pantallas del cliente que siempre salen y no se configuran y (2) 
   «Productos» abría «Agregar producto»). Ahora cada pantalla pide la suya exacta en Productos, Configuración
   (`admin/*`), Rifas, Gastos, Gestión de menú/roles y Reportes/Corte de caja. Actualizar y Detalle de
   producto los cuida «Productos», y el alta de gasto «Gastos», porque se abren desde esa lista.
-  ⏳ Falta probarlo en `qa` cuando se una: con `qa.reg.03` y el perfil de prueba, `/productos/agregar` debe
-  dar el aviso y regresar a la Tienda.
+  ✅ Probado en `qa` ya unido (2026-12-14, 19:22): con `qa.reg.03` y el perfil de prueba, abrir a mano
+  `/productos/agregar` da «Esa pantalla no está disponible para tu cuenta.» y regresa a la Tienda.
+  `/productos/buscar` sigue abriendo y su «🔍 Detalle» abre el detalle del producto.
 - **Hueco 2, se queda así:** las pantallas del cliente las ve toda cuenta con sesión. Lo que el dueño pidió
   cuidar es que **cada quien vea solo lo suyo**. Revisado en el código del back:
 
