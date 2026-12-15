@@ -3070,3 +3070,7 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
 - Alta con «  qa categoria  » → se guarda como «QA CATEGORIA».
 - Alta de «bolsa» cuando ya existe BOLSA → 409 «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.»
 - `traducir` con una tabla que no está en `TABLAS` → «Ese dato … ya existe. Escribe un valor diferente.»
+- **Quitar categoría (`PalabraClaveServiceImpl.delete`, antes no borraba nada):** categoría sin uso → desaparece de `/v1/palabras-clave/getAll` y de `buscar`.
+- Categoría puesta en 2 productos y 3 artículos → se borra, y esos productos y artículos quedan con `palabraClave = null` (no se borran ni se deshabilitan).
+- Borrar un id que no existe → `ExceptionDataNotFound` «Esa categoría ya no existe.» (el controlador responde 500 «Error al eliminar el registro»).
+- Después de borrar, el filtro de categorías de la tienda (`filtrosDisponiblesPublico`) ya no la trae (se limpia la caché).

@@ -652,4 +652,5 @@ Fallas de la prueba 2.5 de QA del menú de admin (Categorías).
 
 1. **Guardar o editar una categoría con nombre vacío o de solo espacios → `400`** con `mensaje` «Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.». Antes se guardaba una categoría en blanco.
 2. **Texto genérico de dato repetido (`409`):** ahora termina en «… ya existe. Escribe un valor diferente.» en vez de «… ya está registrado. Escribe uno diferente.». Ejemplo: «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.». Aplica a todas las tablas que usan ese aviso; el front no compara este texto, solo lo muestra.
-3. **El front:** el campo de Categorías ya no acepta solo espacios («El nombre es obligatorio»).
+3. **`DELETE /v1/palabras-clave/delete` ya borra.** Antes respondía `200` sin borrar nada (el servicio no tenía su propio borrado) y la pantalla decía «Eliminada». Ahora borra la categoría y antes se la quita a los productos y artículos que la usan (quedan sin categoría). Mismo contrato: body = id.
+4. **El front:** el campo de Categorías ya no acepta solo espacios («El nombre es obligatorio»).
