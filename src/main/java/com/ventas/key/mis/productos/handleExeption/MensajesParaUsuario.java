@@ -82,7 +82,7 @@ public final class MensajesParaUsuario {
             }
             // Un id interno (123) o una clave compuesta (12-34) no le dicen nada a quien usa la pantalla: se omite el valor.
             boolean mostrarValor = !valor.matches("\\d+(-\\d+)*") || valor.length() > 6;
-            return (que == null ? "Ese dato" : que) + (mostrarValor ? " «" + valor + "»" : "") + " ya está registrado. Escribe uno diferente.";
+            return (que == null ? "Ese dato" : que) + (mostrarValor ? " «" + valor + "»" : "") + " ya existe. Escribe un valor diferente.";
         }
         String bajo = m.toLowerCase(Locale.ROOT);
         Matcher largo = DATO_LARGO.matcher(m);

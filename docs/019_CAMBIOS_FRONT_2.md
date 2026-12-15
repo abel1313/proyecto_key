@@ -645,3 +645,12 @@ Fallas 2.3.3 y 2.3.4 de las pruebas de QA del menú de admin. Endpoint del alta 
 2. **Artículo repetido → `409`** con `mensaje` «Ya existe el artículo «AZUL · M · QA MARCA» en «NOMBRE». Para cambiarle el stock usa 🧩 Artículos en Productos, o cambia la talla, el color o la marca del nuevo.». Iguales = mismos talla, color, marca, presentación, contenido neto y descripción (con lo que heredan del producto, sin importar mayúsculas ni espacios), entre los artículos **habilitados** del producto. Dos iguales en el mismo guardado → `409` «Vienen dos artículos … iguales…». Editar solo el stock de uno no se revisa.
 3. **Editar un producto con el código de barras de otro → `409`** que ya dice de qué producto es (antes «ya esta en uso por otro producto»).
 4. **El front:** ya muestra `err.error.mensaje` en «Error al guardar». Además avisa antes de mandar un stock negativo.
+
+## ✅ BACK — Categorías: nombre vacío y texto de dato repetido (2026-12-15, rama `fix/qa-categoria-vacia` → `qa`)
+
+Fallas de la prueba 2.5 de QA del menú de admin (Categorías).
+
+1. **Guardar o editar una categoría con nombre vacío o de solo espacios → `400`** con `mensaje` «Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.». Antes se guardaba una categoría en blanco.
+2. **Texto genérico de dato repetido (`409`):** ahora termina en «… ya existe. Escribe un valor diferente.» en vez de «… ya está registrado. Escribe uno diferente.». Ejemplo: «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.». Aplica a todas las tablas que usan ese aviso; el front no compara este texto, solo lo muestra.
+3. **`DELETE /v1/palabras-clave/delete` ya borra.** Antes respondía `200` sin borrar nada (el servicio no tenía su propio borrado) y la pantalla decía «Eliminada». Ahora borra la categoría y antes se la quita a los productos y artículos que la usan (quedan sin categoría). Mismo contrato: body = id.
+4. **El front:** el campo de Categorías ya no acepta solo espacios («El nombre es obligatorio»).

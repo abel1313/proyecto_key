@@ -4,6 +4,8 @@ import lombok.extern.slf4j.Slf4j;
 import com.ventas.key.mis.productos.config.RabbitMQConfig;
 import com.ventas.key.mis.productos.entity.PalabraClave;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
+import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.repository.IPalabraClaveRepository;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -12,6 +14,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -47,15 +50,50 @@ public class PalabraClaveServiceImpl extends CrudAbstractServiceImpl<
         return resultado;
     }
 
+    /**
+     * Alta y edición pasan por aquí (el update genérico llama a save). Una categoría sin nombre
+     * o con solo espacios se guardaba en blanco y salía como renglón vacío en la lista.
+     */
     @Override
     public PalabraClave save(PalabraClave req) {
+        rechazarCategoriaSinNombre(req);
         PalabraClave resultado = super.save(req);
+        limpiarCacheDeCategorias();
+        return resultado;
+    }
+
+    /**
+     * El delete genérico de {@link CrudAbstractServiceImpl} no borra nada: la pantalla decía «Eliminada»
+     * y la categoría seguía (prueba 2.5.3 de QA). La categoría no es producto ni artículo, así que se
+     * borra de verdad; antes se les quita a los productos y artículos que la usan, como avisa la pantalla.
+     */
+    @Override
+    @Transactional
+    public PalabraClave delete(Integer idCategoria) throws Exception {
+        PalabraClave categoria = iPalabraClaveRepository.findById(idCategoria)
+                .orElseThrow(() -> new ExceptionDataNotFound("Esa categoría ya no existe."));
+        int productosSinCategoria = iPalabraClaveRepository.quitarCategoriaDeProductos(idCategoria);
+        int articulosSinCategoria = iPalabraClaveRepository.quitarCategoriaDeArticulos(idCategoria);
+        iPalabraClaveRepository.delete(categoria);
+        log.info("Categoría {} «{}» borrada; quedaron sin ella {} productos y {} artículos",
+                idCategoria, categoria.getNombre(), productosSinCategoria, articulosSinCategoria);
+        limpiarCacheDeCategorias();
+        return categoria;
+    }
+
+    private void limpiarCacheDeCategorias() {
         cacheService.evictAll();
         try {
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_IMAGENES, RabbitMQConfig.ROUTING_KEY_CACHE_EVICT_ALL, "evict");
         } catch (Exception e) {
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
-        return resultado;
+    }
+
+    private static void rechazarCategoriaSinNombre(PalabraClave categoria) {
+        String nombreEscrito = categoria == null ? null : categoria.getNombre();
+        if (nombreEscrito == null || nombreEscrito.isBlank()) {
+            throw new ExceptionErrorInesperado("Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.");
+        }
     }
 }
