@@ -258,6 +258,19 @@ Debe comprobar:
 
 ---
 
+### 2026-12-15 — Rifa ya sorteada en real: no se puede reiniciar, regresar a prueba ni volver a activar (hotfix, pedido del dueño)
+**Dónde:** `CandadoRifaSorteadaEnReal.noBorrarSiYaSeSorteoEnReal` (nuevo), llamado desde `ConfiguracionRifaServiceImpl.toggleEsPrueba` (real → prueba), `BoletoRifaServiceImpl.reiniciar` (`POST /v1/boletoRifa/reiniciar/{id}`) y `GanadorRifaServiceImpl.reiniciar` (`POST /v1/ganadorRifa/reiniciar/{id}`, usado por «Reiniciar» y «Recuperar»); `IGanadorRifaRepository.countGirosByRifaId`; `PUT /v1/configurarRifa/{id}/esPrueba`
+**Tipo:** unitario (candado y servicios con repositorios simulados) · controller (URL y status)
+**Debe comprobar:**
+- [ ] Rifa real con 1 o más giros (ganadores o descartados) → los tres caminos dan 400 con «La rifa #N ya se sorteó en real (X giros, Y ganadores). No se puede reiniciar, regresar a prueba ni volver a activar…»; no se borra nada (giros, historial, concursantes y boletos siguen; `activa` y `esPrueba` no cambian).
+- [ ] `GanadorRifaServiceImpl.reiniciar(id, completo=true)` en esa rifa → mismo 400 y los concursantes NO se borran.
+- [ ] Rifa real sin ningún giro → los tres caminos funcionan como antes.
+- [ ] Rifa de prueba con giros → reiniciar sigue funcionando (giros de práctica).
+- [ ] Rifa de prueba caducada y cerrada (`activa=false`) → `esPrueba=false` la reabre (`activa=true`), borra los giros de práctica y en PLATAFORMAS devuelve todos los boletos a juego (igual que antes; el candado no se aplica porque todavía es de prueba).
+- [ ] El mensaje dice «1 giro, 1 ganador» en singular y «3 giros, 2 ganadores» en plural.
+
+**Tests existentes que quedaron viejos:** `BoletoRifaPublicoTest` construye `BoletoRifaServiceImpl` a mano; se le pasó el candado nuevo solo para que compile (`-DskipTests` compila los tests en el deploy).
+
 ### 2026-12-10 R2-B — Bot WhatsApp: «quiero ese carro» con la lista de la IA a la vista se ofrece uno por uno en el orden de la lista (aunque dos renglones tengan el mismo código)
 Falla de QA (2026-12-10): «tienes juguetes?» → «quiero 1 carro de niño» → la IA lista 1) Hot Wheels (amarillo, $60, 0925202603796), 2) Hot Wheels (azul, $60, el MISMO código), 3) Lancha carros ($500, 8151010001609) → «quiero ese carro» → «¿Es este?» de LANCHA CARROS directo y, con «no», «¿qué otro te gustaría?» (no el siguiente). Causa: `codigoDeLoMostrado` corre primero y LANCHA CARROS era el único cuyo NOMBRE dice «carro» (los Hot Wheels no); además `codigosQueNombra` busca por nombre y junta los códigos repetidos, y `ofrecerUnoPorUno` se sale si un código tiene dos colores a la venta. Ahora, si la última lista se le presentó COMO eso (él la pidió así justo antes, o lo dice el texto de arriba de la lista), «ese carro» es cualquiera de esa lista: se le enseñan todos, en su orden, y cada renglón es el artículo de su color.
 **Dónde:** `LecturaDeCompra`: record `EnLaLista` (nuevo), `articulosDeLaLista()` / `leerLista()` (los renglones de una respuesta del bot en orden, con su detalle: color, descripción…), `senalaAlgoQueVio()`, `listaQueSenala()` (+ `laNombraJuntoConOtraCosa()`), `numeroEnLaLista()`. `PedidoPorWhatsappService`: `ofrecerDeLaLista()` (nuevo), `piezasDeLoQuePidio()` (nuevo), `elegidoPorSuNumero()` (nuevo, dentro de la confirmación de `alRecibirCodigoDeBarras()`, antes del «sí»), record `UnoPorUno` con el campo nuevo `comoLaLista` (lo guardado antes se lee como false) que conservan `empezarUnoPorUno()`, `proponerUnoPorUno()` y `siguienteUnoPorUno()`; rama de la elección (uno por uno con TODAS las opciones de la lista del sistema → `comoLaLista`). `RecibirMensajeWhatsappService.alNombrarUnArticuloMostrado()` (llama primero a `alSenalarLaUltimaLista()`; nuevos `ultimaListaQueVio()` y record `UltimaLista`; traza `SISTEMA:uno_por_uno_lista`). `PedidoPorWhatsappCasoUso.ofrecerDeLaLista` (`default`). Sin migración (la clave `unoPorUno` de `whatsapp_estado_compra` lleva un campo más).

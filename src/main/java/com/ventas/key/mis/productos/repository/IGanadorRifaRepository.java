@@ -18,6 +18,10 @@ public interface IGanadorRifaRepository extends BaseRepository<GanadorRifa, Inte
     @Query("SELECT COUNT(g) FROM GanadorRifa g WHERE g.configurarRifaVariante.configurarRifa.id = :rifaId AND g.descartado = false")
     long countGanadoresByRifaId(@Param("rifaId") Integer rifaId);
 
+    /** Todos los giros que ya se hicieron en la rifa: los que dieron premio y los descartados. */
+    @Query("SELECT COUNT(g) FROM GanadorRifa g WHERE g.configurarRifaVariante.configurarRifa.id = :rifaId")
+    long countGirosByRifaId(@Param("rifaId") Integer rifaId);
+
     @Query("SELECT COUNT(g) FROM GanadorRifa g WHERE g.configurarRifaVariante.id = :varianteRifaId AND g.descartado = true")
     long countDescartadosByVarianteRifaId(@Param("varianteRifaId") Integer varianteRifaId);
 

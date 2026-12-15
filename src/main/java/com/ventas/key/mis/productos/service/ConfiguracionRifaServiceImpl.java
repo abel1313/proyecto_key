@@ -32,6 +32,7 @@ public class ConfiguracionRifaServiceImpl extends CrudAbstractServiceImpl<Config
     private final GanadorRifaServiceImpl ganadorRifaService;
     private final IVarianteRepository iVarianteRepository;
     private final IBoletoRifaRepository iBoletoRifaRepository;
+    private final CandadoRifaSorteadaEnReal candadoRifaSorteadaEnReal;
 
     public ConfiguracionRifaServiceImpl(
             final IConfigurarRifaRepository iRifaRepository,
@@ -40,7 +41,8 @@ public class ConfiguracionRifaServiceImpl extends CrudAbstractServiceImpl<Config
             final GanadorRifaServiceImpl ganadorRifaService,
             final ErrorGenerico eGenerico,
             final IVarianteRepository iVarianteRepository,
-            final IBoletoRifaRepository iBoletoRifaRepository) {
+            final IBoletoRifaRepository iBoletoRifaRepository,
+            final CandadoRifaSorteadaEnReal candadoRifaSorteadaEnReal) {
         super(iRifaRepository, eGenerico);
         this.iRifaRepository = iRifaRepository;
         this.iConfigurarRifaVarianteRepository = iConfigurarRifaVarianteRepository;
@@ -48,6 +50,7 @@ public class ConfiguracionRifaServiceImpl extends CrudAbstractServiceImpl<Config
         this.ganadorRifaService = ganadorRifaService;
         this.iVarianteRepository = iVarianteRepository;
         this.iBoletoRifaRepository = iBoletoRifaRepository;
+        this.candadoRifaSorteadaEnReal = candadoRifaSorteadaEnReal;
     }
 
     public List<ConfigurarRifa> buscarActivas() {
@@ -110,6 +113,11 @@ public class ConfiguracionRifaServiceImpl extends CrudAbstractServiceImpl<Config
                 .orElseThrow(() -> new RuntimeException("Configuración de rifa no encontrada"));
 
         boolean eraPrueba = Boolean.TRUE.equals(config.getEsPrueba());
+        if (!eraPrueba && esPrueba) {
+            // Regresar a prueba era la puerta para volver a activarla: de prueba a real se
+            // borran todos los giros, así que un sorteo real ya hecho se perdía sin aviso.
+            candadoRifaSorteadaEnReal.noBorrarSiYaSeSorteoEnReal(config);
+        }
         if (eraPrueba && !esPrueba) {
             // Pasar de prueba -> real: limpiar giros de la demo y reactivar la rifa
             ganadorRifaService.reiniciar(id, false);
