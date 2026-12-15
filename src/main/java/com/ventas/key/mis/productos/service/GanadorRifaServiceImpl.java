@@ -29,6 +29,7 @@ public class GanadorRifaServiceImpl extends CrudAbstractServiceImpl<GanadorRifa,
     private final SimpMessagingTemplate messagingTemplate;
     private final ConfigurarRifaVarianteService configurarRifaVarianteService;
     private final EmailService emailService;
+    private final CandadoRifaSorteadaEnReal candadoRifaSorteadaEnReal;
 
     public GanadorRifaServiceImpl(
             final IGanadorRifaRepository iGanadorRifaRepository,
@@ -39,7 +40,8 @@ public class GanadorRifaServiceImpl extends CrudAbstractServiceImpl<GanadorRifa,
             final IConcursanteRepository iConcursanteRepository,
             final SimpMessagingTemplate messagingTemplate,
             final ConfigurarRifaVarianteService configurarRifaVarianteService,
-            final EmailService emailService) {
+            final EmailService emailService,
+            final CandadoRifaSorteadaEnReal candadoRifaSorteadaEnReal) {
         super(iGanadorRifaRepository, eGenerico);
         this.iGanadorRifaRepository = iGanadorRifaRepository;
         this.iConfigurarRifaRepository = iConfigurarRifaRepository;
@@ -49,6 +51,7 @@ public class GanadorRifaServiceImpl extends CrudAbstractServiceImpl<GanadorRifa,
         this.messagingTemplate = messagingTemplate;
         this.configurarRifaVarianteService = configurarRifaVarianteService;
         this.emailService = emailService;
+        this.candadoRifaSorteadaEnReal = candadoRifaSorteadaEnReal;
     }
 
     @Transactional
@@ -264,6 +267,7 @@ public class GanadorRifaServiceImpl extends CrudAbstractServiceImpl<GanadorRifa,
         if (ConfigurarRifa.TipoRifa.DIARIA.equals(config.getTipo()) && !Boolean.TRUE.equals(config.getActiva())) {
             throw new RuntimeException("Las rifas diarias vencidas no se pueden reiniciar");
         }
+        candadoRifaSorteadaEnReal.noBorrarSiYaSeSorteoEnReal(config);
 
         iGanadorRifaRepository.deleteByRifaId(configurarRifaId);
         iHistorialRifaVarianteRepository.deleteByRifaId(configurarRifaId);
