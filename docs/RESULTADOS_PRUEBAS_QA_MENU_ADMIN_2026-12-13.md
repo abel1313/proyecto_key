@@ -383,8 +383,23 @@ a entrar como `abel`:
   dirección salía «Esa pantalla no está disponible para tu cuenta». Se arregló con el script y
   volviendo a entrar. Por eso en prod el script va antes del front
   (`docs/PASOS_A_PROD_RONDAS_QA_2026-12-15.md`).
-- ⏳ Falta: la etiqueta «🔒 Deshabilitado» y «Sin precio» en el Detalle, y entrar con un perfil que no
-  sea admin para ver que tiene «Detalle» pero no la ✕ ni «Compartir imágenes».
+- ✅ La etiqueta «🔒 Deshabilitado» sale en el Detalle del producto QA apagado «QA Prueba 18 M-OFF»
+  (id 651), con su marca, precio, stock y, para admin, la ✕ sobre la foto y «Compartir imágenes con sus
+  artículos».
+- ⚪ «Sin precio»: no se pudo probar. La etiqueta solo sale cuando el producto no tiene precio de venta
+  (`precioVenta` vacío) y en QA no hay ningún producto así.
+- ⚪ Perfil que no es admin: revisado solo en la configuración, por decisión del dueño (2026-12-15).
+  Como admin, en Usuarios, `qa.prueba17` tiene `ROLE_QA_PRUEBA_17`; en Gestión de roles ese perfil tiene
+  Productos con solo «Ver detalle» de las acciones del Detalle («Quitar fotos» y «Pasar fotos a sus
+  artículos» sin marcar). No se pudo ver en pantalla porque la contraseña de `qa.prueba17` no entró en QA
+  («Usuario o contraseña incorrectos»). Una cuenta de cliente (`qa.reg.03`) no ve Productos: al abrir
+  `/productos/buscar` regresa a la tienda con «Esa pantalla no está disponible para tu cuenta» ✅.
+- ✅ Agregar artículos con el PR 17 del front (stock lleno solo), probado en QA sin guardar nada:
+  - «Jeans Skinny» (libre 1), 1 artículo → stock 1 sin tocar «Aplicar».
+  - «Jeans holgado con bordado» (libre 6), 1 artículo → stock 6.
+  - Mismo producto, 6 artículos → cada uno con stock 1 («Repartido: 6 · Te quedan 0»).
+  - Escribir 3 a mano en el artículo 1 y bajar a 2 artículos → el 1 se queda en 3 y el 2 queda vacío
+    con «⚠️ Falta: stock»; «Guardar» queda apagado hasta llenarlo.
 
 ### 2.3 Agregar artículo
 
