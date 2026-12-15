@@ -363,6 +363,29 @@ final del menú.
 - ✅ 2.2.10 Excel sin artículos se descarga sin error (falta que el dueño lo abra).
 - ✅ 2.2.11 La lista carga de 10 en 10 sin repetidos ni huecos.
 
+#### Re-prueba de Productos con los PR 36 (back) y 16 (front), 2026-12-15
+
+Con el script `migration_accion_productos_detalle.sql` corrido en QA por el dueño y después de volver
+a entrar como `abel`:
+
+- ✅ Buscar con una etiqueta de imagen con `onerror` → «La búsqueda no puede llevar código. Escribe
+  solo el nombre o el código.» Lo rechaza el back.
+- ✅ Buscar `javascript:alert` → el mismo mensaje.
+- ✅ El buscador no deja escribir más de 100 letras.
+- ✅ Buscar `%A%` → «No se encontraron productos» (el `%` ya no funciona como comodín).
+- ✅ Dar clic en el buscador con texto selecciona todo (SONAJA → clic → escribir «x» deja «X»).
+- ✅ Las tarjetas muestran «🔍 Detalle» y la foto abre el Detalle.
+- ✅ Detalle de Great Jeans (id 270): Marca JEANS, $350.00, 10 unidades, ✕ en cada foto y el botón
+  «Compartir imágenes con sus artículos». Contenido y categoría no salen porque ese producto no los
+  tiene.
+- ✅ Detalle de un producto que no existe (id 9999999) → regresa a la lista de Productos.
+- ❌→✅ Antes de correr el script, con el front nuevo, el admin no veía «Detalle» y al abrirlo por
+  dirección salía «Esa pantalla no está disponible para tu cuenta». Se arregló con el script y
+  volviendo a entrar. Por eso en prod el script va antes del front
+  (`docs/PASOS_A_PROD_RONDAS_QA_2026-12-15.md`).
+- ⏳ Falta: la etiqueta «🔒 Deshabilitado» y «Sin precio» en el Detalle, y entrar con un perfil que no
+  sea admin para ver que tiene «Detalle» pero no la ✕ ni «Compartir imágenes».
+
 ### 2.3 Agregar artículo
 
 - ✅ 2.3.1 y 2.3.2 Alta de un artículo (ROJO · M). No se pudo ver en la tienda porque sin foto no sale.
