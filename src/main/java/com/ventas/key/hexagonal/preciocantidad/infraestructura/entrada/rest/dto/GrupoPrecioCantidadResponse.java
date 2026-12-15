@@ -12,12 +12,14 @@ public record GrupoPrecioCantidadResponse(Integer id, String nombre, int minimoP
                                           @JsonFormat(pattern = "yyyy-MM-dd") LocalDate fechaFin,
                                           boolean activo, boolean vigente, List<Producto> productos) {
 
-    public record Producto(int productoId, String nombre, double precioPromocion) {
+    /** {@code precioNormal}: precio de venta del producto en el catálogo hoy ({@code null} si no tiene). */
+    public record Producto(int productoId, String nombre, double precioPromocion, Double precioNormal) {
     }
 
     public static GrupoPrecioCantidadResponse de(GrupoPrecioCantidad g, LocalDate hoy) {
         return new GrupoPrecioCantidadResponse(g.id(), g.nombre(), g.minimoPiezas(), g.fechaInicio(), g.fechaFin(), g.activo(),
                 g.vigenteEn(hoy),
-                g.miembros().stream().map(m -> new Producto(m.productoId(), m.nombre(), m.precioPromocion().doubleValue())).toList());
+                g.miembros().stream().map(m -> new Producto(m.productoId(), m.nombre(), m.precioPromocion().doubleValue(),
+                        m.precioNormal() == null ? null : m.precioNormal().doubleValue())).toList());
     }
 }

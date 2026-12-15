@@ -3057,3 +3057,19 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
 - Editar un artículo y cambiarle el color al de otro hermano habilitado con los demás datos iguales → 409.
 - Otro producto que ya tiene ese mismo artículo → no cuenta (la regla es por producto).
 - Editar un producto y ponerle el código de barras de otro → 409 «El código de barras X ya es del producto «NOMBRE». Escribe otro código o deja el que tenía.»
+
+## 2026-12-15 · Grupos de precio: la promoción no puede ser más cara que el precio normal
+
+Se encontró en QA (prueba 2.6.2 del menú admin): se guardó un grupo con promoción de $100 sobre un producto de $95.
+Vive en `AdministrarGruposService.exigirPromocionesNoMasCarasQueElPrecioNormal` (crear y actualizar),
+`MiembroDeGrupo.promocionMayorQueSuPrecioNormal()` y `GruposDePrecioJpaAdapter.productoDelCatalogo`.
+
+Debe comprobar:
+- Crear grupo con un producto de $95 y promoción $100 → 400 «El precio de promoción de «…» ($100.00) no puede ser mayor que su precio normal ($95.00).»; no se guarda nada.
+- Lo mismo al **actualizar** un grupo que ya existe → 400 con el mismo mensaje; el grupo queda como estaba.
+- Promoción **igual** al precio normal ($95 y $95) → se guarda (el producto suma piezas sin rebaja).
+- Promoción menor ($80 sobre $95) → se guarda.
+- Producto sin precio de venta capturado → no se revisa y se guarda.
+- `GET /v1/grupos-precio-cantidad` trae `precioNormal` en cada producto (o `null` si no tiene).
+- Un grupo viejo con promoción mayor que el precio normal (se bajó el precio después) **se sigue listando** sin error.
+- Front: con la promoción arriba del precio normal, «Guardar grupo» queda apagado y sale el aviso junto al producto.

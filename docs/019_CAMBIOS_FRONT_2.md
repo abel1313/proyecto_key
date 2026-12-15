@@ -645,3 +645,10 @@ Fallas 2.3.3 y 2.3.4 de las pruebas de QA del menú de admin. Endpoint del alta 
 2. **Artículo repetido → `409`** con `mensaje` «Ya existe el artículo «AZUL · M · QA MARCA» en «NOMBRE». Para cambiarle el stock usa 🧩 Artículos en Productos, o cambia la talla, el color o la marca del nuevo.». Iguales = mismos talla, color, marca, presentación, contenido neto y descripción (con lo que heredan del producto, sin importar mayúsculas ni espacios), entre los artículos **habilitados** del producto. Dos iguales en el mismo guardado → `409` «Vienen dos artículos … iguales…». Editar solo el stock de uno no se revisa.
 3. **Editar un producto con el código de barras de otro → `409`** que ya dice de qué producto es (antes «ya esta en uso por otro producto»).
 4. **El front:** ya muestra `err.error.mensaje` en «Error al guardar». Además avisa antes de mandar un stock negativo.
+
+## ✅ BACK — Grupos de precio: la promoción no puede ser más cara que el precio normal (2026-12-15)
+
+1. `POST` y `PUT /v1/grupos-precio-cantidad` responden **400** si un producto trae `precioPromocion` mayor que su precio de venta del catálogo:
+   `{"mensaje": "El precio de promoción de «Nombre» ($100.00) no puede ser mayor que su precio normal ($95.00)."}`. Igual al precio normal sí se permite.
+2. Las respuestas de grupos traen un campo nuevo en cada producto: `precioNormal` (número o `null`). Es solo para mostrar.
+3. Front (`grupos-precio.component`): muestra el precio normal junto a la promoción y no deja guardar si la promoción es mayor.
