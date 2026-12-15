@@ -313,6 +313,12 @@ public class SecurityConfig {
                                 .hasAnyAuthority(accion("productos/buscar", "eliminar"))
                         .requestMatchers(HttpMethod.PUT, "/v1/productos/*/habilitar", "/v1/productos/admin/habilitar-lote")
                                 .hasAnyAuthority(accion("productos/buscar", "habilitar"))
+                        // QA 2026-12-15 (Detalle de producto): "Compartir imágenes" del Detalle
+                        // copia las fotos del producto a sus articulos. Antes solo lo veia
+                        // ROLE_ADMIN en pantalla; ahora es una accion que se da desde Gestion de
+                        // roles (migration_accion_productos_detalle.sql).
+                        .requestMatchers(HttpMethod.POST, "/v1/productos/compartir-imagenes-variantes", "/v1/productos/compartir-imagenes-articulos")
+                                .hasAnyAuthority(accion("productos/buscar", "compartir-imagenes-articulos"))
                         .requestMatchers(HttpMethod.GET, "/v1/productos/admin/sin-variantes/reporte", "/v1/productos/admin/sin-articulos/reporte")
                                 .hasAnyAuthority(accion("productos/buscar", "descargar-excel"))
                         .requestMatchers(HttpMethod.GET, "/v1/productos/admin/**")
@@ -444,6 +450,11 @@ public class SecurityConfig {
                         // HEAD solo del archivo y la miniatura (nunca de /cache/**): Meta puede revisar la liga de una foto de WhatsApp con HEAD antes de bajarla.
                         .requestMatchers(HttpMethod.HEAD, "/v1/imagenes/file/*", "/v1/imagenes/thumbnail/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/imagenes/**").permitAll()
+                        // QA 2026-12-15: quitar varias fotos desde el Detalle de producto (✕ y
+                        // "Eliminar"). Es una accion de productos/buscar que se da desde Gestion
+                        // de roles; lo demas de imagenes sigue siendo solo ADMIN.
+                        .requestMatchers(HttpMethod.DELETE, "/v1/imagenes/*/imagenes", "/v1/imagenes/v3/*/imagenes")
+                                .hasAnyAuthority(accion("productos/buscar", "quitar-imagenes"))
                         .requestMatchers("/v1/imagenes/**").hasRole("ADMIN")
 
                         // ── Usuarios (gestion de cuentas/roles/permisos: solo ADMIN) ──────

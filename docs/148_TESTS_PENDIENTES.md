@@ -3089,3 +3089,41 @@ Debe comprobar:
 - Categoría puesta en 2 productos y 3 artículos → se borra, y esos productos y artículos quedan con `palabraClave = null` (no se borran ni se deshabilitan).
 - Borrar un id que no existe → `ExceptionDataNotFound` «Esa categoría ya no existe.» (el controlador responde 500 «Error al eliminar el registro»).
 - Después de borrar, el filtro de categorías de la tienda (`filtrosDisponiblesPublico`) ya no la trae (se limpia la caché).
+
+## 2026-12-15 · Buscadores: validar en el back lo que se escribe (pruebas 2.2 de QA)
+
+**Qué se hizo y dónde:**
+- Dominio nuevo `hexagonal/busqueda`: `TextoDeBusqueda.de(texto)` (reglas en su `README.md`) y `BusquedaNoValidaException` (responde 400 con el mensaje).
+- `ProductosControllerImpl.buscarNombreOrCodigoBarra` y `filtrarProductosAdmin` revisan el texto con `TextoDeBusqueda`. `filtrarProductosAdmin` además limita `size` a 1..200 y `page` a 1 o más.
+- `ProductosServiceImpl.filtrarProductosAdmin` escapa `%` y `_` con `escaparComodinesDeLike` (antes solo lo hacía la búsqueda pública).
+
+**Debe comprobar:**
+- `TextoDeBusqueda.de(null)`, `de("")` y `de("   ")` → `estaVacio()` true, `valorONulo()` null.
+- `de("  bolsa  ")` → `valor()` = «bolsa».
+- 100 caracteres → pasa; 101 → `BusquedaNoValidaException` «La búsqueda no puede pasar de 100 caracteres.»
+- `"bol\tsa"` o un salto de línea en medio → «La búsqueda tiene caracteres no permitidos. Escribe solo el nombre o el código.»
+- Texto con una etiqueta de imagen o de código, `</b`, `<!--` o `javascript:` (mayúsculas o minúsculas) → «La búsqueda no puede llevar código. Escribe solo el nombre o el código.»
+- `"D'ANGELO"`, `"5 < 6"` y `"50%"` → pasan (comillas y un `<` suelto no son código).
+- `paraLike()` de `"50%_x"` → `50\%\_x`.
+- `GET /v1/productos/buscarNombreOrCodigoBarra?nombre=<101 letras>` → 400 con el mensaje; con una etiqueta → 400.
+- `GET /v1/productos/admin/filtrar?nombreOCodigo=%` → solo productos que tienen `%` en el nombre o código (antes traía todos).
+- `GET /v1/productos/admin/filtrar?size=5000&page=0` → responde con 200 renglones como máximo y la página 1.
+
+## 2026-12-15 · Detalle de producto: precio, marca y permisos propios (pruebas 2.2 de QA)
+
+**Qué se hizo y dónde:**
+- `ProductoResumen` (respuesta de `GET /v1/productos/findById/{id}`): el campo `getPrecioVenta` pasa a `precioVenta` (el JSON salía como «getPrecioVenta» y el Detalle mostraba el precio vacío). Campos nuevos: `marca`, `contenido`, `habilitado`.
+- `IProductosRepository.findProductoConImagenes`: `LEFT JOIN` al código de barras (antes un producto sin código no se encontraba) y trae los campos nuevos.
+- `ProductosServiceImpl.getResumen`: id que no existe → `ExceptionDataNotFound` «Ese producto no existe.» (404). Antes `Optional.of(null)` daba 500.
+- `SecurityConfig`: `POST /v1/productos/compartir-imagenes-variantes` y `-articulos` piden la acción `productos/buscar:compartir-imagenes-articulos`; `DELETE /v1/imagenes/{productoId}/imagenes` (y `/v3/...`) pide `productos/buscar:quitar-imagenes`. Lo demás de `/v1/imagenes/**` sigue siendo solo ADMIN.
+- `migration_accion_productos_detalle.sql`: acciones `ver-detalle`, `quitar-imagenes`, `compartir-imagenes-articulos`.
+
+**Debe comprobar:**
+- `findById` de un producto con precio 95, marca «NIKE» y contenido «500 ml» → JSON con `precioVenta: 95`, `marca: "NIKE"`, `contenido: "500 ml"`, `habilitado: true`, y **sin** la llave `getPrecioVenta`.
+- Producto con `habilitado = '0'` → `habilitado: false`.
+- Producto sin código de barras → 200 con `codigoBarras: null` (antes no se encontraba).
+- Id que no existe → 404 «Ese producto no existe.»
+- Perfil con `quitar-imagenes` y sin ROLE_ADMIN → `DELETE /v1/imagenes/{id}/imagenes` responde 200; sin la acción → 403.
+- Perfil sin `quitar-imagenes` → `DELETE /v1/imagenes/{idImagen}` (una sola) sigue en 403 (solo ADMIN).
+- Perfil con `compartir-imagenes-articulos` → `POST /v1/productos/compartir-imagenes-articulos` 200; sin ella → 403.
+- La migración, corrida dos veces: 3 acciones; `ver-detalle` en ROLE_ADMIN y en todo perfil con la pantalla `productos/buscar`; un perfil que solo tiene `productos/agregar` no la recibe; las otras dos solo en ROLE_ADMIN.
