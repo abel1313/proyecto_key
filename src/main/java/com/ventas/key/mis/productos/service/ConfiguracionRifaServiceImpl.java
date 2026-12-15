@@ -4,6 +4,7 @@ import com.ventas.key.mis.productos.entity.ConfigurarRifa;
 import com.ventas.key.mis.productos.entity.ConfigurarRifaVariante;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.models.ConfigurarRifaPatchDto;
 import com.ventas.key.mis.productos.models.ConfigurarRifaResumenDto;
 import com.ventas.key.mis.productos.models.PginaDto;
@@ -110,6 +111,9 @@ public class ConfiguracionRifaServiceImpl extends CrudAbstractServiceImpl<Config
                 .orElseThrow(() -> new RuntimeException("Configuración de rifa no encontrada"));
 
         boolean eraPrueba = Boolean.TRUE.equals(config.getEsPrueba());
+        if (!eraPrueba && esPrueba) {
+            noRegresarAPruebaSiYaSeSorteoEnReal(config);
+        }
         if (eraPrueba && !esPrueba) {
             // Pasar de prueba -> real: limpiar giros de la demo y reactivar la rifa
             ganadorRifaService.reiniciar(id, false);
@@ -124,6 +128,27 @@ public class ConfiguracionRifaServiceImpl extends CrudAbstractServiceImpl<Config
 
         config.setEsPrueba(esPrueba);
         return iRifaRepository.save(config);
+    }
+
+    /**
+     * Una rifa que ya se giró en real no puede regresar a prueba (hotfix 2026-12-15, pedido del
+     * dueño: "si ya caducó la rifa, solo se pueda activar si no se ha realizado real; si ya se
+     * realizó no se va a poder, pero que avise y que quede claro").
+     *
+     * Regresar a prueba era la puerta para volver a activarla: de prueba a real se borran todos
+     * los giros y la rifa se reabre, así que un sorteo real ya hecho se perdía sin aviso. Con
+     * esto, una rifa de prueba nunca tiene resultados reales, y activarla en real es seguro.
+     */
+    private void noRegresarAPruebaSiYaSeSorteoEnReal(ConfigurarRifa config) {
+        long giros = iGanadorRifaRepository.countGirosByRifaId(config.getId());
+        if (giros == 0) {
+            return;
+        }
+        long ganadores = iGanadorRifaRepository.countGanadoresByRifaId(config.getId());
+        throw new ExceptionErrorInesperado(String.format(
+                "La rifa #%d ya se sorteó en real (%d giro%s, %d ganador%s). No se puede regresar a "
+                        + "prueba ni volver a activar, porque se borrarían los resultados reales.",
+                config.getId(), giros, giros == 1 ? "" : "s", ganadores, ganadores == 1 ? "" : "es"));
     }
 
     /**
