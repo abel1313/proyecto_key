@@ -439,6 +439,7 @@ public class ProductosServiceImpl extends
         if (productoDetalle.getCodigoBarras() == null) {
             throw new ExceptionErrorInesperado("El codigo de barras es requerido");
         }
+        validarDatosDelProducto(productoDetalle);
         try {
             Producto producto = llenarProductoDTO(productoDetalle);
 
@@ -466,6 +467,13 @@ public class ProductosServiceImpl extends
                         .findByCodigoBarras_CodigoBarrasIgnoreCase(nuevoCodigoBarrasStr)
                         .orElse(null);
                 log.info("Se busco el codigo de barras {}", prodExistenteNoOpt);
+                // Alta sin id con un codigo que ya es de otro producto: antes se iba al FLUJO 2B y
+                // le cambiaba nombre, precios y stock a ese producto sin avisar (QA 2026-12-15,
+                // prueba 2.1.4). Un error al teclear el codigo podia pisar un producto real.
+                // Editar un producto manda su id, asi que ese camino no pasa por aqui.
+                if (prodExistenteNoOpt != null) {
+                    throw new ExceptionDuplicado(mensajeCodigoDeBarrasYaUsado(nuevoCodigoBarrasStr, prodExistenteNoOpt));
+                }
             }
 
             // Stock 0 solo se rechaza al dar de alta un modelo nuevo. Antes se rechazaba siempre, y un
@@ -683,6 +691,43 @@ public class ProductosServiceImpl extends
     private void aplicarPrincipalProducto(Integer productoId, Long imagenId) {
         iProductoImagenRepository.desmarcarTodosPrincipal(productoId);
         iProductoImagenRepository.marcarComoPrincipal(imagenId, productoId);
+    }
+
+    private String mensajeCodigoDeBarrasYaUsado(String codigoDeBarras, Producto productoQueYaLoTiene) {
+        String nombreDelProducto = productoQueYaLoTiene.getNombre() == null || productoQueYaLoTiene.getNombre().isBlank()
+                ? "sin nombre (id " + productoQueYaLoTiene.getId() + ")"
+                : "«" + productoQueYaLoTiene.getNombre().trim() + "»";
+        return "El código de barras " + codigoDeBarras + " ya es del producto " + nombreDelProducto
+                + ". Para cambiar ese producto usa ✏️ Actualizar en Productos, o escribe otro código.";
+    }
+
+    /**
+     * Reglas minimas antes de guardar (QA 2026-12-15, pruebas 2.1.2 y 2.1.3): el front ya las
+     * pide, pero la API las aceptaba si alguien la llamaba directo o si el nombre traia solo
+     * espacios. Deja el nombre sin espacios a los lados.
+     */
+    private void validarDatosDelProducto(ProductoDetalle productoDetalle) {
+        String nombreSinEspacios = productoDetalle.getNombre() == null ? "" : productoDetalle.getNombre().trim();
+        if (nombreSinEspacios.isEmpty()) {
+            throw new ExceptionErrorInesperado("El nombre del producto es requerido (no puede ser solo espacios)");
+        }
+        productoDetalle.setNombre(nombreSinEspacios);
+        String codigoDeBarras = productoDetalle.getCodigoBarras().getCodigoBarras();
+        if (codigoDeBarras != null && !codigoDeBarras.isEmpty() && codigoDeBarras.isBlank()) {
+            throw new ExceptionErrorInesperado("El código de barras no puede ser solo espacios");
+        }
+        rechazarSiEsNegativo(productoDetalle.getPrecioCosto(), "El precio de compra");
+        rechazarSiEsNegativo(productoDetalle.getPrecioVenta(), "El precio de venta");
+        rechazarSiEsNegativo(productoDetalle.getPrecioRebaja(), "El precio con descuento");
+        if (productoDetalle.getStock() != null && productoDetalle.getStock() < 0) {
+            throw new ExceptionErrorInesperado("El stock no puede ser negativo");
+        }
+    }
+
+    private void rechazarSiEsNegativo(Double precio, String queCampo) {
+        if (precio != null && precio < 0) {
+            throw new ExceptionErrorInesperado(queCampo + " no puede ser negativo");
+        }
     }
 
     private Producto llenarProductoDTO(ProductoDetalle productoDetalle) {
