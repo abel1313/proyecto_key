@@ -314,3 +314,123 @@ QA `migration_usuario_submenu_escritura.sql` (anotado en `docs/migraciones.md`).
 **Limpieza (2026-12-14, 21:07):** a `abel` se le regresaron las dos pantallas de prueba a «según su rol»;
 se borró `QA Aviso de privacidad` y luego el menú `🧪 QA prueba menú nuevo` (con eso se fue
 `QA ruta inventada`). El grupo 🧪 ya no sale en el menú izquierdo.
+
+---
+
+## Menú 2 — 📦 Catálogo (2026-12-15)
+
+Cuenta: `abel` (administrador). Productos de prueba: códigos `QA2026121501` («QA PRODUCTO
+DUPLICADO»), `QA2026121502` («QA EMOJI 👜✨ PRUEBA») y `QA2026121599`. Se les da de baja lógica al
+final del menú.
+
+### Resumen
+
+| Pantalla | Resultado | Correcciones |
+|---|---|---|
+| 2.1 Agregar producto | ❌ 2 fallas → corregidas y ✅ re-probadas | Back PR #31, front PR #12 (unidos) |
+| 2.2 Productos | ✅ Pasa (2.2.7 subir imagen queda para el dueño) | — |
+| 2.3 Agregar artículo | ❌ 3 fallas → corregidas y ✅ re-probadas | Back PR #32, front PR #13 (unidos) |
+| 2.4 Carga rápida de imágenes | ⏸ Para el dueño (hay que subir fotos) | — |
+| 2.5 Categorías | ❌ 2 fallas → corregidas, ⏳ falta re-probar | Back PR #33, front PR #14 (sin unir) |
+| 2.6 Grupos de precio | ❌ 1 falla → corregida, ⏳ falta re-probar | Back PR #34, front PR #15 (sin unir) |
+| 2.7 Campañas | ✅ Pasa | — |
+| 2.8 Fletes | ✅ Pasa, con una diferencia con el documento | — |
+| 2.9 Cargar Excel | ⏸ Para el dueño (hay que subir un archivo) | — |
+
+### 2.1 Agregar producto
+
+- ✅ 2.1.1, 2.1.5, 2.1.6 y 2.1.7.
+- ❌ 2.1.2: un nombre de solo espacios se guardaba.
+- ❌ 2.1.4: un código de barras repetido pisaba el otro producto sin avisar.
+- Re-prueba tras PR #31 y #12: ✅ solo espacios → «No puede ser solo espacios» y Guardar apagado;
+  ✅ stock −5 → «No puede ser negativo»; ✅ código repetido → aviso 409 que dice de qué producto es, y
+  ese producto no cambió.
+
+### 2.2 Productos
+
+- ✅ 2.2.1 Buscar por nombre y por código. Hay que tocar «Limpiar filtros» primero, porque la pantalla
+  abre con Habilitados + JUGUETES.
+- ✅ 2.2.2 Búsquedas raras (`%`, comillas, etiquetas) → «No se encontraron productos», sin error.
+- ✅ 2.2.3 Filtros Habilitados / No habilitados.
+- ✅ 2.2.4 Detalle. Observación: no muestra precio ni marca.
+- ✅ 2.2.5 Editar precio y descripción.
+- ✅ 2.2.6 Datos malos al editar: solo espacios, precio −10, quitar más stock del que hay y código de
+  otro producto no dejan guardar.
+- ⏸ 2.2.7 Subir imagen: el navegador de pruebas se reinicia al abrir el selector de archivos. Para el
+  dueño.
+- ✅ 2.2.8 Deshabilitar y habilitar. Observación: no pide confirmación (se puede deshacer).
+- ✅ 2.2.9 La ✕ pide confirmación y Cancelar no cambia nada.
+- ✅ 2.2.10 Excel sin artículos se descarga sin error (falta que el dueño lo abra).
+- ✅ 2.2.11 La lista carga de 10 en 10 sin repetidos ni huecos.
+
+### 2.3 Agregar artículo
+
+- ✅ 2.3.1 y 2.3.2 Alta de un artículo (ROJO · M). No se pudo ver en la tienda porque sin foto no sale.
+- ❌ 2.3.3 Stock −1 se guardaba.
+- ❌ 2.3.4 El mismo color, talla y marca se guardaba dos veces.
+- ❌ Extra: en Productos, el buscador de admin no encontraba productos sin foto.
+- Re-prueba tras PR #32 y #13: ✅ los tres.
+
+### 2.4 Carga rápida de imágenes
+
+⏸ Todo pide subir fotos. Además, la pantalla no hace lo que dice el documento: cada foto crea un
+producto borrador. Hay que actualizar el documento o la pantalla.
+
+### 2.5 Categorías
+
+- ✅ Nombre vacío no deja.
+- ❌ Nombre de solo espacios se guardaba (quedó una categoría en blanco en QA).
+- ✅ Repetido («bolsa») no deja, pero el texto decía «…ya está registrado». Se cambió a «ya existe.
+  Escribe un valor diferente.».
+- ✅ Paginación y editar.
+- ❌ Quitar pedía confirmación pero no borraba: el servicio no tenía su propio borrado y el genérico no
+  hace nada.
+- 2.5.1: el filtro de la tienda solo lista categorías que tienen artículos con stock y foto. Es así a
+  propósito; el documento espera otra cosa.
+- Correcciones en PR #33 y #14. ⏳ Al unirlos: probar solo espacios, el texto de repetido y Quitar, y
+  quitar la categoría en blanco y `QA CATEGORIA EDITADA`.
+
+### 2.6 Grupos de precio por cantidad
+
+- ✅ 2.6.2 Mínimo 0 y −1 → Guardar apagado.
+- ❌ 2.6.2 Un precio de promoción ($100) más caro que el precio normal ($95) se guardaba. No tenía
+  efecto (siempre se cobra el más barato), pero confundía. Corregido en PR #34 y #15: la pantalla
+  muestra el precio normal, avisa y apaga Guardar, y el back contesta 400.
+- ✅ 2.6.1 `QA GRUPO` con «QA PRODUCTO DUPLICADO» a $80 y mínimo 2 (solo hay 2 piezas habilitadas):
+  con 2 piezas el carrito cobra $80 c/u ($160) y muestra $95 tachado; al quitar una vuelve a $95; con
+  mínimo 3 y 2 piezas cobra $190.
+- ⏳ Al unir PR #34 y #15: probar que la promoción de $100 no deja guardar.
+
+### 2.7 Campañas
+
+- ✅ 2.7.2 Con fecha de fin (18 dic) antes que la de inicio (20 dic) sale «La fecha de inicio no puede
+  ser después de la de fin.» y Guardar queda apagado, aunque ya tenga juguete y precio.
+- ✅ 2.7.1 `QA CAMPANA` (20 → 22 dic, «moto caja» a $80) se guardó **apagada** y avisó que se encima con
+  «dia de reyes». No se activó; se eliminó al terminar. «dia de reyes» sigue vigente.
+- Observación: el buscador del catálogo de la campaña no busca nada si no se elige categoría primero,
+  aunque la caja dice «nombre o código de barras». Solo dice «No hay productos con ese filtro».
+
+### 2.8 Fletes
+
+- ✅ 2.8.1 `QA FLETE 2` se guardó y salió en la lista. Se eliminó al terminar.
+- ✅ 2.8.2 Flete −50 → «El flete total no puede ser negativo.» y Guardar apagado (el back también lo
+  rechaza).
+- ⚠️ 2.8.2 Flete vacío: se guarda como $0. Es a propósito en el código (la pantalla empieza en 0 y el
+  back toma vacío como 0, porque un viaje puede no tener flete). El documento dice que no debe dejar;
+  falta que el dueño decida cuál de los dos se queda.
+
+### 2.9 Cargar Excel
+
+⏸ Hay que subir un archivo. Para el dueño.
+
+### Observaciones del menú 2 (no son fallas)
+
+- Al volver a Productos, la categoría por defecto JUGUETES regresa aunque se haya limpiado.
+- El precio de venta 0 se acepta al crear un producto.
+- Deshabilitar un artículo o un producto no pide confirmación.
+- `/productos/buscar` no ordena por fecha.
+
+### Pendiente de limpiar en QA
+
+Baja lógica de `QA2026121501`, `QA2026121502` y `QA2026121599` con sus artículos (incluido el
+AZUL · M con stock −1 y el AZUL · M repetido), y eliminar `QA GRUPO`.
