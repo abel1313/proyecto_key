@@ -7,6 +7,25 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-15 Grupos de precio por cantidad: nombre con código, mínimo con decimales, producto que no existe y permisos por pantalla (QA 2.6)
+Dónde vive: `GrupoPrecioCantidad.exigirNombreValido`, `AdministrarGruposService.crear` / `actualizar` (con `exigirProductosDelCatalogoConPromocionValida`), `GrupoPrecioCantidadRequest.minimoPiezasEntero` y `SecurityConfig` (bloque de `/v1/grupos-precio-cantidad/**`).
+
+Debe comprobar:
+- [ ] `POST /v1/grupos-precio-cantidad` con nombre `<b>Navidad</b>`, `<script>…`, `</x>`, `<!-- -->` o `javascript:alert(1)` → 400 «El nombre del grupo no puede llevar código. Escribe solo el nombre.»; nada se guarda.
+- [ ] Nombre `D'ANGELO "2x"` o `Bolsas < $100` (un `<` seguido de espacio y número) → se guarda.
+- [ ] Nombre de 101 caracteres → 400 «El nombre del grupo no puede pasar de 100 caracteres.» (antes: 409 «Uno de los productos ya está en otro grupo.»); de 100 → se guarda.
+- [ ] Nombre con salto de línea o tabulador en medio → 400 «…caracteres no permitidos…».
+- [ ] `PUT /{id}` con esos mismos nombres → los mismos 400; un grupo viejo que ya tenga `<b>` en el nombre **se sigue listando** (`GET` 200) y se puede corregir.
+- [ ] `minimoPiezas: 2.5` → 400 «El mínimo de piezas debe ser un número entero (sin decimales).» (antes se guardaba como 2); `2.0` → se guarda como 2; `99999999999` → el mismo 400; `1` → 400 «…debe ser 2 o más.».
+- [ ] Un `productoId` que no existe (o `null`, que llega como 0) → 400 «El producto N no existe en el catálogo…» (antes: 409 «ya está en otro grupo»).
+- [ ] Promoción mayor que el precio normal → 400 como antes (PR #34).
+- [ ] Permisos: `GET /v1/grupos-precio-cantidad` con un perfil que tiene la pantalla `productos/grupos-precio` → 200; sin ella → 403.
+- [ ] `POST`, `PUT`, `PUT /{id}/activo` y `DELETE` con la pantalla pero **sin** ✏️ Editar → 403; con Editar (en el perfil o por excepción de la persona) → pasa.
+- [ ] `ROLE_ADMIN` pasa en todo aunque no tenga ✏️ Editar marcado en la pantalla.
+- [ ] `ROLE_USUARIO` (cliente) → 403 en todo, como antes (`AutorizacionPorEndpointTest.soloPanel`).
+
+**Tests existentes que quedaron viejos:** `AdministrarGruposServiceTest` usa un `GruposDePrecioPort` en memoria que no implementa `productoDelCatalogo` (responde vacío): ahora `crear` y `actualizar` toman eso como «el producto no existe» y contestan 400, así que sus casos de guardar fallarán al correrse. No se arregló (regla del dueño).
+
 ### 2026-12-15 Agregar producto: código de barras repetido y datos vacíos (fallas 2.1.2 y 2.1.4 de QA)
 Dónde vive: `ProductosServiceImpl.guardarProducto` (alta sin id: `mensajeCodigoDeBarrasYaUsado`) y `ProductosServiceImpl.validarDatosDelProducto` / `rechazarSiEsNegativo`.
 

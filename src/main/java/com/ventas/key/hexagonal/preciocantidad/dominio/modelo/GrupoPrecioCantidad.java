@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * [Hexagonal: Domain] [Clean: Entity] Java puro.
@@ -24,6 +25,13 @@ public record GrupoPrecioCantidad(Integer id, String nombre, int minimoPiezas, L
 
     /** Con menos de 2 piezas no habría nada que juntar. */
     public static final int MINIMO_PERMITIDO = 2;
+
+    /** Lo que cabe en la columna {@code nombre} (VARCHAR(100)). */
+    public static final int LARGO_MAXIMO_DEL_NOMBRE = 100;
+
+    private static final Pattern CARACTER_DE_CONTROL = Pattern.compile("\\p{Cntrl}");
+    /** Algo que parece una etiqueta HTML ({@code <b>}, {@code <script}, {@code </}, {@code <!}) o un {@code javascript:}. */
+    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
 
     public GrupoPrecioCantidad {
         if (nombre == null || nombre.isBlank()) {
@@ -46,6 +54,25 @@ public record GrupoPrecioCantidad(Integer id, String nombre, int minimoPiezas, L
             }
         }
         miembros = List.copyOf(miembros);
+    }
+
+    /**
+     * El nombre sale en la lista, en el carrito y en las ventanas de confirmación: que quepa en la columna y que no lleve código
+     * (mismas reglas que los buscadores, {@code hexagonal/busqueda}). Las comillas y el apóstrofo sí se dejan.
+     *
+     * <p>Se exige al crear o cambiar un grupo, no en el constructor: así un grupo viejo que ya tenga un nombre así se sigue pudiendo
+     * listar (y corregir), en vez de romper la pantalla.
+     */
+    public void exigirNombreValido() {
+        if (nombre.length() > LARGO_MAXIMO_DEL_NOMBRE) {
+            throw new GrupoDePrecioInvalidoException("El nombre del grupo no puede pasar de " + LARGO_MAXIMO_DEL_NOMBRE + " caracteres.");
+        }
+        if (CARACTER_DE_CONTROL.matcher(nombre).find()) {
+            throw new GrupoDePrecioInvalidoException("El nombre del grupo tiene caracteres no permitidos (saltos de línea o tabuladores).");
+        }
+        if (ETIQUETA_O_SCRIPT.matcher(nombre).find()) {
+            throw new GrupoDePrecioInvalidoException("El nombre del grupo no puede llevar código. Escribe solo el nombre.");
+        }
     }
 
     /** ¿Vale hoy? Activo y dentro de sus fechas (los dos extremos incluidos). */

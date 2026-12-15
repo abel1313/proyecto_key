@@ -698,8 +698,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/v1/reportes/revision-ventas", "/v1/reportes/corte-caja").hasRole("ADMIN")
                         // Reporte por categoría / por productos elegidos (2026-11-10): trae costo y ganancia; HECHO EN DURO solo para administrador (pendiente: acción del menú).
                         .requestMatchers("/v1/reportes/ventas/por-categoria/**").hasRole("ADMIN")
-                        // Grupos de precio por cantidad (2026-11-07): la configuración solo la hace el administrador.
-                        .requestMatchers("/v1/grupos-precio-cantidad/**").hasRole("ADMIN")
+                        // Grupos de precio por cantidad: desde QA 2026-12-15 cuelga de la pantalla 'productos/grupos-precio' (antes era
+                        // solo ROLE_ADMIN fijo). Verla pide la pantalla; crear, cambiar, apagar y eliminar piden además ✏️ Editar en
+                        // Gestión de roles. ROLE_ADMIN sigue pasando siempre.
+                        .requestMatchers(HttpMethod.GET, "/v1/grupos-precio-cantidad/**").hasAnyAuthority(pantalla("productos/grupos-precio"))
+                        .requestMatchers("/v1/grupos-precio-cantidad/**").hasAnyAuthority(pantallaEscribir("productos/grupos-precio"))
                         // Campañas (2026-11-07): configuración, activar, duplicar y consulta de la vigente; solo administrador.
                         .requestMatchers("/v1/campanas/**").hasRole("ADMIN")
                         .requestMatchers("/v1/fletes/**").hasRole("ADMIN")
