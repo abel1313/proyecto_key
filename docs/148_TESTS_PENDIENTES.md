@@ -3057,3 +3057,16 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
 - Editar un artículo y cambiarle el color al de otro hermano habilitado con los demás datos iguales → 409.
 - Otro producto que ya tiene ese mismo artículo → no cuenta (la regla es por producto).
 - Editar un producto y ponerle el código de barras de otro → 409 «El código de barras X ya es del producto «NOMBRE». Escribe otro código o deja el que tenía.»
+
+## 2026-12-15 · Categorías: nombre vacío y texto de dato repetido (pruebas 2.5 de QA)
+
+**Qué se hizo y dónde:**
+- `PalabraClaveServiceImpl.save` llama a `rechazarCategoriaSinNombre` antes de guardar (alta y edición, porque el update genérico pasa por `save`).
+- `MensajesParaUsuario.traducir`: el aviso genérico de dato repetido pasa de «… ya está registrado. Escribe uno diferente.» a «… ya existe. Escribe un valor diferente.» (quedaba «Esa categoría … ya está registrado»).
+
+**Debe comprobar:**
+- Alta de categoría con nombre `""`, `"   "` o `null` → 400 «Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.» y no se guarda nada.
+- Editar una categoría y dejarle el nombre en `"   "` → el mismo 400, y conserva su nombre.
+- Alta con «  qa categoria  » → se guarda como «QA CATEGORIA».
+- Alta de «bolsa» cuando ya existe BOLSA → 409 «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.»
+- `traducir` con una tabla que no está en `TABLAS` → «Ese dato … ya existe. Escribe un valor diferente.»

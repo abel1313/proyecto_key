@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import com.ventas.key.mis.productos.config.RabbitMQConfig;
 import com.ventas.key.mis.productos.entity.PalabraClave;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.repository.IPalabraClaveRepository;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -47,8 +48,13 @@ public class PalabraClaveServiceImpl extends CrudAbstractServiceImpl<
         return resultado;
     }
 
+    /**
+     * Alta y edición pasan por aquí (el update genérico llama a save). Una categoría sin nombre
+     * o con solo espacios se guardaba en blanco y salía como renglón vacío en la lista.
+     */
     @Override
     public PalabraClave save(PalabraClave req) {
+        rechazarCategoriaSinNombre(req);
         PalabraClave resultado = super.save(req);
         cacheService.evictAll();
         try {
@@ -57,5 +63,12 @@ public class PalabraClaveServiceImpl extends CrudAbstractServiceImpl<
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
         return resultado;
+    }
+
+    private static void rechazarCategoriaSinNombre(PalabraClave categoria) {
+        String nombreEscrito = categoria == null ? null : categoria.getNombre();
+        if (nombreEscrito == null || nombreEscrito.isBlank()) {
+            throw new ExceptionErrorInesperado("Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.");
+        }
     }
 }
