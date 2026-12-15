@@ -332,7 +332,7 @@ final del menú.
 | 2.3 Agregar artículo | ❌ 3 fallas → corregidas y ✅ re-probadas | Back PR #32, front PR #13 (unidos) |
 | 2.4 Carga rápida de imágenes | ⏸ Para el dueño (hay que subir fotos) | — |
 | 2.5 Categorías | ❌ 2 fallas → corregidas, ⏳ falta re-probar | Back PR #33, front PR #14 (sin unir) |
-| 2.6 Grupos de precio | ❌ 1 falla → corregida, ⏳ falta re-probar | Back PR #34, front PR #15 (sin unir) |
+| 2.6 Grupos de precio | ❌ 5 fallas → corregidas y ✅ re-probadas (2026-12-15) | Back PR #34 y #39, front PR #15 y #18 (unidos) |
 | 2.7 Campañas | ✅ Pasa | — |
 | 2.8 Fletes | ✅ Pasa, con una diferencia con el documento | — |
 | 2.9 Cargar Excel | ⏸ Para el dueño (hay que subir un archivo) | — |
@@ -383,8 +383,23 @@ a entrar como `abel`:
   dirección salía «Esa pantalla no está disponible para tu cuenta». Se arregló con el script y
   volviendo a entrar. Por eso en prod el script va antes del front
   (`docs/PASOS_A_PROD_RONDAS_QA_2026-12-15.md`).
-- ⏳ Falta: la etiqueta «🔒 Deshabilitado» y «Sin precio» en el Detalle, y entrar con un perfil que no
-  sea admin para ver que tiene «Detalle» pero no la ✕ ni «Compartir imágenes».
+- ✅ La etiqueta «🔒 Deshabilitado» sale en el Detalle del producto QA apagado «QA Prueba 18 M-OFF»
+  (id 651), con su marca, precio, stock y, para admin, la ✕ sobre la foto y «Compartir imágenes con sus
+  artículos».
+- ⚪ «Sin precio»: no se pudo probar. La etiqueta solo sale cuando el producto no tiene precio de venta
+  (`precioVenta` vacío) y en QA no hay ningún producto así.
+- ⚪ Perfil que no es admin: revisado solo en la configuración, por decisión del dueño (2026-12-15).
+  Como admin, en Usuarios, `qa.prueba17` tiene `ROLE_QA_PRUEBA_17`; en Gestión de roles ese perfil tiene
+  Productos con solo «Ver detalle» de las acciones del Detalle («Quitar fotos» y «Pasar fotos a sus
+  artículos» sin marcar). No se pudo ver en pantalla porque la contraseña de `qa.prueba17` no entró en QA
+  («Usuario o contraseña incorrectos»). Una cuenta de cliente (`qa.reg.03`) no ve Productos: al abrir
+  `/productos/buscar` regresa a la tienda con «Esa pantalla no está disponible para tu cuenta» ✅.
+- ✅ Agregar artículos con el PR 17 del front (stock lleno solo), probado en QA sin guardar nada:
+  - «Jeans Skinny» (libre 1), 1 artículo → stock 1 sin tocar «Aplicar».
+  - «Jeans holgado con bordado» (libre 6), 1 artículo → stock 6.
+  - Mismo producto, 6 artículos → cada uno con stock 1 («Repartido: 6 · Te quedan 0»).
+  - Escribir 3 a mano en el artículo 1 y bajar a 2 artículos → el 1 se queda en 3 y el 2 queda vacío
+    con «⚠️ Falta: stock»; «Guardar» queda apagado hasta llenarlo.
 
 ### 2.3 Agregar artículo
 
@@ -422,7 +437,37 @@ producto borrador. Hay que actualizar el documento o la pantalla.
 - ✅ 2.6.1 `QA GRUPO` con «QA PRODUCTO DUPLICADO» a $80 y mínimo 2 (solo hay 2 piezas habilitadas):
   con 2 piezas el carrito cobra $80 c/u ($160) y muestra $95 tachado; al quitar una vuelve a $95; con
   mínimo 3 y 2 piezas cobra $190.
-- ⏳ Al unir PR #34 y #15: probar que la promoción de $100 no deja guardar.
+- ✅ Re-prueba tras PR #34 y #15 (2026-12-15): al editar `QA GRUPO` con promoción de $100 sale
+  «Normal $95.00: la promoción no puede ser mayor» y Guardar queda apagado.
+
+#### Revisión a detalle (2026-12-15)
+
+Se revisó la pantalla y el back de punta a punta, con entradas raras y permisos por perfil.
+
+| Prueba | Antes | Después de PR #39 (back) y #18 (front) |
+|---|---|---|
+| Mínimo de piezas 2.5 | ❌ Se guardaba como 2 sin avisar | ✅ «El mínimo de piezas debe ser un número entero de 2 o más.» y Guardar apagado; el back contesta 400 si llega con decimales |
+| Nombre `QA <script>alert(1)</script>` | ❌ Se guardaba | ✅ «El nombre no puede llevar código. Escribe solo el nombre.» y Guardar apagado; el back contesta 400 |
+| Nombre `<b>QA NEGRITA</b>` en la ventana de Eliminar | ❌ Se pintaba como HTML (negritas, sin etiquetas) | ✅ Se ve el texto tal cual, con sus etiquetas |
+| Nombre de más de 100 caracteres | ❌ El back contestaba un 409 engañoso («ya está en otro grupo») | ✅ 400 «no puede pasar de 100 caracteres» (revisado en el código) |
+| Producto que no existe en el catálogo | ❌ Mismo 409 engañoso | ✅ 400 «El producto N no existe en el catálogo…» (revisado en el código) |
+| Permisos | ❌ El back solo dejaba entrar a `ROLE_ADMIN`, sin importar Gestión de roles | ✅ Ver la pantalla = permiso de la pantalla `productos/grupos-precio`; crear, editar, apagar y eliminar = ✏️ Editar. En la pantalla, Nuevo grupo, Editar, Apagar y Eliminar solo salen con Editar |
+
+- ✅ Como admin se ven Nuevo grupo, Editar, Apagar y Eliminar.
+- ✅ Guardar `QA GRUPO` con sus datos de siempre ($80, mínimo 2) sigue funcionando con las validaciones
+  nuevas del back.
+- ✅ Los grupos viejos con un nombre que ya no se aceptaría (`<b>QA NEGRITA</b>`) se siguen listando; la
+  validación solo aplica al crear o editar.
+- ⏸ Perfil que no sea admin: no se pudo entrar con `qa.prueba17` (la contraseña no entró). Queda revisado
+  en el código y en Gestión de roles. Para probarlo: dar a un perfil solo Ver de «Grupos de precio por
+  cantidad» → ve la lista sin botones; con ✏️ Editar → ve los botones y puede guardar.
+- No hace falta script: la pantalla ya existe en el menú y el permiso se marca en Gestión de roles.
+  **Para prod:** después de subir el back, los perfiles que no sean admin y deban usar esta pantalla
+  necesitan que se les marque en Gestión de roles (antes entraban solo los admin).
+- Observaciones (no son fallas): al agregar un producto su promoción empieza igual al precio normal (sin
+  descuento) y así se puede guardar; varios productos del catálogo del formulario salen sin nombre.
+- Datos de QA que quedan: el grupo `<b>QA NEGRITA</b>` (con «QA EMOJI 👜✨ PRUEBA» a $150). Falta
+  eliminarlo.
 
 ### 2.7 Campañas
 
