@@ -284,3 +284,33 @@ En orden de urgencia:
 9. **Que las pantallas del cliente** (Mis pedidos, Ramos de flores, Arma tu ramo, Promociones activas,
    Favoritos, Chat) **también se puedan configurar** por perfil, en vez de salir fijas para toda cuenta con
    sesión. Así un perfil de empleado puede no verlas.
+
+### Re-prueba de las 4 fallas ya corregidas (2026-12-14) — ✅ las 4 pasan
+
+Correcciones: PR #26 y #27 del back y PR #9 del front, ya en `qa`. Antes de probar, el dueño corrió en
+QA `migration_usuario_submenu_escritura.sql` (anotado en `docs/migraciones.md`). Cuenta: `abel`
+(administrador).
+
+| Falla | Qué se hizo | Resultado |
+|---|---|---|
+| 1.2.6 Renombrar un perfil le borraba los permisos | Se renombró `ROLE_QA_PRUEBA_17` (3 pantallas) y se regresó a su nombre | ✅ Conserva sus 3 pantallas |
+| 1.2.3 Nombres repetidos y tocar `ROLE_ADMIN` | Crear y renombrar con un nombre que ya existe (con mayúsculas o minúsculas distintas), y con nombre vacío | ✅ No deja; con vacío dice «El nombre del perfil no puede ir vacío.». El ✏️ de `ROLE_ADMIN` y `ROLE_USUARIO` sale apagado |
+| 1.3.4 A una persona solo se le podía dar Ver | En `qa.prueba17`, Catálogo → Productos, se le dio vuelta al botón ✏️: «Editar según su rol» → «Puede editar» → «No puede editar» → «Editar según su rol» | ✅ Cada clic se guarda; «Puede editar» sigue ahí al salir y volver a abrir la persona. Se dejó en «Editar según su rol» |
+| 1.1.3 Un menú nuevo no salía en el menú izquierdo | Se creó el menú `🧪 QA prueba menú nuevo` con dos pantallas: `QA Aviso de privacidad` (ruta `privacidad`, que sí existe) y `QA ruta inventada` (ruta `qa-ruta-que-no-existe`). Se le dieron las dos a `abel` como excepción | ✅ Al guardar la ruta inventada avisa «Guardado, pero la ruta no existe en la tienda» y la tabla marca «⚠️ no existe en la app». En el menú izquierdo apareció el grupo 🧪 solo con `QA Aviso de privacidad`; la ruta inventada no sale |
+
+⏳ Falta ver el efecto de 1.3.4 entrando como `qa.prueba17` (necesita que el dueño ponga su contraseña).
+
+**Detalles encontrados en la re-prueba (sin corregir):**
+
+- En las excepciones de Usuarios, las filas que ahora tienen el botón ✏️ se ven apretadas: el nombre de la
+  pantalla se parte en una columna angosta y el texto del ✏️ se enciman con el de Ver (pantalla de 1440 px).
+- El contador «N excepción(es)» de un grupo solo aparece después de abrirlo.
+- Sigue lo de 1.1.5: al borrar la última pantalla de un menú, el back no deja (a propósito), pero la
+  pantalla solo dice «Error al eliminar el registro». La causa: `AbstractController.delete` atrapa todo y
+  responde 500 con ese texto fijo, así que el motivo nunca llega.
+- El ⚠️ que sale junto al nombre de una pantalla en Menús y submenús quiere decir «sin descripción» (el
+  botón ℹ️ de Gestión de roles no tendrá nada que mostrar). No es falla.
+
+**Limpieza (2026-12-14, 21:07):** a `abel` se le regresaron las dos pantallas de prueba a «según su rol»;
+se borró `QA Aviso de privacidad` y luego el menú `🧪 QA prueba menú nuevo` (con eso se fue
+`QA ruta inventada`). El grupo 🧪 ya no sale en el menú izquierdo.
