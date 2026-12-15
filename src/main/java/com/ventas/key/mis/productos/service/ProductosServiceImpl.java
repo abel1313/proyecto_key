@@ -624,7 +624,12 @@ public class ProductosServiceImpl extends
     // {"empty":true,"present":false} -- sin type id y sin el contenido -- y truena al leerlo de
     // vuelta, o sea que la 2a llamada al detalle reventaba. Ver RedisSerializacionImagenTest.
     public Optional<ProductoResumen> getResumen(int id){
-        return Optional.of(this.iProductosRepository.findProductoConImagenes(id));
+        // Antes era Optional.of(...): con un id que no existe tronaba con NullPointerException (500).
+        ProductoResumen resumen = this.iProductosRepository.findProductoConImagenes(id);
+        if (resumen == null) {
+            throw new ExceptionDataNotFound("Ese producto no existe.");
+        }
+        return Optional.of(resumen);
     }
     // Sube al micro de imagenes los bytes que vinieron en la peticion y devuelve las imagenes
     // con el id que ESE micro les asigno -- el unico id real. El caller lo usa para guardar la
@@ -814,7 +819,8 @@ public class ProductosServiceImpl extends
         Pageable pageable = PageRequest.of(page - 1, size);
         // "Otros" (sinCategoria=true) y una categoria concreta son excluyentes: gana "Otros".
         String cat = (categoria != null && !categoria.isBlank() && !Boolean.TRUE.equals(sinCategoria)) ? categoria.trim() : null;
-        String texto = (nombreOCodigo != null && !nombreOCodigo.isBlank()) ? nombreOCodigo : null;
+        // 2026-12-15: "%" y "_" se buscan como texto, igual que en el buscador publico (X3).
+        String texto = (nombreOCodigo != null && !nombreOCodigo.isBlank()) ? escaparComodinesDeLike(nombreOCodigo) : null;
         // fechaDesde/fechaHasta llegan como dia calendario (sin hora) -- se expanden al rango
         // completo de ese dia para que "buscar el 22/08" incluya todo desde las 00:00:00 hasta
         // las 23:59:59.999999999, no solo el instante exacto de medianoche.

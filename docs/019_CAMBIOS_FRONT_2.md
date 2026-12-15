@@ -665,3 +665,20 @@ Fallas de la prueba 2.5 de QA del menú de admin (Categorías).
 3. **`DELETE /v1/palabras-clave/delete` ya borra.** Antes respondía `200` sin borrar nada (el servicio no tenía su propio borrado) y la pantalla decía «Eliminada». Ahora borra la categoría y antes se la quita a los productos y artículos que la usan (quedan sin categoría). Mismo contrato: body = id.
 4. **El front:** el campo de Categorías ya no acepta solo espacios («El nombre es obligatorio»).
 
+
+## ✅ BACK — Productos: Detalle y buscadores (2026-12-15, rama `fix/productos-detalle-buscadores` → `qa`)
+
+Fallas de la prueba 2.2 de QA del menú de admin (Catálogo > Productos).
+
+1. **`GET /v1/productos/findById/{id}` cambia el nombre de un campo:** `getPrecioVenta` → **`precioVenta`**. Campos nuevos: `marca`, `contenido` (texto o `null`) y `habilitado` (booleano). Quien leía `getPrecioVenta` tiene que leer `precioVenta` (en el front nadie lo leía: por eso el Detalle salía sin precio).
+2. **`findById` con un id que no existe → `404`** `{"mensaje": "Ese producto no existe."}` (antes 500). Un producto sin código de barras ahora sí se encuentra (`codigoBarras: null`).
+3. **Buscadores de Productos (`/v1/productos/buscarNombreOrCodigoBarra` y `/v1/productos/admin/filtrar`) → `400`** con `mensaje` cuando el texto:
+   - pasa de 100 caracteres: «La búsqueda no puede pasar de 100 caracteres.»
+   - trae tabulador, salto de línea u otro carácter de control: «La búsqueda tiene caracteres no permitidos. Escribe solo el nombre o el código.»
+   - trae una etiqueta o `javascript:`: «La búsqueda no puede llevar código. Escribe solo el nombre o el código.»
+   Comillas (`D'ANGELO`), `%` y `_` sí se aceptan y se buscan tal cual.
+4. **Permisos nuevos (acciones de `productos/buscar`, script `migration_accion_productos_detalle.sql`):**
+   - `ver-detalle`: botón «Detalle», foto de la tarjeta y la ruta `productos/detalle-producto/:id`.
+   - `quitar-imagenes`: ✕ y «Eliminar seleccionadas» en el Detalle. Back: `DELETE /v1/imagenes/{productoId}/imagenes`.
+   - `compartir-imagenes-articulos`: «Compartir imágenes con sus artículos» en el Detalle. Back: `POST /v1/productos/compartir-imagenes-articulos`.
+   Antes el Detalle usaba `roles.includes('ROLE_ADMIN')` para los dos botones de fotos.
