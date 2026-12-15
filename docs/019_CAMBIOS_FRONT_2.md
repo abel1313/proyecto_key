@@ -646,9 +646,22 @@ Fallas 2.3.3 y 2.3.4 de las pruebas de QA del menú de admin. Endpoint del alta 
 3. **Editar un producto con el código de barras de otro → `409`** que ya dice de qué producto es (antes «ya esta en uso por otro producto»).
 4. **El front:** ya muestra `err.error.mensaje` en «Error al guardar». Además avisa antes de mandar un stock negativo.
 
+
+
+
 ## ✅ BACK — Grupos de precio: la promoción no puede ser más cara que el precio normal (2026-12-15)
 
 1. `POST` y `PUT /v1/grupos-precio-cantidad` responden **400** si un producto trae `precioPromocion` mayor que su precio de venta del catálogo:
    `{"mensaje": "El precio de promoción de «Nombre» ($100.00) no puede ser mayor que su precio normal ($95.00)."}`. Igual al precio normal sí se permite.
 2. Las respuestas de grupos traen un campo nuevo en cada producto: `precioNormal` (número o `null`). Es solo para mostrar.
 3. Front (`grupos-precio.component`): muestra el precio normal junto a la promoción y no deja guardar si la promoción es mayor.
+
+## ✅ BACK — Categorías: nombre vacío y texto de dato repetido (2026-12-15, rama `fix/qa-categoria-vacia` → `qa`)
+
+Fallas de la prueba 2.5 de QA del menú de admin (Categorías).
+
+1. **Guardar o editar una categoría con nombre vacío o de solo espacios → `400`** con `mensaje` «Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.». Antes se guardaba una categoría en blanco.
+2. **Texto genérico de dato repetido (`409`):** ahora termina en «… ya existe. Escribe un valor diferente.» en vez de «… ya está registrado. Escribe uno diferente.». Ejemplo: «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.». Aplica a todas las tablas que usan ese aviso; el front no compara este texto, solo lo muestra.
+3. **`DELETE /v1/palabras-clave/delete` ya borra.** Antes respondía `200` sin borrar nada (el servicio no tenía su propio borrado) y la pantalla decía «Eliminada». Ahora borra la categoría y antes se la quita a los productos y artículos que la usan (quedan sin categoría). Mismo contrato: body = id.
+4. **El front:** el campo de Categorías ya no acepta solo espacios («El nombre es obligatorio»).
+

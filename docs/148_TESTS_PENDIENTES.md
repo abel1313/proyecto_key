@@ -3073,3 +3073,19 @@ Debe comprobar:
 - `GET /v1/grupos-precio-cantidad` trae `precioNormal` en cada producto (o `null` si no tiene).
 - Un grupo viejo con promoción mayor que el precio normal (se bajó el precio después) **se sigue listando** sin error.
 - Front: con la promoción arriba del precio normal, «Guardar grupo» queda apagado y sale el aviso junto al producto.
+## 2026-12-15 · Categorías: nombre vacío y texto de dato repetido (pruebas 2.5 de QA)
+
+**Qué se hizo y dónde:**
+- `PalabraClaveServiceImpl.save` llama a `rechazarCategoriaSinNombre` antes de guardar (alta y edición, porque el update genérico pasa por `save`).
+- `MensajesParaUsuario.traducir`: el aviso genérico de dato repetido pasa de «… ya está registrado. Escribe uno diferente.» a «… ya existe. Escribe un valor diferente.» (quedaba «Esa categoría … ya está registrado»).
+
+**Debe comprobar:**
+- Alta de categoría con nombre `""`, `"   "` o `null` → 400 «Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.» y no se guarda nada.
+- Editar una categoría y dejarle el nombre en `"   "` → el mismo 400, y conserva su nombre.
+- Alta con «  qa categoria  » → se guarda como «QA CATEGORIA».
+- Alta de «bolsa» cuando ya existe BOLSA → 409 «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.»
+- `traducir` con una tabla que no está en `TABLAS` → «Ese dato … ya existe. Escribe un valor diferente.»
+- **Quitar categoría (`PalabraClaveServiceImpl.delete`, antes no borraba nada):** categoría sin uso → desaparece de `/v1/palabras-clave/getAll` y de `buscar`.
+- Categoría puesta en 2 productos y 3 artículos → se borra, y esos productos y artículos quedan con `palabraClave = null` (no se borran ni se deshabilitan).
+- Borrar un id que no existe → `ExceptionDataNotFound` «Esa categoría ya no existe.» (el controlador responde 500 «Error al eliminar el registro»).
+- Después de borrar, el filtro de categorías de la tienda (`filtrosDisponiblesPublico`) ya no la trae (se limpia la caché).
