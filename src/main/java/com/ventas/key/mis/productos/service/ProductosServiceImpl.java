@@ -501,7 +501,7 @@ public class ProductosServiceImpl extends
                     Optional<Producto> enUsoPorOtro = this.iProductosRepository
                             .findByCodigoBarras_CodigoBarrasIgnoreCase(nuevoCodigoBarrasStr);
                     if (enUsoPorOtro.isPresent() && !enUsoPorOtro.get().getId().equals(prodExistenteNoOpt.getId())) {
-                        throw new ExceptionDuplicado("El codigo de barras " + nuevoCodigoBarrasStr + " ya esta en uso por otro producto");
+                        throw new ExceptionDuplicado(mensajeCodigoDeBarrasDeOtroProducto(nuevoCodigoBarrasStr, enUsoPorOtro.get()));
                     }
                     CodigoBarra anterior = prodExistenteNoOpt.getCodigoBarras();
                     CodigoBarra nuevo = new CodigoBarra();
@@ -694,11 +694,20 @@ public class ProductosServiceImpl extends
     }
 
     private String mensajeCodigoDeBarrasYaUsado(String codigoDeBarras, Producto productoQueYaLoTiene) {
-        String nombreDelProducto = productoQueYaLoTiene.getNombre() == null || productoQueYaLoTiene.getNombre().isBlank()
-                ? "sin nombre (id " + productoQueYaLoTiene.getId() + ")"
-                : "«" + productoQueYaLoTiene.getNombre().trim() + "»";
-        return "El código de barras " + codigoDeBarras + " ya es del producto " + nombreDelProducto
+        return "El código de barras " + codigoDeBarras + " ya es del producto " + nombreParaMostrar(productoQueYaLoTiene)
                 + ". Para cambiar ese producto usa ✏️ Actualizar en Productos, o escribe otro código.";
+    }
+
+    /** Al editar un producto y ponerle el código de otro: decía «ya esta en uso por otro producto» sin decir cuál. */
+    private String mensajeCodigoDeBarrasDeOtroProducto(String codigoDeBarras, Producto productoQueYaLoTiene) {
+        return "El código de barras " + codigoDeBarras + " ya es del producto " + nombreParaMostrar(productoQueYaLoTiene)
+                + ". Escribe otro código o deja el que tenía.";
+    }
+
+    private static String nombreParaMostrar(Producto producto) {
+        return producto.getNombre() == null || producto.getNombre().isBlank()
+                ? "sin nombre (id " + producto.getId() + ")"
+                : "«" + producto.getNombre().trim() + "»";
     }
 
     /**

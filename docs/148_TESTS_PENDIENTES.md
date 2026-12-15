@@ -3028,3 +3028,32 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
 - «Mis datos»: no deja escribir más de 100 letras en nombres, calle, colonia y municipio, ni más de 255 en referencias.
 - Armador de ramos: −5, 0 o 2.5 → «Escribe una cantidad de flores mayor a 0, sin decimales.»; más que el total de los colores → «Por ahora solo hay N flores de esta especie…»; al editar un ramo vendido no se revisa el total.
 - «Mis pedidos» de un cliente: mientras carga dice «Cargando tus pedidos…»; buscar un número que no es suyo → «No encontramos ese pedido entre los tuyos»; la ayuda de «Pendiente» dice el texto para cliente; el admin sigue viendo el suyo.
+
+## 2026-12-15 · Agregar artículo: stock negativo y artículo repetido (pruebas 2.3.3 y 2.3.4 de QA)
+
+**Qué se hizo y dónde:**
+- Dominio `articulo`: R5 (`ArticuloDeAlta.pideStockNegativo`) y R6 (`IdentidadDeArticulo`, `ArticuloDeAlta.identidad`). Reglas en `hexagonal/articulo/README.md`.
+- `VarianteServiceImpl.guardarConImagenes`: nuevos `rechazarStockNegativo` y `rechazarArticulosRepetidos`, antes del reparto de stock.
+- `ProductosServiceImpl`: al editar un producto con el código de barras de otro, el mensaje dice de cuál (`mensajeCodigoDeBarrasDeOtroProducto`).
+
+**Debe comprobar (dominio, sin Spring):**
+- `ArticuloDeAlta` con stock −1 → `pideStockNegativo()` true; con 0 y con 5 → false.
+- `new IdentidadDeArticulo("M","Azul ","QA  MARCA",null,"","")` es igual a `new IdentidadDeArticulo("m","AZUL","qa marca","",null,null)`.
+- Distinta en un solo dato (talla, color, marca, presentación, contenido o descripción) → no son iguales.
+- `identidad(...)` de un artículo nuevo con marca vacía toma la marca del producto; uno que ya existe (con `id`) no la toma.
+- `paraMostrar()` con color AZUL, talla M y marca QA MARCA → «AZUL · M · QA MARCA»; sin ningún dato → «sin talla ni color».
+
+**Debe comprobar (servicio):**
+- Alta con stock −1 → 400 «El stock del artículo no puede ser negativo. Escribe 0 o un número mayor.» y no se guarda nada (ni el ajuste de stock del producto).
+- Lote de 3 donde solo uno trae −1 → 400 y no se guarda ninguno.
+- Edición de un artículo a stock −1 → el mismo 400.
+- Alta con stock 0 → se guarda (artículo agotado).
+- Producto con «AZUL · M · QA MARCA» habilitado; alta de otro igual (aunque venga en minúsculas o con espacios de más) → 409 «Ya existe el artículo «AZUL · M · QA MARCA» en «NOMBRE»…».
+- Alta igual pero con marca vacía, y el producto tiene marca QA MARCA → 409 (hereda la marca y queda igual).
+- El mismo artículo existe pero deshabilitado → el alta se guarda.
+- Mismo color y talla pero otra descripción → se guarda.
+- Dos tallas iguales en el mismo guardado → 409 «Vienen dos artículos … iguales…» y no se guarda ninguno.
+- Editar solo el stock de un artículo que ya estaba repetido de antes → se guarda.
+- Editar un artículo y cambiarle el color al de otro hermano habilitado con los demás datos iguales → 409.
+- Otro producto que ya tiene ese mismo artículo → no cuenta (la regla es por producto).
+- Editar un producto y ponerle el código de barras de otro → 409 «El código de barras X ya es del producto «NOMBRE». Escribe otro código o deja el que tenía.»
