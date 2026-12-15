@@ -42,6 +42,7 @@ public class BoletoRifaServiceImpl {
     private final IGanadorRifaRepository iGanadorRifaRepository;
     private final ConfigurarRifaVarianteService configurarRifaVarianteService;
     private final EmailService emailService;
+    private final CandadoRifaSorteadaEnReal candadoRifaSorteadaEnReal;
 
     // ── Alta / baja de boletos ─────────────────────────────────────────
 
@@ -351,6 +352,7 @@ public class BoletoRifaServiceImpl {
         if (soloPrueba && !Boolean.TRUE.equals(config.getEsPrueba())) {
             throw new ExceptionErrorInesperado("La rifa real solo la puede reiniciar el administrador");
         }
+        candadoRifaSorteadaEnReal.noBorrarSiYaSeSorteoEnReal(config);
 
         iGanadorRifaRepository.deleteByRifaId(rifaId);
         iBoletoRifaRepository.reactivarTodosPorRifa(rifaId);
