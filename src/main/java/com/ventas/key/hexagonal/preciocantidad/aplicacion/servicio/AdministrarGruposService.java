@@ -31,16 +31,18 @@ public class AdministrarGruposService implements AdministrarGruposCasoUso {
 
     @Override
     public GrupoPrecioCantidad crear(GrupoPrecioCantidad grupo) {
+        grupo.exigirNombreValido();
         exigirProductosLibres(grupo, null);
-        exigirPromocionesNoMasCarasQueElPrecioNormal(grupo);
+        exigirProductosDelCatalogoConPromocionValida(grupo);
         return grupos.guardar(conId(grupo, null));
     }
 
     @Override
     public GrupoPrecioCantidad actualizar(int id, GrupoPrecioCantidad grupo) {
         obtener(id);
+        grupo.exigirNombreValido();
         exigirProductosLibres(grupo, id);
-        exigirPromocionesNoMasCarasQueElPrecioNormal(grupo);
+        exigirProductosDelCatalogoConPromocionValida(grupo);
         return grupos.guardar(conId(grupo, id));
     }
 
@@ -75,17 +77,21 @@ public class AdministrarGruposService implements AdministrarGruposCasoUso {
         }
     }
 
-    /** Una promoción más cara que el precio normal no se guarda: el cliente nunca la vería y el grupo parecería que rebaja. */
-    private void exigirPromocionesNoMasCarasQueElPrecioNormal(GrupoPrecioCantidad grupo) {
+    /**
+     * Cada producto tiene que existir en el catálogo (si no, la base lo rechazaba con un mensaje que hablaba de "otro grupo"), y su
+     * promoción no puede ser más cara que su precio normal: el cliente nunca la vería y el grupo parecería que rebaja.
+     */
+    private void exigirProductosDelCatalogoConPromocionValida(GrupoPrecioCantidad grupo) {
         for (MiembroDeGrupo miembroQueLlega : grupo.miembros()) {
-            grupos.productoDelCatalogo(miembroQueLlega.productoId())
+            MiembroDeGrupo miembroConPrecioNormal = grupos.productoDelCatalogo(miembroQueLlega.productoId())
                     .map(catalogo -> conDatosDelCatalogo(miembroQueLlega, catalogo))
-                    .filter(MiembroDeGrupo::promocionMayorQueSuPrecioNormal)
-                    .ifPresent(miembroConPrecioNormal -> {
-                        throw new GrupoDePrecioInvalidoException("El precio de promoción de «" + nombreParaMensaje(miembroConPrecioNormal)
-                                + "» ($" + miembroConPrecioNormal.precioPromocion() + ") no puede ser mayor que su precio normal ($"
-                                + miembroConPrecioNormal.precioNormal() + ").");
-                    });
+                    .orElseThrow(() -> new GrupoDePrecioInvalidoException("El producto " + miembroQueLlega.productoId()
+                            + " no existe en el catálogo. Quítalo del grupo y vuelve a agregarlo desde la lista."));
+            if (miembroConPrecioNormal.promocionMayorQueSuPrecioNormal()) {
+                throw new GrupoDePrecioInvalidoException("El precio de promoción de «" + nombreParaMensaje(miembroConPrecioNormal)
+                        + "» ($" + miembroConPrecioNormal.precioPromocion() + ") no puede ser mayor que su precio normal ($"
+                        + miembroConPrecioNormal.precioNormal() + ").");
+            }
         }
     }
 

@@ -24,8 +24,8 @@ public interface GruposDePrecioPort {
     GrupoPrecioCantidad guardar(GrupoPrecioCantidad grupo);
 
     /**
-     * El nombre y el precio normal del producto en el catálogo, para revisar que su precio de promoción no sea más caro. Los dobles de prueba
-     * que no lo implementan responden vacío y no se revisa el precio.
+     * El nombre y el precio normal del producto en el catálogo, para revisar que su precio de promoción no sea más caro. Vacío = el
+     * producto no existe, y el grupo no se guarda (QA 2026-12-15). Los dobles de prueba que no lo implementan responden vacío.
      */
     default Optional<ProductoDelCatalogo> productoDelCatalogo(int productoId) {
         return Optional.empty();
