@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * [Hexagonal: Domain] [Clean: Entity] Java puro.
@@ -76,6 +77,36 @@ public record Campana(Integer id, String nombre, LocalDate fechaInicio, LocalDat
 
     /** Lo más que cabe en una columna DECIMAL(10,2). */
     public static final BigDecimal MONTO_MAXIMO = new BigDecimal("99999999.99");
+
+    /** Saltos de línea, tabuladores y demás caracteres de control: en el nombre no van (se ve en una sola línea en la lista y en el bot). */
+    private static final Pattern CARACTER_DE_CONTROL = Pattern.compile("\\p{Cntrl}");
+    /** En la descripción sí van saltos de línea y tabuladores (el dueño escribe párrafos); el resto de los caracteres de control no. */
+    private static final Pattern CARACTER_DE_CONTROL_SIN_SALTOS = Pattern.compile("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]");
+    /** Una etiqueta HTML ({@code <b>}, {@code <script>}, {@code </x>}, {@code <!--}) o un enlace {@code javascript:}: la misma regla que el buscador. */
+    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Reglas de texto al CREAR o CAMBIAR una campaña (2026-12-15). No van en el constructor: una campaña vieja con un nombre que hoy ya no se
+     * aceptaría se sigue listando, apagando y borrando; solo no se puede guardar así. La descripción es lo único que el bot de WhatsApp dice de la
+     * campaña, por eso tampoco lleva código.
+     */
+    public void exigirTextosValidos() {
+        if (CARACTER_DE_CONTROL.matcher(nombre).find()) {
+            throw new CampanaInvalidaException("El nombre de la campaña tiene caracteres no permitidos (saltos de línea o tabuladores).");
+        }
+        if (ETIQUETA_O_SCRIPT.matcher(nombre).find()) {
+            throw new CampanaInvalidaException("El nombre de la campaña no puede llevar código. Escribe solo el nombre.");
+        }
+        if (descripcion == null) {
+            return;
+        }
+        if (CARACTER_DE_CONTROL_SIN_SALTOS.matcher(descripcion).find()) {
+            throw new CampanaInvalidaException("La descripción de la campaña tiene caracteres no permitidos.");
+        }
+        if (ETIQUETA_O_SCRIPT.matcher(descripcion).find()) {
+            throw new CampanaInvalidaException("La descripción de la campaña no puede llevar código. Escribe solo el texto.");
+        }
+    }
 
     /** ¿Aparece hoy en Venta directa? Encendida y dentro de sus fechas. */
     public boolean vigenteEn(LocalDate hoy) {
