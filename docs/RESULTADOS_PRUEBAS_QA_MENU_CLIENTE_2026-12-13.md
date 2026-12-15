@@ -60,6 +60,13 @@ Se volvió a probar en QA, con la misma cuenta de cliente, todo lo que se corrig
 - ➖ «Cargando imágenes…» no se alcanzó a ver: las fotos cargaron enseguida y no hubo «Sin imágenes».
 - ⚠️ Nuevo: en el carrito, el botón 🖼 salía apagado para lo agregado desde el detalle. Corregido en el front PR #7 (falta probarlo cuando se suba).
 
+**Tercera re-prueba, ya con front PR #7 en QA (2026-12-14, ~19:52 UTC)**
+- ✅ Se abrió el detalle de «Bolsa guess» (`/tienda/detalle/1118`), se esperó a que cargara su foto y se pulsó «Agregar al carrito». En el carrito, el botón 🖼 ya sale prendido y abre la foto de la bolsa con su ✕ para cerrar.
+- ➖ Se probó con la sesión de administrador que seguía abierta, no con una cuenta de cliente. El cambio es el mismo para los dos (el carrito vive en el navegador).
+- ➖ Lo agregado desde la Tienda no se volvió a probar: ese camino no cambió y ya funcionaba.
+- ⚠️ Detalle menor: debajo de la foto del carrito sale la marca («GUESS») y no el nombre del artículo («Bolsa guess»).
+- Al terminar se quitó la bolsa del carrito; quedó vacío.
+
 **No se pudo probar desde aquí**
 - Cambiar contraseña con la contraseña actual equivocada: hay que escribir contraseñas y eso lo hace el dueño.
 
