@@ -96,6 +96,34 @@ public record ArticuloDeAlta(
         return delModelo;
     }
 
+    /**
+     * Si pide un stock menor a cero (R5).
+     *
+     * <p>El stock de un articulo son piezas que se apartan del producto; menos de cero no existe.
+     * Se guardaba y restaba al "Repartido", asi que el producto mostraba mas stock libre del que
+     * tenia (prueba 2.3.3 de QA, 2026-12-15: total 3, «Repartido: -1 · Libre: 4»).
+     */
+    public boolean pideStockNegativo() {
+        return stock < 0;
+    }
+
+    /**
+     * Con que datos queda guardado este articulo, ya con lo que hereda del producto (R6).
+     *
+     * <p>Se compara con lo efectivo y no con lo que llego: un articulo nuevo con la marca vacia se
+     * guarda con la del producto, y entonces es igual a uno que ya tenia esa marca escrita.
+     */
+    public IdentidadDeArticulo identidad(String colorDelProducto, String marcaDelProducto,
+                                         String contenidoDelProducto, String descripcionDelProducto) {
+        return new IdentidadDeArticulo(
+                talla,
+                datoEfectivo(color, colorDelProducto),
+                datoEfectivo(marca, marcaDelProducto),
+                presentacion,
+                datoEfectivo(contenidoNeto, contenidoDelProducto),
+                datoEfectivo(descripcion, descripcionDelProducto));
+    }
+
     private static boolean hayTexto(String valor) {
         return valor != null && !valor.isBlank();
     }

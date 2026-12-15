@@ -636,3 +636,12 @@ Fallas 2.1.2 y 2.1.4 de las pruebas de QA del menú de admin.
    - código de barras de solo espacios;
    - precio de compra, de venta o con descuento negativo, y stock negativo.
 3. **El front:** el aviso «Error al guardar» ya no se cierra solo a los 2 segundos (se queda con «Entendido»), y nombre, marca, descripción y código no aceptan solo espacios.
+
+## ✅ BACK — Agregar artículo: stock negativo y artículo repetido (2026-12-15, rama `fix/qa-articulo-stock-negativo-y-repetido` → `qa`)
+
+Fallas 2.3.3 y 2.3.4 de las pruebas de QA del menú de admin. Endpoint del alta de artículos (`guardarConImagenes`).
+
+1. **Stock negativo → `400`** con `mensaje` «El stock del artículo no puede ser negativo. Escribe 0 o un número mayor.». Antes se guardaba y el producto mostraba más stock libre del que tenía. Stock 0 sigue valiendo.
+2. **Artículo repetido → `409`** con `mensaje` «Ya existe el artículo «AZUL · M · QA MARCA» en «NOMBRE». Para cambiarle el stock usa 🧩 Artículos en Productos, o cambia la talla, el color o la marca del nuevo.». Iguales = mismos talla, color, marca, presentación, contenido neto y descripción (con lo que heredan del producto, sin importar mayúsculas ni espacios), entre los artículos **habilitados** del producto. Dos iguales en el mismo guardado → `409` «Vienen dos artículos … iguales…». Editar solo el stock de uno no se revisa.
+3. **Editar un producto con el código de barras de otro → `409`** que ya dice de qué producto es (antes «ya esta en uso por otro producto»).
+4. **El front:** ya muestra `err.error.mensaje` en «Error al guardar». Además avisa antes de mandar un stock negativo.

@@ -9,6 +9,7 @@ import com.ventas.key.mis.productos.entity.Favorito;
 import com.ventas.key.mis.productos.entity.Imagen;
 import com.ventas.key.mis.productos.entity.PalabraClave;
 import com.ventas.key.hexagonal.articulo.dominio.modelo.ArticuloDeAlta;
+import com.ventas.key.hexagonal.articulo.dominio.modelo.IdentidadDeArticulo;
 import com.ventas.key.mis.productos.entity.Producto;
 import com.ventas.key.mis.productos.entity.productoVariantes.VarianteImagen;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
@@ -628,6 +629,8 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
                             + "menos la talla, el color u otro dato, o ponerle stock");
         }
 
+        rechazarStockNegativo(detalles);
+        rechazarArticulosRepetidos(detalles);
         aplicarAjusteStockModelo(detalles);
         validarStockContraProducto(detalles);
         List<List<Long>> imagenesPorArticulo = repartirImagenes(detalles, subirImagenes(detalles));
@@ -963,6 +966,86 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
                     + "propios, sin imagenes y sin stock)", descartados, detalles.size());
         }
         return reales;
+    }
+
+    /**
+     * R5 del dominio `articulo`: ningun articulo se guarda con stock menor a cero. Va antes del
+     * reparto de stock, que suma los stocks pedidos y con un negativo aislado no se entera
+     * (prueba 2.3.3 de QA, 2026-12-15: se guardo uno con -1 y el producto quedo con mas libre).
+     */
+    private void rechazarStockNegativo(List<VarianteDetalle> detalles) {
+        boolean algunoConStockNegativo = detalles.stream()
+                .anyMatch(detalle -> aArticuloDeAlta(detalle).pideStockNegativo());
+        if (algunoConStockNegativo) {
+            throw new ExceptionErrorInesperado(
+                    "El stock del artículo no puede ser negativo. Escribe 0 o un número mayor.");
+        }
+    }
+
+    /**
+     * R6 del dominio `articulo`: un producto no tiene dos articulos habilitados iguales, ni en la
+     * base ni dentro del mismo guardado (prueba 2.3.4 de QA, 2026-12-15: «AZUL · M · QA MARCA»
+     * se guardo dos veces). Una edicion solo se revisa si le cambian sus datos propios, para
+     * poder cambiarle el stock a uno que ya estaba repetido antes de esta regla.
+     */
+    private void rechazarArticulosRepetidos(List<VarianteDetalle> detalles) {
+        Map<Integer, List<VarianteDetalle>> detallesPorProducto = detalles.stream()
+                .collect(Collectors.groupingBy(VarianteDetalle::getProductoId));
+
+        for (Map.Entry<Integer, List<VarianteDetalle>> detallesDelProducto : detallesPorProducto.entrySet()) {
+            Integer productoId = detallesDelProducto.getKey();
+            Producto producto = iProductosRepository.findById(productoId)
+                    .orElseThrow(() -> new ExceptionDataNotFound("Producto no encontrado: " + productoId));
+            List<Variantes> articulosHabilitados = iVarianteRepository.findByProductoIdAndHabilitado(productoId, '1');
+            Map<Integer, Variantes> articulosQueSeEditan = articulosQueSeEditan(detallesDelProducto.getValue());
+            Set<IdentidadDeArticulo> identidadesDeEsteGuardado = new HashSet<>();
+
+            for (VarianteDetalle detalle : detallesDelProducto.getValue()) {
+                IdentidadDeArticulo identidadNueva = aArticuloDeAlta(detalle).identidad(
+                        producto.getColor(), producto.getMarca(), producto.getContenido(), producto.getDescripcion());
+
+                Variantes articuloAntesDeEditar = detalle.getId() == null ? null : articulosQueSeEditan.get(detalle.getId());
+                if (articuloAntesDeEditar != null && identidadDe(articuloAntesDeEditar).equals(identidadNueva)) {
+                    continue;   // la edicion no cambia sus datos propios (p. ej. solo el stock)
+                }
+
+                boolean repetidoEnEsteGuardado = !identidadesDeEsteGuardado.add(identidadNueva);
+                boolean yaExisteEnElProducto = articulosHabilitados.stream()
+                        .filter(articulo -> !articulo.getId().equals(detalle.getId()))
+                        .anyMatch(articulo -> identidadDe(articulo).equals(identidadNueva));
+                if (repetidoEnEsteGuardado || yaExisteEnElProducto) {
+                    throw new ExceptionDuplicado(mensajeArticuloRepetido(identidadNueva, producto.getNombre(), repetidoEnEsteGuardado));
+                }
+            }
+        }
+    }
+
+    private Map<Integer, Variantes> articulosQueSeEditan(List<VarianteDetalle> detalles) {
+        Set<Integer> idsQueSeEditan = detalles.stream()
+                .map(VarianteDetalle::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (idsQueSeEditan.isEmpty()) {
+            return Map.of();
+        }
+        return iVarianteRepository.findAllById(idsQueSeEditan).stream()
+                .collect(Collectors.toMap(Variantes::getId, articulo -> articulo));
+    }
+
+    private static IdentidadDeArticulo identidadDe(Variantes articuloGuardado) {
+        return new IdentidadDeArticulo(
+                articuloGuardado.getTalla(), articuloGuardado.getColor(), articuloGuardado.getMarca(),
+                articuloGuardado.getPresentacion(), articuloGuardado.getContenidoNeto(), articuloGuardado.getDescripcion());
+    }
+
+    private static String mensajeArticuloRepetido(IdentidadDeArticulo identidad, String nombreDelProducto,
+                                                  boolean repetidoEnEsteGuardado) {
+        if (repetidoEnEsteGuardado) {
+            return String.format("Vienen dos artículos «%s» iguales para «%s». "
+                    + "Cambia la talla, el color o la marca de uno de ellos.", identidad.paraMostrar(), nombreDelProducto);
+        }
+        return String.format("Ya existe el artículo «%s» en «%s». Para cambiarle el stock usa 🧩 Artículos "
+                + "en Productos, o cambia la talla, el color o la marca del nuevo.", identidad.paraMostrar(), nombreDelProducto);
     }
 
     private static ArticuloDeAlta aArticuloDeAlta(VarianteDetalle d) {
