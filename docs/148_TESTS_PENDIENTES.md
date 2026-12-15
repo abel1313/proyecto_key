@@ -7,6 +7,20 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-15 Agregar producto: código de barras repetido y datos vacíos (fallas 2.1.2 y 2.1.4 de QA)
+Dónde vive: `ProductosServiceImpl.guardarProducto` (alta sin id: `mensajeCodigoDeBarrasYaUsado`) y `ProductosServiceImpl.validarDatosDelProducto` / `rechazarSiEsNegativo`.
+
+Debe comprobar:
+- [ ] `save` sin `id` con un código que ya tiene otro producto (también con otras mayúsculas: `qa01` contra `QA01`) → 409 «El código de barras … ya es del producto «…»…» y ese producto **no cambia** (nombre, precios ni stock).
+- [ ] Si el producto que ya lo tiene no tiene nombre → el mensaje dice «sin nombre (id N)».
+- [ ] `save` **con** `id` de un producto y su mismo código → actualiza (no 409).
+- [ ] `save` con `id` y un código que es de otro producto → 409 «ya esta en uso por otro producto» (como antes).
+- [ ] Nombre `null`, `""` o `"   "` → 400 «El nombre del producto es requerido (no puede ser solo espacios)»; nada se guarda.
+- [ ] Nombre `"  BOLSA  "` → se guarda como `"BOLSA"`.
+- [ ] Código de barras `"   "` → 400 «El código de barras no puede ser solo espacios».
+- [ ] `precioCosto`, `precioVenta` o `precioRebaja` negativos → 400 «El precio de … no puede ser negativo»; `null` o `0` pasan como antes.
+- [ ] `stock` -1 → 400 «El stock no puede ser negativo»; alta con stock 0 → 400 «El stock no debe de ser 0» (como antes).
+
 ### 2026-12-14 Perfiles y menús: renombrar sin borrar permisos, nombre repetido y ✏️ Editar por persona (fallas 1.2.3, 1.2.6 y 1.3.4 de QA)
 Dónde vive: `RolesServiceImpl.save` (con `revisarQueElNombreNoEsteOcupado` y `revisarQueSePuedeRenombrar`) y `UsuarioServiceImpl.agregarEditarUsuario` / `quitarEditarUsuario` / `listarExcepcionesEditar` / `pantallasQuePuedeEditar` (lo usan `submenusEscritura` y `permisosEfectivos`, o sea el JWT). Tabla nueva `usuario_submenu_escritura`.
 

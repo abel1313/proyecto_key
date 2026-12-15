@@ -623,3 +623,16 @@ Salió de `docs/RESULTADOS_PRUEBAS_QA_SESION_CLIENTE_RUTAS_2026-12-12.md`. No ca
    - Editar siempre queda dentro de Ver: dar Editar de una pantalla que la persona no ve no le da nada. Las acciones siguen siendo solo por perfil.
    - Requiere `migration_usuario_submenu_escritura.sql`. La persona tiene que volver a entrar para que cambie su JWT.
 3. **Menú izquierdo de quien tiene sesión (nuevo):** `GET /v1/usuarios/mi-menu` → lista de `{nombre, ruta, icono, orden, grupoId, grupo, grupoIcono, grupoOrden}` con las pantallas que esa persona ve (lo mismo que su JWT). Cualquier cuenta con sesión; sin sesión, `401`. **El front:** pinta en «Otros menús» las que el menú fijo no conoce y que existen en la app (falla 1.1.3).
+
+## ✅ BACK — Agregar producto: código de barras repetido y datos vacíos (2026-12-15, rama `fix/catalogo-agregar-producto-validaciones` → `qa`)
+
+Fallas 2.1.2 y 2.1.4 de las pruebas de QA del menú de admin.
+
+1. **`POST /v1/productos/save` sin `id` con un código de barras que ya existe → `409`** con `mensaje`:
+   «El código de barras X ya es del producto «NOMBRE». Para cambiar ese producto usa ✏️ Actualizar en Productos, o escribe otro código.»
+   Antes no avisaba: actualizaba ese producto (nombre, precios y stock). **Editar sigue igual:** el front manda el `id` y ese camino no cambia.
+2. **`save` y `update` rechazan con `400`** (`mensaje` en español):
+   - nombre vacío o solo espacios («El nombre del producto es requerido (no puede ser solo espacios)»); con espacios a los lados se guarda sin ellos;
+   - código de barras de solo espacios;
+   - precio de compra, de venta o con descuento negativo, y stock negativo.
+3. **El front:** el aviso «Error al guardar» ya no se cierra solo a los 2 segundos (se queda con «Entendido»), y nombre, marca, descripción y código no aceptan solo espacios.
