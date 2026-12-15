@@ -56,7 +56,8 @@ class BoletoRifaPublicoTest {
     void setUp() {
         service = new BoletoRifaServiceImpl(iBoletoRifaRepository, iConcursanteRepository,
                 iConfigurarRifaRepository, iConfigurarRifaVarianteRepository,
-                iGanadorRifaRepository, configurarRifaVarianteService, emailService);
+                iGanadorRifaRepository, configurarRifaVarianteService, emailService,
+                new CandadoRifaSorteadaEnReal(iGanadorRifaRepository));
 
         when(iConfigurarRifaVarianteRepository.findByConfigurarRifaIdOrderByOrdenAsc(anyInt()))
                 .thenReturn(List.of());
