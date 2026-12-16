@@ -7,6 +7,24 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-16 Cinta de anuncios: frases ligadas a la campaña o a un descuento por cantidad
+Dónde vive: `hexagonal/cinta` (`ReglasDeLaCinta.exigirFraseValida` / `visibles` / `diceGrupo`, `ConsultarCintaVisibleService`, `AdministrarFrasesDeCintaService`, `PromocionesAdapter`, `CintaVisibleController`) y `CintaPromocionServiceImpl.save`.
+
+Debe comprobar:
+- [ ] Frase sin liga y encendida → sale en `GET /v1/cinta/activos` con `promocion: null`; apagada → no sale.
+- [ ] Frase ligada a la campaña 5, con la 5 encendida y hoy dentro de sus fechas → sale con `promocion.tipo = CAMPANA` y `hasta` = su fecha de fin. Con la 5 apagada, vencida, aún no empezada o borrada → no sale.
+- [ ] Frase ligada a la campaña 5 cuando la vigente es la 7 → no sale.
+- [ ] Frase ligada al descuento 3 (activo, en fechas, mínimo 3, productos B $80 y A $99) → sale con `piezasMinimas = 3` y `articulos` ordenados por nombre (A, B). Descuento apagado o fuera de fechas → no sale.
+- [ ] Descuento con 15 productos → `articulos` trae 12 y `articulosDeMas = 3`.
+- [ ] Sin frases ligadas, el servicio no llama a `campanaVigente()` ni a `descuentosVigentes()`.
+- [ ] Si leer campañas o descuentos lanza error → la cinta sale con las frases sueltas (200), no con 500.
+- [ ] Guardar texto `<b>Hola</b>`, `<script>`, `</x>` o `javascript:x` → 400 «El texto no puede llevar código. Escribe solo la frase.»; lo mismo en la explicación → «La explicación no puede llevar código…».
+- [ ] Texto con salto de línea → 400; explicación con salto de línea → se guarda; explicación con tabulador → 400; explicación de 301 caracteres → 400.
+- [ ] Frase ligada a un descuento con «Grupo», «GRUPOS» o «grupo» en el texto o la explicación → 400 «En la tienda no se usa la palabra «grupo»…»; «agrupado» → se guarda; frase de campaña o sin liga con «grupo» → se guarda.
+- [ ] `campanaId` de una campaña que no existe → 400 «La campaña elegida ya no existe…»; `descuentoPorCantidadId` que no existe → 400 «El descuento por cantidad elegido ya no existe…»; los dos a la vez → 400 «…no a los dos.»
+- [ ] Espacios al inicio o al final del texto y la explicación se quitan al guardar; explicación solo con espacios → se guarda `null`.
+- [ ] `GET /v1/cinta/promociones-para-ligar` sin la pantalla `admin/cinta` → 403; con ella → lista de campañas y descuentos con `activaHoy` correcto.
+
 ### 2026-12-15 Campañas: nombre y descripción sin código, precio de campaña no mayor que el de venta y permisos por pantalla (QA 2.7)
 Dónde vive: `Campana.exigirTextosValidos`, `AdministrarCampanasService.crear` / `actualizar`, `CampanasJpaAdapter.guardar` (con `exigirPrecioNoMayorQueElDeVenta`) y `SecurityConfig` (bloque de `/v1/campanas/**`).
 
