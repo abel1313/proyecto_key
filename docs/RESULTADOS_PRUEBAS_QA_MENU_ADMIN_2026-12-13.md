@@ -331,7 +331,7 @@ final del menú.
 | 2.2 Productos | ✅ Pasa (2.2.7 subir imagen queda para el dueño) | — |
 | 2.3 Agregar artículo | ❌ 3 fallas → corregidas y ✅ re-probadas | Back PR #32, front PR #13 (unidos) |
 | 2.4 Carga rápida de imágenes | ⏸ Para el dueño (hay que subir fotos) | — |
-| 2.5 Categorías | ❌ 2 fallas → corregidas, ⏳ falta re-probar | Back PR #33, front PR #14 (sin unir) |
+| 2.5 Categorías | ❌ 2 fallas → corregidas y ✅ re-probadas (2026-12-16) | Back PR #33, front PR #14 (unidos) |
 | 2.6 Grupos de precio | ❌ 5 fallas → corregidas y ✅ re-probadas (2026-12-15) | Back PR #34 y #39, front PR #15 y #18 (unidos) |
 | 2.7 Campañas | ❌ 5 fallas → corregidas y ✅ re-probadas (2026-12-16) | Back PR #40, front PR #19 y #20 (unidos) |
 | 2.8 Fletes | ✅ Pasa, con una diferencia con el documento | — |
@@ -426,8 +426,14 @@ producto borrador. Hay que actualizar el documento o la pantalla.
   hace nada.
 - 2.5.1: el filtro de la tienda solo lista categorías que tienen artículos con stock y foto. Es así a
   propósito; el documento espera otra cosa.
-- Correcciones en PR #33 y #14. ⏳ Al unirlos: probar solo espacios, el texto de repetido y Quitar, y
-  quitar la categoría en blanco y `QA CATEGORIA EDITADA`.
+- Correcciones en PR #33 y #14, ya unidos. Re-prueba en QA:
+  - ✅ (2026-12-15) Solo espacios ya no se guarda y el repetido dice «ya existe. Escribe un valor
+    diferente.».
+  - ✅ (2026-12-16) Quitar sí borra: se creó «QA PRUEBA QUITAR CATEGORIA», se quitó con «Sí, eliminar»
+    y ya no aparece al recargar. Ojo: es un borrado de verdad, no baja lógica; el aviso dice que los
+    productos y artículos que la usan quedan sin categoría.
+- Limpieza: la categoría en blanco ya no está en la lista (quedan 21 categorías en 3 páginas).
+  ⏳ `QA CATEGORIA EDITADA` sigue en QA; se quita cuando el dueño lo diga.
 
 ### 2.6 Grupos de precio por cantidad
 
