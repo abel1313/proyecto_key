@@ -10,6 +10,25 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-16 — Cinta de anuncios: frases ligadas a la campaña o a un descuento por cantidad
+
+Pedido del dueño: la campaña y los descuentos por cantidad salen en la cinta de arriba **solo mientras estén activos**, al darles clic el cliente ve una explicación, y en la tienda nunca se dice «grupo».
+
+- **Migración (correr ANTES del back):** `migration_cinta_promocion_ligas.sql` agrega a `cinta_promocion` las columnas `explicacion` VARCHAR(300), `campana_id` INT y `grupo_precio_id` INT (todas NULL). Idempotente. Sin ella, `GET /v1/cinta/activos` responde la lista vacía.
+- **`GET /v1/cinta/activos`** (público, igual que antes): cada frase conserva `id`, `texto`, `activo`, `orden` y agrega:
+  - `explicacion` (string o `null`): lo que ve el cliente al darle clic.
+  - `promocion` (`null` en frases sin liga): `{ tipo: "CAMPANA" | "DESCUENTO_POR_CANTIDAD", hasta: "2027-01-06" | null, piezasMinimas: 3 | null, articulos: [{ nombre, precio }], articulosDeMas: 0 }`. `articulos` solo viene en un descuento (máximo 12; `articulosDeMas` cuenta los demás). No trae el nombre interno de la campaña ni del descuento.
+  - Una frase ligada **solo viene** si su campaña o su descuento está activo hoy y dentro de sus fechas. Las frases sin liga vienen como siempre.
+- **`GET /v1/cinta/promociones-para-ligar`** (nuevo, con la pantalla `admin/cinta`): `[{ tipo, id, nombre, activaHoy }]` con todas las campañas y descuentos, para el selector.
+- **`POST /v1/cinta/save` y `PUT /v1/cinta/update/{id}`** aceptan `explicacion`, `campanaId` y `descuentoPorCantidadId` (a lo más uno de los dos ids). Nuevos 400 con `mensaje`:
+  - texto o explicación con código (`<b>`, `<script`, `javascript:`) → «El texto no puede llevar código…» / «La explicación no puede llevar código…»;
+  - texto con salto de línea o tabulador; explicación de más de 300 o con tabulador;
+  - frase de un descuento con la palabra «grupo» o «grupos» (con o sin acento) en el texto o la explicación → «En la tienda no se usa la palabra «grupo»…»;
+  - campaña o descuento que no existe → «La campaña elegida ya no existe…» / «El descuento por cantidad elegido ya no existe…»;
+  - los dos ids a la vez → «Una frase se liga a la campaña o a un descuento por cantidad, no a los dos.»
+
+---
+
 ## 2026-12-13 — Correcciones de las pruebas QA del cliente (sin cambio de rutas ni de forma de respuesta)
 
 - `GET /v1/variantes/imagenes/{id}/paginado`: la segunda visita a un artículo ya no regresa error. Venía de la caché de Redis (la página se guardaba como `ArrayList$SubList`, que no se puede volver a leer). El front no cambia; el detalle del artículo ya muestra las fotos al entrar por liga.
