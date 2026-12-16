@@ -333,7 +333,7 @@ final del menú.
 | 2.4 Carga rápida de imágenes | ⏸ Para el dueño (hay que subir fotos) | — |
 | 2.5 Categorías | ❌ 2 fallas → corregidas, ⏳ falta re-probar | Back PR #33, front PR #14 (sin unir) |
 | 2.6 Grupos de precio | ❌ 5 fallas → corregidas y ✅ re-probadas (2026-12-15) | Back PR #34 y #39, front PR #15 y #18 (unidos) |
-| 2.7 Campañas | ✅ Pasa | — |
+| 2.7 Campañas | ❌ 4 fallas → corregidas y ✅ re-probadas (2026-12-16); 1 falla nueva corregida, ⏳ falta subirla | Back PR #40, front PR #19 (unidos); front PR #20 (sin unir) |
 | 2.8 Fletes | ✅ Pasa, con una diferencia con el documento | — |
 | 2.9 Cargar Excel | ⏸ Para el dueño (hay que subir un archivo) | — |
 
@@ -466,8 +466,7 @@ Se revisó la pantalla y el back de punta a punta, con entradas raras y permisos
   necesitan que se les marque en Gestión de roles (antes entraban solo los admin).
 - Observaciones (no son fallas): al agregar un producto su promoción empieza igual al precio normal (sin
   descuento) y así se puede guardar; varios productos del catálogo del formulario salen sin nombre.
-- Datos de QA que quedan: el grupo `<b>QA NEGRITA</b>` (con «QA EMOJI 👜✨ PRUEBA» a $150). Falta
-  eliminarlo.
+- Datos de QA: el grupo `<b>QA NEGRITA</b>` ya se eliminó (2026-12-15).
 
 ### 2.7 Campañas
 
@@ -477,6 +476,47 @@ Se revisó la pantalla y el back de punta a punta, con entradas raras y permisos
   «dia de reyes». No se activó; se eliminó al terminar. «dia de reyes» sigue vigente.
 - Observación: el buscador del catálogo de la campaña no busca nada si no se elige categoría primero,
   aunque la caja dice «nombre o código de barras». Solo dice «No hay productos con ese filtro».
+
+#### 2.7 en detalle: código malicioso, precios y permisos (2026-12-15 y 2026-12-16)
+
+Primera vuelta con el código viejo (2026-12-15):
+
+| Prueba | Antes | Después de corregir (re-prueba 2026-12-16) |
+|---|---|---|
+| Nombre `QA <b>CAMPANA</b>` | ❌ Guardar encendido; el back lo guardaba | ✅ «El nombre no puede llevar código. Escribe solo el nombre.» bajo el campo y en los motivos; Guardar apagado. El back responde 400 si llega por fuera |
+| Descripción con una etiqueta script (la lee el bot de WhatsApp) | ❌ Se guardaba | ✅ «La descripción no puede llevar código. Escribe solo el texto.»; Guardar apagado. El back responde 400 |
+| «moto caja» a $150 con venta de $100 | ❌ Se guardaba (así nunca se cobra) | ✅ «No puede ser mayor que el precio de venta.» bajo el precio, motivo con el nombre del juguete y Guardar apagado. El back responde 400 |
+| Botones con un perfil sin Editar | ❌ Se veían todos; el back no hacía caso a Gestión de roles | ✅ Ver la lista pide la pantalla `productos/campanas`; crear, editar, activar, duplicar y eliminar piden ✏️ Editar; Reporte, personas y pedidos siguen solo para admin |
+
+Lo que ya pasaba y sigue pasando:
+
+- ✅ Fechas al revés → «La fecha de inicio no puede ser después de la de fin.»
+- ✅ El nombre se ve como texto en la lista y en la ventana de Eliminar (las etiquetas se ven tal cual).
+
+Re-prueba del camino bueno (2026-12-16, cuenta admin):
+
+- ✅ Con fechas 22 → 23 dic y los tres datos malos, Guardar sigue apagado.
+- ✅ Nombre `QA Juguetes < 100` (un «<» que no es código), descripción de dos renglones y «moto caja» a
+  $99.99 → se guardó **apagada**, el nombre se ve tal cual y la descripción conservó el salto de renglón.
+  Solo salió el aviso informativo de que se encima con «dia de reyes». No se activó; se eliminó al terminar.
+- ✅ El admin ve Nueva campaña y en cada tarjeta Editar, Activar/Apagar, Reporte, Duplicar y Eliminar.
+- ✅ El encabezado dice «Catálogo».
+
+Datos reales que ya no dejan guardar «dia de reyes» (se abrió en Editar y se canceló sin guardar):
+
+- ✅ Salen primero los 3 juguetes con precio de campaña mayor que el de venta, con el aviso «⚠ 3 juguetes
+  con el precio de campaña mayor que el de venta…»: **rex toy story** ($900 contra $650), **moto caja**
+  ($400 contra $100) y **carro volante** ($400 contra $285). Después sale el que no tiene descuento
+  (Termo hollowen, $280 igual a su venta).
+- ❌ Falla nueva: **carro volante está agotado** y su casilla de precio estaba bloqueada, así que no se podía
+  bajar; la única salida era quitarlo de la campaña. Corregido en front PR #20: la casilla se habilita
+  mientras el precio esté más caro que la venta. ⏳ Falta unirlo y re-probar.
+- **Para el dueño:** para volver a guardar «dia de reyes» hay que bajar esos 3 precios (o quitar los
+  juguetes). Mientras no se edite, la campaña sigue funcionando igual.
+
+**Para prod:** después de subir el back, los perfiles que no sean admin y deban usar Campañas necesitan
+que se les marque la pantalla en Gestión de roles (antes solo entraba el admin). En prod hay que revisar
+«dia de reyes» igual que aquí antes de editarla.
 
 ### 2.8 Fletes
 
