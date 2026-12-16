@@ -7,6 +7,17 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-16 Agregar y actualizar producto: el precio de venta tiene que ser mayor a $0 (QA 2.1, segunda vuelta)
+Dónde vive: `ProductosServiceImpl.validarDatosDelProducto` → `rechazarSiNoEsMayorACero` (alta y edición del formulario, por `guardarProducto`).
+
+Debe comprobar:
+- [ ] Alta con precio de venta `0` → 400 «El precio de venta tiene que ser mayor a $0.» y no se guarda nada (ni código de barras ni imágenes).
+- [ ] Alta con precio de venta `null` (sin el campo) → el mismo 400.
+- [ ] Precio de venta `-5` → el mismo 400 (antes decía «no puede ser negativo»).
+- [ ] Precio de venta `0.01` → se guarda.
+- [ ] Editar un producto viejo que ya estaba en $0 sin cambiar el precio → 400 (hay que ponerle precio para guardar).
+- [ ] Precio de compra `0` y precio con descuento vacío → siguen guardándose como antes.
+
 ### 2026-12-16 Agregar y actualizar producto: nombre, marca, descripción, color y contenido sin código (QA 2.1, segunda vuelta)
 Dónde vive: `ProductosServiceImpl.validarDatosDelProducto` → `rechazarSiLlevaCodigo` (lo llama `guardarProducto`, que usan el alta y la edición del formulario).
 

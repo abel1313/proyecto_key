@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-16 — Guardar producto: el precio de venta tiene que ser mayor a $0 (sin cambio de rutas ni de forma de respuesta)
+
+`POST /v1/productos/save` y `PUT /v1/productos/update` ahora responden **400** con el mensaje
+«El precio de venta tiene que ser mayor a $0.» cuando `precioVenta` viene vacío, en `0` o negativo.
+Antes se guardaba en $0 sin aviso. El front ya lo pide en el formulario (validador `min` mayor a 0);
+el mensaje del back solo se ve si alguien llama la API directo.
+
 ## 2026-12-16 — Guardar producto: los textos no pueden llevar código (sin cambio de rutas ni de forma de respuesta)
 
 - `POST /v1/productos/save` (alta y edición) responde **400** con `mensaje` cuando el nombre, la marca, la descripción, el color o el contenido neto traen una etiqueta HTML (`<b>`, `<script>`, `</x>`, `<!--`) o `javascript:`. Mensajes: «El nombre no puede llevar código. Escribe solo el nombre.», «La marca no puede llevar código. Escribe solo la marca.», «La descripción no puede llevar código. Escribe solo el texto.», «El color…», «El contenido neto…».
