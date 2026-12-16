@@ -23,6 +23,7 @@ public class CambiarPrecioArticuloService implements CambiarPrecioArticuloCasoUs
     @Transactional
     public PreciosDeArticulo cambiar(Integer varianteId, Double precioVenta, Double precioRebaja, boolean usarDescuento) {
         PreciosDeArticulo antes = buscar(varianteId);
+        rechazarSiCambiaElNormal(antes, precioVenta);
         PreciosDeArticulo despues = antes.conPrecios(precioVenta, precioRebaja, usarDescuento);
 
         precios.guardar(despues);
@@ -48,6 +49,18 @@ public class CambiarPrecioArticuloService implements CambiarPrecioArticuloCasoUs
         log.info("Precio del articulo {} ('{}'): vuelve al del producto ({} / {})",
                 varianteId, antes.nombre(), despues.precioVenta(), despues.precioRebaja());
         return despues;
+    }
+
+    /**
+     * Hotfix 2026-12-16: en el 💲 el precio normal se ve pero no se edita ("se cambia al editar el
+     * producto"). Antes solo lo cuidaba la pantalla; ahora tambien el back. Si llega otro normal,
+     * 400 y no se guarda nada.
+     */
+    private static void rechazarSiCambiaElNormal(PreciosDeArticulo actual, Double precioVenta) {
+        if (precioVenta != null && actual.precioVenta() > 0
+                && Math.abs(precioVenta - actual.precioVenta()) > 0.005) {
+            throw PrecioInvalidoException.normalNoSeCambiaAqui(actual.precioVenta());
+        }
     }
 
     private PreciosDeArticulo buscar(Integer varianteId) {

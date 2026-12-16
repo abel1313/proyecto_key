@@ -7,6 +7,22 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-16 Precio de un artículo (💲): descuento válido y sin cambiar el normal (hotfix descuento por pieza)
+Dónde vive: `ReglasDePrecio.descuentoValido` / `masDeDosDecimales`, `PreciosDeArticulo.conPrecios`, `CambiarPrecioArticuloService.rechazarSiCambiaElNormal` y los mensajes nuevos de `PrecioInvalidoException`.
+
+Debe comprobar:
+- [ ] `PUT /v1/precios/articulo/{id}` con normal 350 (el actual), descuento 320 y `usarDescuento: false` → 200; el artículo sigue vendiéndose a 350 (`precioACobrar`) y `GET …/descuento` da 320.
+- [ ] Mismo PUT con `precioVenta: 380` (el actual es 350) → 400 «Aquí no se cambia el precio normal ($350.00)…» y no se guarda nada.
+- [ ] Descuento 350 o 400 con normal 350 → 400 «…tiene que ser menor al normal ($350.00)…».
+- [ ] Descuento 320.555 → 400 «…solo puede llevar hasta dos decimales (centavos)»; 320.5 → se guarda.
+- [ ] Descuento `NaN`/`Infinity` (JSON que llega así) → 400 «…tiene que ser un número».
+- [ ] Descuento 0 con `usarDescuento: false` → se guarda sin descuento; con `usarDescuento: true` → 400 como antes.
+- [ ] Un artículo cuyo normal viene del producto (sin precio propio) acepta como `precioVenta` el del producto.
+- [ ] Pedido (`/v1/pedidos/savePedido`) y venta (`/v1/ventas/save`) con dos detalles del mismo artículo, 1 × 320 y 1 × 350, stock 2 → se guardan, total 670 y el stock queda en 0; con stock 1 → 409 de stock en la segunda línea.
+- [ ] Ese mismo pedido hecho por un cliente (no admin) → la línea de 320 se rechaza (el descuento sin R8 es solo para el admin).
+
+**Tests existentes que quedaron viejos:** `CambiarPrecioArticuloServiceTest.guardaPropio` cambia el normal de 400 a 380 por el 💲; ahora eso es 400, así que fallará al correrse. `invalidoNoGuarda` sigue esperando `PrecioInvalidoException` (ahora salta antes, por el normal). No se arreglaron (regla del dueño).
+
 ### 2026-12-16 Agregar y actualizar artículo: talla, color, presentación, marca, contenido y descripción sin código (QA 2.3, segunda vuelta)
 Dónde vive: `Utils/TextoSinCodigo.rechazarSiLlevaCodigo` (regla compartida con el producto) y `VarianteServiceImpl.rechazarTextosConCodigo`, que llama `guardarConImagenes` antes de revisar el stock (alta y edición).
 

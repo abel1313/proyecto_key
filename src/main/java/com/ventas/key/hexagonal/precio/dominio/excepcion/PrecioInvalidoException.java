@@ -31,6 +31,26 @@ public class PrecioInvalidoException extends RuntimeException {
                         + "y menor al normal ($%.2f)", venta));
     }
 
+    public static PrecioInvalidoException noEsNumero() {
+        return new PrecioInvalidoException("El precio con descuento tiene que ser un número");
+    }
+
+    public static PrecioInvalidoException masDeDosDecimales() {
+        return new PrecioInvalidoException("El precio con descuento solo puede llevar hasta dos decimales (centavos)");
+    }
+
+    /** Hotfix 2026-12-16: el descuento de un articulo, si lo lleva, tiene que ser menor al normal (lo mismo que pide el 💲). */
+    public static PrecioInvalidoException descuentoNoMenorAlNormal(double venta) {
+        return new PrecioInvalidoException(String.format(
+                "El precio con descuento tiene que ser menor al normal ($%.2f). Déjalo vacío si no lleva descuento", venta));
+    }
+
+    /** Hotfix 2026-12-16: el 💲 no cambia el precio normal; ese se cambia al editar el producto. */
+    public static PrecioInvalidoException normalNoSeCambiaAqui(double normal) {
+        return new PrecioInvalidoException(String.format(
+                "Aquí no se cambia el precio normal ($%.2f). Se cambia al editar el producto", normal));
+    }
+
     public static PrecioInvalidoException articuloNoExiste(Integer varianteId) {
         return new PrecioInvalidoException("No existe el artículo " + varianteId);
     }
