@@ -7,6 +7,17 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-16 Editar un artículo ya no borra su precio propio ni su descuento
+Dónde vive: `VarianteServiceImpl.conservarLoQueLaEdicionNoTrae`, que llama `buildVariante` cuando el artículo ya existe (edición desde «Editar artículo», alta y restock por `guardarConImagenes`).
+
+Debe comprobar:
+- [ ] Artículo con descuento guardado por 💲 (normal 150, descuento 130, `usarDescuento: false`); editarlo bajando el stock de 2 a 1 → `GET /v1/precios/articulo/{id}/descuento` sigue dando 130 y `tieneDescuento: true`.
+- [ ] Artículo con precio propio (`precio_venta` 180 distinto al del producto) y stock 3; editar solo el stock a 5 → sigue vendiéndose a 180, no al precio del producto.
+- [ ] Artículo con «Precio descuento» activo (`usar_descuento = 1`); editar la talla → `usar_descuento` sigue en 1 y la tienda lo sigue mostrando con descuento.
+- [ ] Editar un artículo conserva su `fecha_creacion` (antes quedaba en null).
+- [ ] Un artículo nuevo (sin id) nace con `precio_venta` y `precio_rebaja` en null y `usar_descuento = 0`, como antes.
+- [ ] Una petición con un id que no existe no truena al conservar: se guarda como antes.
+
 ### 2026-12-16 Precio de un artículo (💲): descuento válido y sin cambiar el normal (hotfix descuento por pieza)
 Dónde vive: `ReglasDePrecio.descuentoValido` / `masDeDosDecimales`, `PreciosDeArticulo.conPrecios`, `CambiarPrecioArticuloService.rechazarSiCambiaElNormal` y los mensajes nuevos de `PrecioInvalidoException`.
 
