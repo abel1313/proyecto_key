@@ -737,7 +737,7 @@ public class ProductosServiceImpl extends
         rechazarSiLlevaCodigo(productoDetalle.getColor(), "El color", "el color");
         rechazarSiLlevaCodigo(productoDetalle.getContenido(), "El contenido neto", "el contenido");
         rechazarSiEsNegativo(productoDetalle.getPrecioCosto(), "El precio de compra");
-        rechazarSiEsNegativo(productoDetalle.getPrecioVenta(), "El precio de venta");
+        rechazarSiNoEsMayorACero(productoDetalle.getPrecioVenta());
         rechazarSiEsNegativo(productoDetalle.getPrecioRebaja(), "El precio con descuento");
         if (productoDetalle.getStock() != null && productoDetalle.getStock() < 0) {
             throw new ExceptionErrorInesperado("El stock no puede ser negativo");
@@ -767,6 +767,16 @@ public class ProductosServiceImpl extends
         }
         if (ETIQUETA_O_SCRIPT.matcher(texto).find()) {
             throw new ExceptionErrorInesperado(queCampo + " no puede llevar código. Escribe solo " + queEscribir + ".");
+        }
+    }
+
+    /**
+     * QA 2026-12-16 (segunda vuelta de Agregar producto): se guardaba un producto con precio de venta en $0 sin ningún aviso. Decisión del
+     * dueño: el producto tiene que tener valor, así que vacío o $0 no se guarda (alta y edición, que entran por aquí las dos).
+     */
+    private void rechazarSiNoEsMayorACero(Double precioDeVenta) {
+        if (precioDeVenta == null || precioDeVenta <= 0) {
+            throw new ExceptionErrorInesperado("El precio de venta tiene que ser mayor a $0.");
         }
     }
 
