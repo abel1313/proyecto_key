@@ -7,6 +7,25 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-15 Campañas: nombre y descripción sin código, precio de campaña no mayor que el de venta y permisos por pantalla (QA 2.7)
+Dónde vive: `Campana.exigirTextosValidos`, `AdministrarCampanasService.crear` / `actualizar`, `CampanasJpaAdapter.guardar` (con `exigirPrecioNoMayorQueElDeVenta`) y `SecurityConfig` (bloque de `/v1/campanas/**`).
+
+Debe comprobar:
+- [ ] `POST /v1/campanas` con nombre `QA <b>X</b>`, `<script>…`, `</x>`, `<!-- -->` o `javascript:alert(1)` → 400 «El nombre de la campaña no puede llevar código. Escribe solo el nombre.»; nada se guarda.
+- [ ] Nombre con salto de línea o tabulador → 400 «…caracteres no permitidos (saltos de línea o tabuladores).»; `Reyes 2027 "2x1"` o `Juguetes < 100` → se guarda.
+- [ ] Descripción con `<script>…` o `javascript:` → 400 «La descripción de la campaña no puede llevar código. Escribe solo el texto.»; descripción con saltos de línea → se guarda (son párrafos).
+- [ ] Descripción con un carácter de control (por ejemplo `\u0007`) → 400 «La descripción de la campaña tiene caracteres no permitidos.».
+- [ ] `PUT /{id}` con esos mismos textos → los mismos 400. Una campaña vieja que ya tenga `<b>` en el nombre **se sigue listando** (`GET` 200).
+- [ ] Juguete con precio de venta $100 y precio de campaña $150 → 400 «El precio de campaña de «…» ($150.00) no puede ser mayor que su precio de venta ($100.00).»; con $100 o $99.99 → se guarda.
+- [ ] Juguete sin precio de venta (null o 0) → no se compara; se guarda.
+- [ ] `PUT` de una campaña vieja que ya traía un precio mayor al de venta → 400 con ese juguete en el mensaje (hay que bajarlo para guardar); `duplicar` de esa campaña → el mismo 400.
+- [ ] Permisos: `GET /v1/campanas` y `GET /v1/campanas/{id}` con un perfil que tiene la pantalla `productos/campanas` → 200; sin ella → 403.
+- [ ] `POST`, `PUT /{id}`, `PUT /{id}/activar`, `PUT /{id}/apagar`, `POST /{id}/duplicar` y `DELETE /{id}` con la pantalla pero **sin** ✏️ Editar → 403; con Editar (perfil o excepción de la persona) → pasa.
+- [ ] `GET /v1/campanas/activa`, `/v1/campanas/personas/**`, `/v1/campanas/pedidos/**` y `GET /v1/campanas/{id}/reporte` → solo `ROLE_ADMIN` (un perfil con la pantalla y Editar → 403).
+- [ ] `ROLE_ADMIN` pasa en todo aunque no tenga ✏️ Editar marcado; `ROLE_USUARIO` (cliente) → 403 en todo, como antes.
+
+**Tests existentes que quedaron viejos:** si algún test de `CampanasJpaAdapter` o de `AdministrarCampanasService` guarda un precio de campaña mayor al precio de venta del producto de prueba, ahora recibirá 400. No se revisó ni se arregló (regla del dueño).
+
 ### 2026-12-15 Grupos de precio por cantidad: nombre con código, mínimo con decimales, producto que no existe y permisos por pantalla (QA 2.6)
 Dónde vive: `GrupoPrecioCantidad.exigirNombreValido`, `AdministrarGruposService.crear` / `actualizar` (con `exigirProductosDelCatalogoConPromocionValida`), `GrupoPrecioCantidadRequest.minimoPiezasEntero` y `SecurityConfig` (bloque de `/v1/grupos-precio-cantidad/**`).
 

@@ -703,8 +703,13 @@ public class SecurityConfig {
                         // Gestión de roles. ROLE_ADMIN sigue pasando siempre.
                         .requestMatchers(HttpMethod.GET, "/v1/grupos-precio-cantidad/**").hasAnyAuthority(pantalla("productos/grupos-precio"))
                         .requestMatchers("/v1/grupos-precio-cantidad/**").hasAnyAuthority(pantallaEscribir("productos/grupos-precio"))
-                        // Campañas (2026-11-07): configuración, activar, duplicar y consulta de la vigente; solo administrador.
-                        .requestMatchers("/v1/campanas/**").hasRole("ADMIN")
+                        // Campañas: desde QA 2026-12-15 la CONFIGURACIÓN cuelga de la pantalla 'productos/campanas' (antes solo ROLE_ADMIN fijo).
+                        // Siguen solo para administrador: la vigente y las personas con código (Venta directa, Detalle del pedido, calculadora),
+                        // el reporte (trae datos de contacto de las personas) y reenviar el código de un pedido. Van primero para que no los tape
+                        // la regla general. Ver la lista pide la pantalla; crear, cambiar, activar, apagar, duplicar y eliminar piden ✏️ Editar.
+                        .requestMatchers("/v1/campanas/activa", "/v1/campanas/personas/**", "/v1/campanas/pedidos/**", "/v1/campanas/*/reporte").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/v1/campanas", "/v1/campanas/**").hasAnyAuthority(pantalla("productos/campanas"))
+                        .requestMatchers("/v1/campanas", "/v1/campanas/**").hasAnyAuthority(pantallaEscribir("productos/campanas"))
                         .requestMatchers("/v1/fletes/**").hasRole("ADMIN")
                         // Cálculos de precio de un producto (2026-11-09): guardar y consultar lo que se calculó; solo administrador.
                         .requestMatchers("/v1/calculos-precio/**").hasRole("ADMIN")

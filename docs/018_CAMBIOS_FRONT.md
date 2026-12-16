@@ -23602,6 +23602,10 @@ Una **campaña** es un evento con fechas (Reyes, roscas…) con sus juguetes y u
 
 **Requiere correr** `migration_campana.sql` (tablas `campana` y `campana_producto` y la pantalla `productos/campanas`, solo `ROLE_ADMIN`; **volver a entrar**).
 
+> **Cambio 2026-12-15 (QA 2.7): ya no es todo solo `ROLE_ADMIN`.** Los `GET /v1/campanas` y `GET /v1/campanas/{id}` piden la pantalla `productos/campanas` (Ver); crear, editar, activar, apagar, duplicar y eliminar piden esa pantalla con ✏️ Editar (`PANTALLA_productos/campanas_ESCRIBIR`). `ROLE_ADMIN` sigue pasando en todo. Se quedan **solo `ROLE_ADMIN`**: `GET /v1/campanas/activa`, `/v1/campanas/personas/**`, `/v1/campanas/pedidos/**` y `GET /v1/campanas/{id}/reporte` (traen datos de contacto de las personas). No hace falta script: la pantalla ya existe; para darla a un perfil se marca en Gestión de roles y se vuelve a entrar.
+> **Validaciones nuevas en `POST` y `PUT`:** el nombre y la descripción no pueden llevar código (`<etiqueta`, `<!--`, `javascript:`) ni caracteres de control → 400 con el motivo; la descripción sí admite saltos de línea. Un precio de campaña **mayor** que el precio de venta del juguete → 400 «El precio de campaña de «…» ($X) no puede ser mayor que su precio de venta ($Y).» (nunca se cobraría: gana el más bajo). Una campaña vieja que ya tenga un precio así no se deja guardar ni duplicar hasta bajarlo.
+> **Front:** la pantalla esconde «Nueva campaña», Editar, Activar/Apagar, Duplicar y Eliminar a quien no tiene Editar, y Reporte a quien no es administrador; avisa en cada campo y apaga «Guardar campaña».
+
 **Todo es solo `ROLE_ADMIN`** (cliente → 403): `/mis-productos/v1/campanas`
 
 | Request | Qué hace |

@@ -84,6 +84,7 @@ public class CampanasJpaAdapter implements CampanasPort {
                 // Un producto «sombra» (flores eternas) solo existe para ser línea de un pedido: no se ofrece como juguete de campaña.
                 throw new CampanaInvalidaException("El producto «" + producto.getNombre() + "» es interno y no puede estar en una campaña.");
             }
+            exigirPrecioNoMayorQueElDeVenta(p, producto);
             CampanaProductoEntidad fila = new CampanaProductoEntidad();
             fila.setCampana(e);
             fila.setProducto(producto);
@@ -91,6 +92,22 @@ public class CampanasJpaAdapter implements CampanasPort {
             e.getProductos().add(fila);
         }
         return aDominio(repositorio.saveAndFlush(e));
+    }
+
+    /**
+     * Un precio de campaña más caro que el precio de venta nunca se cobra (gana el más bajo, ver {@code ReglasCampana}): solo confunde. Se rechaza
+     * al guardar (2026-12-15), igual que en Grupos de precio. Sin precio de venta en el catálogo no se compara.
+     */
+    private static void exigirPrecioNoMayorQueElDeVenta(PrecioDeCampana precioDeCampana, Producto producto) {
+        Double precioDeVenta = producto.getPrecioVenta();
+        if (precioDeVenta == null || precioDeVenta <= 0) {
+            return;
+        }
+        java.math.BigDecimal precioDeVentaEnCentavos = java.math.BigDecimal.valueOf(precioDeVenta).setScale(2, java.math.RoundingMode.HALF_UP);
+        if (precioDeCampana.precio().compareTo(precioDeVentaEnCentavos) > 0) {
+            throw new CampanaInvalidaException("El precio de campaña de «" + producto.getNombre() + "» ($" + precioDeCampana.precio()
+                    + ") no puede ser mayor que su precio de venta ($" + precioDeVentaEnCentavos + ").");
+        }
     }
 
     @Override
