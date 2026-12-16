@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-16 — Guardar producto: los textos no pueden llevar código (sin cambio de rutas ni de forma de respuesta)
+
+- `POST /v1/productos/save` (alta y edición) responde **400** con `mensaje` cuando el nombre, la marca, la descripción, el color o el contenido neto traen una etiqueta HTML (`<b>`, `<script>`, `</x>`, `<!--`) o `javascript:`. Mensajes: «El nombre no puede llevar código. Escribe solo el nombre.», «La marca no puede llevar código. Escribe solo la marca.», «La descripción no puede llevar código. Escribe solo el texto.», «El color…», «El contenido neto…».
+- Un carácter de control invisible (no el salto de línea ni el tabulador) → 400 «… tiene caracteres no permitidos.»
+- `<3` y `2 < 3` sí se aceptan.
+- El front ya muestra el `mensaje` del 400 en el aviso «Error al guardar»; además el formulario lo marca antes de enviar.
+
 ## 2026-12-16 — Fletes: lo ya vendido usa el flete por pieza que tiene hoy el viaje (sin cambio de rutas ni de forma de respuesta)
 
 - `GET /v1/fletes/reportes`, `GET /v1/fletes/{id}/reporte` (y su Excel/PDF), las ligas manuales del viaje y el flete real del reporte por categoría ahora calculan con el **flete por pieza actual del viaje**, no con el que tenía al momento de vender.

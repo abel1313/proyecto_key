@@ -7,6 +7,20 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-16 Agregar y actualizar producto: nombre, marca, descripción, color y contenido sin código (QA 2.1, segunda vuelta)
+Dónde vive: `ProductosServiceImpl.validarDatosDelProducto` → `rechazarSiLlevaCodigo` (lo llama `guardarProducto`, que usan el alta y la edición del formulario).
+
+Debe comprobar:
+- [ ] Nombre `QA <b>PRODUCTO</b>` → 400 «El nombre no puede llevar código. Escribe solo el nombre.» y no se guarda nada (ni código de barras ni imágenes).
+- [ ] Descripción `hola <script>alert(1)</script>` → 400 «La descripción no puede llevar código. Escribe solo el texto.»
+- [ ] Marca `<img src=x>` → 400 «La marca no puede llevar código…»; color `</x>` → 400 «El color…»; contenido `javascript:alert(1)` → 400 «El contenido neto…».
+- [ ] `JavaScript :x` (mayúsculas y espacio) → 400.
+- [ ] Nombre `Te quiero <3` y descripción `2 < 3 piezas` → se guardan.
+- [ ] Descripción con salto de línea o tabulador → se guarda; nombre con el carácter 0x07 → 400 «El nombre tiene caracteres no permitidos.»
+- [ ] Editar un producto viejo que ya tenía `<b>` en el nombre sin quitarlo → 400 (hay que quitarlo para guardar).
+- [ ] Marca, color o contenido en `null` o vacíos → se guarda como antes.
+- [ ] Pendiente aparte: la carga rápida de imágenes y Cargar Excel crean productos por otro camino (`CargaImagenesServiceImpl`, `SubirDocumentosServiceImpl`) que todavía no pasa por esta regla.
+
 ### 2026-12-16 Fletes: lo ya vendido toma el flete por pieza que tiene hoy el viaje
 Dónde vive: `VentasDeViajeJdbcAdapter.deViaje`, `LigasManualesJdbcAdapter.ligasManualesDe` y `LectorVentasJpaAdapter.fletesReales` (reporte por categoría). Leen `compra_lote_producto.flete_por_pieza` en vez de `venta_detalle_lote.flete_por_pieza`.
 
