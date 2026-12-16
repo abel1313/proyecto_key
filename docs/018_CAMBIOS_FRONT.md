@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-16 — Guardar artículo: los textos no pueden llevar código (sin cambio de rutas ni de forma de respuesta)
+
+- `POST /v1/variantes/guardarConImagenes` (y `/v2/articulos/guardarConImagenes`; alta y edición) responde **400** con `mensaje` cuando la talla, el color, la presentación, la marca, el contenido neto o la descripción traen una etiqueta HTML (`<b>`, `<script>`, `</x>`, `<!--`) o `javascript:`. Mensajes: «La talla no puede llevar código. Escribe solo la talla.», «El color…», «La presentación…», «La marca…», «El contenido neto… Escribe solo el contenido.», «La descripción… Escribe solo el texto.»
+- Un carácter de control invisible (no el salto de línea ni el tabulador) → 400 «… tiene caracteres no permitidos.»
+- `<3` y `2 < 3` sí se aceptan. Es la misma regla del producto (`Utils/TextoSinCodigo`).
+- El front ya muestra el `mensaje` del 400 en «Error al guardar»; además el formulario de Nuevo artículo y Actualizar artículo lo marca antes de enviar.
+
 ## 2026-12-16 — Guardar producto: el precio de venta tiene que ser mayor a $0 (sin cambio de rutas ni de forma de respuesta)
 
 `POST /v1/productos/save` y `PUT /v1/productos/update` ahora responden **400** con el mensaje

@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-16 Agregar y actualizar artículo: talla, color, presentación, marca, contenido y descripción sin código (QA 2.3, segunda vuelta)
+Dónde vive: `Utils/TextoSinCodigo.rechazarSiLlevaCodigo` (regla compartida con el producto) y `VarianteServiceImpl.rechazarTextosConCodigo`, que llama `guardarConImagenes` antes de revisar el stock (alta y edición).
+
+Debe comprobar:
+- [ ] Presentación `<i>QA</i>` → 400 «La presentación no puede llevar código. Escribe solo la presentación.» y no se guarda ningún artículo ni se sube ninguna imagen.
+- [ ] Descripción `<script>alert(1)</script>` → 400 «La descripción no puede llevar código. Escribe solo el texto.»
+- [ ] Marca `<B>QA</B>`, talla `<b>M</b>`, color `</x>` y contenido `javascript:alert(1)` → 400 con el campo correcto en el mensaje.
+- [ ] Un lote de 3 artículos donde solo el tercero trae código → 400 y no se guarda ninguno de los 3.
+- [ ] Talla `M`, color `AZUL`, descripción `2 < 3 piezas` → se guarda.
+- [ ] Editar un artículo viejo que ya tenía código, sin quitarlo → 400.
+- [ ] `TextoSinCodigo` con null o vacío no lanza nada; con el carácter 0x07 → «… tiene caracteres no permitidos.»
+- [ ] El alta de producto sigue igual que antes (ahora llama a `TextoSinCodigo`).
+
 ### 2026-12-16 Agregar y actualizar producto: el precio de venta tiene que ser mayor a $0 (QA 2.1, segunda vuelta)
 Dónde vive: `ProductosServiceImpl.validarDatosDelProducto` → `rechazarSiNoEsMayorACero` (alta y edición del formulario, por `guardarProducto`).
 

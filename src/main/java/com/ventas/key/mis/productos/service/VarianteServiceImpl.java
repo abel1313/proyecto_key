@@ -1,5 +1,6 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
 import com.ventas.key.mis.productos.dto.variantes.IndependizarVarianteRequestDto;
 import com.ventas.key.mis.productos.dto.variantes.RequestVarianteDto;
@@ -629,6 +630,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
                             + "menos la talla, el color u otro dato, o ponerle stock");
         }
 
+        rechazarTextosConCodigo(detalles);
         rechazarStockNegativo(detalles);
         rechazarArticulosRepetidos(detalles);
         aplicarAjusteStockModelo(detalles);
@@ -966,6 +968,22 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
                     + "propios, sin imagenes y sin stock)", descartados, detalles.size());
         }
         return reales;
+    }
+
+    /**
+     * QA 2026-12-16 (segunda vuelta de Agregar artículo): la presentación, la marca, el contenido
+     * y la descripción guardaban {@code <script>} y etiquetas HTML. Misma regla que el producto
+     * ({@link TextoSinCodigo}); cubre el alta y la edición, que entran las dos por aquí.
+     */
+    private void rechazarTextosConCodigo(List<VarianteDetalle> detalles) {
+        for (VarianteDetalle detalle : detalles) {
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getTalla(), "La talla", "la talla");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getColor(), "El color", "el color");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getPresentacion(), "La presentación", "la presentación");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getMarca(), "La marca", "la marca");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getContenidoNeto(), "El contenido neto", "el contenido");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getDescripcion(), "La descripción", "el texto");
+        }
     }
 
     /**
