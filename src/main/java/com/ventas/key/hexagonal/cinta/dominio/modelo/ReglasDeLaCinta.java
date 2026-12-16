@@ -6,6 +6,7 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -95,7 +96,7 @@ public final class ReglasDeLaCinta {
                 continue;
             }
             Optional<PromocionVigente> promocion = liga.tipo() == TipoDePromocion.CAMPANA
-                    ? campanaVigente.filter(c -> c.id() == liga.promocionId())
+                    ? campanaVigente.filter(campana -> Objects.equals(liga.promocionId(), campana.id()))
                     : Optional.ofNullable(descuentosVigentes.get(liga.promocionId()));
             promocion.ifPresent(p -> salida.add(new FraseVisible(frase.id(), frase.texto(), frase.orden(), frase.explicacion(), p)));
         }
