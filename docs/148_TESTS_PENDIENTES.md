@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-16 Fletes: lo ya vendido toma el flete por pieza que tiene hoy el viaje
+Dónde vive: `VentasDeViajeJdbcAdapter.deViaje`, `LigasManualesJdbcAdapter.ligasManualesDe` y `LectorVentasJpaAdapter.fletesReales` (reporte por categoría). Leen `compra_lote_producto.flete_por_pieza` en vez de `venta_detalle_lote.flete_por_pieza`.
+
+Debe comprobar:
+- [ ] Viaje con producto P en $0 por pieza, se venden 2 piezas → reporte del viaje: recuperado $0. Se edita P a $25 por pieza → recuperado $50, sin volver a vender.
+- [ ] Viaje con costo a cubrir $40, P a $25 con 2 vendidas → recuperado $40 y «ya es ganancia» $10.
+- [ ] Bajar P de $25 a $10 con 2 vendidas → recuperado $20.
+- [ ] La venta no cambia: total, ganancia y stock de la venta son los mismos antes y después de editar el viaje.
+- [ ] Liga manual de 1 pieza de P: en «ligas manuales» del viaje sale con el flete por pieza actual de P.
+- [ ] Reporte por categoría del periodo: el flete real de P = piezas ligadas × flete por pieza actual del viaje; si P salió de dos viajes, cada parte con el flete de su viaje.
+- [ ] Venta devuelta: sigue sin contar.
+
 ### 2026-12-16 Cinta de anuncios: frases ligadas a la campaña o a un descuento por cantidad
 Dónde vive: `hexagonal/cinta` (`ReglasDeLaCinta.exigirFraseValida` / `visibles` / `diceGrupo`, `ConsultarCintaVisibleService`, `AdministrarFrasesDeCintaService`, `PromocionesAdapter`, `CintaVisibleController`) y `CintaPromocionServiceImpl.save`.
 

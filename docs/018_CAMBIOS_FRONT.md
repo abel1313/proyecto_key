@@ -10,6 +10,12 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-16 — Fletes: lo ya vendido usa el flete por pieza que tiene hoy el viaje (sin cambio de rutas ni de forma de respuesta)
+
+- `GET /v1/fletes/reportes`, `GET /v1/fletes/{id}/reporte` (y su Excel/PDF), las ligas manuales del viaje y el flete real del reporte por categoría ahora calculan con el **flete por pieza actual del viaje**, no con el que tenía al momento de vender.
+- Efecto en pantalla: al editar el flete por pieza de un producto del viaje, «Recuperado», «falta» y «ya es ganancia» cambian también para lo ya vendido. El front no cambia.
+- No cambian el total, la ganancia ni el stock de ninguna venta.
+
 ## 2026-12-16 — Cinta de anuncios: frases ligadas a la campaña o a un descuento por cantidad
 
 Pedido del dueño: la campaña y los descuentos por cantidad salen en la cinta de arriba **solo mientras estén activos**, al darles clic el cliente ve una explicación, y en la tienda nunca se dice «grupo».
