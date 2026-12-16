@@ -327,14 +327,14 @@ final del menú.
 
 | Pantalla | Resultado | Correcciones |
 |---|---|---|
-| 2.1 Agregar producto | ❌ 2 fallas → corregidas y ✅ re-probadas | Back PR #31, front PR #12 (unidos) |
+| 2.1 Agregar producto | ❌ 2 fallas → corregidas y ✅ re-probadas; segunda vuelta (2026-12-16): ❌ código en textos y precio $0 → corregidos y ✅ re-probados | Back PR #31, #46 y #47, front PR #12, #29 y #30 (unidos) |
 | 2.2 Productos | ✅ Pasa (2.2.7 subir imagen queda para el dueño) | — |
-| 2.3 Agregar artículo | ❌ 3 fallas → corregidas y ✅ re-probadas | Back PR #32, front PR #13 (unidos) |
+| 2.3 Agregar artículo | ❌ 3 fallas → corregidas y ✅ re-probadas; segunda vuelta (2026-12-16): ❌ código en textos → corregido y ✅ re-probado; permisos por perfil ✅ | Back PR #32 y #48, front PR #13, #31 y #32 (unidos) |
 | 2.4 Carga rápida de imágenes | ⏸ Para el dueño (hay que subir fotos) | — |
 | 2.5 Categorías | ❌ 2 fallas → corregidas y ✅ re-probadas (2026-12-16) | Back PR #33, front PR #14 (unidos) |
 | 2.6 Grupos de precio | ❌ 5 fallas → corregidas y ✅ re-probadas (2026-12-15) | Back PR #34 y #39, front PR #15 y #18 (unidos) |
 | 2.7 Campañas | ❌ 5 fallas → corregidas y ✅ re-probadas (2026-12-16) | Back PR #40, front PR #19 y #20 (unidos) |
-| 2.8 Fletes | ✅ Pasa, con una diferencia con el documento | — |
+| 2.8 Fletes | ✅ Pasa; flete vacío = $0 se queda (decisión del dueño) y lo vendido usa el flete actual | Back PR #45, front PR #28 (unidos) |
 | 2.9 Cargar Excel | ⏸ Para el dueño (hay que subir un archivo) | — |
 | 2.10 Campaña y descuentos en la cinta (nuevo) | ✅ Pasa en QA (2026-12-16); 2 detalles de la pantalla del admin corregidos, ⏳ falta subirlos | Back PR #42, front PR #21 (unidos) |
 
@@ -346,6 +346,22 @@ final del menú.
 - Re-prueba tras PR #31 y #12: ✅ solo espacios → «No puede ser solo espacios» y Guardar apagado;
   ✅ stock −5 → «No puede ser negativo»; ✅ código repetido → aviso 409 que dice de qué producto es, y
   ese producto no cambió.
+
+#### 2.1 segunda vuelta (2026-12-16)
+
+- ❌ A. Código en los textos: un nombre y una descripción con etiquetas o script se guardaban.
+  Arreglo: back PR #46 (rechaza código en nombre, marca, descripción, color y contenido → 400) y
+  front PR #29 (el campo dice «No puede llevar código. Escribe solo el texto.» y Guardar se apaga).
+  Re-prueba ✅ en el front. El 400 del back no se alcanza desde el navegador porque el front bloquea
+  antes; se revisó en el código.
+- ✅ B. Letras en precio de compra → «Número válido requerido» y Guardar apagado.
+- ❌ C. Precio de venta $0 se guardaba. Decisión del dueño: no se deja. Back PR #47 (400 «El precio
+  de venta tiene que ser mayor a $0.») y front PR #30. Re-prueba ✅: venta 0 → «Tiene que ser mayor a
+  $0.»; con 0.01 se activa Guardar.
+- ✅ D. Calculadora de flete: cambiar el flete de un producto pregunta si se actualiza el viaje; «No»
+  deja el viaje igual. Texto nuevo del aviso ✅ tras PR #29.
+- ✅ Producto con 1 de stock: el diálogo de artículos ya trae ese 1 repartido y se guarda bien.
+- Detalle menor sin corregir: con textos inválidos el pie dice «Falta llenar» aunque estén llenos.
 
 ### 2.2 Productos
 
@@ -409,6 +425,27 @@ a entrar como `abel`:
 - ❌ 2.3.4 El mismo color, talla y marca se guardaba dos veces.
 - ❌ Extra: en Productos, el buscador de admin no encontraba productos sin foto.
 - Re-prueba tras PR #32 y #13: ✅ los tres.
+
+#### 2.3 segunda vuelta (2026-12-16)
+
+- ❌ Código en los textos: un artículo con etiquetas en presentación, marca y descripción y
+  «javascript:» en contenido neto se guardaba. Arreglo: back PR #48 (`Utils/TextoSinCodigo`, 400) y
+  front PR #32 (mismo aviso en Agregar y en Editar artículo).
+  Re-prueba ✅: talla con script y descripción con una imagen con onerror → «No puede llevar código.»
+  y Guardar apagado; un color normal («Rojo y negro») no marca error. Al editar un artículo viejo que
+  ya traía código, la pantalla marca esos campos y no deja actualizar. En la tienda ese texto se ve
+  como texto, no se ejecuta.
+- ✅ Stock: letras no entran; −5 → «no puede ser negativo»; más de lo libre → «solo quedan N» y
+  Guardar apagado.
+- ✅ Pantalla (PR #31 del front): el buscador de producto ya tiene altura normal y Volver es solo la
+  flecha, pegada al formulario.
+- Permisos por perfil, con `qa.prueba17` (perfil `ROLE_QA_PRUEBA_17`):
+  - ✅ Solo Ver: el back responde 403 y no guarda nada. ⚠️ En el front Guardar sigue activo.
+  - ✅ Ver y Editar: guarda el artículo.
+  - ⚠️ Una talla larga solo da error al guardar (el campo no tiene límite).
+  - Al terminar se dejó el perfil sin Agregar artículo y `qa.reg.03` otra vez como usuario normal.
+- Propuestas para el front (sin hacer): sin Editar, avisar al abrir y apagar Guardar; poner límite
+  de largo a talla y demás textos; un mensaje más claro cuando el back dice que no hay permiso.
 
 ### 2.4 Carga rápida de imágenes
 
@@ -534,6 +571,12 @@ que se les marque la pantalla en Gestión de roles (antes solo entraba el admin)
 - ⚠️ 2.8.2 Flete vacío: se guarda como $0. Es a propósito en el código (la pantalla empieza en 0 y el
   back toma vacío como 0, porque un viaje puede no tener flete). El documento dice que no debe dejar;
   falta que el dueño decida cuál de los dos se queda.
+- Decisión del dueño (2026-12-16): se queda en $0 y se puede editar después. ✅ Probado: un viaje en
+  $0 se editó a $250 y la tarjeta lo muestra.
+- ❌ Lo ya vendido copiaba el flete por pieza del momento de la venta; si el viaje estaba en $0, esas
+  piezas no recuperaban nada aunque luego se subiera el flete. Arreglo: back PR #45 (lo vendido y el
+  reporte por categoría usan el flete por pieza actual) y front PR #28 (texto del aviso). Re-prueba ✅:
+  en «QA Flete 1» subir el flete por pieza de $20 a $25 subió lo recuperado de $20 a $25 sin venta nueva.
 
 ### 2.9 Cargar Excel
 
@@ -589,6 +632,9 @@ su pantalla fallan porque `ddl-auto` es `none`).
 - `/productos/buscar` no ordena por fecha.
 
 ### Pendiente de limpiar en QA
+
+Ya deshabilitados (2026-12-16): «QA PRODUCTO 02», el artículo talla «QA VYE» de «QA Prueba 14-QA
+Productos» y el artículo talla «QA1» (el que traía código) de «QA PRODUCTO 04».
 
 Baja lógica de `QA2026121501`, `QA2026121502` y `QA2026121599` con sus artículos (incluido el
 AZUL · M con stock −1 y el AZUL · M repetido), y eliminar `QA GRUPO`.
