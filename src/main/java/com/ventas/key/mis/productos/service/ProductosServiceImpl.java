@@ -3,6 +3,7 @@ package com.ventas.key.mis.productos.service;
 import com.ventas.key.mis.productos.models.PalabraClaveResumenDto;
 
 import com.ventas.key.mis.productos.Utils.NombreArchivoImagen;
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 import com.ventas.key.mis.productos.entity.*;
 import com.ventas.key.mis.productos.entity.productoVariantes.VarianteImagen;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
@@ -55,7 +56,6 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -744,30 +744,9 @@ public class ProductosServiceImpl extends
         }
     }
 
-    /**
-     * Una etiqueta HTML ({@code <b>}, {@code <script>}, {@code </x>}, {@code <!--}) o un enlace {@code javascript:}: la misma regla que el
-     * buscador, las campañas y los grupos de precio. Un {@code <3} o un {@code 2 < 3} sí pasan.
-     */
-    private static final Pattern ETIQUETA_O_SCRIPT =
-            Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
-    /** Caracteres de control que no se escriben con el teclado; los saltos de línea y el tabulador sí se dejan (la descripción puede llevarlos). */
-    private static final Pattern CARACTER_DE_CONTROL_SIN_SALTOS =
-            Pattern.compile("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]");
-
-    /**
-     * QA 2026-12-16 (segunda vuelta de Agregar producto): el nombre y la descripción guardaban {@code <script>} y etiquetas HTML. El front los
-     * muestra como texto, pero el catálogo, el chatbot y las publicaciones en redes también leen estos campos, así que se cortan aquí.
-     */
+    /** La regla vive en {@link TextoSinCodigo} desde el 2026-12-16, porque el artículo la necesita igual. */
     private void rechazarSiLlevaCodigo(String texto, String queCampo, String queEscribir) {
-        if (texto == null || texto.isEmpty()) {
-            return;
-        }
-        if (CARACTER_DE_CONTROL_SIN_SALTOS.matcher(texto).find()) {
-            throw new ExceptionErrorInesperado(queCampo + " tiene caracteres no permitidos.");
-        }
-        if (ETIQUETA_O_SCRIPT.matcher(texto).find()) {
-            throw new ExceptionErrorInesperado(queCampo + " no puede llevar código. Escribe solo " + queEscribir + ".");
-        }
+        TextoSinCodigo.rechazarSiLlevaCodigo(texto, queCampo, queEscribir);
     }
 
     /**
