@@ -1074,9 +1074,27 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
                 d.getPalabraClaveId());
     }
 
+    /**
+     * Editar un articulo (stock, talla, color...) arma la fila de nuevo con lo que manda el
+     * formulario, y el formulario no trae el precio propio, el descuento ni la fecha de alta.
+     * Sin esto, cambiar el stock borraba el descuento guardado con el boton de precio y el
+     * articulo volvia al precio del producto (encontrado en QA el 2026-12-16).
+     */
+    private void conservarLoQueLaEdicionNoTrae(Variantes articuloEditado, Integer articuloId) {
+        iVarianteRepository.findById(articuloId).ifPresent(articuloGuardado -> {
+            articuloEditado.setPrecioVenta(articuloGuardado.getPrecioVenta());
+            articuloEditado.setPrecioRebaja(articuloGuardado.getPrecioRebaja());
+            articuloEditado.setUsarDescuento(articuloGuardado.isUsarDescuento());
+            articuloEditado.setFechaCreacion(articuloGuardado.getFechaCreacion());
+        });
+    }
+
     private Variantes buildVariante(VarianteDetalle detalle) {
         Variantes v = new Variantes();
-        if (detalle.getId() != null) v.setId(detalle.getId());
+        if (detalle.getId() != null) {
+            v.setId(detalle.getId());
+            conservarLoQueLaEdicionNoTrae(v, detalle.getId());
+        }
         v.setProducto(iProductosRepository.getReferenceById(detalle.getProductoId()));
         // Categoria y datos basicos se heredan del modelo cuando el articulo nuevo no trae los suyos
         // (R2 y R3 del dominio `articulo`). Lo que si trae se conserva.
