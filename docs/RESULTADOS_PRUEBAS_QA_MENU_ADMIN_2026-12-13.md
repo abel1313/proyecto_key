@@ -333,9 +333,10 @@ final del menú.
 | 2.4 Carga rápida de imágenes | ⏸ Para el dueño (hay que subir fotos) | — |
 | 2.5 Categorías | ❌ 2 fallas → corregidas, ⏳ falta re-probar | Back PR #33, front PR #14 (sin unir) |
 | 2.6 Grupos de precio | ❌ 5 fallas → corregidas y ✅ re-probadas (2026-12-15) | Back PR #34 y #39, front PR #15 y #18 (unidos) |
-| 2.7 Campañas | ❌ 4 fallas → corregidas y ✅ re-probadas (2026-12-16); 1 falla nueva corregida, ⏳ falta subirla | Back PR #40, front PR #19 (unidos); front PR #20 (sin unir) |
+| 2.7 Campañas | ❌ 5 fallas → corregidas y ✅ re-probadas (2026-12-16) | Back PR #40, front PR #19 y #20 (unidos) |
 | 2.8 Fletes | ✅ Pasa, con una diferencia con el documento | — |
 | 2.9 Cargar Excel | ⏸ Para el dueño (hay que subir un archivo) | — |
+| 2.10 Campaña y descuentos en la cinta (nuevo) | ✅ Pasa en QA (2026-12-16); 2 detalles de la pantalla del admin corregidos, ⏳ falta subirlos | Back PR #42, front PR #21 (unidos) |
 
 ### 2.1 Agregar producto
 
@@ -509,8 +510,9 @@ Datos reales que ya no dejan guardar «dia de reyes» (se abrió en Editar y se 
   ($400 contra $100) y **carro volante** ($400 contra $285). Después sale el que no tiene descuento
   (Termo hollowen, $280 igual a su venta).
 - ❌ Falla nueva: **carro volante está agotado** y su casilla de precio estaba bloqueada, así que no se podía
-  bajar; la única salida era quitarlo de la campaña. Corregido en front PR #20: la casilla se habilita
-  mientras el precio esté más caro que la venta. ⏳ Falta unirlo y re-probar.
+  bajar; la única salida era quitarlo de la campaña. Corregido en front PR #20 (unido el 2026-12-16): la
+  casilla se habilita mientras el precio esté más caro que la venta. ✅ Re-probado el 2026-12-16: en
+  Editar, la casilla de carro volante (agotado, $400 contra $285) ya se puede escribir; se canceló sin guardar.
 - **Para el dueño:** para volver a guardar «dia de reyes» hay que bajar esos 3 precios (o quitar los
   juguetes). Mientras no se edite, la campaña sigue funcionando igual.
 
@@ -530,6 +532,48 @@ que se les marque la pantalla en Gestión de roles (antes solo entraba el admin)
 ### 2.9 Cargar Excel
 
 ⏸ Hay que subir un archivo. Para el dueño.
+
+### 2.10 Campaña y descuentos por cantidad en la cinta de anuncios (2026-12-16)
+
+Pedido del dueño: que la campaña y los descuentos por cantidad salgan en la cinta de arriba solo mientras
+estén activos, que al darles clic se expliquen mejor o lleven al chat, que el texto sea configurable y que
+el cliente nunca vea la palabra «grupo». Se hizo en back PR #42 y front PR #21. La migración
+`migration_cinta_promocion_ligas.sql` la corrió el dueño en QA antes del back (las 3 columnas salen en la
+consulta de verificación).
+
+Pruebas en QA (Cinta de anuncios del admin y la cinta de la tienda, cuenta `abel`):
+
+- ✅ Frase «QA Prueba precio por grupo» ligada al descuento `QA GRUPO` → sale en rojo «En la tienda no se
+  usa la palabra «grupo»…» y Agregar se apaga. La misma regla la revisa el back (se probó con sus reglas
+  de dominio: «GRÚPOS» se rechaza, «agrupado» pasa y una frase sin liga puede decir grupo).
+- ✅ Frase con una etiqueta de imagen con onerror y explicación con `javascript:` → «El texto no puede
+  llevar código. Escribe solo la frase.» y Agregar apagado.
+- ✅ «QA Prueba piezas a precio especial» ligada a `QA GRUPO` (activo hoy) con explicación → sale en la
+  cinta con «›». Al darle clic: la explicación, «Llevando 2 piezas o más de estos productos (puedes
+  combinarlos), cada pieza queda a este precio:» y «QA PRODUCTO DUPLICADO $80.00». No dice «grupo».
+- ✅ «💬 Preguntar en el chat» cierra la ventana y abre el chat con «Quiero saber más de: QA Prueba piezas
+  a precio especial» escrito, **sin mandarlo**.
+- ✅ «QA Prueba juguetes de reyes» ligada a la campaña «dia de reyes» (activa) sin explicación → en la
+  ventana: «Pregúntanos en el chat cómo participar.» y «Válido hasta el 8 de enero.». No lista precios a
+  propósito: el precio de campaña solo aplica a clientes recurrentes.
+- ✅ «QA Prueba campaña apagada» ligada a «QA Prueba F Campaña de fletes» (apagada) → se guarda, el admin
+  dice «hoy no se ve» y **no sale** en la cinta ni en `GET /v1/cinta/activos`.
+- ✅ La ventana se cierra con Escape.
+- ⚠️ Detalle: el título de la lista decía «6 de 6 visibles» aunque la frase de la campaña apagada no salía.
+  Corregido (front, rama `fix/cinta-conteo-visibles`): ahora dice «5 de 6 se ven hoy». ⏳ Falta subirlo.
+- ⚠️ Detalle: al abrir la pantalla, por un momento las frases ligadas decían «Campaña que ya no existe ·
+  hoy no se ve», hasta que llegaba la lista de promociones. Asusta aunque no sea cierto. Corregido en la
+  misma rama: mientras carga dice «revisando…» y, si la lista no llega, «no se pudo revisar si se ve hoy».
+  ⏳ Falta subirlo.
+- ⚠️ Al subir el back, QA respondió 502 unos 5 minutos mientras arrancaba. Se revisó que el back arranca
+  bien en limpio; solo fue el tiempo de arranque.
+- Sonar marcó el PR #42 con un posible error de confiabilidad; la única comparación dudosa (un entero
+  contra un Integer) se cambió a `Objects.equals` en este cambio.
+
+Se borraron las 3 frases de prueba al terminar; la cinta quedó con sus 4 frases de antes.
+
+**Para prod:** correr `migration_cinta_promocion_ligas.sql` **antes** del back (sin las columnas, la cinta y
+su pantalla fallan porque `ddl-auto` es `none`).
 
 ### Observaciones del menú 2 (no son fallas)
 
