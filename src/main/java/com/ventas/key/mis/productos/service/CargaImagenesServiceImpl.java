@@ -242,8 +242,15 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
 
     // Un producto es borrador mientras conserve el codigo placeholder BRD- o el flag en true.
     // Se miran los dos con OR: son dos marcas del mismo estado y pueden estar desincronizadas.
+    // QA 2026-12-17: el flag ya no se apaga al capturar el codigo real, solo al publicar, asi que
+    // un borrador con su codigo real sigue siendo borrador (y sigue en Carga rapida).
     private static boolean esBorrador(Producto producto) {
         if (Boolean.TRUE.equals(producto.getCodigoBarrasGenerado())) return true;
+        return tieneCodigoTemporal(producto);
+    }
+
+    // El codigo sigue siendo el placeholder BRD- que se puso al crear el borrador.
+    private static boolean tieneCodigoTemporal(Producto producto) {
         String codigo = producto.getCodigoBarras() != null ? producto.getCodigoBarras().getCodigoBarras() : null;
         return codigo != null && codigo.toUpperCase().startsWith("BRD-");
     }
@@ -321,11 +328,11 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
 
         if (req.getCodigoBarras() != null && !req.getCodigoBarras().isBlank()
                 && esBorrador(producto)) {
-            reemplazarCodigoBarrasPlaceholder(producto, req.getCodigoBarras());
+            asignarCodigoBarrasDelBorrador(producto, req.getCodigoBarras().trim());
         }
 
         if (Boolean.TRUE.equals(req.getHabilitar())) {
-            if (esBorrador(producto)) {
+            if (tieneCodigoTemporal(producto)) {
                 throw new ExceptionOperacionNoPermitida(
                         "No se puede habilitar el producto " + productoId
                                 + ": todavia tiene un codigo de barras autogenerado, asigna el codigo real primero");
@@ -338,6 +345,8 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
             }
             rechazarSiFaltaParaPublicar(producto);
             producto.setHabilitado('1');
+            // Hasta aqui deja de ser borrador: sale de Carga rapida y entra a Productos y a la tienda.
+            producto.setCodigoBarrasGenerado(false);
         }
 
         Producto guardado = iProductosRepository.save(producto);
@@ -440,10 +449,10 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
         Producto producto = iProductosRepository.findById(productoId)
                 .orElseThrow(() -> new ExceptionDataNotFound("No existe el producto borrador con id: " + productoId));
 
-        if (!esBorrador(producto)) {
+        if (!esBorrador(producto) || producto.getHabilitado() == '1') {
             throw new ExceptionOperacionNoPermitida(
-                    "El producto " + productoId + " ya tiene codigo de barras real asignado, no se puede "
-                            + "descartar como borrador (usa el borrado normal de productos si es lo que buscas)");
+                    "El producto " + productoId + " ya se publicó, no se puede descartar como borrador. "
+                            + "Deshabilítalo desde Productos.");
         }
 
         List<Integer> varianteIds = iVarianteRepository.findByProductoId(productoId).stream().map(Variantes::getId).toList();
@@ -484,22 +493,35 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
         log.info("Se descarto el borrador productoId={} (artículos={}, imagenes={})", productoId, varianteIds.size(), imagenIds.size());
     }
 
-    private void reemplazarCodigoBarrasPlaceholder(Producto producto, String codigoBarrasReal) {
-        if (iProductosRepository.findByCodigoBarras_CodigoBarrasIgnoreCase(codigoBarrasReal).isPresent()) {
-            throw new ExceptionDuplicado("El codigo de barras " + codigoBarrasReal + " ya esta en uso por otro producto");
+    /**
+     * Pone (o corrige) el codigo real de un borrador. QA 2026-12-17: antes esto apagaba
+     * codigoBarrasGenerado, y con solo «Guardar avance» el borrador salia de Carga rapida y caia en
+     * Productos deshabilitado, sin aviso. Decision del dueño: sigue en Carga rapida hasta publicarlo,
+     * asi que el flag se queda en true y lo apaga completarProducto() al publicar.
+     * Volver a guardar con el mismo codigo no hace nada; con otro codigo se cambia.
+     */
+    private void asignarCodigoBarrasDelBorrador(Producto producto, String codigoBarrasReal) {
+        CodigoBarra codigoAnterior = producto.getCodigoBarras();
+        if (codigoAnterior != null && codigoBarrasReal.equalsIgnoreCase(codigoAnterior.getCodigoBarras())) {
+            return;
         }
-        CodigoBarra placeholderAnterior = producto.getCodigoBarras();
+        iProductosRepository.findByCodigoBarras_CodigoBarrasIgnoreCase(codigoBarrasReal)
+                .filter(otroProducto -> !otroProducto.getId().equals(producto.getId()))
+                .ifPresent(otroProducto -> {
+                    throw new ExceptionDuplicado("El código de barras " + codigoBarrasReal
+                            + " ya lo tiene otro producto. Revisa que lo hayas escrito bien.");
+                });
 
         CodigoBarra codigoBarrasNuevo = new CodigoBarra();
         codigoBarrasNuevo.setCodigoBarras(codigoBarrasReal);
         codigoBarrasNuevo = iCodigoBarrasRepository.save(codigoBarrasNuevo);
 
         producto.setCodigoBarras(codigoBarrasNuevo);
-        producto.setCodigoBarrasGenerado(false);
+        producto.setCodigoBarrasGenerado(true);
         iProductosRepository.save(producto);
 
-        if (placeholderAnterior != null) {
-            iCodigoBarrasRepository.delete(placeholderAnterior);
+        if (codigoAnterior != null) {
+            iCodigoBarrasRepository.delete(codigoAnterior);
         }
     }
 }

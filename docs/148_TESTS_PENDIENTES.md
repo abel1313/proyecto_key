@@ -3299,3 +3299,18 @@ Debe comprobar:
 - Una fila que truena al guardar (ej. texto más largo que la columna) → «Fila N: no se pudo guardar…» y las demás filas sí se guardan.
 - Archivo de texto renombrado a .xlsx → 400 «El archivo no es un Excel válido. Ábrelo en Excel y guárdalo de nuevo como .xlsx.»; archivo .pdf → 400 «Solo se aceptan archivos .xls o .xlsx.»
 - Hoja con 2001 filas → 400 «El archivo tiene más de 2000 filas…» y no guarda nada.
+
+## 2026-12-17 · Carga rápida: el borrador con código real sigue en Carga rápida
+
+Dónde: `CargaImagenesServiceImpl.completarProducto`, `asignarCodigoBarrasDelBorrador`, `eliminarBorrador`.
+
+Debe comprobar:
+- «Guardar avance» con código real `QA123` (sin publicar) → el producto sigue en `GET /v1/carga-imagenes/borradores` con `codigoBarras = "QA123"`, y **no** sale en `productos/buscar` ni en la tienda.
+- Guardar otra vez con `QA123` → 200, no cambia nada (no da «ya está en uso»).
+- Guardar con `QA124` → el código cambia a `QA124` y el `QA123` se borra de `codigo_barras`.
+- Guardar con un código que ya tiene otro producto → 409 «…ya lo tiene otro producto…» y el borrador conserva su código.
+- Publicar (`habilitar: true`) con código real, imagen EXITOSO, nombre y precio > 0 → `habilitado = '1'`, `codigoBarrasGenerado = false`, sale de `/borradores` y entra a Productos.
+- Publicar con el código todavía `BRD-…` → 409 «…todavia tiene un codigo de barras autogenerado…».
+- Descartar un borrador con código real sin publicar → se borra; descartar un producto ya publicado → 409 «…ya se publicó…».
+- Habilitar desde Productos un borrador con código real → sigue rechazado («es un borrador de Carga rapida…»).
+
