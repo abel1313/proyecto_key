@@ -189,12 +189,33 @@ Campañas y Grupos de precio por cantidad cuando les toque**, y que el ticket **
 
 ---
 
-## 9. Pendientes que quedaron del plan de septiembre (`082_PLAN_PEDIDOS_VENTAS_ENTREGA.md`)
+## 9. Devoluciones con artículos dañados — regla del dueño (2026-12-17) 🆕
 
-Hay que confirmar con el dueño si siguen:
-- **"No se entregó" con motivo** (no estaba, no contestó, cambió de opinión…).
-- **Devolver solo algunos artículos** de un pedido, diciendo si regresan bien (vuelven al stock) o
-  dañados (no vuelven).
+Ejemplo del dueño: *"me regresan un pedido porque ya no lo quieren, pero de los 4 artículos 2 están
+dañados. Esos no los puedo regresar al stock porque ya no sirven; los 2 buenos sí. Las cuentas tienen
+que salir bien: se perdieron $200 porque se canceló un pedido y 2 venían dañados."*
+
+**Cómo está hoy:** cancelar (o devolver) un pedido regresa **todo** al stock y la venta queda como
+`Devuelta` (sale de los reportes de ventas). No hay forma de decir que algo vino dañado ni de registrar
+la pérdida.
+
+**Propuesta** (❓ que el dueño la confirme antes de programar, porque toca las cuentas):
+- **Pantalla:** al cancelar o recibir de vuelta un pedido, sale la lista de sus artículos. Por cada uno
+  se dice cuántas piezas regresan **bien** y cuántas **dañadas**, con una nota.
+- **Stock:** las buenas regresan al stock; las dañadas **no**.
+- **Dinero:** lo que el cliente haya pagado se maneja como hoy (devolución o saldo a favor). Las piezas
+  dañadas quedan registradas como **pérdida** del negocio.
+- **Reportes:** una sección de **pérdidas por dañados** (fecha, pedido, artículo, piezas y monto) en
+  reportes y corte de caja, para que las cuentas cuadren.
+- ❓ La pérdida se cuenta **a lo que costó** la pieza o **a su precio de venta**.
+- Necesita una tabla nueva para las piezas dañadas (se anota en `docs/tablas.md` y su migración en
+  `docs/migraciones.md` cuando se haga).
+
+Queda también del plan de septiembre: **regresar solo algunos artículos** de un pedido sin cancelarlo
+completo (misma pantalla, se descuenta del total del pedido).
+
+❓ **"No se entregó" con motivo** (no estaba, no contestó, cambió de opinión): falta que el dueño diga si
+lo quiere.
 
 ---
 
