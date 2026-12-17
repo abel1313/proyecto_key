@@ -229,3 +229,48 @@ lo quiere.
 - **Historial de pagos (MP):** revisar quién lo ve.
 - **Saldo a favor:** el sistema lo muestra, pero no registra cuándo se le devuelve el dinero al cliente
   (H18 del plan de septiembre).
+
+## 11. Revisión cruzada: todo lo que toca Ventas (2026-12-17) 🔍
+
+Pedido del dueño: antes de cambiar nada en Ventas, revisar todo lo que se relaciona para que no diga una cosa en Ventas
+y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el código; no se cambió nada.**
+
+### 11.1 Qué toca a Ventas y cómo
+
+| Área | Qué hace hoy | Cómo toca a Ventas |
+|---|---|---|
+| Pedidos | Toda venta nace como pedido. Contado → pedido Entregado + venta. Crédito → solo pedido. Tarjeta → pedido Pendiente. | La venta de un pedido de tienda en línea se crea al confirmar. |
+| Abonos / Créditos | Cada abono baja el saldo; al liquidar se crea la venta (`AbonoServiceImpl`). | La venta tiene la **fecha de la liquidación**, no la de los abonos. |
+| Gastos | Tabla `gastos_surtir`. | Las gráficas restan estos gastos a la ganancia («ganancia neta»). |
+| Campañas | El back no pone el precio de campaña en Ir pagando (`VentaServiceImpl`, línea ~241). Al cambiar Apartado → Ir pagando regresa los juguetes a su precio normal y vuelve a cuadrar lo abonado. | Cambia el total del pedido y, por lo tanto, de la venta. |
+| Grupos de precio | El precio por cantidad se recalcula cuando los juguetes regresan a precio normal. | Cambia el total. |
+| Fletes y viajes | El flete por pieza (`transporte`) se guarda en el cálculo de precio, aparte del costo. Los gastos del viaje (gasolina, comida…) van en su propia tabla, no en `gastos_surtir`. | La ganancia de cada línea es precio − **costo sin flete**. |
+| Ticket | Usa los precios de la línea. | Ver sección 8. |
+| Corte de caja | Calcula la ganancia con el **costo de hoy** del producto (README de `cortecaja`, R5). | Puede dar distinto que las gráficas. |
+| Gráficas / Dashboard | Usan la ganancia **guardada al vender**; quitan las ventas «Devuelta». Por cobrar = saldo de Apartados e Ir pagando. | |
+| Revisión de ventas | Anota huecos conocidos: editar un pedido pagado no recalcula la venta. | |
+| Rifa | Cuenta los pedidos cancelados por no recoger (TIMEOUT). | La cancelación automática baja la calificación. |
+| Ramos de flores | Crean su propio pedido (`RamoPedidoDetalleServiceImpl`). | ❓ No se vio que bajen stock ni que creen venta igual que los demás. |
+| Dividir pedido / artículos del pedido | Crean o cambian pedidos aparte (`pedidoarticulo`). | ❓ Revisar que recalculen campaña y grupo igual. |
+| Saldo a favor | El dinero que sobra o se devuelve no queda registrado como salida. | Ver sección 10. |
+
+### 11.2 Contradicciones y dudas encontradas
+
+| # | Qué choca | Dónde | Pregunta para el dueño |
+|---|---|---|---|
+| C1 | La ganancia sale distinta según la pantalla: el corte de caja usa el costo de hoy y las gráficas el costo del día de la venta. | `cortecaja` R5 vs `GraficasJdbcAdapter` | ❓ ¿Cuál debe usarse en todos lados? Lo lógico es el costo del día de la venta. |
+| C2 | El flete por pieza no se resta a la ganancia, y la gasolina o comida del viaje no entran a «ganancia neta» si no se anotan también en Gastos. Si se anotan en los dos, se cuentan dos veces. | `ProductoConFlete`, `GastoDeViaje`, `gastos_surtir` | ❓ ¿El flete y los gastos de viaje deben restarse a la ganancia? ¿Se anotan hoy también en Gastos? |
+| C3 | Una venta a crédito aparece en los reportes el día que se liquida, no cuando entra el dinero de cada abono. | `AbonoServiceImpl`, gráficas | ❓ ¿El dinero de los abonos debe contar el día que se recibe? |
+| C4 | Un pedido Pendiente sin fecha de recogida nunca se cancela solo y aparta el stock para siempre. | `PedidoCancelacionScheduler` | ❓ ¿Qué plazo se le da? |
+| C5 | Editar un pedido ya pagado no recalcula su venta; no está confirmado qué pasa con la venta de un pedido cancelado. | `revisionventas` | ❓ Confirmar la regla. |
+| C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
+| C7 | Al pasar de Ir pagando a Apartado **no** se vuelve a poner el precio de campaña (regla del 2026-11-10), pero la regla dice que el Apartado sí entra a campaña. | `PedidoServiceImpl.cambiarTipo` | ❓ ¿Se queda así o se vuelve a aplicar la campaña si sigue activa? |
+| C8 | Al quitar artículos de un pedido o en una devolución parcial, no está claro que el precio por cantidad del grupo se recalcule. | Grupos, `pedidoarticulo` | ❓ Si ya no junta el mínimo, ¿el resto sube a precio normal? |
+| C9 | La rifa castiga la cancelación automática aunque el pedido se haya cancelado por algo del negocio. | Rifa | ❓ ¿Solo debe contar cuando el cliente no se presentó? |
+| C10 | Promoción, campaña y precio por grupo: para el grupo «gana el más bajo», pero no hay regla escrita de cuál gana entre los tres. | Campañas, grupos, promociones | ❓ ¿Cuál gana? |
+| C11 | Los ramos de flores crean pedidos por un camino propio. | `RamoPedidoDetalleServiceImpl` | ❓ ¿Deben seguir las mismas reglas de stock, venta y correo? |
+
+### 11.3 Áreas que el dueño no mencionó y sí tocan Ventas
+
+Corte de caja, gráficas y dashboard, revisión de ventas, rifa, ramos de flores, dividir pedidos, saldo a favor,
+pago con tarjeta y entregas (la entrega va aparte del pago: `pedidos.entregado`).
