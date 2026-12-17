@@ -26,6 +26,7 @@ public enum EscenarioDePrueba {
     P22("22", "🕓 Pendiente en Pago y Mis pedidos sin cancelados al abrir"),
     P24("24", "Unir un Ir pagando que ya tiene dinero"),
     P26("26", "Mis pedidos con caché: rápido y sin datos viejos"),
+    P27("27", "Cancelar con dinero: dejarlo a favor o regresarlo"),
     FL("F", "Fletes: productos con y sin flete guardado, una campaña que los trae y ventas anteriores para ligar");
 
     private final String prueba;

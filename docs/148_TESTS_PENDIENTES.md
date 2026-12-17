@@ -3424,7 +3424,8 @@ abonos, y la transferencia del Apartado cancelado sale del saldo.
   - Apartado con $200 pagados → `dineroDelCliente` = 200. Ir pagando con $150 que **ya se llevó** la mercancía y no está pagado → 0.
   - Ir pagando PAGADO entregado → lo pagado. Contado `Entregado` de $300 → 300. Contado `Pendiente` → 0.
   - Sin dinero (0) y destino REGRESARLO → no guarda nada (`hayDinero() = false`).
-  - $200, destino nulo, con dueño → DEJARLO_A_FAVOR. Destino nulo **sin** dueño → excepción «…no se pueden dejar a su favor…».
+  - $200, destino nulo, con dueño → DEJARLO_A_FAVOR. Destino nulo **sin** dueño → **no se anota nada** (`hayDinero() = false`, monto 200) y
+    `enPalabras()` = «Los $200.00 que pagó el cliente no se anotaron…» (R4b, corregido el 2026-12-17). DEJARLO_A_FAVOR **elegido** sin dueño → excepción «…no se pueden dejar a su favor…».
   - REGRESARLO sin dueño → se permite.
   - `desdeTexto("regresarlo")` → REGRESARLO; `""` → null; `"OTRO"` → excepción «No se entiende qué hacer con el dinero…».
   - `SaldoAFavor(150).exigirQueAlcance(200)` → excepción «solo tiene $150.00 a favor»; `exigirQueAlcance(0)` → excepción.
@@ -3433,7 +3434,12 @@ abonos, y la transferencia del Apartado cancelado sale del saldo.
   sin él y cuenta de un admin (venta de mostrador) → null.
 - Cancelar Apartado de $200 con `REGRESARLO` → 1 fila en `salida_dinero` de 200 con la fecha de hoy (hora de México) y el usuario; mensaje «Se le regresaron $200.00…».
 - Cancelar Apartado de $200 sin destino → +200 en `saldo_a_favor_movimiento` del cliente; respuesta `destinoDinero=DEJARLO_A_FAVOR`, `saldoAFavor=200`.
-- Cancelar contado entregado de mostrador (cuenta de admin, sin datos del cliente) sin destino → 400 y **el stock no cambia** (se revisa antes).
+- Cancelar contado entregado de mostrador (cuenta de admin, sin datos del cliente) con `DEJARLO_A_FAVOR` → 400 y **el stock no cambia** (se revisa antes).
+  Sin destino → se cancela, ninguna fila nueva, y el mensaje dice «…no se anotaron…» (R4b).
+- R4b: el cancelador automático (`deletePedidoById(id, "TIMEOUT")`), el ramo del cliente y el reinicio de una prueba 🧪 (Prueba 21 P2: Ir pagando pagado
+  vendido sin registrar al cliente) **se cancelan** sin error y sin filas nuevas.
+- 🧪 Preparar prueba 27, dos veces: la segunda cancela FA, RE y SD de la primera (RE sin error, R4b) y deja 3 pedidos abiertos nuevos:
+  FA y RE Ir pagando con $50 abonados (FA con cliente sin registro, RE con la cuenta del admin y nombre escrito), SD Apartado sin abonos.
 - `DELETE /v1/pedidos/delete/{id}?destinoDinero=REGRESARLO` de un contado entregado de $300 → salida de 300 y la venta queda `Devuelta`.
 - Abono con `SALDO_A_FAVOR` de $50 a otro pedido del mismo cliente con saldo 200 → renglón −50, saldo 150. De $250 → 400 «solo tiene $200.00 a favor» y no se guarda el abono.
 - Anular ese abono de $50 → renglón +50 (`PAGO_ANULADO`), saldo de vuelta a 200.
