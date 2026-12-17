@@ -161,12 +161,31 @@ con el dinero:
 
 ---
 
-## 8. Ticket — ❓ por definir
+## 8. Ticket — 🔍 revisar cómo se hace y si está bien
 
-El dueño pidió anotar lo del ticket. Falta que diga qué quiere que tenga o haga.
-Hoy: Venta directa y Créditos/Abonos imprimen ticket con QR de contactos del negocio; en Mis pedidos el
-ticket sale de un contado entregado o de un Apartado/Ir pagando con algún pago (acción
-`imprimir-ticket`).
+Pedido del dueño (2026-12-17): revisar cómo se hace el ticket y si está bien hecho, **junto con
+Campañas y Grupos de precio por cantidad cuando les toque**, y que el ticket **mencione si hay campaña**.
+
+**Cómo está hoy** (`front: shared/ticket.util.ts`, sin cambios todavía):
+- Lo imprimen Venta directa, Créditos/Abonos y Mis pedidos (acción `imprimir-ticket`). En Mis pedidos
+  sale de un contado entregado o de un Apartado/Ir pagando con algún pago.
+- Lleva: datos del negocio, folio, fecha, cliente, artículos, total, método de pago (o lo que entregó y
+  el cambio), abonos y saldo si es crédito, y QR de contactos.
+- Un renglón con descuento sale con **"🎁 Precio de campaña"** o **"🎁 Precio por cantidad"** y el
+  precio normal tachado. ✅
+- 🐞 Si el ticket se vuelve a imprimir desde el detalle del pedido (`articuloDeDetalle`), solo marca el
+  precio de campaña: el **precio por cantidad no sale marcado**.
+- No dice **el nombre de la campaña** ni **cuánto ahorró en total**.
+- 🔍 Los QR se dibujan con un servicio externo (`api.qrserver.com`): las ligas del negocio salen a ese
+  servicio y, si se cae, el ticket sale sin QR.
+
+**Recomendación** (❓ que la confirme el dueño):
+- Si la campaña **sí se aplicó** en esa venta: una línea con el **nombre de la campaña** y
+  **"Ahorraste $X"** (suma de lo tachado).
+- Si hay campaña activa pero **no se aplicó** (Ir pagando, «No registrar»): una línea corta que lo diga,
+  porque al cliente ya se le avisó antes de decidir.
+- Si no hay campaña: nada.
+- Lo mismo para precio por cantidad: que también salga marcado al reimprimir.
 
 ---
 
