@@ -97,10 +97,12 @@ campaña: el precio que manda la pantalla no se cree tal cual. ✅
 - Baja **al hacer el pedido**.
 - Regresa **al cancelarlo**, salvo en un Ir pagando que ya se llevó la mercancía (§2.3).
 
-### 4.3 Cancelación automática ✅
-- Solo pedidos de **contado sin cobrar** (`Pendiente`) **con fecha de entrega**.
-- Se cancelan **2 días después** de esa fecha, a las **8 de la mañana** (`PedidoCancelacionScheduler`,
-  `pedidos.dias-limite-recogida`, por defecto 2).
+### 4.3 Cancelación automática ✅ (cambió el 2026-12-17, P-A1)
+- Solo pedidos de **contado sin cobrar** (`Pendiente`) que **no se han entregado**, con o sin fecha de entrega.
+- Se cancelan **un mes después** de la fecha de entrega o, si no tiene, de la fecha en que se hizo el pedido, a las
+  **8 de la mañana hora de México** (`PedidoCancelacionScheduler`, plazos en `hexagonal/pedidoatrasado`). Ya no
+  existe `pedidos.dias-limite-recogida`.
+- Antes de eso solo salen en el **aviso de pedidos atrasados** (⏰ junto al sobre de WhatsApp) y el dueño los revisa.
 - Regresa el stock y cuenta **en contra del cliente para la rifa** (motivo `TIMEOUT`).
 - Apartados e Ir pagando **nunca** se cancelan solos.
 
@@ -327,8 +329,9 @@ En vez de solo cancelar, el admin ve un aviso cuando hay pedidos con días de re
 - ✅ **Respaldo:** sí queda una cancelación automática, pero **un mes** después (no 2 días). El mes se cuenta desde la
   fecha de recogida si la tiene y, si no, desde la fecha en que se hizo el pedido. Al cancelarse, el stock regresa
   como hoy.
-- 🐞 **Por cambiar después:** `PedidoCancelacionScheduler` hoy cancela a los 2 días (`pedidos.dias-limite-recogida`)
-  y solo los que tienen fecha de recogida.
+- ✅ **Programado (2026-12-17):** `PedidoCancelacionScheduler` ya cancela al mes, con o sin fecha de recogida; el aviso
+  ⏰ cuenta con `GET /v1/pedidos/atrasados/conteo` y abre Pedidos con «Solo atrasados» (no se guarda). Reglas A1–A4 en
+  `hexagonal/pedidoatrasado/README.md`.
 - ✅ **Rifa (decisión del dueño, 2026-12-17):** la cancelación automática de un mes sigue contando en contra del cliente.
 
 **R-E1. Editar un pedido a crédito ya pagado (decisión del dueño, 2026-12-17).** Se sigue pudiendo editar y **la venta
@@ -385,7 +388,7 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 | # | Qué | Regla | Dónde |
 |---|---|---|---|
 | 1 | ✅ Corte de caja con el costo guardado en la línea de la venta (hecho 2026-12-17) | R-G1 | `cortecaja` (R5) |
-| 2 | Aviso de pedidos atrasados y cancelación automática a un mes | P-A1 | `PedidoCancelacionScheduler`, `shared/aviso-whatsapp`, Pedidos |
+| 2 | ✅ Aviso de pedidos atrasados y cancelación automática a un mes (hecho 2026-12-17) | P-A1 | `PedidoCancelacionScheduler`, `shared/aviso-whatsapp`, Pedidos |
 | 3 | Pedido de la frase del ramo con comprador y lugar de entrega | R-R1 | `RamoPedidoDetalleServiceImpl.crearPedidoAnticipoFrase` |
 | 4 | Salida de dinero y saldo a favor al cancelar (tablas nuevas) | R-D1 | `AbonoServiceImpl`, `PedidoServiceImpl` |
 | 5 | La venta cambia al editar un pedido a crédito ya pagado | R-E1 | `PedidoEditable`, `AbonoServiceImpl` |

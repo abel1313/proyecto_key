@@ -21,6 +21,15 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
     List<Pedido> findByEstadoPedidoAndFechaRecogidaIsNotNullAndFechaRecogidaLessThanEqual(
             String estadoPedido, LocalDate fecha);
 
+    /**
+     * Pedidos Pendiente sin entregar que ya pasaron el mes de respaldo (A4 de {@code hexagonal/pedidoatrasado}): su fecha
+     * de recogida, o la fecha en que se hicieron si no tienen, es {@code fechaBaseLimite} o antes.
+     */
+    @Query("SELECT p FROM Pedido p WHERE p.estadoPedido = 'Pendiente' AND p.entregado = false"
+            + " AND ((p.fechaRecogida IS NOT NULL AND p.fechaRecogida <= :fechaBaseLimite)"
+            + " OR (p.fechaRecogida IS NULL AND p.fechaPedido <= :fechaBaseLimite))")
+    List<Pedido> pendientesQuePasaronElMes(@org.springframework.data.repository.query.Param("fechaBaseLimite") LocalDate fechaBaseLimite);
+
     // "Entregas por zona" (2026-09-04): pedidos pendientes de una zona real (no "recoger en
     // tienda") dentro de la semana de pedido -- excluye ramos de flores, que tienen su propio
     // flujo de fecha/hora por pedido (RamoPedidoDetalle), no se agrupan por viaje semanal.

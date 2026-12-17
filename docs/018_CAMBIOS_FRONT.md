@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-17 — Pedidos atrasados: aviso ⏰ y filtro «Solo atrasados» (endpoint nuevo, opción de filtro nueva y permiso nuevo)
+
+- **Nuevo** `GET /v1/pedidos/atrasados/conteo` → `{ "data": { "cantidad": 3 } }`. Lo puede llamar quien tenga la acción `aviso-atrasados` de la pantalla `pedidos/mis-pedidos` (ROLE_ADMIN la recibe con `migration_accion_aviso_pedidos_atrasados.sql`); sin ella, **403**. El número es el total de la misma búsqueda de abajo, con el mismo caché, así que coincide con lo que abre la lista.
+- **Nueva opción** de `GET /v1/pedidos/buscar`: `entrega=PENDIENTES_ATRASADOS`. Trae los pedidos con estado Pendiente que todavía no se entregan y cuya fecha de recogida ya pasó, o que no tienen fecha y se hicieron hace 2 días o más. **No es un botón del panel** y **no se guarda** en `preferenciafiltro`: solo la manda el aviso ⏰. Las demás opciones de `entrega` no cambian.
+- El aviso ⏰ va junto al sobre de WhatsApp; al tocarlo abre Mis pedidos con `?atrasados=1`.
+- Cancelación automática: ya no es a los 2 días de la fecha de recogida; ahora es **un mes** después (o un mes después de hecho el pedido si no tiene fecha). La pantalla no cambia por esto.
+
 ## 2026-12-17 — Carga rápida: el borrador con código real sigue en Carga rápida hasta publicarlo (sin cambio de rutas ni de forma de respuesta)
 
 - `PUT /v1/carga-imagenes/{id}/completar` con `codigoBarras` y sin `habilitar`: antes el producto salía de `GET /borradores` y aparecía en Productos deshabilitado. Ahora **sigue en `/borradores`** (con `codigoBarras` ya lleno) y no sale en Productos ni en la tienda hasta publicarlo con `habilitar: true`.
