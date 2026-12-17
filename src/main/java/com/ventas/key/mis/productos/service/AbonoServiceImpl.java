@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
 import com.ventas.key.hexagonal.articulo.dominio.modelo.ArticuloAVender;
+import com.ventas.key.hexagonal.grupopedido.dominio.puerto.entrada.TitularAlCancelarCasoUso;
 import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
 import com.ventas.key.mis.productos.Utils.CacheNames;
 import com.ventas.key.mis.productos.Utils.CompradorDelPedido;
@@ -57,6 +58,8 @@ public class AbonoServiceImpl implements IAbonoService {
     private final WhatsappService whatsappService;
     private final RestockNotificacionService restockNotificacionService;
     private final BloqueoStock bloqueoStock;
+    // Hotfix 2026-12-17 (R21 de grupopedido): si el cancelado pagaba el grupo, pasa al pedido vivo mas viejo.
+    private final TitularAlCancelarCasoUso titularAlCancelar;
 
     @Override
     @Transactional
@@ -398,6 +401,8 @@ public class AbonoServiceImpl implements IAbonoService {
         pedido.setMotivoCancelacion(motivo.length() > 150 ? motivo.substring(0, 150) : motivo);
         pedido.setFechaCancelacion(LocalDate.now());
         pedidoRepository.save(pedido);
+        titularAlCancelar.alCancelarPedido(pedido.getId(),
+                AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null));
 
         if (esDevolucion) {
             ventaRepository.findByPedidoId(pedido.getId()).ifPresent(venta -> {
