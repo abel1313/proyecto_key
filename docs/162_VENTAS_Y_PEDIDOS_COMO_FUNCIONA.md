@@ -295,8 +295,9 @@ un aviso de campaña al cambiar (`mis-pedidos.component.ts`, ~línea 1100).
 **R-G1. Ganancia.** En todas las pantallas se calcula con el costo del día de la venta (el que se guarda en cada
 línea al vender), no con el costo de hoy. Ejemplo: se vendió en $150 con costo de $100 → ganancia $50, aunque después
 el costo suba a $120.
-- 🐞 **Por corregir después:** el corte de caja (`cortecaja`, regla R5 de su README) usa el costo actual del producto.
-  Debe usar el costo guardado en la línea de la venta, como ya lo hacen las gráficas.
+- ✅ **Corregido (2026-12-17):** el corte de caja (`cortecaja`, regla R5 de su README) ya usa el costo guardado en la
+  línea de la venta del pedido. Si el pedido todavía no tiene venta, usa el costo actual del producto (el que tendría
+  si se vendiera hoy). Las ventas devueltas no cuentan.
 
 **R-A1. Abonos en los reportes.** Cada abono cuenta el día que entra el dinero, no el día que se liquida el pedido.
 Ejemplo: $300 en abonos en noviembre y la liquidación en diciembre → los $300 cuentan en noviembre.
@@ -383,7 +384,7 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 
 | # | Qué | Regla | Dónde |
 |---|---|---|---|
-| 1 | Corte de caja con el costo guardado en la línea de la venta | R-G1 | `cortecaja` (R5) |
+| 1 | ✅ Corte de caja con el costo guardado en la línea de la venta (hecho 2026-12-17) | R-G1 | `cortecaja` (R5) |
 | 2 | Aviso de pedidos atrasados y cancelación automática a un mes | P-A1 | `PedidoCancelacionScheduler`, `shared/aviso-whatsapp`, Pedidos |
 | 3 | Pedido de la frase del ramo con comprador y lugar de entrega | R-R1 | `RamoPedidoDetalleServiceImpl.crearPedidoAnticipoFrase` |
 | 4 | Salida de dinero y saldo a favor al cancelar (tablas nuevas) | R-D1 | `AbonoServiceImpl`, `PedidoServiceImpl` |

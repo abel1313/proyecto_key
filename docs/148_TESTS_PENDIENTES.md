@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-17 Corte de caja: la ganancia usa el costo del día de la venta (regla R-G1)
+Dónde vive: `PedidosAbiertosJpaAdapter.costoUnitarioDeLaVentaPorPedido` y `montos` (hexagonal `cortecaja`, regla R5 del README).
+
+Debe comprobar:
+- [ ] Pedido con venta: artículo con costo de hoy $120, vendido en su venta con `precio_costo` $100, 2 piezas → `costo` = $200 (no $240).
+- [ ] Pedido sin venta (nadie lo ha vendido): mismo artículo, 1 pieza → `costo` = $120 (costo actual del producto).
+- [ ] Pedido cuya única venta está «Devuelta» → no cuenta esa venta: `costo` = costo actual del producto.
+- [ ] El mismo artículo en dos renglones de la venta (1 pieza a $90 y 3 a $110) → costo por pieza $105 (promedio por piezas).
+- [ ] Un artículo del pedido que no salió en su venta → usa el costo actual del producto; los demás, el de la venta.
+- [ ] Subir después el costo del producto no cambia `costo` ni la ganancia de un pedido que ya tiene venta.
+- [ ] `GET /v1/reportes/corte-caja` sigue siendo solo `ROLE_ADMIN` y el JSON no cambia de forma.
+
 ### 2026-12-17 Entregas por zona: el punto de encuentro no lleva código y el correo escapa lo que escribe el admin
 Dónde vive: `EntregaZonaServiceImpl.programarEntrega` → `rechazarViajeNoValido` (usa `TextoSinCodigo`); `EmailService.enviarProgramacionEntregaZona` y `enviarConfirmacionRamo` (escapan zona, hora, punto y lugar).
 
