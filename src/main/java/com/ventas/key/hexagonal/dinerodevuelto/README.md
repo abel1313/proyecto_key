@@ -12,6 +12,7 @@ elige **regresarlo** (queda una salida de dinero ese día) o **dejarlo a favor**
 | R3 | Quien cancela elige: REGRESARLO o DEJARLO_A_FAVOR | `DestinoDelDinero` |
 | R4 | Si no elige, queda a favor: nunca se anota una salida que nadie confirmó | `DecisionDelDinero.decidir` |
 | R5 | Solo se deja a favor si hay dueño: el cliente sin registro, o la cuenta si es de un cliente (`ROLE_USUARIO`). En una venta de mostrador sin datos del cliente la cuenta es de quien vendió: ahí solo se regresa | `DecisionDelDinero`, `PedidoACancelarDesdeEntidad` |
+| R4b | Si nadie eligió y no hay dueño (cancelador automático, ramo del cliente, reinicio de una prueba 🧪), no se anota nada y el mensaje lo dice. Sin esto esas cancelaciones fallaban con «no se pueden dejar a su favor» | `DecisionDelDinero.decidir` |
 | R6 | El saldo nunca queda negativo | `SaldoAFavor.exigirQueAlcance` |
 | R7 | Transferir desde un Apartado cancelado: lo que pagó ese pedido, sin pasar del saldo; nada si se regresó o ya se usó | `SaldoAFavorService.disponibleParaTransferir` |
 

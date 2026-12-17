@@ -14,9 +14,12 @@ import java.math.BigDecimal;
  *       que es lo que decía el mensaje hasta hoy. Así nunca se anota una salida de dinero que nadie confirmó.</li>
  *   <li>R5. Solo se deja a favor si el pedido tiene a quién: un cliente sin registro o la cuenta de un cliente. Una venta de
  *       mostrador sin datos del cliente solo trae la cuenta de quien vendió, así que ahí el dinero solo se regresa.</li>
+ *   <li>R4b. Si nadie eligió y el pedido no tiene a quién dejárselo (lo cancela el cancelador automático, el ramo del
+ *       cliente o el reinicio de una prueba), no se anota nada y el mensaje lo dice. Así esas cancelaciones no fallan y
+ *       tampoco se inventa una salida de dinero.</li>
  * </ul>
  *
- * @param destino nulo cuando no hay dinero en juego
+ * @param destino nulo cuando no hay dinero en juego o cuando no se anotó nada (R4b)
  */
 public record DecisionDelDinero(DestinoDelDinero destino, BigDecimal monto, DuenoDelSaldo dueno) {
 
@@ -24,6 +27,9 @@ public record DecisionDelDinero(DestinoDelDinero destino, BigDecimal monto, Duen
         BigDecimal monto = pedido.dineroDelCliente();
         if (monto.signum() <= 0) {
             return new DecisionDelDinero(null, BigDecimal.ZERO, null);
+        }
+        if (elegido == null && pedido.dueno() == null) {
+            return new DecisionDelDinero(null, monto, null);
         }
         DestinoDelDinero destino = elegido != null ? elegido : DestinoDelDinero.DEJARLO_A_FAVOR;
         if (destino == DestinoDelDinero.DEJARLO_A_FAVOR && pedido.dueno() == null) {
@@ -50,7 +56,10 @@ public record DecisionDelDinero(DestinoDelDinero destino, BigDecimal monto, Duen
     /** Frase para el mensaje de la cancelación. */
     public String enPalabras() {
         if (!hayDinero()) {
-            return "";
+            return monto.signum() > 0
+                    ? String.format("Los $%.2f que pagó el cliente no se anotaron como regresados ni a favor, porque el "
+                            + "pedido no tiene datos del cliente y nadie eligió qué hacer con ellos.", monto)
+                    : "";
         }
         return seRegresa()
                 ? String.format("Se le regresaron $%.2f al cliente (queda como salida de dinero de hoy).", monto)

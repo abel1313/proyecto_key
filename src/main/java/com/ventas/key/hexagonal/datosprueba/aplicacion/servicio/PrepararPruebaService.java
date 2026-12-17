@@ -181,6 +181,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P22 -> prueba22(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P24 -> prueba24(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P26 -> prueba26(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P27 -> prueba27(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -458,6 +459,26 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                 pedido(e, "PF", pf, "✅ Pagado de contado, falta entregar"),
                 pedido(e, "AP", ap, "📦 Apartado que debe $150")),
                 "Abre Mis pedidos y escribe \"Prueba 26\": salen las 4 tarjetas. Sigue la 26.1.");
+    }
+
+    /**
+     * 27 (dinero al cancelar, R-D1 de la doc 162): FA es un Ir pagando con $50 de un cliente sin registro (al cancelar
+     * se ofrecen las dos opciones); RE es otro Ir pagando con $50, vendido sin registrar al cliente (cuenta del
+     * administrador + nombre escrito), así que solo se puede regresar; SD es un Apartado sin dinero (no se pregunta nada).
+     */
+    private EscenarioPreparado prueba27(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P27;
+        int zona = escenarios.zonaDePrueba();
+        int aFavor = escenarios.ventaDirecta("FIADO", e.prueba(), "FA", usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(aFavor, 50.0, usuarioId);
+        int soloRegresar = escenarios.ventaDirectaConNombreEscrito("FIADO", e.prueba(), "RE", usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(soloRegresar, 50.0, usuarioId);
+        int sinDinero = escenarios.ventaDirecta("APARTADO", e.prueba(), "SD", usuarioId, List.of(linea), zona, false);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "FA", aFavor, "💳 Ir pagando con $50 de un cliente sin registro: ofrece dejarlo a favor o regresarlo"),
+                pedido(e, "RE", soloRegresar, "💳 Ir pagando con $50, venta sin registrar al cliente: solo se puede regresar"),
+                pedido(e, "SD", sinDinero, "📦 Apartado sin dinero: no pregunta nada")),
+                "Abre Mis pedidos, escribe \"Prueba 27\" y cancela cada tarjeta con ✖ Cancelar.");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */
