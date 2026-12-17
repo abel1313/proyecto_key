@@ -262,7 +262,7 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | C2 | ✅ Resuelto: el flete y los gastos del viaje no se restan a la ganancia a propósito. | `ProductoConFlete`, `GastoDeViaje` | Ver 11.4, regla R-F1. |
 | C3 | ✅ Resuelto: cada abono cuenta en los reportes el día que entra. 🐞 Hoy cuenta hasta que se liquida y falta corregirlo. | `AbonoServiceImpl`, gráficas | Ver 11.4, regla R-A1. |
 | C4 | ✅ Resuelto: ningún pedido Pendiente se cancela solo a los 2 días; todos salen en el aviso de atrasados y la cancelación automática queda como respaldo a un mes. | `PedidoCancelacionScheduler` | Ver 11.4, P-A1. ❓ Si esa cancelación sigue contando en contra para la rifa. |
-| C5 | Cancelar un pedido Entregado o PAGADO ya pone su venta en «Devuelta» (`PedidoServiceImpl`, ~línea 801), así que esa parte está bien. 🐞 Lo que sigue abierto: un pedido PAGADO a crédito (su venta ya se creó al liquidar) todavía se puede editar (`PedidoEditable`: solo Entregado y cancelado quedan cerrados) y la venta no cambia. | `pedidoarticulo`, `revisionventas` | ❓ ¿La venta se actualiza al editar, o el pedido pagado ya no se deja editar? |
+| C5 | Cancelar un pedido Entregado o PAGADO ya pone su venta en «Devuelta» (`PedidoServiceImpl`, ~línea 801), así que esa parte está bien. 🐞 Lo que sigue abierto: un pedido PAGADO a crédito (su venta ya se creó al liquidar) todavía se puede editar (`PedidoEditable`: solo Entregado y cancelado quedan cerrados) y la venta no cambia. | `pedidoarticulo`, `revisionventas` | ✅ Resuelta: la venta se actualiza (R-E1) |
 | C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
 | C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
 | C8 | Al quitar artículos de un pedido o en una devolución parcial, no está claro que el precio por cantidad del grupo se recalcule. | Grupos, `pedidoarticulo` | ❓ Si ya no junta el mínimo, ¿el resto sube a precio normal? |
@@ -329,3 +329,11 @@ En vez de solo cancelar, el admin ve un aviso cuando hay pedidos con días de re
 - 🐞 **Por cambiar después:** `PedidoCancelacionScheduler` hoy cancela a los 2 días (`pedidos.dias-limite-recogida`)
   y solo los que tienen fecha de recogida.
 - ✅ **Rifa (decisión del dueño, 2026-12-17):** la cancelación automática de un mes sigue contando en contra del cliente.
+
+**R-E1. Editar un pedido a crédito ya pagado (decisión del dueño, 2026-12-17).** Se sigue pudiendo editar y **la venta
+cambia con él**. Ejemplo: un Ir pagando de $500 se termina de pagar y se crea su venta por $500; si después se le
+quita un artículo de $100, el pedido queda en $400 y la venta también tiene que bajar a $400 (sus líneas, total y
+ganancia), para que los reportes no muestren $100 que no existen.
+- 🐞 **Por corregir después:** hoy `PedidoEditable` solo cierra Entregado y cancelado, así que un pedido PAGADO a
+  crédito se edita (`pedidoarticulo`) pero su venta, creada al liquidar en `AbonoServiceImpl`, se queda igual.
+- 🔍 Al corregir, revisar también qué pasa con lo ya pagado si el total baja (queda dinero de más: se junta con la duda C6).
