@@ -134,6 +134,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Autowired private IVentaRepository iVentaRepository;
     // Cobros con tarjeta (dominio pagotarjeta). Puede faltar en pruebas unitarias: entonces no se revisa.
     @Autowired(required = false) private IPagoTarjetaIntentoRepository iPagoTarjetaIntentoRepository;
+    /** Qué pasa con el dinero al cancelar (R-D1). Opcional: sin él se cancela como antes, sin registro del dinero. */
+    @Autowired(required = false) private com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.RegistrarDineroDeCancelacionCasoUso registrarDineroDeCancelacion;
     // Sin la propiedad (produccion sin la migracion corrida) NO se consulta la tabla de cobros: la revision no existe.
     @org.springframework.beans.factory.annotation.Value("${pagos.tarjeta.habilitado:false}")
     private boolean pagoTarjetaHabilitado;
@@ -740,7 +742,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
     @Transactional
     @Override
-    public void deletePedidoById(int id, String motivo) {
+    public String deletePedidoById(int id, String motivo, String destinoDinero) {
         // Con bloqueo: una segunda cancelacion simultanea espera aqui y luego ve "cancelado".
         Pedido pedido = iPedidoRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));
@@ -771,6 +773,15 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         // mercancia en la tienda, asi que al cancelarlo si regresa stock.
         boolean esFiadoActivo = "FIADO".equals(pedido.getTipoPedido()) && !esDevolucion
                 && pedido.isEntregado();
+
+        // R-D1: se revisa qué pasa con el dinero ANTES de tocar el stock, así un rechazo no deja nada a medias.
+        com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoACancelar pedidoACancelar =
+                com.ventas.key.hexagonal.dinerodevuelto.infraestructura.salida.persistencia.PedidoACancelarDesdeEntidad.de(pedido);
+        com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero destinoElegido =
+                com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero.desdeTexto(destinoDinero);
+        if (registrarDineroDeCancelacion != null) {
+            registrarDineroDeCancelacion.revisar(pedidoACancelar, destinoElegido);
+        }
 
         if (!esFiadoActivo) {
             pedido.getDetalles().forEach(detalle -> {
@@ -805,12 +816,24 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             });
         }
 
+        String fraseDelDinero = "";
+        if (registrarDineroDeCancelacion != null) {
+            Integer quienCancela = AuthenticationUtils.currentUsuarioOpt().map(u -> u.getId()).orElse(null);
+            com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DineroDeCancelacion dinero =
+                    registrarDineroDeCancelacion.registrar(pedidoACancelar, destinoElegido, quienCancela);
+            fraseDelDinero = dinero.decision().enPalabras();
+            if (dinero.decision().hayDinero() && !dinero.guardado()) {
+                fraseDelDinero += " (No quedó registrado: falta correr la migración del dinero al cancelar.)";
+            }
+        }
+
         cacheService.evictAll();
         try {
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_IMAGENES, RabbitMQConfig.ROUTING_KEY_CACHE_EVICT_ALL, "evict");
         } catch (Exception e) {
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
+        return fraseDelDinero;
     }
 
     @Transactional

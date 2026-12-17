@@ -1,0 +1,30 @@
+# Dinero devuelto (R-D1 de `docs/162_VENTAS_Y_PEDIDOS_COMO_FUNCIONA.md`)
+
+Qué pasa con el dinero que ya pagó el cliente cuando se cancela su pedido. Decisión del dueño (2026-12-17): quien cancela
+elige **regresarlo** (queda una salida de dinero ese día) o **dejarlo a favor** del cliente para su siguiente compra.
+
+## Reglas
+
+| # | Regla | Dónde |
+|---|---|---|
+| R1 | Dinero en juego: Apartado / Ir pagando = lo pagado; Ir pagando que ya se llevó la mercancía y no está pagado = 0 (es pérdida); contado entregado = el total; contado pendiente = 0 | `PedidoACancelar.dineroDelCliente` |
+| R2 | Sin dinero en juego no se guarda nada | `DecisionDelDinero.decidir` |
+| R3 | Quien cancela elige: REGRESARLO o DEJARLO_A_FAVOR | `DestinoDelDinero` |
+| R4 | Si no elige, queda a favor: nunca se anota una salida que nadie confirmó | `DecisionDelDinero.decidir` |
+| R5 | Solo se deja a favor si hay dueño: el cliente sin registro, o la cuenta si es de un cliente (`ROLE_USUARIO`). En una venta de mostrador sin datos del cliente la cuenta es de quien vendió: ahí solo se regresa | `DecisionDelDinero`, `PedidoACancelarDesdeEntidad` |
+| R6 | El saldo nunca queda negativo | `SaldoAFavor.exigirQueAlcance` |
+| R7 | Transferir desde un Apartado cancelado: lo que pagó ese pedido, sin pasar del saldo; nada si se regresó o ya se usó | `SaldoAFavorService.disponibleParaTransferir` |
+
+Se revisa **antes** de tocar el stock (`revisar`) y se guarda dentro de la misma transacción de la cancelación.
+
+## Tablas
+
+`salida_dinero` y `saldo_a_favor_movimiento` (`migration_dinero_al_cancelar.sql`), con JDBC. Sin ellas todo sigue como
+antes y el mensaje avisa que no quedó registro.
+
+## Pendiente
+
+- Usar el saldo en una venta de contado (hoy solo en abonos de Apartado / Ir pagando).
+- Que gráficas y reportes resten las salidas y no cuenten como dinero nuevo un abono pagado con saldo (punto 6 de 11.5, R-A1).
+- Regresar en efectivo, después, un saldo que se dejó a favor.
+- El dinero de más al editar un pedido pagado (R-E1) o en una devolución parcial (R-G2).

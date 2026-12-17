@@ -349,13 +349,14 @@ ganancia), para que los reportes no muestren $100 que no existen.
 - **Dejarlo a favor del cliente:** se guarda en el cliente y lo puede usar en su siguiente compra, de cualquier tipo.
 Ejemplo: un cliente aparta con $200 y cancela. Si se le regresan, sale una salida de $200 ese día; si no, el cliente
 queda con $200 a favor.
-- 🐞 **Por corregir después:** hoy `AbonoServiceImpl.cancelarPedido` y `PedidoServiceImpl.deletePedidoById` solo
-  escriben «Saldo a favor» o «Monto a reembolsar» en el mensaje; no guardan si el dinero salió ni dejan un saldo
-  en el cliente. Lo único que existe es pasar el saldo de un **Apartado** cancelado a otro artículo
-  (`AbonoServiceImpl.transferirAbono`); de Ir pagando no se puede.
-- 🔍 Al hacerlo: tabla nueva para salidas de dinero y otra (o columna) para el saldo a favor del cliente; se anotan
-  en `docs/tablas.md` y su migración en `docs/migraciones.md`. También aplica cuando editar un pedido pagado baja su
-  total y queda dinero de más (R-E1).
+- ✅ **Programado (2026-12-17, dominio `hexagonal/dinerodevuelto`, tablas `salida_dinero` y `saldo_a_favor_movimiento`):**
+  `AbonoServiceImpl.cancelarPedido` y `PedidoServiceImpl.deletePedidoById` reciben `destinoDinero` y guardan la salida
+  o el saldo. Sin elegir, queda a favor (nunca se anota una salida que nadie confirmó). En una venta de mostrador sin
+  datos del cliente la cuenta es la de quien vendió, así que ahí solo se puede regresar. El saldo se usa como forma de
+  pago `SALDO_A_FAVOR` en los abonos, y la transferencia del Apartado cancelado ahora sale del saldo (ya no se puede
+  transferir dos veces ni transferir lo que se regresó).
+- ⏳ **Falta:** usar el saldo en una venta de contado; que los reportes resten las salidas y no cuenten un abono con
+  saldo como dinero que entra ese día (va con R-A1, punto 6); y el dinero de más al editar (R-E1) o devolver (R-G2).
 
 **R-G2. Precio por grupo en una devolución parcial (decisión del dueño, 2026-12-17).** Si el cliente regresa parte de
 algo ya entregado o pagado y lo que se queda ya no junta el mínimo del grupo, **se recalcula**: lo que se queda pasa
@@ -391,7 +392,7 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 | 1 | ✅ Corte de caja con el costo guardado en la línea de la venta (hecho 2026-12-17) | R-G1 | `cortecaja` (R5) |
 | 2 | ✅ Aviso de pedidos atrasados y cancelación automática a un mes (hecho 2026-12-17) | P-A1 | `PedidoCancelacionScheduler`, `shared/aviso-whatsapp`, Pedidos |
 | 3 | ✅ Pedido de la frase del ramo con comprador y lugar de entrega (hecho 2026-12-17) | R-R1 | `RamoPedidoDetalleServiceImpl.crearPedidoAnticipoFrase` |
-| 4 | Salida de dinero y saldo a favor al cancelar (tablas nuevas) | R-D1 | `AbonoServiceImpl`, `PedidoServiceImpl` |
+| 4 | ✅ Salida de dinero y saldo a favor al cancelar (hecho 2026-12-17; falta usarlo de contado y restarlo en reportes) | R-D1 | `hexagonal/dinerodevuelto`, `AbonoServiceImpl`, `PedidoServiceImpl` |
 | 5 | La venta cambia al editar un pedido a crédito ya pagado | R-E1 | `PedidoEditable`, `AbonoServiceImpl` |
 | 6 | Abonos contados el día que entran en reportes | R-A1 | gráficas, dashboard, corte de caja |
 | 7 | Devoluciones parciales con precio por grupo recalculado | R-G2 y sección 9 | `RepreciarPorCantidadAdapter` |
