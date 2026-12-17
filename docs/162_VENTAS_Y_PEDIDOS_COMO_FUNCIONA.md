@@ -260,7 +260,7 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 |---|---|---|---|
 | C1 | ✅ Resuelto: la ganancia usa el costo del día de la venta en todos lados. 🐞 El corte de caja hoy usa el costo actual y falta corregirlo. | `cortecaja` R5 vs `GraficasJdbcAdapter` | Ver 11.4, regla R-G1. |
 | C2 | ✅ Resuelto: el flete y los gastos del viaje no se restan a la ganancia a propósito. | `ProductoConFlete`, `GastoDeViaje` | Ver 11.4, regla R-F1. |
-| C3 | Una venta a crédito aparece en los reportes el día que se liquida, no cuando entra el dinero de cada abono. | `AbonoServiceImpl`, gráficas | ❓ ¿El dinero de los abonos debe contar el día que se recibe? |
+| C3 | ✅ Resuelto: cada abono cuenta en los reportes el día que entra. 🐞 Hoy cuenta hasta que se liquida y falta corregirlo. | `AbonoServiceImpl`, gráficas | Ver 11.4, regla R-A1. |
 | C4 | Un pedido Pendiente sin fecha de recogida nunca se cancela solo y aparta el stock para siempre. | `PedidoCancelacionScheduler` | ❓ ¿Qué plazo se le da? |
 | C5 | Editar un pedido ya pagado no recalcula su venta; no está confirmado qué pasa con la venta de un pedido cancelado. | `revisionventas` | ❓ Confirmar la regla. |
 | C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
@@ -297,3 +297,9 @@ línea al vender), no con el costo de hoy. Ejemplo: se vendió en $150 con costo
 el costo suba a $120.
 - 🐞 **Por corregir después:** el corte de caja (`cortecaja`, regla R5 de su README) usa el costo actual del producto.
   Debe usar el costo guardado en la línea de la venta, como ya lo hacen las gráficas.
+
+**R-A1. Abonos en los reportes.** Cada abono cuenta el día que entra el dinero, no el día que se liquida el pedido.
+Ejemplo: $300 en abonos en noviembre y la liquidación en diciembre → los $300 cuentan en noviembre.
+- 🐞 **Por corregir después:** hoy la venta a crédito se crea al liquidar (`AbonoServiceImpl`) y las gráficas, el
+  dashboard y el corte de caja cuentan todo en esa fecha. Hay que decidir al corregir cómo se reparte la ganancia de
+  un pedido a crédito entre sus abonos (por ejemplo, en proporción a lo que se pagó).
