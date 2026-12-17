@@ -7,6 +7,20 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-17 Zonas de entrega: el nombre no lleva código y los números no van negativos
+Dónde vive: `LugarEntregaServiceImpl.save` → `rechazarNombreNoValido` (usa `TextoSinCodigo`) y `rechazarNumerosNoValidos`. Alta y edición pasan por `save`.
+
+Debe comprobar:
+- [ ] `POST /v1/lugares-entrega/save` con nombre `Qa zona <script>alert(1)</script>` → 400 «El nombre de la zona no puede llevar código. Escribe solo el nombre.» y no se guarda ni se crea variante sombra.
+- [ ] Nombre vacío o solo espacios → 400 «Escribe el nombre de la zona.».
+- [ ] Nombre de 81 letras → 400 «…puede tener hasta 80 letras.»; de 80 → se guarda.
+- [ ] `costoEnvio: -50` → 400 «El costo de envío no puede ser negativo.» y no se crea variante sombra; `costoEnvio: 0` → se guarda.
+- [ ] `horasExtraAnticipacion: -3` → 400 «Las horas extra van de 0 a 720.»; 721 → 400; 24 → se guarda.
+- [ ] `diaEntregaSemanal: 8` o `0` → 400 «El día de entrega va de 1 (lunes) a 7 (domingo).»; 3 → se guarda.
+- [ ] `latitud: 95` o `longitud: -200` → 400 «… del punto en el mapa no es válida…»; un punto real de Tejupilco → se guarda.
+- [ ] Editar Tejupilco con nombre con etiqueta de script → 400 y Tejupilco queda igual (nombre, costo y su variante sombra).
+- [ ] La fila «recoger en tienda» con costo negativo → 400 (se valida antes de limpiar el costo).
+
 ### 2026-12-17 Categorías: el nombre no lleva código ni pasa de 80 letras
 Dónde vive: `PalabraClaveServiceImpl.save` → `rechazarNombreNoValido` (usa `TextoSinCodigo`). Alta y edición pasan por `save`.
 

@@ -31,6 +31,7 @@ haciendo y que hace falta que se haga para que al final se haga porque no quiero
 | Carga rápida de imágenes (completar borrador): nombre, marca, color, contenido, descripción y código | `CargaImagenesServiceImpl.rechazarDatosNoValidos` → `TextoSinCodigo` | En QA se guardó y publicó un borrador con `<script>` y precio -$10 (2026-12-17); corregido | 🔧 back (PR de carga rápida) |
 | Cargar Excel (2.9): código, nombre, descripción, color, marca y contenido de cada fila; además sin negativos, venta > $0, descuento < venta y stock hasta 500 por fila | `SubirDocumentosServiceImpl.rechazarFilaNuevaNoValida` y `stockDeLaFila` → `TextoSinCodigo` | En QA (2026-12-17) el Excel con `<script>` no se guardó solo porque una fila sin nombre tiró todo el archivo; leyendo el código, una fila con `<script>` y precios negativos sí se habría publicado | 🔧 back (PR de Cargar Excel) |
 | Categorías (palabras clave): nombre, hasta 80 letras | `PalabraClaveServiceImpl.rechazarNombreNoValido` → `TextoSinCodigo` | En QA (2026-12-17) se guardó la categoría `<script>alert(1)</script>`; la lista la pintó como texto, pero el aviso de «¿Eliminar…?» la metía como HTML (corregido en el front) | 🔧 back (PR de categorías) |
+| Zonas de entrega: nombre (hasta 80 letras), costo de envío, horas extra, día de entrega y punto del mapa | `LugarEntregaServiceImpl.rechazarNombreNoValido` → `TextoSinCodigo`; `rechazarNumerosNoValidos` | En QA (2026-12-17) se guardó la zona `Qa zona <script>alert(1)</script>` y el aviso de «¿Eliminar…?» la metía como HTML; el back aceptaba costo y horas negativas y un día fuera de 1..7 (tronaba después con 500) | 🔧 back (PR de zonas) |
 
 ## Falta o está sin revisar
 
@@ -39,7 +40,7 @@ Se revisa cuando toque probar cada menú. Si falta, se corrige con su PR y se pa
 | Pantalla / dato | Estado | Nota |
 |---|---|---|
 | Fletes / viajes de compra (nombre del viaje, gastos) | 🔍 | `hexagonal/flete`: `ViajeDeCompra` y `GastoDeViaje` validan montos, no se vio regla de texto. |
-| Envíos (menú 3) | 🔍 | Siguiente menú en las pruebas. |
+| Envíos → Entregas por zona | 🔍 | Siguiente pantalla en las pruebas. Los anillos de zona ya validaban radio > 0 y costo ≥ 0 (`LugarEntregaAnilloServiceImpl.validarRequest`). |
 | Clientes y cliente sin registro (nombre, dirección, notas) | 🔍 | `ClienteServiceImpl`, `ClienteSinRegistroImpl`, `PedidoDatosClienteService`. |
 | Usuarios y registro | 🔍 | `UsuarioServiceImpl`, `UsuarioVerificacionService`. |
 | Perfiles y Gestión de roles (nombre del perfil) | 🔍 | `RolesServiceImpl`. |
