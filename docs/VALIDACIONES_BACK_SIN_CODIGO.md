@@ -28,6 +28,7 @@ haciendo y que hace falta que se haga para que al final se haga porque no quiero
 | Cinta de promociones | `hexagonal/cinta/dominio/modelo/ReglasDeLaCinta` | Código leído | ✅ |
 | Información del negocio para WhatsApp | `hexagonal/whatsapp/dominio/modelo/InformacionDelNegocio` | Código leído | ✅ |
 | Destino de los QR (URL) | `QrDestinoService` (no deja `javascript:`, `data:` ni `intent:`) | Código leído | ✅ |
+| Carga rápida de imágenes (completar borrador): nombre, marca, color, contenido, descripción y código | `CargaImagenesServiceImpl.rechazarDatosNoValidos` → `TextoSinCodigo` | En QA se guardó y publicó un borrador con `<script>` y precio -$10 (2026-12-17); corregido | 🔧 back (PR de carga rápida) |
 
 ## Falta o está sin revisar
 
@@ -35,8 +36,7 @@ Se revisa cuando toque probar cada menú. Si falta, se corrige con su PR y se pa
 
 | Pantalla / dato | Estado | Nota |
 |---|---|---|
-| Carga rápida de productos (2.4) | ❌ | No pasa por la regla de código ni la de precio $0. |
-| Cargar Excel (2.9) | ❌ | Igual que Carga rápida. |
+| Cargar Excel (2.9) | ❌ | No pasa por la regla de código ni la de precio $0. Siguiente menú en las pruebas. |
 | Categorías | 🔍 | Falta ubicar dónde se guardan y revisarlo. |
 | Fletes / viajes de compra (nombre del viaje, gastos) | 🔍 | `hexagonal/flete`: `ViajeDeCompra` y `GastoDeViaje` validan montos, no se vio regla de texto. |
 | Envíos (menú 3) | 🔍 | Siguiente menú en las pruebas. |

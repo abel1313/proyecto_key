@@ -3260,3 +3260,22 @@ Debe comprobar:
 - Perfil sin `quitar-imagenes` → `DELETE /v1/imagenes/{idImagen}` (una sola) sigue en 403 (solo ADMIN).
 - Perfil con `compartir-imagenes-articulos` → `POST /v1/productos/compartir-imagenes-articulos` 200; sin ella → 403.
 - La migración, corrida dos veces: 3 acciones; `ver-detalle` en ROLE_ADMIN y en todo perfil con la pantalla `productos/buscar`; un perfil que solo tiene `productos/agregar` no la recibe; las otras dos solo en ROLE_ADMIN.
+
+## 2026-12-17 · Carga rápida: completar borrador con reglas del producto (pruebas de QA, Catálogo > Carga rápida)
+
+**Qué se hizo y dónde:**
+- `CargaImagenesServiceImpl.completarProducto` llama a `rechazarSiNoEsBorradorDeCargaRapida`, `rechazarDatosNoValidos` y, al publicar, `rechazarSiFaltaParaPublicar`. El nombre se guarda sin espacios a los lados.
+
+**Debe comprobar:**
+- Producto dado de alta por Productos (sin estado de imagen) → `completar` responde 409 «… no es un borrador de la carga rápida pendiente de publicar…» y no cambia nada.
+- Borrador de la carga rápida ya publicado (`habilitado = '1'`) → 409 igual.
+- Borrador con nombre `QA <script>…` → 400 «El nombre no puede llevar código. Escribe solo el nombre.»; lo mismo con la marca `<b>QA</b>`, el color `javascript:alert(1)`, el contenido y la descripción con una imagen con `onerror`.
+- Código de barras con una etiqueta → 400 «El código de barras no puede llevar código…».
+- Precio de compra -50, de venta -10, de descuento -1 o piezas -3 → 400 «… no puede ser negativo».
+- «Guardar avance» con nombre vacío y precio 0 → 200 (se guarda a medias).
+- Publicar con nombre vacío o solo espacios → 400 «Para publicar, escribe el nombre del producto.»
+- Publicar con precio de venta 0 o sin precio → 400 «Para publicar, el precio de venta tiene que ser mayor a $0.»
+- Publicar con venta 100 y descuento 100 o 999 → 400 «El precio con descuento tiene que ser menor al de venta ($100.00)…»; con descuento 0 o 80 → se publica.
+- Publicar con nombre «Bolsa roja», venta 250, código real e imagen lista → 200 y `habilitado = '1'`.
+- Un texto normal «Rojo y negro», «Niño 3-4 años» o «2 < 3» → se guarda.
+
