@@ -261,7 +261,7 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | C1 | ✅ Resuelto: la ganancia usa el costo del día de la venta en todos lados. 🐞 El corte de caja hoy usa el costo actual y falta corregirlo. | `cortecaja` R5 vs `GraficasJdbcAdapter` | Ver 11.4, regla R-G1. |
 | C2 | ✅ Resuelto: el flete y los gastos del viaje no se restan a la ganancia a propósito. | `ProductoConFlete`, `GastoDeViaje` | Ver 11.4, regla R-F1. |
 | C3 | ✅ Resuelto: cada abono cuenta en los reportes el día que entra. 🐞 Hoy cuenta hasta que se liquida y falta corregirlo. | `AbonoServiceImpl`, gráficas | Ver 11.4, regla R-A1. |
-| C4 | Un pedido Pendiente sin fecha de recogida nunca se cancela solo y aparta el stock para siempre. | `PedidoCancelacionScheduler` | 🆕 Propuesta del dueño: aviso de pedidos atrasados (11.4, P-A1). ❓ ¿Reemplaza la cancelación o va junto? ❓ ¿Desde cuándo está atrasado uno sin fecha? |
+| C4 | ✅ Resuelto para los pedidos sin fecha: no se cancelan solos; salen en el aviso de atrasados y el dueño los revisa. | `PedidoCancelacionScheduler` | Ver 11.4, P-A1. ❓ Falta saber si los que sí tienen fecha siguen cancelándose solos. |
 | C5 | Editar un pedido ya pagado no recalcula su venta; no está confirmado qué pasa con la venta de un pedido cancelado. | `revisionventas` | ❓ Confirmar la regla. |
 | C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
 | C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
@@ -319,5 +319,7 @@ En vez de solo cancelar, el admin ve un aviso cuando hay pedidos con días de re
 - **Ya existe un conteo:** el dashboard cuenta «pedidos atrasados» (`GraficasJdbcAdapter.pedidosAtrasados`), pero solo
   los que tienen fecha de recogida vencida, no están entregados y no están cancelados. No existe todavía un filtro de
   atrasados en Pedidos.
-- ❓ **Abierto:** si este aviso reemplaza la cancelación automática de 2 días o va junto con ella, y desde cuándo se
-  considera atrasado un pedido que no tiene fecha de recogida.
+- ✅ **Decisión del dueño (2026-12-17):** para los pedidos **sin fecha de recogida** es solo el aviso; no se cancelan
+  en automático, el dueño los revisa antes. Se consideran atrasados 2 días después de hechos (fecha de registro).
+- ❓ **Abierto:** si los pedidos **con fecha** siguen cancelándose solos a los 2 días (como hoy) o también pasan a
+  solo aviso. Ojo: la cancelación automática también baja la calificación de la rifa (C9).
