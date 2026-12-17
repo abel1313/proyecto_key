@@ -261,7 +261,7 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | C1 | ✅ Resuelto: la ganancia usa el costo del día de la venta en todos lados. 🐞 El corte de caja hoy usa el costo actual y falta corregirlo. | `cortecaja` R5 vs `GraficasJdbcAdapter` | Ver 11.4, regla R-G1. |
 | C2 | ✅ Resuelto: el flete y los gastos del viaje no se restan a la ganancia a propósito. | `ProductoConFlete`, `GastoDeViaje` | Ver 11.4, regla R-F1. |
 | C3 | ✅ Resuelto: cada abono cuenta en los reportes el día que entra. 🐞 Hoy cuenta hasta que se liquida y falta corregirlo. | `AbonoServiceImpl`, gráficas | Ver 11.4, regla R-A1. |
-| C4 | Un pedido Pendiente sin fecha de recogida nunca se cancela solo y aparta el stock para siempre. | `PedidoCancelacionScheduler` | ❓ ¿Qué plazo se le da? |
+| C4 | Un pedido Pendiente sin fecha de recogida nunca se cancela solo y aparta el stock para siempre. | `PedidoCancelacionScheduler` | 🆕 Propuesta del dueño: aviso de pedidos atrasados (11.4, P-A1). ❓ ¿Reemplaza la cancelación o va junto? ❓ ¿Desde cuándo está atrasado uno sin fecha? |
 | C5 | Editar un pedido ya pagado no recalcula su venta; no está confirmado qué pasa con la venta de un pedido cancelado. | `revisionventas` | ❓ Confirmar la regla. |
 | C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
 | C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
@@ -303,3 +303,21 @@ Ejemplo: $300 en abonos en noviembre y la liquidación en diciembre → los $300
 - 🐞 **Por corregir después:** hoy la venta a crédito se crea al liquidar (`AbonoServiceImpl`) y las gráficas, el
   dashboard y el corte de caja cuentan todo en esa fecha. Hay que decidir al corregir cómo se reparte la ganancia de
   un pedido a crédito entre sus abonos (por ejemplo, en proporción a lo que se pagó).
+
+**P-A1. Aviso de pedidos atrasados — propuesta del dueño (2026-12-17) 🆕**
+En vez de solo cancelar, el admin ve un aviso cuando hay pedidos con días de retraso.
+- **Dónde:** junto al sobre ✉️ parpadeante de WhatsApp (`shared/aviso-whatsapp`, se pinta en `app.component.html`
+  en todas las páginas; consulta cada 15 s, solo dentro del horario y para quien tiene la pantalla; sonido configurable
+  por persona). El nuevo aviso puede seguir ese mismo patrón y abrirse a otros roles desde Gestión de roles.
+- **Al tocarlo:** lleva a Pedidos con un filtro «Solo atrasados» ya puesto.
+- **Filtro temporal:** ese filtro **no se guarda**. Al salir de la pantalla se quita y la próxima vez Pedidos abre con
+  los filtros que la persona tenía guardados. Los filtros que la persona pone a mano se siguen guardando como hoy.
+- **Cómo funciona hoy (para diseñarlo):** los filtros de Pedidos se guardan por persona en `preferenciafiltro`
+  (pantalla `pedidos-mis-pedidos`) cada vez que cambian (`mis-pedidos.component.ts`, `guardarFiltros`). El filtro
+  «Solo atrasados» tiene que aplicarse sin pasar por `guardarFiltros` ni borrar lo guardado; por ejemplo, llegar con
+  un parámetro en la URL (`?atrasados=1`) como ya se hace con `pedidoId`.
+- **Ya existe un conteo:** el dashboard cuenta «pedidos atrasados» (`GraficasJdbcAdapter.pedidosAtrasados`), pero solo
+  los que tienen fecha de recogida vencida, no están entregados y no están cancelados. No existe todavía un filtro de
+  atrasados en Pedidos.
+- ❓ **Abierto:** si este aviso reemplaza la cancelación automática de 2 días o va junto con ella, y desde cuándo se
+  considera atrasado un pedido que no tiene fecha de recogida.
