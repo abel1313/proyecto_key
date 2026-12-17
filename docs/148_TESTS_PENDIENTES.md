@@ -32,7 +32,7 @@ Debe comprobar:
 - [ ] Pedido (`/v1/pedidos/savePedido`) y venta (`/v1/ventas/save`) con dos detalles del mismo artículo, 1 × 320 y 1 × 350, stock 2 → se guardan, total 670 y el stock queda en 0; con stock 1 → 409 de stock en la segunda línea.
 - [ ] Ese mismo pedido hecho por un cliente (no admin) → la línea de 320 se rechaza (el descuento sin R8 es solo para el admin).
 
-**Tests existentes que quedaron viejos:** `CambiarPrecioArticuloServiceTest.guardaPropio` cambia el normal de 400 a 380 por el 💲; ahora eso es 400, así que fallará al correrse. `invalidoNoGuarda` sigue esperando `PrecioInvalidoException` (ahora salta antes, por el normal). No se arreglaron (regla del dueño).
+**Tests existentes que quedaron viejos:** ninguno. `CambiarPrecioArticuloServiceTest` se arregló a pedido del dueño (2026-12-16): `guardaPropio` ahora guarda el descuento sin activarlo (R10), `noCambiaElNormal` es nuevo (R11) e `invalidoNoGuarda` prueba un descuento igual al normal. Los 28 tests de `hexagonal/precio` pasan.
 
 ### 2026-12-16 Agregar y actualizar artículo: talla, color, presentación, marca, contenido y descripción sin código (QA 2.3, segunda vuelta)
 Dónde vive: `Utils/TextoSinCodigo.rechazarSiLlevaCodigo` (regla compartida con el producto) y `VarianteServiceImpl.rechazarTextosConCodigo`, que llama `guardarConImagenes` antes de revisar el stock (alta y edición).
