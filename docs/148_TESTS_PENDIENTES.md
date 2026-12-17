@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-17 Pedido de la frase del ramo con el mismo comprador y la misma entrega que el ramo (regla R-R1)
+Dónde vive: `RamoPedidoDetalleServiceImpl.copiarCompradorYEntregaDelPedidoDelRamo`, que llama `crearPedidoAnticipoFrase` al aprobar la frase (`validarFrase`).
+
+Debe comprobar:
+- [ ] Ramo de un cliente con cuenta, sin cliente sin registro → al aprobar la frase, el pedido nuevo trae la misma cuenta y `cliente_sin_registro_id` nulo.
+- [ ] Ramo vendido en mostrador (cuenta del admin + cliente sin registro «Ana») → el pedido de la frase trae los dos; `CompradorDelPedido.nombre` da «Ana», no el admin, y el correo de aviso va al de Ana.
+- [ ] `nombre_receptor` y `datos_visibles` del ramo pasan iguales; con `datos_visibles = 'CLIENTE'` el nombre que se muestra es el del titular.
+- [ ] Ramo con lugar de entrega «Tejupilco» → el de la frase trae «Tejupilco», más dirección, latitud, longitud, referencias y punto de encuentro iguales.
+- [ ] Pedido del ramo sin lugar de entrega pero el ramo eligió uno → el de la frase trae el del ramo. Ninguno de los dos → nulo, sin error.
+- [ ] El pedido de la frase sigue siendo tipo y estado APARTADO, `total_pagado` 0, una línea con el precio asignado y sin fecha de entrega; el pedido del ramo no cambia.
+- [ ] No sale en `GET /v1/pedidos/buscar?entrega=PENDIENTES_ATRASADOS` ni lo cancela `PedidoCancelacionScheduler` (es Apartado).
+- [ ] Rechazar la frase no crea pedido.
+
 ### 2026-12-17 Pedidos atrasados: aviso ⏰ con su conteo y cancelación automática al mes (P-A1, reglas A1–A4)
 Dónde vive: `hexagonal/pedidoatrasado/dominio/modelo/PlazosDePedidoPendiente`; `CuandoSeEntrega.PENDIENTES_ATRASADOS` y `PedidosFiltradosJdbcAdapter.pendientesAtrasados` (busquedapedido R20); `BuscarPedidosController.contarAtrasados` (`GET /v1/pedidos/atrasados/conteo`); `IPedidoRepository.pendientesQuePasaronElMes`; `PedidoCancelacionScheduler.cancelarPedidosVencidos`; `SecurityConfig` (acción `aviso-atrasados`).
 Comprobado a mano el 2026-12-17 en un MySQL desechable con «hoy» = 17/12/2026: salieron los 7 esperados en la lista y los 2 esperados para cancelar.
@@ -15,7 +28,7 @@ Debe comprobar (con «hoy» = 17/12/2026):
 - [ ] `PlazosDePedidoPendiente`: `estaAtrasado(16/12, -, hoy)` → true; `estaAtrasado(17/12, -, hoy)` → false; sin recogida y registro 15/12 → true; registro 16/12 → false.
 - [ ] `debeCancelarse`: recogida 17/11 → true; 18/11 → false; sin recogida y pedido del 17/11 → true; del 18/11 → false.
 - [ ] Lista con `entrega=PENDIENTES_ATRASADOS`: Pendiente con recogida ayer → sale; recogida hoy → no; sin recogida hecho el 15/12 a las 23:00 → sale; hecho el 16/12 → no.
-- [ ] No salen: Apartado, Ir pagando, Pendiente ya entregado, cancelado. Sí sale el pedido de la frase del ramo (tipo APARTADO con estado `Pendiente`, regla R-R1).
+- [ ] No salen: Apartado, Ir pagando, Pendiente ya entregado, cancelado. Tampoco el pedido de la frase del ramo (tipo y estado APARTADO, regla R-R1).
 - [ ] Un pedido sin artículos no sale (igual que la lista normal).
 - [ ] `GET /v1/pedidos/atrasados/conteo` → `{"data":{"cantidad":N}}` con N igual al `totalRegistros` de `GET /v1/pedidos/buscar?entrega=PENDIENTES_ATRASADOS`.
 - [ ] El conteo usa el caché de la lista (R18): un abono o entregar un pedido sube la versión y el número cambia en la siguiente consulta.
