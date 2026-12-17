@@ -7,6 +7,37 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-17 Hotfix — al cancelar el pedido que paga y recoge un grupo, el grupo no se queda con un titular cancelado (R21)
+
+Dónde vive: `GrupoPedidos.titularQueSigueSin` y `esTitular`; `TitularAlCancelarService.alCancelarPedido`; las llamadas
+en `PedidoServiceImpl.deletePedidoById` y `AbonoServiceImpl.cancelarPedido`; script `hotfix_titular_cancelado_grupo.sql`.
+Caso que lo originó: en prod, el grupo de #139 (titular) y #138; se canceló #139 y la card quedó cancelada, con el botón
+Cancelar apagado, y #138 seguía vivo, debiendo dinero y sin card.
+
+Debe comprobar:
+- [ ] `titularQueSigueSin(titular)` con 3 pedidos (titular cancelado, uno de ayer vivo, uno de hoy vivo) → el de ayer.
+  Con dos vivos sin `fecha_hora_registro`, gana el de `fecha_pedido` más vieja; con la misma fecha, el número más chico.
+- [ ] `titularQueSigueSin(titular)` cuando el titular todavía se lee como vivo (misma transacción) → no lo regresa a él.
+- [ ] `titularQueSigueSin` cuando todos los demás están cancelados → vacío.
+- [ ] Cancelar (Pedidos → Cancelar, `deletePedidoById`) al titular de un grupo de 2 vivos → el otro pasa a titular;
+  en la lista sale su card con su propio botón Cancelar; los dos pedidos tienen la línea «Se canceló el pedido #X, que
+  pagaba y recogía el grupo #G: ahora paga y recoge el cliente del pedido #Y».
+- [ ] Lo mismo cancelando desde Créditos (`AbonoServiceImpl.cancelarPedido`) un Apartado o Ir pagando titular.
+- [ ] Cancelar al titular cuando el otro pedido del grupo ya estaba cancelado → el grupo queda deshecho
+  (`activo = 0`, `fecha_deshecho` y `usuario_deshizo_id` llenos) y la bitácora dice «el grupo se deshizo».
+- [ ] Cancelar un pedido del grupo que NO es el titular → el titular no cambia, el grupo sigue activo y no se anota nada nuevo.
+- [ ] Cancelar un pedido que no está en ningún grupo → nada cambia en `grupo_pedido` (y la cancelación funciona igual que antes).
+- [ ] Si algo falla al pasar el titular, la cancelación entera se deshace (misma transacción): el pedido no queda
+  cancelado con el grupo a medias.
+- [ ] Script: con un grupo activo de titular cancelado y 2 vivos → el más viejo pasa a titular; con todos cancelados →
+  el grupo se deshace; un grupo ya deshecho o con titular vivo no se toca; la segunda corrida no cambia nada y la
+  verificación da 0. (Corrido así dos veces en MySQL 8 desechable el 2026-12-17.)
+
+**Tests existentes que quedaron viejos:** los `@DataJpaTest` que importan `AbonoServiceImpl` (`EditarArticulosConAbonosJpaTest`,
+`PedidoArticuloJpaAdapterTest`, `SepararConAbonosJpaTest`, `DatosPruebaIntegracionTest`) y `ServiciosRealesConcurrenciaTest` probablemente ya
+no levantan el contexto: `AbonoServiceImpl` ahora pide un `TitularAlCancelarCasoUso` (falta importarlo o un `@MockBean`). Compilan
+(`mvn -o test-compile` pasa); no se arreglaron (regla del dueño).
+
 ### 2026-12-10 F3/F4/F6/F7 — Bot WhatsApp: «me la apartas», «solo quiero 2», «muéstramelas» y «¿tienes bolsas?» (5 a 10 artículos)
 
 Dónde vive: `LecturaDeCompra.pideEseArticulo`, `pideVerLaLista`, `DICE_CANTIDAD`, `QUIERE_UN_NUMERO`; `PedidoPorWhatsappService` (`confirma` en la confirmación pendiente, rama de elección con lista a la vista, `alBuscarArticuloPorNombre`, `alNoEncontrarloPorNombre`);

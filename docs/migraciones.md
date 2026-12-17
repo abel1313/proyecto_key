@@ -102,6 +102,12 @@ a preguntarse si ya se ejecutó ni correrla dos veces por las dudas.
 | `migration_codigo_postal.sql` | ✅ corrida (tabla `codigo_postal` creada) | ✅ corrida en prod (2026-10-15) | qa 2026-10-14 (antes, probada 2 veces en base desechable) |
 | `migration_filtros_defecto.sql` (filtros por defecto de tienda/buscar y productos/buscar: columna `configuracion_negocio.filtros_defecto_json` + pantalla «Filtros por defecto» `admin/filtros-defecto`, solo ROLE_ADMIN, en Sistema después de «Negocio & Contactos») | ✅ corrida por el dueño en QA (verificado: submenu id 54, menu 9, orden 3; `rol_submenu` solo ROLE_ADMIN). La consulta de `filtros_defecto_json` no se pegó en el reporte | ⏳ pendiente (**antes** del back; respaldo antes; después volver a entrar) | qa 2026-12-02 |
 
+### Hotfix 2026-12-17 — grupos con el titular cancelado (va directo a prod)
+
+| Script | Qué hace | Prod | QA |
+|---|---|---|---|
+| `hotfix_titular_cancelado_grupo.sql` | Arregla los grupos de pedidos **activos** cuyo titular ya está cancelado (caso #139/#138): el pedido vivo más viejo pasa a pagar y recoger; si no queda ninguno vivo, el grupo se deshace. Anota una línea en observaciones de cada pedido del grupo. Solo cambia datos (no columnas). Idempotente; la última consulta tiene que dar 0. Probado dos veces en MySQL 8 desechable (2026-12-17) | ⏳ pendiente: **respaldo de `grupo_pedido` y `pedidos` antes**; se puede correr antes o después del back del hotfix (el back evita que vuelva a pasar, el script arregla lo de antes). Después, Sistema → limpiar cachés o esperar 2 minutos | ⏳ correrlo también en `inventario_key_qa` cuando `main` se una a `qa` |
+
 ### Pendiente para prod — lista de lo que hay que correr cuando `dev`/`qa` suban a `main`
 
 > **✅ Verificado el 2026-11-26: las migraciones 11 a la 22 de esta lista YA ESTÁN en prod (`inventario_key`).**
