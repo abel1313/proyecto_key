@@ -262,11 +262,11 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | C2 | ✅ Resuelto: el flete y los gastos del viaje no se restan a la ganancia a propósito. | `ProductoConFlete`, `GastoDeViaje` | Ver 11.4, regla R-F1. |
 | C3 | ✅ Resuelto: cada abono cuenta en los reportes el día que entra. 🐞 Hoy cuenta hasta que se liquida y falta corregirlo. | `AbonoServiceImpl`, gráficas | Ver 11.4, regla R-A1. |
 | C4 | ✅ Resuelto: ningún pedido Pendiente se cancela solo a los 2 días; todos salen en el aviso de atrasados y la cancelación automática queda como respaldo a un mes. | `PedidoCancelacionScheduler` | Ver 11.4, P-A1. ❓ Si esa cancelación sigue contando en contra para la rifa. |
-| C5 | Editar un pedido ya pagado no recalcula su venta; no está confirmado qué pasa con la venta de un pedido cancelado. | `revisionventas` | ❓ Confirmar la regla. |
+| C5 | Cancelar un pedido Entregado o PAGADO ya pone su venta en «Devuelta» (`PedidoServiceImpl`, ~línea 801), así que esa parte está bien. 🐞 Lo que sigue abierto: un pedido PAGADO a crédito (su venta ya se creó al liquidar) todavía se puede editar (`PedidoEditable`: solo Entregado y cancelado quedan cerrados) y la venta no cambia. | `pedidoarticulo`, `revisionventas` | ❓ ¿La venta se actualiza al editar, o el pedido pagado ya no se deja editar? |
 | C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
 | C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
 | C8 | Al quitar artículos de un pedido o en una devolución parcial, no está claro que el precio por cantidad del grupo se recalcule. | Grupos, `pedidoarticulo` | ❓ Si ya no junta el mínimo, ¿el resto sube a precio normal? |
-| C9 | La rifa castiga la cancelación automática aunque el pedido se haya cancelado por algo del negocio. | Rifa | ❓ ¿Solo debe contar cuando el cliente no se presentó? |
+| C9 | ✅ Resuelto: la cancelación automática (ahora a un mes) sigue contando en contra del cliente en la rifa. | Rifa | Ver 11.4, P-A1. |
 | C10 | Promoción, campaña y precio por grupo: para el grupo «gana el más bajo», pero no hay regla escrita de cuál gana entre los tres. | Campañas, grupos, promociones | ❓ ¿Cuál gana? |
 | C11 | Los ramos de flores crean pedidos por un camino propio. | `RamoPedidoDetalleServiceImpl` | ❓ ¿Deben seguir las mismas reglas de stock, venta y correo? |
 
@@ -328,4 +328,4 @@ En vez de solo cancelar, el admin ve un aviso cuando hay pedidos con días de re
   como hoy.
 - 🐞 **Por cambiar después:** `PedidoCancelacionScheduler` hoy cancela a los 2 días (`pedidos.dias-limite-recogida`)
   y solo los que tienen fecha de recogida.
-- ❓ **Abierto:** si la cancelación automática de un mes sigue contando en contra del cliente para la rifa (C9).
+- ✅ **Rifa (decisión del dueño, 2026-12-17):** la cancelación automática de un mes sigue contando en contra del cliente.
