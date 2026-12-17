@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
 import lombok.extern.slf4j.Slf4j;
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 import com.ventas.key.mis.productos.config.RabbitMQConfig;
 import com.ventas.key.mis.productos.entity.PalabraClave;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
@@ -28,6 +29,9 @@ public class PalabraClaveServiceImpl extends CrudAbstractServiceImpl<
         Integer,
         PginaDto<List<PalabraClave>>> {
 
+    /** Lo mismo que deja escribir la pantalla; la columna aguanta 100, pero arriba de eso tronaba con error de BD. */
+    static final int LARGO_MAXIMO_DEL_NOMBRE = 80;
+
     private final IPalabraClaveRepository iPalabraClaveRepository;
 
     @Autowired private CacheService cacheService;
@@ -53,10 +57,13 @@ public class PalabraClaveServiceImpl extends CrudAbstractServiceImpl<
     /**
      * Alta y edición pasan por aquí (el update genérico llama a save). Una categoría sin nombre
      * o con solo espacios se guardaba en blanco y salía como renglón vacío en la lista.
+     * QA 2026-12-17: también se guardaba una etiqueta de script como nombre; ahora se rechaza, igual que un nombre
+     * de más de {@value #LARGO_MAXIMO_DEL_NOMBRE} letras.
      */
     @Override
     public PalabraClave save(PalabraClave req) {
         rechazarCategoriaSinNombre(req);
+        rechazarNombreNoValido(req.getNombre());
         PalabraClave resultado = super.save(req);
         limpiarCacheDeCategorias();
         return resultado;
@@ -94,6 +101,14 @@ public class PalabraClaveServiceImpl extends CrudAbstractServiceImpl<
         String nombreEscrito = categoria == null ? null : categoria.getNombre();
         if (nombreEscrito == null || nombreEscrito.isBlank()) {
             throw new ExceptionErrorInesperado("Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.");
+        }
+    }
+
+    private static void rechazarNombreNoValido(String nombreEscrito) {
+        TextoSinCodigo.rechazarSiLlevaCodigo(nombreEscrito, "El nombre de la categoría", "el nombre");
+        if (nombreEscrito.trim().length() > LARGO_MAXIMO_DEL_NOMBRE) {
+            throw new ExceptionErrorInesperado("El nombre de la categoría puede tener hasta "
+                    + LARGO_MAXIMO_DEL_NOMBRE + " letras.");
         }
     }
 }

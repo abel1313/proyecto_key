@@ -30,6 +30,7 @@ haciendo y que hace falta que se haga para que al final se haga porque no quiero
 | Destino de los QR (URL) | `QrDestinoService` (no deja `javascript:`, `data:` ni `intent:`) | Código leído | ✅ |
 | Carga rápida de imágenes (completar borrador): nombre, marca, color, contenido, descripción y código | `CargaImagenesServiceImpl.rechazarDatosNoValidos` → `TextoSinCodigo` | En QA se guardó y publicó un borrador con `<script>` y precio -$10 (2026-12-17); corregido | 🔧 back (PR de carga rápida) |
 | Cargar Excel (2.9): código, nombre, descripción, color, marca y contenido de cada fila; además sin negativos, venta > $0, descuento < venta y stock hasta 500 por fila | `SubirDocumentosServiceImpl.rechazarFilaNuevaNoValida` y `stockDeLaFila` → `TextoSinCodigo` | En QA (2026-12-17) el Excel con `<script>` no se guardó solo porque una fila sin nombre tiró todo el archivo; leyendo el código, una fila con `<script>` y precios negativos sí se habría publicado | 🔧 back (PR de Cargar Excel) |
+| Categorías (palabras clave): nombre, hasta 80 letras | `PalabraClaveServiceImpl.rechazarNombreNoValido` → `TextoSinCodigo` | En QA (2026-12-17) se guardó la categoría `<script>alert(1)</script>`; la lista la pintó como texto, pero el aviso de «¿Eliminar…?» la metía como HTML (corregido en el front) | 🔧 back (PR de categorías) |
 
 ## Falta o está sin revisar
 
@@ -37,7 +38,6 @@ Se revisa cuando toque probar cada menú. Si falta, se corrige con su PR y se pa
 
 | Pantalla / dato | Estado | Nota |
 |---|---|---|
-| Categorías | 🔍 | Falta ubicar dónde se guardan y revisarlo. |
 | Fletes / viajes de compra (nombre del viaje, gastos) | 🔍 | `hexagonal/flete`: `ViajeDeCompra` y `GastoDeViaje` validan montos, no se vio regla de texto. |
 | Envíos (menú 3) | 🔍 | Siguiente menú en las pruebas. |
 | Clientes y cliente sin registro (nombre, dirección, notas) | 🔍 | `ClienteServiceImpl`, `ClienteSinRegistroImpl`, `PedidoDatosClienteService`. |
@@ -47,7 +47,7 @@ Se revisa cuando toque probar cada menú. Si falta, se corrige con su PR y se pa
 | Flores (tipo, color, pedido) | 🔍 | `TipoFlorServiceImpl`, `ColorFlorServiceImpl`, `FlorPedidoServiceImpl`. |
 | Gastos | 🔍 | `GastosServiceImpl`. |
 | Promociones | 🔍 | `PromocionServiceImpl` y `hexagonal/promocion`. |
-| Palabras clave / hashtags | 🔍 | `PalabraClaveServiceImpl`. |
+| Hashtags de redes | 🔍 | `redessociales/HashtagsDefault` (`RedesSocialesController`); no son las categorías. |
 | Chat de la tienda y chat en vivo (mensajes) | 🔍 | Revisar que se guarde como texto y que la pantalla no lo ejecute. |
 | Datos legales, configuración del negocio | 🔍 | `hexagonal/datoslegales`, `/admin/configuracion-negocio`. |
 | Resto de menús de admin | 🔍 | Se agregan aquí conforme se prueben. |

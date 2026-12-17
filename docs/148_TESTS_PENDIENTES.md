@@ -7,6 +7,17 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-17 Categorías: el nombre no lleva código ni pasa de 80 letras
+Dónde vive: `PalabraClaveServiceImpl.save` → `rechazarNombreNoValido` (usa `TextoSinCodigo`). Alta y edición pasan por `save`.
+
+Debe comprobar:
+- [ ] `POST /v1/palabras-clave/save` con nombre `<script>alert(1)</script>` → 400 «El nombre de la categoría no puede llevar código. Escribe solo el nombre.» y no se guarda.
+- [ ] Mismo caso con una imagen con `onerror` y con `javascript:alert(1)` → 400 igual.
+- [ ] Editar ACCESORIO a un nombre con etiqueta de script → 400 y ACCESORIO queda igual.
+- [ ] Nombre de 81 letras → 400 «…puede tener hasta 80 letras.»; de 80 → se guarda (en mayúsculas).
+- [ ] `TALLA <3` o `2 < 3` → se guarda (no es etiqueta).
+- [ ] Nombre vacío o solo espacios → 400 como antes («Escribe el nombre de la categoría…»).
+
 ### 2026-12-16 Editar un artículo ya no borra su precio propio ni su descuento
 Dónde vive: `VarianteServiceImpl.conservarLoQueLaEdicionNoTrae`, que llama `buildVariante` cuando el artículo ya existe (edición desde «Editar artículo», alta y restock por `guardarConImagenes`).
 
