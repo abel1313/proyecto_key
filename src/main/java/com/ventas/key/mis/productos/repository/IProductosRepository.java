@@ -43,7 +43,7 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
     // variantes/productos "sombra" de flores eternas, que nunca deben aparecer como si fueran
     // un producto navegable mas (ver ProductoSombraServiceImpl).
     // Ademas de las "sombra", excluye los BORRADORES de la carga rapida de imagenes: mientras el
-    // producto no tenga su codigo de barras real, solo debe verse en la pantalla de Carga rapida
+    // producto no se publique (aunque ya tenga su codigo real, QA 2026-12-17), solo debe verse en la pantalla de Carga rapida
     // (ver findBorradores). Si se filtran aqui, no se propagan a productos/buscar ni a tienda.
     @Query(value = "SELECT p FROM Producto p LEFT JOIN p.codigoBarras cb " +
            "WHERE p.esCatalogoInterno = false " +

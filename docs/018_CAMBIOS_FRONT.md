@@ -10,6 +10,14 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-17 — Carga rápida: el borrador con código real sigue en Carga rápida hasta publicarlo (sin cambio de rutas ni de forma de respuesta)
+
+- `PUT /v1/carga-imagenes/{id}/completar` con `codigoBarras` y sin `habilitar`: antes el producto salía de `GET /borradores` y aparecía en Productos deshabilitado. Ahora **sigue en `/borradores`** (con `codigoBarras` ya lleno) y no sale en Productos ni en la tienda hasta publicarlo con `habilitar: true`.
+- Volver a mandar el mismo código no hace nada; mandar otro lo cambia. Si el código ya lo tiene **otro** producto → 409 «El código de barras X ya lo tiene otro producto. Revisa que lo hayas escrito bien.»
+- `DELETE` del borrador (descartar) ahora también funciona cuando ya tiene su código real, mientras no se haya publicado.
+- El front no necesita cambios: ya deja la tarjeta y precarga el código.
+- Los borradores que ya se habían ido a Productos antes de este cambio se quedan allá.
+
 ## 2026-12-17 — Cargar Excel: cada fila se valida sola y los errores vienen en español (sin cambio de rutas ni de forma de respuesta)
 
 `POST /v1/documentos/productos` sigue respondiendo `{ insertados, omitidos, errores }`:
