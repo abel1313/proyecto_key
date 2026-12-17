@@ -10,6 +10,15 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-17 — Carga rápida, completar borrador: textos sin código, sin negativos y reglas para publicar (sin cambio de rutas ni de forma de respuesta)
+
+`PUT /v1/carga-imagenes/{productoId}/completar` («Guardar avance» y «Guardar y publicar»):
+- **409** si el producto no nació en la carga rápida o ya está publicado: «El producto N no es un borrador de la carga rápida pendiente de publicar. Edítalo desde Productos.» Antes cambiaba cualquier producto por su id.
+- **400** si el nombre, la marca, el color, el contenido, la descripción o el código traen una etiqueta HTML o `javascript:` (mismos mensajes que Guardar producto: «El nombre no puede llevar código. Escribe solo el nombre.», etc.).
+- **400** si el precio de compra, el de venta, el de descuento o las piezas son negativos: «El precio de venta no puede ser negativo», «El número de piezas no puede ser negativo».
+- Solo al publicar (`habilitar: true`), con los datos ya guardados: sin nombre → 400 «Para publicar, escribe el nombre del producto.»; precio de venta vacío o $0 → 400 «Para publicar, el precio de venta tiene que ser mayor a $0.»; descuento mayor o igual al de venta → 400 «El precio con descuento tiene que ser menor al de venta ($X). Déjalo en 0 si no lleva descuento.»
+- «Guardar avance» sigue aceptando datos a medias (nombre vacío, precio 0). El front ya muestra el `mensaje` en el formulario.
+
 ## 2026-12-16 — Guardar artículo: los textos no pueden llevar código (sin cambio de rutas ni de forma de respuesta)
 
 - `POST /v1/variantes/guardarConImagenes` (y `/v2/articulos/guardarConImagenes`; alta y edición) responde **400** con `mensaje` cuando la talla, el color, la presentación, la marca, el contenido neto o la descripción traen una etiqueta HTML (`<b>`, `<script>`, `</x>`, `<!--`) o `javascript:`. Mensajes: «La talla no puede llevar código. Escribe solo la talla.», «El color…», «La presentación…», «La marca…», «El contenido neto… Escribe solo el contenido.», «La descripción… Escribe solo el texto.»
