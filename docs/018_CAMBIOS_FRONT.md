@@ -10,6 +10,15 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-17 — Cargar Excel: cada fila se valida sola y los errores vienen en español (sin cambio de rutas ni de forma de respuesta)
+
+`POST /v1/documentos/productos` sigue respondiendo `{ insertados, omitidos, errores }`:
+- Una fila mala ya no tira el archivo: se cuenta en `omitidos` y su motivo va en `errores` («Fila 3: falta el nombre del producto.»), y las demás filas sí se guardan. Antes respondía 400 «Transaction silently rolled back…» y no guardaba nada.
+- Se omite la fila nueva sin nombre, con venta vacía o $0, con descuento mayor o igual a la venta, con números negativos o con una etiqueta HTML o `javascript:` en el código, nombre, descripción, color, marca o contenido.
+- Stock arriba de 500 en una fila se omite («Fila N: el stock no puede pasar de 500…»).
+- **400** «El archivo no es un Excel válido. Ábrelo en Excel y guárdalo de nuevo como .xlsx.» si el archivo trae la extensión pero no es Excel (antes, un mensaje en inglés). **400** si la hoja trae más de 2000 filas.
+- Las columnas no cambian: son 12 y la 7ª no se lee (la 8ª es la descripción). El texto de ayuda de la pantalla mostraba 11; el PR del front lo corrige.
+
 ## 2026-12-17 — Carga rápida, completar borrador: textos sin código, sin negativos y reglas para publicar (sin cambio de rutas ni de forma de respuesta)
 
 `PUT /v1/carga-imagenes/{productoId}/completar` («Guardar avance» y «Guardar y publicar»):

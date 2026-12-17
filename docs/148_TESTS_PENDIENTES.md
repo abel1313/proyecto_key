@@ -3279,3 +3279,23 @@ Debe comprobar:
 - Publicar con nombre «Bolsa roja», venta 250, código real e imagen lista → 200 y `habilitado = '1'`.
 - Un texto normal «Rojo y negro», «Niño 3-4 años» o «2 < 3» → se guarda.
 
+
+## 2026-12-17 · Cargar Excel: cada fila se valida y se guarda sola (pruebas de QA, Catálogo > Cargar Excel)
+
+**Qué se hizo y dónde:**
+- `SubirDocumentosServiceImpl.procesarExcelProductos` ya no es una sola transacción: cada fila se guarda con `TransactionTemplate` (`sumarStockAlProductoExistente` o `guardarProductoNuevo`). Antes una fila mala tiraba todo el archivo con «Transaction silently rolled back because it has been marked as rollback-only».
+- Antes de guardar: `stockDeLaFila` (tope `STOCK_MAXIMO_POR_FILA` = 500, sin negativos) y, para código nuevo, `rechazarFilaNuevaNoValida` (nombre obligatorio, `TextoSinCodigo` en nombre, descripción, color, marca y contenido, sin negativos, venta > 0 y descuento < venta). El código de barras pasa por `TextoSinCodigo` siempre.
+- `abrirLibro`: un archivo que no es Excel responde 400 en español. Más de `FILAS_MAXIMAS_POR_ARCHIVO` (2000) filas → 400.
+
+**Debe comprobar:**
+- Excel con 3 filas: una con `<script>` en el nombre, una sin nombre y una buena («QA EXCEL VALIDO», venta 100, stock 2) → 200 con `insertados: 1`, `omitidos: 2` y dos errores «Fila 2: El nombre no puede llevar código…» y «Fila 3: falta el nombre del producto.»; la buena queda creada con 2 artículos.
+- Fila nueva con color `javascript:alert(1)`, marca `<b>QA</b>` o descripción con una imagen con `onerror` → se omite con «Fila N: El color/La marca/La descripción no puede llevar código…».
+- Fila nueva con precio de compra -5, piezas -1 o descuento -1 → «Fila N: … no puede ser negativo.»
+- Fila nueva con venta vacía, 0 o -10 → «Fila N: el precio de venta tiene que ser mayor a $0.»
+- Fila nueva con venta 100 y descuento 100 o 999 → «Fila N: el precio de descuento tiene que ser menor al de venta…»; con descuento 0 o 80 → se crea.
+- Stock vacío o 0 → 1 artículo; stock -3 → «Fila N: el stock no puede ser negativo.»; stock 501 → «Fila N: el stock no puede pasar de 500…» y no crea nada; stock 500 → 500 artículos.
+- Código de barras con una etiqueta → «Fila N: El código de barras no puede llevar código…».
+- Código que ya existe → suma el stock al producto y crea los artículos (como antes), aunque la fila traiga el nombre vacío.
+- Una fila que truena al guardar (ej. texto más largo que la columna) → «Fila N: no se pudo guardar…» y las demás filas sí se guardan.
+- Archivo de texto renombrado a .xlsx → 400 «El archivo no es un Excel válido. Ábrelo en Excel y guárdalo de nuevo como .xlsx.»; archivo .pdf → 400 «Solo se aceptan archivos .xls o .xlsx.»
+- Hoja con 2001 filas → 400 «El archivo tiene más de 2000 filas…» y no guarda nada.

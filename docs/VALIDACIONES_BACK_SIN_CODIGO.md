@@ -29,6 +29,7 @@ haciendo y que hace falta que se haga para que al final se haga porque no quiero
 | Información del negocio para WhatsApp | `hexagonal/whatsapp/dominio/modelo/InformacionDelNegocio` | Código leído | ✅ |
 | Destino de los QR (URL) | `QrDestinoService` (no deja `javascript:`, `data:` ni `intent:`) | Código leído | ✅ |
 | Carga rápida de imágenes (completar borrador): nombre, marca, color, contenido, descripción y código | `CargaImagenesServiceImpl.rechazarDatosNoValidos` → `TextoSinCodigo` | En QA se guardó y publicó un borrador con `<script>` y precio -$10 (2026-12-17); corregido | 🔧 back (PR de carga rápida) |
+| Cargar Excel (2.9): código, nombre, descripción, color, marca y contenido de cada fila; además sin negativos, venta > $0, descuento < venta y stock hasta 500 por fila | `SubirDocumentosServiceImpl.rechazarFilaNuevaNoValida` y `stockDeLaFila` → `TextoSinCodigo` | En QA (2026-12-17) el Excel con `<script>` no se guardó solo porque una fila sin nombre tiró todo el archivo; leyendo el código, una fila con `<script>` y precios negativos sí se habría publicado | 🔧 back (PR de Cargar Excel) |
 
 ## Falta o está sin revisar
 
@@ -36,7 +37,6 @@ Se revisa cuando toque probar cada menú. Si falta, se corrige con su PR y se pa
 
 | Pantalla / dato | Estado | Nota |
 |---|---|---|
-| Cargar Excel (2.9) | ❌ | No pasa por la regla de código ni la de precio $0. Siguiente menú en las pruebas. |
 | Categorías | 🔍 | Falta ubicar dónde se guardan y revisarlo. |
 | Fletes / viajes de compra (nombre del viaje, gastos) | 🔍 | `hexagonal/flete`: `ViajeDeCompra` y `GastoDeViaje` validan montos, no se vio regla de texto. |
 | Envíos (menú 3) | 🔍 | Siguiente menú en las pruebas. |
