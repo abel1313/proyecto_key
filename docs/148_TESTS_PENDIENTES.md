@@ -3407,3 +3407,39 @@ Debe comprobar:
 - Con un correo pendiente que ya tiene otra cuenta → 409 «Ese correo ya está en uso…» y el `correo_pendiente` sí queda limpio (no se revierte).
 - Con correo pendiente libre → `correo_electronico` toma el nuevo y `usuario.email` también.
 - Confirmar un ramo o un pedido con el correo sin verificar → sale la ventana del código, el código llega y después de verificar el pedido se crea.
+
+## 2026-12-17 · Dinero al cancelar: regresarlo o dejarlo a favor (R-D1)
+
+**Qué se hizo:** al cancelar un pedido con dinero, quien cancela elige regresarlo (renglón en `salida_dinero`) o dejarlo a
+favor del cliente (renglón + en `saldo_a_favor_movimiento`). El saldo se usa como forma de pago `SALDO_A_FAVOR` en los
+abonos, y la transferencia del Apartado cancelado sale del saldo.
+
+**Dónde vive:** `hexagonal/dinerodevuelto` (`DecisionDelDinero.decidir`, `PedidoACancelar.dineroDelCliente`,
+`SaldoAFavor.exigirQueAlcance`, `RegistrarDineroDeCancelacionService`, `SaldoAFavorService`,
+`PedidoACancelarDesdeEntidad.duenoDelSaldo`, `DineroDevueltoController`); `AbonoServiceImpl.cancelarPedido`,
+`registrarAbono`, `anularAbono`, `transferirAbono`; `PedidoServiceImpl.deletePedidoById(id, motivo, destinoDinero)`.
+
+**Debe comprobar:**
+- Dominio (Java puro):
+  - Apartado con $200 pagados → `dineroDelCliente` = 200. Ir pagando con $150 que **ya se llevó** la mercancía y no está pagado → 0.
+  - Ir pagando PAGADO entregado → lo pagado. Contado `Entregado` de $300 → 300. Contado `Pendiente` → 0.
+  - Sin dinero (0) y destino REGRESARLO → no guarda nada (`hayDinero() = false`).
+  - $200, destino nulo, con dueño → DEJARLO_A_FAVOR. Destino nulo **sin** dueño → excepción «…no se pueden dejar a su favor…».
+  - REGRESARLO sin dueño → se permite.
+  - `desdeTexto("regresarlo")` → REGRESARLO; `""` → null; `"OTRO"` → excepción «No se entiende qué hacer con el dinero…».
+  - `SaldoAFavor(150).exigirQueAlcance(200)` → excepción «solo tiene $150.00 a favor»; `exigirQueAlcance(0)` → excepción.
+  - `DuenoDelSaldo` con los dos ids o con ninguno → IllegalArgumentException.
+- Dueño del saldo (`PedidoACancelarDesdeEntidad`): pedido con cliente sin registro → ese; sin él y cuenta `ROLE_USUARIO` → la cuenta;
+  sin él y cuenta de un admin (venta de mostrador) → null.
+- Cancelar Apartado de $200 con `REGRESARLO` → 1 fila en `salida_dinero` de 200 con la fecha de hoy (hora de México) y el usuario; mensaje «Se le regresaron $200.00…».
+- Cancelar Apartado de $200 sin destino → +200 en `saldo_a_favor_movimiento` del cliente; respuesta `destinoDinero=DEJARLO_A_FAVOR`, `saldoAFavor=200`.
+- Cancelar contado entregado de mostrador (cuenta de admin, sin datos del cliente) sin destino → 400 y **el stock no cambia** (se revisa antes).
+- `DELETE /v1/pedidos/delete/{id}?destinoDinero=REGRESARLO` de un contado entregado de $300 → salida de 300 y la venta queda `Devuelta`.
+- Abono con `SALDO_A_FAVOR` de $50 a otro pedido del mismo cliente con saldo 200 → renglón −50, saldo 150. De $250 → 400 «solo tiene $200.00 a favor» y no se guarda el abono.
+- Anular ese abono de $50 → renglón +50 (`PAGO_ANULADO`), saldo de vuelta a 200.
+- Transferir desde el Apartado cancelado con saldo → renglón −monto (`TRANSFERENCIA`, pedido de origen). Transferir otra vez → 400 «No hay saldo a favor para transferir… (se le regresó al cliente o ya se usó)».
+- Transferir desde un Apartado cuyo dinero se regresó → 400.
+- Apartado cancelado **antes** de esta versión (sin renglones) → al transferir se anota primero +lo pagado y luego −lo transferido; una segunda transferencia → 400.
+- Sin las tablas (migración sin correr): cancelar funciona como antes y el mensaje termina con «No quedó registrado…»; pagar con saldo → 400.
+- `GET /v1/dinero-devuelto/pedido/{id}`: pedido cancelado → `dineroAlCancelar = 0`; mostrador sin datos → `puedeDejarseAFavor = false`.
+- `GET /v1/dinero-devuelto/salidas` con `hasta` antes de `desde` → 400; rango de más de un año → 400; sin ADMIN → 403.

@@ -581,6 +581,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/v1/entregas-zona/**").hasAnyAuthority(pantalla("entregas-zona"))
                         .requestMatchers("/v1/entregas-zona/**").hasAnyAuthority(pantallaEscribir("entregas-zona"))
 
+                        // ── Dinero al cancelar (R-D1, dominio dinerodevuelto, 2026-12-17) ──
+                        // Lo consultan los diálogos de Cancelar y de Abonar de Mis pedidos; las salidas de dinero, solo ADMIN.
+                        .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/salidas").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/pedido/*")
+                                .hasAnyAuthority(unir(accion("pedidos/mis-pedidos", "cancelar-pedido"),
+                                        accion("pedidos/mis-pedidos", "abonar")))
+                        .requestMatchers("/v1/dinero-devuelto/**").denyAll()
+
                         // ── Abonos (apartado / fiado) ────────────────────────────────────
                         // Anular un pago (2026-12-11): acción propia de Mis pedidos, con motivo obligatorio.
                         // Va antes del comodín. Ver migration_abono_anulado.sql.

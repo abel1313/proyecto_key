@@ -1,5 +1,13 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DineroDeCancelacion;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DuenoDelSaldo;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoACancelar;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.RegistrarDineroDeCancelacionCasoUso;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.SaldoAFavorCasoUso;
+import com.ventas.key.hexagonal.dinerodevuelto.infraestructura.salida.persistencia.PedidoACancelarDesdeEntidad;
+
 import com.ventas.key.hexagonal.articulo.dominio.modelo.ArticuloAVender;
 import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
 import com.ventas.key.mis.productos.Utils.CacheNames;
@@ -17,6 +25,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -38,6 +47,16 @@ public class AbonoServiceImpl implements IAbonoService {
     /** Por campo (no por constructor) para no cambiar cómo se arma en las pruebas; puede ser null fuera de Spring. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private CacheService cacheService;
+
+    /** Qué pasa con el dinero al cancelar (R-D1). Por campo, igual que cacheService; null fuera de Spring = como antes. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private RegistrarDineroDeCancelacionCasoUso registrarDineroDeCancelacion;
+    /** Saldo a favor del cliente: pagar un abono con él y la transferencia de un Apartado cancelado. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SaldoAFavorCasoUso saldoAFavor;
+
+    /** Forma de pago de un abono hecho con el saldo a favor (cabe en abono_pedido.metodo_pago, VARCHAR(15)). */
+    static final String PAGO_CON_SALDO = "SALDO_A_FAVOR";
 
     private static final Set<String> TIPOS_CREDITO = Set.of("APARTADO", "FIADO");
 
@@ -96,6 +115,16 @@ public class AbonoServiceImpl implements IAbonoService {
         // DN-1: crédito solo acepta EFECTIVO o TRANSFERENCIA
         if ("TARJETA".equals(metodoPago)) {
             throw new RuntimeException("Los pedidos de crédito (APARTADO/FIADO) solo aceptan EFECTIVO o TRANSFERENCIA");
+        }
+
+        // Con el saldo a favor (R-D1): sale del saldo del mismo cliente del pedido y nunca de más de lo que tiene.
+        boolean pagaConSaldo = PAGO_CON_SALDO.equals(metodoPago);
+        if (pagaConSaldo) {
+            if (saldoAFavor == null) {
+                throw new RuntimeException("El saldo a favor no está disponible");
+            }
+            saldoAFavor.pagarCon(PedidoACancelarDesdeEntidad.duenoDelSaldo(pedido), BigDecimal.valueOf(request.getMonto()), pedidoId,
+                    usuarioActualId());
         }
 
         // NF-3: validar monto_dado cuando se recibe efectivo
@@ -205,6 +234,12 @@ public class AbonoServiceImpl implements IAbonoService {
             a.setFechaAnulacion(ahora);
             a.setAnuladoPorUsuario(usuarioId);
             abonoAnuladoRepository.save(a);
+            if (PAGO_CON_SALDO.equals(parte.getMetodoPago()) && saldoAFavor != null) {
+                DuenoDelSaldo duenoDelPago = PedidoACancelarDesdeEntidad.duenoDelSaldo(parte.getPedido());
+                if (duenoDelPago != null) {
+                    saldoAFavor.regresarPagoAnulado(duenoDelPago, BigDecimal.valueOf(parte.getMonto()), parte.getPedido().getId(), usuarioId);
+                }
+            }
             montoTotal += parte.getMonto();
             abonoRepository.delete(parte);
         }
@@ -387,6 +422,13 @@ public class AbonoServiceImpl implements IAbonoService {
             }
         }
 
+        // R-D1: se revisa qué pasa con el dinero ANTES de tocar el stock, así un rechazo no deja nada a medias.
+        PedidoACancelar pedidoACancelar = PedidoACancelarDesdeEntidad.de(pedido);
+        DestinoDelDinero destinoElegido = DestinoDelDinero.desdeTexto(request.getDestinoDinero());
+        if (registrarDineroDeCancelacion != null) {
+            registrarDineroDeCancelacion.revisar(pedidoACancelar, destinoElegido);
+        }
+
         boolean esFiado = "FIADO".equals(pedido.getTipoPedido());
         // Desde 2026-10-06 la entrega se guarda aparte (dominio entrega): un Ir pagando que
         // "todavia no se lo lleva" tiene la mercancia en la tienda y al cancelarlo SI regresa.
@@ -426,18 +468,27 @@ public class AbonoServiceImpl implements IAbonoService {
             });
         }
 
-        String msg = esDevolucion
-                ? String.format("Pedido pagado cancelado (devolución). Stock devuelto. Monto a reembolsar: $%.2f", totalPagado)
+        DineroDeCancelacion dinero = registrarDineroDeCancelacion == null ? null
+                : registrarDineroDeCancelacion.registrar(pedidoACancelar, destinoElegido, usuarioActualId());
+
+        String inicio = esDevolucion
+                ? "Pedido pagado cancelado (devolución). Stock devuelto."
                 : fiadoSeLoLlevo
                     ? String.format("Ir pagando cancelado. Stock NO devuelto (el cliente ya se llevó los artículos). Deuda incobrable: $%.2f", totalPendiente)
                 : esFiado
-                    ? String.format("Ir pagando cancelado. Stock devuelto (no se lo había llevado). Saldo a favor del cliente: $%.2f", totalPagado)
-                    : String.format("APARTADO cancelado. Stock devuelto. Saldo a favor del cliente: $%.2f", totalPagado);
+                    ? "Ir pagando cancelado. Stock devuelto (no se lo había llevado)."
+                    : "APARTADO cancelado. Stock devuelto.";
+        String msg = (inicio + " " + frasePorElDinero(dinero, totalPagado, fiadoSeLoLlevo)).trim();
 
         log.info("Pedido {} cancelado — tipo: {}, stock devuelto: {}", pedidoId, pedido.getTipoPedido(), stockDevuelto);
         CancelarAbonoResponse resp = new CancelarAbonoResponse(
                 pedidoId, pedido.getTipoPedido(), "cancelado", totalPagado, totalPendiente, stockDevuelto, msg,
                 null, null, null);
+        if (dinero != null && dinero.decision().hayDinero()) {
+            resp.setDestinoDinero(dinero.decision().destino().name());
+            resp.setMontoDelCliente(dinero.decision().monto().doubleValue());
+            resp.setSaldoAFavor(dinero.saldoDelCliente() == null ? null : dinero.saldoDelCliente().doubleValue());
+        }
 
         if (request.getNotificacion() != null) {
             String correo   = correoCliente(pedido);
@@ -486,9 +537,16 @@ public class AbonoServiceImpl implements IAbonoService {
             throw new RuntimeException("Solo se puede transferir el saldo de un APARTADO (no de FIADO)");
         }
 
-        double montoTransferido = origen.getTotalPagado() != null ? origen.getTotalPagado() : 0.0;
+        // R7: se pasa lo que pagó ese pedido, sin pasar de lo que el cliente tiene a favor. Si el dinero se le regresó o ya se
+        // usó (en otra transferencia o en un abono), no queda nada que pasar: antes se podía transferir dos veces.
+        PedidoACancelar origenCancelado = PedidoACancelarDesdeEntidad.de(origen);
+        Integer quienTransfiere = usuarioActualId();
+        double montoTransferido = saldoAFavor != null
+                ? saldoAFavor.disponibleParaTransferir(origenCancelado, quienTransfiere).doubleValue()
+                : (origen.getTotalPagado() != null ? origen.getTotalPagado() : 0.0);
         if (montoTransferido <= 0) {
-            throw new RuntimeException("No hay saldo a favor para transferir en el pedido " + pedidoIdOrigen);
+            throw new RuntimeException("No hay saldo a favor para transferir en el pedido " + pedidoIdOrigen
+                    + " (se le regresó al cliente o ya se usó)");
         }
 
         Variantes variante = varianteRepository.findByIdWithLock(request.getNuevaVarianteId())
@@ -542,6 +600,10 @@ public class AbonoServiceImpl implements IAbonoService {
         abonoTransferido.setMetodoPago("EFECTIVO");
         abonoTransferido.setNota("Transferido desde pedido #" + pedidoIdOrigen);
         abonoRepository.save(abonoTransferido);
+        if (saldoAFavor != null) {
+            saldoAFavor.transferir(origenCancelado.dueno(), BigDecimal.valueOf(montoTransferido), pedidoIdOrigen, savedPedido.getId(),
+                    quienTransfiere);
+        }
 
         savedPedido.setTotalPagado(montoTransferido);
         double saldoPendiente = Math.max(0.0, totalNuevo - montoTransferido);
@@ -616,6 +678,25 @@ public class AbonoServiceImpl implements IAbonoService {
                     pedido.getTipoPedido(), pagado, pedido.getTotalPedido());
         }
         pedidoRepository.save(pedido);
+    }
+
+    /** Frase del dinero para el mensaje de la cancelación. Sin el caso de uso (fuera de Spring), la de antes. */
+    private static String frasePorElDinero(DineroDeCancelacion dinero, double totalPagado, boolean fiadoSeLoLlevo) {
+        if (fiadoSeLoLlevo) {
+            return "";
+        }
+        if (dinero == null) {
+            return totalPagado > 0 ? String.format("Saldo a favor del cliente: $%.2f", totalPagado) : "";
+        }
+        String frase = dinero.decision().enPalabras();
+        if (dinero.decision().hayDinero() && !dinero.guardado()) {
+            frase += " (No quedó registrado: falta correr la migración del dinero al cancelar.)";
+        }
+        return frase;
+    }
+
+    private static Integer usuarioActualId() {
+        return AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null);
     }
 
     private void crearVentaDesdePedido(Pedido pedido, String metodoPago, Integer usuarioId) {

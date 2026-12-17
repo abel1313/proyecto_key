@@ -10,6 +10,27 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-17 — Dinero al cancelar: regresarlo o dejarlo a favor del cliente (R-D1; campo nuevo, endpoint nuevo y forma de pago nueva)
+
+**Al cancelar un pedido con dinero, quien cancela elige qué pasa con él.**
+- `PUT /v1/abonos/{pedidoId}/cancelar` (Apartado / Ir pagando): campo nuevo en el body, `destinoDinero`: `"REGRESARLO"` o `"DEJARLO_A_FAVOR"`.
+  La respuesta trae, solo si había dinero: `destinoDinero`, `montoDelCliente` y `saldoAFavor` (lo que el cliente tiene a favor después). El `mensaje` ya dice qué pasó con el dinero.
+- `DELETE /v1/pedidos/delete/{id}?motivo=...&destinoDinero=REGRESARLO|DEJARLO_A_FAVOR` (contado entregado y los demás). El texto de la respuesta agrega qué pasó con el dinero.
+- Sin `destinoDinero`, el dinero **queda a favor** del cliente (como decía el mensaje hasta hoy). Si el pedido no tiene datos del cliente (venta de mostrador sin «👤 Agregar datos del cliente»), `DEJARLO_A_FAVOR` o vacío → **400** «…no se pueden dejar a su favor. Elige regresarle el dinero, o primero agrega los datos del cliente».
+- Valor que no existe → 400 «No se entiende qué hacer con el dinero…».
+
+**Antes de mostrar el diálogo de Cancelar:** `GET /v1/dinero-devuelto/pedido/{pedidoId}` (permiso `cancelar-pedido` o `abonar` de Mis pedidos)
+→ `{ data: { pedidoId, dineroAlCancelar, duenoNombre, puedeDejarseAFavor, saldoAFavor, disponible, movimientos: [{ tipo, monto, pedidoId, fechaHora, nota }] } }`.
+- `dineroAlCancelar = 0` → no hay que preguntar nada (contado pendiente, o Ir pagando que ya se llevó la mercancía: ahí es pérdida).
+- `> 0` → dos opciones: «Regresarle $X» y «Dejarle $X a favor de {duenoNombre}». Si `puedeDejarseAFavor = false`, solo la primera (y sugerir agregar los datos del cliente).
+- `disponible = false` → falta la migración en ese ambiente: no ofrecer el saldo.
+
+**Pagar con el saldo a favor:** `POST /v1/abonos/{pedidoId}` con `metodoPago: "SALDO_A_FAVOR"`. Sale del saldo del cliente del pedido; si no alcanza → 400 «El cliente solo tiene $X a favor…». El abono se ve en el detalle con ese método. Anularlo regresa el dinero al saldo. Sirve para Apartado e Ir pagando (de contado, todavía no).
+
+**Transferir el saldo de un Apartado cancelado** (`POST /v1/abonos/{id}/transferir`): ya no se puede si ese dinero se regresó, ni dos veces desde el mismo pedido. Pasa lo que pagó ese pedido sin pasar del saldo del cliente.
+
+**Salidas de dinero (solo ADMIN):** `GET /v1/dinero-devuelto/salidas?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` → lista `[{ monto, pedidoId, motivo, fechaHora, usuarioId }]` (máximo un año).
+
 ## 2026-12-17 — Pedidos atrasados: aviso ⏰ y filtro «Solo atrasados» (endpoint nuevo, opción de filtro nueva y permiso nuevo)
 
 - **Nuevo** `GET /v1/pedidos/atrasados/conteo` → `{ "data": { "cantidad": 3 } }`. Lo puede llamar quien tenga la acción `aviso-atrasados` de la pantalla `pedidos/mis-pedidos` (ROLE_ADMIN la recibe con `migration_accion_aviso_pedidos_atrasados.sql`); sin ella, **403**. El número es el total de la misma búsqueda de abajo, con el mismo caché, así que coincide con lo que abre la lista.
