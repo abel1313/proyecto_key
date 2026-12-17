@@ -2929,3 +2929,16 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
   - NO se activa: «quiero 3», «3», «quiero 3 bolsas guess», «ponme 3 bolsas guess» (siguen su camino de siempre), «mejor en azul» (color), «cambia el lugar / el correo / el teléfono / la forma de pago / el nombre» (datos), «cambia el lugar a 5», y con algo pendiente (lista, «¿Es este?», «¿cuántas piezas?», resumen o datos esperando) las compuertas de esas preguntas contestan primero.
   - Sin nada en el carrito: no hace nada (sigue lo de siempre).
   - Probado en local (javac, prueba desechable de la lectura: 15 frases que sí y 16 que no, 0 fallos). La compuerta del servicio no se probó sin QA; falta subir.
+
+## 2026-12-17 · Verificar el correo del cliente: el código sí se guarda y se manda
+
+Dónde: `ClienteServiceImpl.enviarCodigoVerificacionCorreo` y `verificarCorreo` (ahora con `@Transactional`).
+
+Debe comprobar:
+- `POST /v1/clientes/{id}/enviar-codigo-verificacion` de un cliente con correo → 200, `clientes.codigo_verificacion` y `codigo_verificacion_expira` quedan llenos y sale el correo «Verifica tu correo — Novedades Jade». Antes: 500 «Executing an update/delete query» y no salía nada.
+- `POST /v1/clientes/{id}/verificar-correo` con el código correcto → 200 y `correo_verificado = 1`.
+- Con un código incorrecto → 400 «Codigo de verificacion invalido» y `correo_verificado` no cambia.
+- Con el código vencido (más de 15 minutos) → 400 «…expiro, solicita uno nuevo».
+- Con un correo pendiente que ya tiene otra cuenta → 409 «Ese correo ya está en uso…» y el `correo_pendiente` sí queda limpio (no se revierte).
+- Con correo pendiente libre → `correo_electronico` toma el nuevo y `usuario.email` también.
+- Confirmar un ramo o un pedido con el correo sin verificar → sale la ventana del código, el código llega y después de verificar el pedido se crea.
