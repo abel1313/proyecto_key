@@ -7,6 +7,23 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-17 Pedidos atrasados: aviso ⏰ con su conteo y cancelación automática al mes (P-A1, reglas A1–A4)
+Dónde vive: `hexagonal/pedidoatrasado/dominio/modelo/PlazosDePedidoPendiente`; `CuandoSeEntrega.PENDIENTES_ATRASADOS` y `PedidosFiltradosJdbcAdapter.pendientesAtrasados` (busquedapedido R20); `BuscarPedidosController.contarAtrasados` (`GET /v1/pedidos/atrasados/conteo`); `IPedidoRepository.pendientesQuePasaronElMes`; `PedidoCancelacionScheduler.cancelarPedidosVencidos`; `SecurityConfig` (acción `aviso-atrasados`).
+Comprobado a mano el 2026-12-17 en un MySQL desechable con «hoy» = 17/12/2026: salieron los 7 esperados en la lista y los 2 esperados para cancelar.
+
+Debe comprobar (con «hoy» = 17/12/2026):
+- [ ] `PlazosDePedidoPendiente`: `estaAtrasado(16/12, -, hoy)` → true; `estaAtrasado(17/12, -, hoy)` → false; sin recogida y registro 15/12 → true; registro 16/12 → false.
+- [ ] `debeCancelarse`: recogida 17/11 → true; 18/11 → false; sin recogida y pedido del 17/11 → true; del 18/11 → false.
+- [ ] Lista con `entrega=PENDIENTES_ATRASADOS`: Pendiente con recogida ayer → sale; recogida hoy → no; sin recogida hecho el 15/12 a las 23:00 → sale; hecho el 16/12 → no.
+- [ ] No salen: Apartado, Ir pagando, Pendiente ya entregado, cancelado. Sí sale el pedido de la frase del ramo (tipo APARTADO con estado `Pendiente`, regla R-R1).
+- [ ] Un pedido sin artículos no sale (igual que la lista normal).
+- [ ] `GET /v1/pedidos/atrasados/conteo` → `{"data":{"cantidad":N}}` con N igual al `totalRegistros` de `GET /v1/pedidos/buscar?entrega=PENDIENTES_ATRASADOS`.
+- [ ] El conteo usa el caché de la lista (R18): un abono o entregar un pedido sube la versión y el número cambia en la siguiente consulta.
+- [ ] Sin la acción `aviso-atrasados` → 403; con ella (o ROLE_ADMIN) → 200. Sin sesión → 401.
+- [ ] Scheduler (cron 8:00 hora de México): cancela con motivo `TIMEOUT` solo los Pendiente no entregados con recogida ≤ hoy − 1 mes, o sin recogida con `fecha_pedido` ≤ hoy − 1 mes; regresa el stock y cuenta en contra en la rifa. Un Pendiente con recogida hace 2 días **ya no** se cancela.
+- [ ] El arranque no falla sin la propiedad `pedidos.dias-limite-recogida` (ya no existe).
+- [ ] `migration_accion_aviso_pedidos_atrasados.sql` dos veces seguidas → 1 sola acción y 1 sola fila en `rol_accion` para ROLE_ADMIN.
+
 ### 2026-12-17 Corte de caja: la ganancia usa el costo del día de la venta (regla R-G1)
 Dónde vive: `PedidosAbiertosJpaAdapter.costoUnitarioDeLaVentaPorPedido` y `montos` (hexagonal `cortecaja`, regla R5 del README).
 

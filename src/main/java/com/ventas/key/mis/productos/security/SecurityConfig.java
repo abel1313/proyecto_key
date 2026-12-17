@@ -494,6 +494,10 @@ public class SecurityConfig {
                         // La lista con todos los filtros (dominio busquedapedido, 2026-10-06): misma
                         // busqueda global que buscarClientePedido, mismo permiso.
                         .requestMatchers(HttpMethod.GET, "/v1/pedidos/buscar").hasRole("ADMIN")
+                        // Cuantos pedidos Pendiente van atrasados, para el aviso junto al sobre (hexagonal/pedidoatrasado,
+                        // 2026-12-17). Se abre a otros roles con la accion "aviso-atrasados" de Mis pedidos.
+                        .requestMatchers(HttpMethod.GET, "/v1/pedidos/atrasados/conteo")
+                                .hasAnyAuthority(accion("pedidos/mis-pedidos", "aviso-atrasados"))
                         // CRUD heredado de AbstractController (PedidoController): getAll/getOne devolvian TODOS los pedidos (direccion, lat/long,
                         // receptor, totales) a cualquier usuario con sesion, y save/update/delete guardaban un Pedido crudo SIN pasar por
                         // savePedido (que es lo que valida precios y estados): un cliente podia marcar su pedido como pagado o con total 1.
