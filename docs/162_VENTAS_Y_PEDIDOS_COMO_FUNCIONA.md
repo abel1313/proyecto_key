@@ -267,8 +267,8 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
 | C8 | En un pedido abierto ya se recalcula: al quitar piezas (`PedidoServiceImpl.eliminarDetallePedido`, `EditarArticulosService`, `DividirPedidoService` → `RepreciarPorCantidadAdapter`), si el grupo ya no junta su mínimo las líneas regresan a su precio de antes. Lo que no existe todavía es regresar solo algunas piezas de un pedido entregado o pagado (sección 9). | Grupos, `pedidoarticulo` | ✅ Resuelta: se recalcula (R-G2) |
 | C9 | ✅ Resuelto: la cancelación automática (ahora a un mes) sigue contando en contra del cliente en la rifa. | Rifa | Ver 11.4, P-A1. |
-| C10 | Hoy (`VentaServiceImpl`, ~línea 236): una línea de **promoción** (combo) se cobra a su precio de combo y no entra ni al grupo ni a la campaña, y sus piezas no cuentan para el mínimo del grupo. Entre **grupo** y **campaña** gana el más bajo y no se suman. Ir pagando nunca lleva campaña. | Campañas, grupos, promociones | ❓ ¿Se queda así? |
-| C11 | Los ramos de flores crean pedidos por un camino propio. | `RamoPedidoDetalleServiceImpl` | ❓ ¿Deben seguir las mismas reglas de stock, venta y correo? |
+| C10 | Hoy (`VentaServiceImpl`, ~línea 236): una línea de **promoción** (combo) se cobra a su precio de combo y no entra ni al grupo ni a la campaña, y sus piezas no cuentan para el mínimo del grupo. Entre **grupo** y **campaña** gana el más bajo y no se suman. Ir pagando nunca lleva campaña. | Campañas, grupos, promociones | ✅ Resuelta: se queda así (R-P1) |
+| C11 | El ramo se pega a un pedido hecho por el camino normal (`adjuntar`), y cancelarlo usa `deletePedidoById`, así que ese pedido sigue las reglas de todos. El único camino propio es el **pedido del cobro de la frase** del listón (`crearPedidoAnticipoFrase`, ~línea 425): se guarda directo como Apartado y solo copia el cliente con cuenta, no el cliente sin registro, el nombre de quien recibe ni el lugar de entrega, así que si el pedido original era de un cliente sin registro, el de la frase sale sin comprador. | `RamoPedidoDetalleServiceImpl` | ❓ ¿Deben seguir las mismas reglas de stock, venta y correo? |
 
 ### 11.3 Áreas que el dueño no mencionó y sí tocan Ventas
 
@@ -360,3 +360,9 @@ Ejemplo: el grupo da 3 piezas a $100 (normal $120). Pagó $300 por 3 y regresa 1
 ($240), así que se le regresan $60. El dinero que se regresa sigue la regla R-D1 (regresarlo o dejarlo a favor).
 - 🔍 Al programar las devoluciones parciales (sección 9), reusar `RepreciarPorCantidadAdapter` y actualizar la venta
   como pide R-E1.
+
+**R-P1. Qué precio gana (confirmado por el dueño, 2026-12-17).** Se queda como funciona hoy (`VentaServiceImpl`, ~línea 236):
+- **Promoción (combo):** se cobra a su precio de combo; no entra al precio por grupo ni a la campaña, y sus piezas no
+  cuentan para el mínimo del grupo.
+- **Grupo y campaña:** se cobra el más bajo de los dos y **nunca se suman**. Ejemplo: grupo $100 y campaña $90 → $90.
+- **Ir pagando:** nunca lleva precio de campaña (R-C1 y R-C2).
