@@ -1,0 +1,331 @@
+# Ventas y Pedidos — cómo funcionan hoy y las reglas del dueño
+
+**Fecha:** 2026-12-17. **Estado:** paso 1 de la revisión de los menús 💰 Ventas y 📋 Pedidos: **solo
+lectura, sin cambios de código**. Se revisó el código de `qa` (back y front) y el dueño corrigió y
+completó las reglas.
+
+Leyenda: ✅ el código ya lo hace así · 🆕 hay que hacerlo · ❓ falta que el dueño lo defina · 🔍 hay que revisarlo
+
+---
+
+## 1. Cómo se relacionan Ventas y Pedidos
+
+Toda venta deja un pedido, pero no todo pedido nace de una venta.
+
+| Cómo se hace | Qué se crea | Cuándo nace la Venta |
+|---|---|---|
+| Venta directa de **Contado** (efectivo o transferencia) | Pedido ya pagado + Venta | En ese momento ✅ |
+| Venta directa con **tarjeta en la terminal** | Pedido Pendiente, sin dinero | Cuando se aprueba el pago ✅ |
+| Venta directa en **Apartado** o **Ir pagando** | Solo el pedido | Cuando los abonos lo terminan de pagar ✅ |
+| Pedido del **cliente en la tienda en línea** | Solo el pedido (Pendiente) | Cuando el admin lo cobra en Mis pedidos ✅ |
+
+Código: `VentaServiceImpl.saveVentaDetalle` (venta directa), `PedidoServiceImpl.savePedido` (tienda en
+línea), `PedidoServiceImpl.updatePedido` (`PUT /v1/pedidos/confirmar/{id}`, cobrar contado),
+`AbonoServiceImpl` (abonos; crea la venta al liquidar).
+
+---
+
+## 2. Formas de cobro — reglas del dueño
+
+### 2.1 Contado (`NORMAL`)
+- Se paga todo en el momento. Efectivo, transferencia o tarjeta.
+- En la venta directa queda **entregado**, salvo que se diga que no se lo lleva. ✅
+
+### 2.2 Apartado (`APARTADO`)
+Palabras del dueño: *"me lo apartas y después me lo entregas"*.
+
+- **No acepta adelantos ni abonos.** Se paga **completo** o no se paga. ✅ (`AbonoServiceImpl`:
+  "Un Apartado es sin dinero: solo se acepta el pago completo").
+- Si el cliente quiere dejar un adelanto o ir abonando, **se cambia a Ir pagando**. ✅ (el cambio de
+  forma de cobro existe, acción `cambiar-tipo`).
+- Caso frecuente: entre semana se hacen los **en vivo**, se aparta, y **el fin de semana se entrega y
+  ahí se paga**.
+- También se puede **liquidar el mismo día** (transferencia, o un familiar paga en el local) y
+  **entregarlo después**. Pago y entrega van por separado. ✅ (dominio `entrega`: un Apartado se
+  entrega solo cuando ya está pagado).
+- **Campañas:** con una campaña activa, el Apartado **sí** entra al descuento. ✅ (lo cuenta
+  `PersonasCampanaJpaAdapter`).
+- No se cancela solo. ✅
+
+### 2.3 Ir pagando (`FIADO`)
+Pueden pasar dos cosas, y por eso existe la opción **"¿ya se lo llevó o aún no?"**:
+
+1. *"Apártamelo y te lo voy dando"*: el cliente abona y, **cuando termina de pagar, se le entrega**.
+2. El dueño **conoce a la persona**: se lo lleva desde el principio y va pagando.
+
+- **Acepta abonos**, solo en efectivo o transferencia. ✅
+- **Campañas:** en Ir pagando **no entra** la campaña ni el descuento de los juguetes. **Antes se le
+  avisa al cliente y él decide.** ✅ (la venta directa no aplica la campaña con `FIADO` y muestra el
+  aviso cuando hay juguetes de campaña).
+- **Cancelar un Ir pagando:**
+  - Si **todavía no se lo llevó**, el stock **regresa**. ✅
+  - Si **ya se lo llevó**, el stock **no regresa** y el dinero que faltaba **queda como pérdida**. ✅ en
+    el código, pero **🆕 tiene que quedar claro en pantalla**: al cancelar hay que decirle al admin que
+    eso queda como pérdida (hoy no lo explica).
+- No se cancela solo. ✅
+
+---
+
+## 3. Pantallas del menú 💰 Ventas
+
+| Pantalla | Qué hace hoy |
+|---|---|
+| **Venta directa** (`tienda/venta-directa`) | Buscar artículos, armar el carrito y cobrar en el local. Cliente: registrado, sin registro (con correo para verificar) o «No registrar» (se cobra a nombre del admin y a precio normal aunque haya campaña). Pago: efectivo, transferencia o tarjeta con o sin meses. Forma de cobro: Contado, Apartado o Ir pagando, con datos de entrega opcionales. Al final, ticket con QR. |
+| **Créditos / Abonos** (`/abonos`) | Apartados e Ir pagando en tres listas: estado de cuenta, pagados y cancelados. Registrar o anular un abono, cancelar el pedido (o devolución si ya estaba pagado) y pasar el dinero a otro pedido. |
+| **Gastos** (`gastos/buscar`) | Alta, edición, borrado y reporte de gastos. Acciones `agregar-gasto`, `editar-gasto`, `eliminar-gasto`. |
+
+El back vuelve a revisar cada precio contra el catálogo, las promociones, el precio por cantidad y la
+campaña: el precio que manda la pantalla no se cree tal cual. ✅
+
+---
+
+## 4. Pantallas del menú 📋 Pedidos
+
+| Pantalla | Qué hace hoy |
+|---|---|
+| **Mis pedidos** (`pedidos/mis-pedidos`) | El admin ve todos los pedidos con filtros (texto, forma de cobro, estado, dinero, total, fechas, zona). El cliente ve solo los suyos. |
+| **Detalle del pedido** | Artículos, abonos y datos de entrega, con los botones de cada acción. |
+| **Unir pedidos** | Junta pedidos para cobrarlos o abonarlos juntos. Se pueden separar repartiendo lo abonado. |
+| **Historial de pagos (MP)** (`pedidos/historial-mp`) | Pagos con tarjeta por Mercado Pago, por pedido, estado o fechas. |
+
+### 4.1 Pago y entrega van por separado ✅
+- **Pago:** Pendiente (contado sin cobrar), Por cobrar (Apartado o Ir pagando abierto), Pagado,
+  Cancelado.
+- **Entrega:** Entregado o Falta entregar (`pedidos.entregado`, dominio `entrega`).
+
+### 4.2 Stock ✅
+- Baja **al hacer el pedido**.
+- Regresa **al cancelarlo**, salvo en un Ir pagando que ya se llevó la mercancía (§2.3).
+
+### 4.3 Cancelación automática ✅
+- Solo pedidos de **contado sin cobrar** (`Pendiente`) **con fecha de entrega**.
+- Se cancelan **2 días después** de esa fecha, a las **8 de la mañana** (`PedidoCancelacionScheduler`,
+  `pedidos.dias-limite-recogida`, por defecto 2).
+- Regresa el stock y cuenta **en contra del cliente para la rifa** (motivo `TIMEOUT`).
+- Apartados e Ir pagando **nunca** se cancelan solos.
+
+### 4.4 Correos ✅
+- Al hacer el pedido: comprobante al cliente; aviso a los admins solo si lo hizo el cliente.
+- Al cancelar (respeta si el cliente quiere recibir correos).
+- En **Entregas por zona** (día, hora y punto del viaje).
+
+### 4.5 Devoluciones ✅
+Cancelar un pedido ya pagado o entregado cuenta como **devolución** y solo lo hace un administrador.
+
+### 4.6 Lo que puede hacer el admin en un pedido
+Cada cosa tiene su acción en `pedidos/mis-pedidos`: `cobrar`, `abonar`, `anular-abono`, `entregar`,
+`regresar-entrega`, `cambiar-tipo`, `agregar-articulo`, `cambiar-articulo`, `ajustar-cantidad`,
+`quitar-promocion`, `editar-entrega`, `editar-ramo`, `unir-pedidos`, `imprimir-ticket`,
+`enviar-correo`, `cancelar-pedido` y los filtros `filtro-*`.
+
+---
+
+## 5. Permisos — regla del dueño
+
+Palabras del dueño: *"si le doy permiso debe tener las opciones de generar una venta con las opciones
+que le dé"*. Ejemplo: a un trabajador se le da **solo Contado**, sin Apartado ni Ir pagando; a otro dos
+formas, o las tres.
+
+| # | Qué | Estado |
+|---|---|---|
+| PE1 | Una acción por forma de cobro en Venta directa (Contado, Apartado, Ir pagando). La pantalla muestra solo las que tiene el perfil y el back rechaza las demás. | 🆕 |
+| PE2 | Hoy **todo `/v1/ventas/**` exige el rol ADMIN** en `SecurityConfig`: un perfil nuevo (por ejemplo un cajero) **no puede vender** aunque tenga la pantalla. Debe bastar con el permiso. | 🆕 |
+| PE3 | Venta directa y Mis pedidos revisan `roles.includes('ROLE_ADMIN')` **además** del permiso: un perfil con la acción no ve varios botones (cobrar, entregar, regresar entrega, cambiar forma de cobro…). Debe bastar con la acción. | 🆕 |
+| PE4 | Pago con tarjeta en línea: **solo el administrador** (decisión del 2026-11-04, se queda), pero **configurable por permiso** como lo demás. | 🆕 |
+
+---
+
+## 6. Texto del botón según la forma de cobro — regla del dueño
+
+El botón de Venta directa dice siempre **"💰 Cobrar"**. El dueño quiere que diga lo que de verdad pasa
+con el dinero:
+
+| Forma de cobro | Qué pasa con el dinero | El botón dice |
+|---|---|---|
+| Contado | Paga completo | **Cobrar** |
+| Apartado sin pago | No entra dinero | **Apartar** |
+| Apartado pagado completo (mismo día) | Paga completo | **Cobrar** (o "Apartado pagado" ❓) |
+| Ir pagando con adelanto | Entra una parte | **Abonar** |
+
+❓ Que el dueño confirme el texto exacto de cada caso. 🆕 Hay que hacerlo.
+
+---
+
+## 7. Tarjetas — pendiente
+
+- 🔍 El cobro con tarjeta (módulo `pagotarjeta`: terminal, meses sin intereses, Mercado Pago en línea)
+  **todavía no está completo**. Hay que revisarlo entero.
+- 🆕 Ponerle la seguridad que le falta: quién puede cobrar con tarjeta, que no se cobre dos veces
+  (hoy ya bloquea efectivo + tarjeta al mismo tiempo, `exigirSinCobroConTarjeta`), y los permisos de
+  §5.
+
+---
+
+## 8. Ticket — 🔍 revisar cómo se hace y si está bien
+
+Pedido del dueño (2026-12-17): revisar cómo se hace el ticket y si está bien hecho, **junto con
+Campañas y Grupos de precio por cantidad cuando les toque**, y que el ticket **mencione si hay campaña**.
+
+**Cómo está hoy** (`front: shared/ticket.util.ts`, sin cambios todavía):
+- Lo imprimen Venta directa, Créditos/Abonos y Mis pedidos (acción `imprimir-ticket`). En Mis pedidos
+  sale de un contado entregado o de un Apartado/Ir pagando con algún pago.
+- Lleva: datos del negocio, folio, fecha, cliente, artículos, total, método de pago (o lo que entregó y
+  el cambio), abonos y saldo si es crédito, y QR de contactos.
+- Un renglón con descuento sale con **"🎁 Precio de campaña"** o **"🎁 Precio por cantidad"** y el
+  precio normal tachado. ✅
+- 🐞 Si el ticket se vuelve a imprimir desde el detalle del pedido (`articuloDeDetalle`), solo marca el
+  precio de campaña: el **precio por cantidad no sale marcado**.
+- No dice **el nombre de la campaña** ni **cuánto ahorró en total**.
+- 🔍 Los QR se dibujan con un servicio externo (`api.qrserver.com`): las ligas del negocio salen a ese
+  servicio y, si se cae, el ticket sale sin QR.
+
+**Recomendación** (❓ que la confirme el dueño):
+- Si la campaña **sí se aplicó** en esa venta: una línea con el **nombre de la campaña** y
+  **"Ahorraste $X"** (suma de lo tachado).
+- Si hay campaña activa pero **no se aplicó** (Ir pagando, «No registrar»): una línea corta que lo diga,
+  porque al cliente ya se le avisó antes de decidir.
+- Si no hay campaña: nada.
+- Lo mismo para precio por cantidad: que también salga marcado al reimprimir.
+
+---
+
+## 9. Devoluciones con artículos dañados — regla del dueño (2026-12-17) 🆕
+
+Ejemplo del dueño: *"me regresan un pedido porque ya no lo quieren, pero de los 4 artículos 2 están
+dañados. Esos no los puedo regresar al stock porque ya no sirven; los 2 buenos sí. Las cuentas tienen
+que salir bien: se perdieron $200 porque se canceló un pedido y 2 venían dañados."*
+
+**Cómo está hoy:** cancelar (o devolver) un pedido regresa **todo** al stock y la venta queda como
+`Devuelta` (sale de los reportes de ventas). No hay forma de decir que algo vino dañado ni de registrar
+la pérdida.
+
+**Propuesta** (❓ que el dueño la confirme antes de programar, porque toca las cuentas):
+- **Pantalla:** al cancelar o recibir de vuelta un pedido, sale la lista de sus artículos. Por cada uno
+  se dice cuántas piezas regresan **bien** y cuántas **dañadas**, con una nota.
+- **Stock:** las buenas regresan al stock; las dañadas **no**.
+- **Dinero:** lo que el cliente haya pagado se maneja como hoy (devolución o saldo a favor). Las piezas
+  dañadas quedan registradas como **pérdida** del negocio.
+- **Reportes:** una sección de **pérdidas por dañados** (fecha, pedido, artículo, piezas y monto) en
+  reportes y corte de caja, para que las cuentas cuadren.
+- ❓ La pérdida se cuenta **a lo que costó** la pieza o **a su precio de venta**.
+- Necesita una tabla nueva para las piezas dañadas (se anota en `docs/tablas.md` y su migración en
+  `docs/migraciones.md` cuando se haga).
+
+Queda también del plan de septiembre: **regresar solo algunos artículos** de un pedido sin cancelarlo
+completo (misma pantalla, se descuenta del total del pedido).
+
+❓ **"No se entregó" con motivo** (no estaba, no contestó, cambió de opinión): falta que el dueño diga si
+lo quiere.
+
+---
+
+## 10. Lo que el dueño no mencionó y conviene revisar después
+
+- **Gastos:** no se habló de sus reglas (quién puede ver y borrar gastos, si cuentan en el corte).
+- **Pasar dinero a otro pedido** (Créditos/Abonos): crea un pedido nuevo como Ir pagando; revisar si
+  así lo quiere.
+- **«No registrar»** en venta directa: se cobra a nombre del admin y sin campaña.
+- **Unir pedidos:** revisar las reglas de unir y separar con abonos.
+- **Historial de pagos (MP):** revisar quién lo ve.
+- **Saldo a favor:** el sistema lo muestra, pero no registra cuándo se le devuelve el dinero al cliente
+  (H18 del plan de septiembre).
+
+## 11. Revisión cruzada: todo lo que toca Ventas (2026-12-17) 🔍
+
+Pedido del dueño: antes de cambiar nada en Ventas, revisar todo lo que se relaciona para que no diga una cosa en Ventas
+y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el código; no se cambió nada.**
+
+### 11.1 Qué toca a Ventas y cómo
+
+| Área | Qué hace hoy | Cómo toca a Ventas |
+|---|---|---|
+| Pedidos | Toda venta nace como pedido. Contado → pedido Entregado + venta. Crédito → solo pedido. Tarjeta → pedido Pendiente. | La venta de un pedido de tienda en línea se crea al confirmar. |
+| Abonos / Créditos | Cada abono baja el saldo; al liquidar se crea la venta (`AbonoServiceImpl`). | La venta tiene la **fecha de la liquidación**, no la de los abonos. |
+| Gastos | Tabla `gastos_surtir`. | Las gráficas restan estos gastos a la ganancia («ganancia neta»). |
+| Campañas | El back no pone el precio de campaña en Ir pagando (`VentaServiceImpl`, línea ~241). Al cambiar Apartado → Ir pagando regresa los juguetes a su precio normal y vuelve a cuadrar lo abonado. | Cambia el total del pedido y, por lo tanto, de la venta. |
+| Grupos de precio | El precio por cantidad se recalcula cuando los juguetes regresan a precio normal. | Cambia el total. |
+| Fletes y viajes | El flete por pieza (`transporte`) se guarda en el cálculo de precio, aparte del costo. Los gastos del viaje (gasolina, comida…) van en su propia tabla, no en `gastos_surtir`. | La ganancia de cada línea es precio − **costo sin flete**. |
+| Ticket | Usa los precios de la línea. | Ver sección 8. |
+| Corte de caja | Calcula la ganancia con el **costo de hoy** del producto (README de `cortecaja`, R5). | Puede dar distinto que las gráficas. |
+| Gráficas / Dashboard | Usan la ganancia **guardada al vender**; quitan las ventas «Devuelta». Por cobrar = saldo de Apartados e Ir pagando. | |
+| Revisión de ventas | Anota huecos conocidos: editar un pedido pagado no recalcula la venta. | |
+| Rifa | Cuenta los pedidos cancelados por no recoger (TIMEOUT). | La cancelación automática baja la calificación. |
+| Ramos de flores | Crean su propio pedido (`RamoPedidoDetalleServiceImpl`). | ❓ No se vio que bajen stock ni que creen venta igual que los demás. |
+| Dividir pedido / artículos del pedido | Crean o cambian pedidos aparte (`pedidoarticulo`). | ❓ Revisar que recalculen campaña y grupo igual. |
+| Saldo a favor | El dinero que sobra o se devuelve no queda registrado como salida. | Ver sección 10. |
+
+### 11.2 Contradicciones y dudas encontradas
+
+| # | Qué choca | Dónde | Pregunta para el dueño |
+|---|---|---|---|
+| C1 | ✅ Resuelto: la ganancia usa el costo del día de la venta en todos lados. 🐞 El corte de caja hoy usa el costo actual y falta corregirlo. | `cortecaja` R5 vs `GraficasJdbcAdapter` | Ver 11.4, regla R-G1. |
+| C2 | ✅ Resuelto: el flete y los gastos del viaje no se restan a la ganancia a propósito. | `ProductoConFlete`, `GastoDeViaje` | Ver 11.4, regla R-F1. |
+| C3 | ✅ Resuelto: cada abono cuenta en los reportes el día que entra. 🐞 Hoy cuenta hasta que se liquida y falta corregirlo. | `AbonoServiceImpl`, gráficas | Ver 11.4, regla R-A1. |
+| C4 | ✅ Resuelto: ningún pedido Pendiente se cancela solo a los 2 días; todos salen en el aviso de atrasados y la cancelación automática queda como respaldo a un mes. | `PedidoCancelacionScheduler` | Ver 11.4, P-A1. ❓ Si esa cancelación sigue contando en contra para la rifa. |
+| C5 | Cancelar un pedido Entregado o PAGADO ya pone su venta en «Devuelta» (`PedidoServiceImpl`, ~línea 801), así que esa parte está bien. 🐞 Lo que sigue abierto: un pedido PAGADO a crédito (su venta ya se creó al liquidar) todavía se puede editar (`PedidoEditable`: solo Entregado y cancelado quedan cerrados) y la venta no cambia. | `pedidoarticulo`, `revisionventas` | ❓ ¿La venta se actualiza al editar, o el pedido pagado ya no se deja editar? |
+| C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
+| C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
+| C8 | Al quitar artículos de un pedido o en una devolución parcial, no está claro que el precio por cantidad del grupo se recalcule. | Grupos, `pedidoarticulo` | ❓ Si ya no junta el mínimo, ¿el resto sube a precio normal? |
+| C9 | ✅ Resuelto: la cancelación automática (ahora a un mes) sigue contando en contra del cliente en la rifa. | Rifa | Ver 11.4, P-A1. |
+| C10 | Promoción, campaña y precio por grupo: para el grupo «gana el más bajo», pero no hay regla escrita de cuál gana entre los tres. | Campañas, grupos, promociones | ❓ ¿Cuál gana? |
+| C11 | Los ramos de flores crean pedidos por un camino propio. | `RamoPedidoDetalleServiceImpl` | ❓ ¿Deben seguir las mismas reglas de stock, venta y correo? |
+
+### 11.3 Áreas que el dueño no mencionó y sí tocan Ventas
+
+Corte de caja, gráficas y dashboard, revisión de ventas, rifa, ramos de flores, dividir pedidos, saldo a favor,
+pago con tarjeta y entregas (la entrega va aparte del pago: `pedidos.entregado`).
+
+### 11.4 Respuestas del dueño (2026-12-17)
+
+**R-F1. Flete y gastos del viaje.** No se restan a la ganancia a propósito: solo sirven para calcular el precio que
+cubre el flete. Cuando llega más producto del mismo artículo en otro viaje, ese flete es nuevo y se calcula aparte,
+aunque las piezas del flete anterior ya se hayan acabado.
+
+**R-C1. Apartado → Ir pagando (en un pedido o en venta directa).** Antes de cambiar hay que avisarle al cliente que,
+si hay una campaña activa, sus precios de descuento ya no valen y los artículos pasan a precio normal.
+Hoy el back regresa los juguetes a su precio normal y vuelve a cuadrar lo abonado, y la pantalla de pedidos muestra
+un aviso de campaña al cambiar (`mis-pedidos.component.ts`, ~línea 1100).
+- 🔍 Revisar que el aviso diga claramente que el precio cambia a normal y cuánto sube el total.
+- 🔍 **Ticket:** revisar qué sale si se reimprime después del cambio (que ya no diga «Precio de campaña» y muestre el total nuevo).
+- 🔍 **Políticas:** que en las políticas de la tienda quede escrito que Ir pagando no entra a campañas y que, al cambiar
+  de Apartado a Ir pagando, el precio pasa a normal.
+
+**R-C2. Ir pagando → Apartado.** Se queda como está: no se vuelve a poner el precio de campaña.
+
+**R-G1. Ganancia.** En todas las pantallas se calcula con el costo del día de la venta (el que se guarda en cada
+línea al vender), no con el costo de hoy. Ejemplo: se vendió en $150 con costo de $100 → ganancia $50, aunque después
+el costo suba a $120.
+- 🐞 **Por corregir después:** el corte de caja (`cortecaja`, regla R5 de su README) usa el costo actual del producto.
+  Debe usar el costo guardado en la línea de la venta, como ya lo hacen las gráficas.
+
+**R-A1. Abonos en los reportes.** Cada abono cuenta el día que entra el dinero, no el día que se liquida el pedido.
+Ejemplo: $300 en abonos en noviembre y la liquidación en diciembre → los $300 cuentan en noviembre.
+- 🐞 **Por corregir después:** hoy la venta a crédito se crea al liquidar (`AbonoServiceImpl`) y las gráficas, el
+  dashboard y el corte de caja cuentan todo en esa fecha. Hay que decidir al corregir cómo se reparte la ganancia de
+  un pedido a crédito entre sus abonos (por ejemplo, en proporción a lo que se pagó).
+
+**P-A1. Aviso de pedidos atrasados — propuesta del dueño (2026-12-17) 🆕**
+En vez de solo cancelar, el admin ve un aviso cuando hay pedidos con días de retraso.
+- **Dónde:** junto al sobre ✉️ parpadeante de WhatsApp (`shared/aviso-whatsapp`, se pinta en `app.component.html`
+  en todas las páginas; consulta cada 15 s, solo dentro del horario y para quien tiene la pantalla; sonido configurable
+  por persona). El nuevo aviso puede seguir ese mismo patrón y abrirse a otros roles desde Gestión de roles.
+- **Al tocarlo:** lleva a Pedidos con un filtro «Solo atrasados» ya puesto.
+- **Filtro temporal:** ese filtro **no se guarda**. Al salir de la pantalla se quita y la próxima vez Pedidos abre con
+  los filtros que la persona tenía guardados. Los filtros que la persona pone a mano se siguen guardando como hoy.
+- **Cómo funciona hoy (para diseñarlo):** los filtros de Pedidos se guardan por persona en `preferenciafiltro`
+  (pantalla `pedidos-mis-pedidos`) cada vez que cambian (`mis-pedidos.component.ts`, `guardarFiltros`). El filtro
+  «Solo atrasados» tiene que aplicarse sin pasar por `guardarFiltros` ni borrar lo guardado; por ejemplo, llegar con
+  un parámetro en la URL (`?atrasados=1`) como ya se hace con `pedidoId`.
+- **Ya existe un conteo:** el dashboard cuenta «pedidos atrasados» (`GraficasJdbcAdapter.pedidosAtrasados`), pero solo
+  los que tienen fecha de recogida vencida, no están entregados y no están cancelados. No existe todavía un filtro de
+  atrasados en Pedidos.
+- ✅ **Decisión del dueño (2026-12-17):** para los pedidos **sin fecha de recogida** es solo el aviso; no se cancelan
+  en automático, el dueño los revisa antes. Se consideran atrasados 2 días después de hechos (fecha de registro).
+- ✅ **Decisión del dueño (2026-12-17), pedidos con fecha:** también pasan a solo aviso. **Todos** los pedidos
+  Pendiente atrasados salen en el aviso y el dueño los revisa.
+- ✅ **Respaldo:** sí queda una cancelación automática, pero **un mes** después (no 2 días). El mes se cuenta desde la
+  fecha de recogida si la tiene y, si no, desde la fecha en que se hizo el pedido. Al cancelarse, el stock regresa
+  como hoy.
+- 🐞 **Por cambiar después:** `PedidoCancelacionScheduler` hoy cancela a los 2 días (`pedidos.dias-limite-recogida`)
+  y solo los que tienen fecha de recogida.
+- ✅ **Rifa (decisión del dueño, 2026-12-17):** la cancelación automática de un mes sigue contando en contra del cliente.
