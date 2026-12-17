@@ -268,7 +268,7 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | C8 | En un pedido abierto ya se recalcula: al quitar piezas (`PedidoServiceImpl.eliminarDetallePedido`, `EditarArticulosService`, `DividirPedidoService` → `RepreciarPorCantidadAdapter`), si el grupo ya no junta su mínimo las líneas regresan a su precio de antes. Lo que no existe todavía es regresar solo algunas piezas de un pedido entregado o pagado (sección 9). | Grupos, `pedidoarticulo` | ✅ Resuelta: se recalcula (R-G2) |
 | C9 | ✅ Resuelto: la cancelación automática (ahora a un mes) sigue contando en contra del cliente en la rifa. | Rifa | Ver 11.4, P-A1. |
 | C10 | Hoy (`VentaServiceImpl`, ~línea 236): una línea de **promoción** (combo) se cobra a su precio de combo y no entra ni al grupo ni a la campaña, y sus piezas no cuentan para el mínimo del grupo. Entre **grupo** y **campaña** gana el más bajo y no se suman. Ir pagando nunca lleva campaña. | Campañas, grupos, promociones | ✅ Resuelta: se queda así (R-P1) |
-| C11 | El ramo se pega a un pedido hecho por el camino normal (`adjuntar`), y cancelarlo usa `deletePedidoById`, así que ese pedido sigue las reglas de todos. El único camino propio es el **pedido del cobro de la frase** del listón (`crearPedidoAnticipoFrase`, ~línea 425): se guarda directo como Apartado y solo copia el cliente con cuenta, no el cliente sin registro, el nombre de quien recibe ni el lugar de entrega, así que si el pedido original era de un cliente sin registro, el de la frase sale sin comprador. | `RamoPedidoDetalleServiceImpl` | ❓ ¿Deben seguir las mismas reglas de stock, venta y correo? |
+| C11 | El ramo se pega a un pedido hecho por el camino normal (`adjuntar`), y cancelarlo usa `deletePedidoById`, así que ese pedido sigue las reglas de todos. El único camino propio es el **pedido del cobro de la frase** del listón (`crearPedidoAnticipoFrase`, ~línea 425): se guarda directo como Apartado y solo copia el cliente con cuenta, no el cliente sin registro, el nombre de quien recibe ni el lugar de entrega, así que si el pedido original era de un cliente sin registro, el de la frase sale sin comprador. | `RamoPedidoDetalleServiceImpl` | ✅ Resuelta: mismas reglas que cualquier pedido (R-R1) |
 
 ### 11.3 Áreas que el dueño no mencionó y sí tocan Ventas
 
@@ -366,3 +366,32 @@ Ejemplo: el grupo da 3 piezas a $100 (normal $120). Pagó $300 por 3 y regresa 1
   cuentan para el mínimo del grupo.
 - **Grupo y campaña:** se cobra el más bajo de los dos y **nunca se suman**. Ejemplo: grupo $100 y campaña $90 → $90.
 - **Ir pagando:** nunca lleva precio de campaña (R-C1 y R-C2).
+
+**R-R1. Pedido del cobro de la frase del ramo (decisión del dueño, 2026-12-17).** Sigue **las mismas reglas que
+cualquier pedido**: copia del pedido del ramo el comprador (cliente con cuenta o cliente sin registro, como dice
+`Utils/CompradorDelPedido`), el nombre de quien recibe y el lugar de entrega. Entra al aviso de pedidos atrasados y a
+la cancelación automática de un mes (P-A1), y lo demás (stock, venta al liquidar, dinero al cancelar) va como en
+cualquier Apartado.
+- 🐞 **Por corregir después:** hoy `RamoPedidoDetalleServiceImpl.crearPedidoAnticipoFrase` (~línea 425) solo copia
+  `original.getCliente()`; si el pedido del ramo es de un cliente sin registro, el de la frase queda sin comprador,
+  sin quién recibe y sin lugar de entrega.
+
+### 11.5 Resumen: lo que quedó decidido y lo que falta programar (2026-12-17)
+
+Todas las dudas de la tabla 11.2 quedaron resueltas. Lo que ya funciona como decidió el dueño no necesita cambios:
+R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
+
+| # | Qué | Regla | Dónde |
+|---|---|---|---|
+| 1 | Corte de caja con el costo guardado en la línea de la venta | R-G1 | `cortecaja` (R5) |
+| 2 | Aviso de pedidos atrasados y cancelación automática a un mes | P-A1 | `PedidoCancelacionScheduler`, `shared/aviso-whatsapp`, Pedidos |
+| 3 | Pedido de la frase del ramo con comprador y lugar de entrega | R-R1 | `RamoPedidoDetalleServiceImpl.crearPedidoAnticipoFrase` |
+| 4 | Salida de dinero y saldo a favor al cancelar (tablas nuevas) | R-D1 | `AbonoServiceImpl`, `PedidoServiceImpl` |
+| 5 | La venta cambia al editar un pedido a crédito ya pagado | R-E1 | `PedidoEditable`, `AbonoServiceImpl` |
+| 6 | Abonos contados el día que entran en reportes | R-A1 | gráficas, dashboard, corte de caja |
+| 7 | Devoluciones parciales con precio por grupo recalculado | R-G2 y sección 9 | `RepreciarPorCantidadAdapter` |
+| 8 | Aviso claro al pasar de Apartado a Ir pagando, ticket y políticas | R-C1 | `mis-pedidos.component.ts`, ticket |
+
+Los puntos 4, 5 y 7 dependen uno del otro (el dinero de más que queda al editar o devolver usa R-D1), así que
+conviene hacerlos juntos. Sigue abierta la duda de la sección 9: si la pérdida por un artículo dañado se cuenta al
+costo o al precio de venta.
