@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-17 Entregas por zona: el punto de encuentro no lleva código y el correo escapa lo que escribe el admin
+Dónde vive: `EntregaZonaServiceImpl.programarEntrega` → `rechazarViajeNoValido` (usa `TextoSinCodigo`); `EmailService.enviarProgramacionEntregaZona` y `enviarConfirmacionRamo` (escapan zona, hora, punto y lugar).
+
+Debe comprobar:
+- [ ] `POST /v1/entregas-zona/{id}/programar` con `puntoEncuentro` con etiqueta de script → 400 «El punto de encuentro no puede llevar código…», no se cambia ningún pedido y no sale ningún correo.
+- [ ] Punto de 256 letras → 400 «…puede tener hasta 255 letras.»; de 255 → pasa.
+- [ ] `hora: "mañana temprano"`, `"25:00"` o `"10:30:00 pm"` → 400 «Escribe la hora como 10:30…»; `"10:30"` y `" 09:05 "` → pasan (se guarda sin espacios).
+- [ ] `fecha` de ayer (hora de México) → 400 «La fecha de entrega ya pasó…»; hoy → pasa.
+- [ ] `latitud: 95` → 400; un punto real → pasa y se copia a cada pedido.
+- [ ] Correo de entrega con zona `A&B` y punto `Frente a "La Iglesia"` → el HTML lleva `A&amp;B` y `&quot;La Iglesia&quot;` (se ve bien en el correo, no se rompe).
+- [ ] Correo de confirmación de ramo con lugar que trae `<b>` → sale escapado.
+- [ ] Faltan fecha, hora o punto → 400 como antes («Fecha, hora y punto de encuentro son obligatorios»).
+
 ### 2026-12-17 Zonas de entrega: el nombre no lleva código y los números no van negativos
 Dónde vive: `LugarEntregaServiceImpl.save` → `rechazarNombreNoValido` (usa `TextoSinCodigo`) y `rechazarNumerosNoValidos`. Alta y edición pasan por `save`.
 

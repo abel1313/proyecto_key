@@ -1,9 +1,11 @@
 package com.ventas.key.mis.productos.service;
 
 import com.ventas.key.mis.productos.Utils.CompradorDelPedido;
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 import com.ventas.key.mis.productos.entity.LugarEntrega;
 import com.ventas.key.mis.productos.entity.Pedido;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.models.pedidos.EntregaZonaPendienteDto;
 import com.ventas.key.mis.productos.models.pedidos.EntregaZonaSemanaResponse;
 import com.ventas.key.mis.productos.models.pedidos.ProgramarEntregaZonaRequest;
@@ -16,8 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * "Entregas por zona" (2026-09-04): el cliente en el checkout de Tienda solo elige LA ZONA
@@ -93,6 +97,7 @@ public class EntregaZonaServiceImpl {
                 || request.getPuntoEncuentro() == null || request.getPuntoEncuentro().isBlank()) {
             throw new RuntimeException("Fecha, hora y punto de encuentro son obligatorios");
         }
+        rechazarViajeNoValido(request);
         LugarEntrega lugar = obtenerZonaReal(lugarEntregaId);
 
         // Se usa EL MISMO rango que la pantalla listó, no la semana recalculada aquí: si no,
@@ -126,6 +131,40 @@ public class EntregaZonaServiceImpl {
                 lugar.getNombre(), request.getFecha(), request.getHora(), request.getPuntoEncuentro(),
                 pendientes.size(), enviados);
         return enviados;
+    }
+
+    static final int LARGO_MAXIMO_DEL_PUNTO = 255;
+    private static final ZoneId ZONA_DE_LA_TIENDA = ZoneId.of("America/Mexico_City");
+    private static final Pattern HORA_DE_RELOJ = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
+
+    /**
+     * 2026-12-17 (QA de Envíos): hora y punto de encuentro llegan tal cual al correo de cada
+     * cliente de la zona. Sin esta revisión el back aceptaba una etiqueta de script en el punto,
+     * una hora de texto libre (más de 10 letras tronaba la columna con un 500) y una fecha que ya
+     * pasó. Lo mismo que el front avisa, pero aquí, para que nadie lo salte llamando al API.
+     */
+    private static void rechazarViajeNoValido(ProgramarEntregaZonaRequest request) {
+        String puntoEscrito = request.getPuntoEncuentro().trim();
+        TextoSinCodigo.rechazarSiLlevaCodigo(puntoEscrito, "El punto de encuentro", "la referencia del lugar");
+        if (puntoEscrito.length() > LARGO_MAXIMO_DEL_PUNTO) {
+            throw new ExceptionErrorInesperado("El punto de encuentro puede tener hasta " + LARGO_MAXIMO_DEL_PUNTO + " letras.");
+        }
+        if (!HORA_DE_RELOJ.matcher(request.getHora().trim()).matches()) {
+            throw new ExceptionErrorInesperado("Escribe la hora como 10:30 (de 00:00 a 23:59).");
+        }
+        if (request.getFecha().isBefore(LocalDate.now(ZONA_DE_LA_TIENDA))) {
+            throw new ExceptionErrorInesperado("La fecha de entrega ya pasó. Escoge hoy o un día después.");
+        }
+        rechazarCoordenadaFueraDeRango(request.getLatitud(), 90, "La latitud");
+        rechazarCoordenadaFueraDeRango(request.getLongitud(), 180, "La longitud");
+        request.setPuntoEncuentro(puntoEscrito);
+        request.setHora(request.getHora().trim());
+    }
+
+    private static void rechazarCoordenadaFueraDeRango(Double coordenada, int limite, String queCoordenada) {
+        if (coordenada != null && (coordenada.isNaN() || Math.abs(coordenada) > limite)) {
+            throw new ExceptionErrorInesperado(queCoordenada + " del punto de encuentro no es válida. Vuelve a marcarlo.");
+        }
     }
 
     private LugarEntrega obtenerZonaReal(Integer lugarEntregaId) {
