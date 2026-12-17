@@ -258,7 +258,7 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 
 | # | Qué choca | Dónde | Pregunta para el dueño |
 |---|---|---|---|
-| C1 | La ganancia sale distinta según la pantalla: el corte de caja usa el costo de hoy y las gráficas el costo del día de la venta. | `cortecaja` R5 vs `GraficasJdbcAdapter` | ❓ ¿Cuál debe usarse en todos lados? Lo lógico es el costo del día de la venta. |
+| C1 | ✅ Resuelto: la ganancia usa el costo del día de la venta en todos lados. 🐞 El corte de caja hoy usa el costo actual y falta corregirlo. | `cortecaja` R5 vs `GraficasJdbcAdapter` | Ver 11.4, regla R-G1. |
 | C2 | ✅ Resuelto: el flete y los gastos del viaje no se restan a la ganancia a propósito. | `ProductoConFlete`, `GastoDeViaje` | Ver 11.4, regla R-F1. |
 | C3 | Una venta a crédito aparece en los reportes el día que se liquida, no cuando entra el dinero de cada abono. | `AbonoServiceImpl`, gráficas | ❓ ¿El dinero de los abonos debe contar el día que se recibe? |
 | C4 | Un pedido Pendiente sin fecha de recogida nunca se cancela solo y aparta el stock para siempre. | `PedidoCancelacionScheduler` | ❓ ¿Qué plazo se le da? |
@@ -292,4 +292,8 @@ un aviso de campaña al cambiar (`mis-pedidos.component.ts`, ~línea 1100).
 
 **R-C2. Ir pagando → Apartado.** Se queda como está: no se vuelve a poner el precio de campaña.
 
-**C1 (ganancia) sigue abierta:** se le explicó al dueño con un ejemplo; falta su respuesta.
+**R-G1. Ganancia.** En todas las pantallas se calcula con el costo del día de la venta (el que se guarda en cada
+línea al vender), no con el costo de hoy. Ejemplo: se vendió en $150 con costo de $100 → ganancia $50, aunque después
+el costo suba a $120.
+- 🐞 **Por corregir después:** el corte de caja (`cortecaja`, regla R5 de su README) usa el costo actual del producto.
+  Debe usar el costo guardado en la línea de la venta, como ya lo hacen las gráficas.
