@@ -172,7 +172,11 @@ implements IClienteService {
         return true;
     }
 
+    // @Transactional: actualizarCodigoVerificacion es un UPDATE directo (@Modifying) y sin
+    // transaccion Spring lo rechaza ("Executing an update/delete query") antes de mandar el
+    // correo -- el codigo nunca llegaba (QA 2026-12-17, al confirmar un ramo).
     @CacheEvict(value = "clienteCache", allEntries = true)
+    @Transactional
     public void enviarCodigoVerificacionCorreo(Integer clienteId) {
         Cliente cliente = iClienteRepository.findById(clienteId)
                 .orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
@@ -219,7 +223,11 @@ implements IClienteService {
         }
     }
 
+    // @Transactional por lo mismo que enviarCodigoVerificacionCorreo: confirmar el correo y
+    // limpiar el pendiente son UPDATE directos. noRollbackFor: si el correo pendiente ya es de
+    // otra cuenta, el pendiente se limpia y ESE cambio se queda aunque se avise con la excepcion.
     @CacheEvict(value = "clienteCache", allEntries = true)
+    @Transactional(noRollbackFor = ExceptionDuplicado.class)
     public void verificarCorreo(Integer clienteId, String codigo) {
         exigirIntentosDisponibles(clienteId);
         Cliente cliente = iClienteRepository.findById(clienteId)
