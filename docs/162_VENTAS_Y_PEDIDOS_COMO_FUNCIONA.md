@@ -265,9 +265,9 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | C5 | Cancelar un pedido Entregado o PAGADO ya pone su venta en «Devuelta» (`PedidoServiceImpl`, ~línea 801), así que esa parte está bien. 🐞 Lo que sigue abierto: un pedido PAGADO a crédito (su venta ya se creó al liquidar) todavía se puede editar (`PedidoEditable`: solo Entregado y cancelado quedan cerrados) y la venta no cambia. | `pedidoarticulo`, `revisionventas` | ✅ Resuelta: la venta se actualiza (R-E1) |
 | C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ✅ Resuelta: se elige al cancelar (R-D1) |
 | C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
-| C8 | En un pedido abierto ya se recalcula: al quitar piezas (`PedidoServiceImpl.eliminarDetallePedido`, `EditarArticulosService`, `DividirPedidoService` → `RepreciarPorCantidadAdapter`), si el grupo ya no junta su mínimo las líneas regresan a su precio de antes. Lo que no existe todavía es regresar solo algunas piezas de un pedido entregado o pagado (sección 9), y ahí no hay regla. | Grupos, `pedidoarticulo` | ❓ Si ya no junta el mínimo, ¿el resto sube a precio normal? |
+| C8 | En un pedido abierto ya se recalcula: al quitar piezas (`PedidoServiceImpl.eliminarDetallePedido`, `EditarArticulosService`, `DividirPedidoService` → `RepreciarPorCantidadAdapter`), si el grupo ya no junta su mínimo las líneas regresan a su precio de antes. Lo que no existe todavía es regresar solo algunas piezas de un pedido entregado o pagado (sección 9). | Grupos, `pedidoarticulo` | ✅ Resuelta: se recalcula (R-G2) |
 | C9 | ✅ Resuelto: la cancelación automática (ahora a un mes) sigue contando en contra del cliente en la rifa. | Rifa | Ver 11.4, P-A1. |
-| C10 | Promoción, campaña y precio por grupo: para el grupo «gana el más bajo», pero no hay regla escrita de cuál gana entre los tres. | Campañas, grupos, promociones | ❓ ¿Cuál gana? |
+| C10 | Hoy (`VentaServiceImpl`, ~línea 236): una línea de **promoción** (combo) se cobra a su precio de combo y no entra ni al grupo ni a la campaña, y sus piezas no cuentan para el mínimo del grupo. Entre **grupo** y **campaña** gana el más bajo y no se suman. Ir pagando nunca lleva campaña. | Campañas, grupos, promociones | ❓ ¿Se queda así? |
 | C11 | Los ramos de flores crean pedidos por un camino propio. | `RamoPedidoDetalleServiceImpl` | ❓ ¿Deben seguir las mismas reglas de stock, venta y correo? |
 
 ### 11.3 Áreas que el dueño no mencionó y sí tocan Ventas
@@ -352,3 +352,11 @@ queda con $200 a favor.
 - 🔍 Al hacerlo: tabla nueva para salidas de dinero y otra (o columna) para el saldo a favor del cliente; se anotan
   en `docs/tablas.md` y su migración en `docs/migraciones.md`. También aplica cuando editar un pedido pagado baja su
   total y queda dinero de más (R-E1).
+
+**R-G2. Precio por grupo en una devolución parcial (decisión del dueño, 2026-12-17).** Si el cliente regresa parte de
+algo ya entregado o pagado y lo que se queda ya no junta el mínimo del grupo, **se recalcula**: lo que se queda pasa
+a su precio normal y se le regresa la diferencia. Es la misma regla que al quitar piezas de un pedido abierto.
+Ejemplo: el grupo da 3 piezas a $100 (normal $120). Pagó $300 por 3 y regresa 1: las 2 que se queda pasan a $120
+($240), así que se le regresan $60. El dinero que se regresa sigue la regla R-D1 (regresarlo o dejarlo a favor).
+- 🔍 Al programar las devoluciones parciales (sección 9), reusar `RepreciarPorCantidadAdapter` y actualizar la venta
+  como pide R-E1.
