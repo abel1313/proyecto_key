@@ -203,7 +203,7 @@ la pérdida.
 - **Pantalla:** al cancelar o recibir de vuelta un pedido, sale la lista de sus artículos. Por cada uno
   se dice cuántas piezas regresan **bien** y cuántas **dañadas**, con una nota.
 - **Stock:** las buenas regresan al stock; las dañadas **no**.
-- **Dinero:** lo que el cliente haya pagado se maneja como hoy (devolución o saldo a favor). Las piezas
+- **Dinero:** lo que el cliente haya pagado se maneja con la regla R-D1 (se elige regresarlo o dejarlo a favor). Las piezas
   dañadas quedan registradas como **pérdida** del negocio.
 - **Reportes:** una sección de **pérdidas por dañados** (fecha, pedido, artículo, piezas y monto) en
   reportes y corte de caja, para que las cuentas cuadren.
@@ -263,9 +263,9 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | C3 | ✅ Resuelto: cada abono cuenta en los reportes el día que entra. 🐞 Hoy cuenta hasta que se liquida y falta corregirlo. | `AbonoServiceImpl`, gráficas | Ver 11.4, regla R-A1. |
 | C4 | ✅ Resuelto: ningún pedido Pendiente se cancela solo a los 2 días; todos salen en el aviso de atrasados y la cancelación automática queda como respaldo a un mes. | `PedidoCancelacionScheduler` | Ver 11.4, P-A1. ❓ Si esa cancelación sigue contando en contra para la rifa. |
 | C5 | Cancelar un pedido Entregado o PAGADO ya pone su venta en «Devuelta» (`PedidoServiceImpl`, ~línea 801), así que esa parte está bien. 🐞 Lo que sigue abierto: un pedido PAGADO a crédito (su venta ya se creó al liquidar) todavía se puede editar (`PedidoEditable`: solo Entregado y cancelado quedan cerrados) y la venta no cambia. | `pedidoarticulo`, `revisionventas` | ✅ Resuelta: la venta se actualiza (R-E1) |
-| C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
+| C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ✅ Resuelta: se elige al cancelar (R-D1) |
 | C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
-| C8 | Al quitar artículos de un pedido o en una devolución parcial, no está claro que el precio por cantidad del grupo se recalcule. | Grupos, `pedidoarticulo` | ❓ Si ya no junta el mínimo, ¿el resto sube a precio normal? |
+| C8 | En un pedido abierto ya se recalcula: al quitar piezas (`PedidoServiceImpl.eliminarDetallePedido`, `EditarArticulosService`, `DividirPedidoService` → `RepreciarPorCantidadAdapter`), si el grupo ya no junta su mínimo las líneas regresan a su precio de antes. Lo que no existe todavía es regresar solo algunas piezas de un pedido entregado o pagado (sección 9), y ahí no hay regla. | Grupos, `pedidoarticulo` | ❓ Si ya no junta el mínimo, ¿el resto sube a precio normal? |
 | C9 | ✅ Resuelto: la cancelación automática (ahora a un mes) sigue contando en contra del cliente en la rifa. | Rifa | Ver 11.4, P-A1. |
 | C10 | Promoción, campaña y precio por grupo: para el grupo «gana el más bajo», pero no hay regla escrita de cuál gana entre los tres. | Campañas, grupos, promociones | ❓ ¿Cuál gana? |
 | C11 | Los ramos de flores crean pedidos por un camino propio. | `RamoPedidoDetalleServiceImpl` | ❓ ¿Deben seguir las mismas reglas de stock, venta y correo? |
@@ -337,3 +337,18 @@ ganancia), para que los reportes no muestren $100 que no existen.
 - 🐞 **Por corregir después:** hoy `PedidoEditable` solo cierra Entregado y cancelado, así que un pedido PAGADO a
   crédito se edita (`pedidoarticulo`) pero su venta, creada al liquidar en `AbonoServiceImpl`, se queda igual.
 - 🔍 Al corregir, revisar también qué pasa con lo ya pagado si el total baja (queda dinero de más: se junta con la duda C6).
+
+**R-D1. Dinero de un pedido cancelado (decisión del dueño, 2026-12-17).** Al cancelar un pedido que tiene dinero
+(abonos de un Apartado o Ir pagando, o un pedido ya pagado), quien cancela **elige** qué pasa con ese dinero:
+- **Regresarlo:** se anota como **salida de dinero** ese día (fecha, monto, pedido y quién lo regresó), para que los
+  reportes y el corte de caja lo resten.
+- **Dejarlo a favor del cliente:** se guarda en el cliente y lo puede usar en su siguiente compra, de cualquier tipo.
+Ejemplo: un cliente aparta con $200 y cancela. Si se le regresan, sale una salida de $200 ese día; si no, el cliente
+queda con $200 a favor.
+- 🐞 **Por corregir después:** hoy `AbonoServiceImpl.cancelarPedido` y `PedidoServiceImpl.deletePedidoById` solo
+  escriben «Saldo a favor» o «Monto a reembolsar» en el mensaje; no guardan si el dinero salió ni dejan un saldo
+  en el cliente. Lo único que existe es pasar el saldo de un **Apartado** cancelado a otro artículo
+  (`AbonoServiceImpl.transferirAbono`); de Ir pagando no se puede.
+- 🔍 Al hacerlo: tabla nueva para salidas de dinero y otra (o columna) para el saldo a favor del cliente; se anotan
+  en `docs/tablas.md` y su migración en `docs/migraciones.md`. También aplica cuando editar un pedido pagado baja su
+  total y queda dinero de más (R-E1).
