@@ -259,12 +259,12 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 | # | Qué choca | Dónde | Pregunta para el dueño |
 |---|---|---|---|
 | C1 | La ganancia sale distinta según la pantalla: el corte de caja usa el costo de hoy y las gráficas el costo del día de la venta. | `cortecaja` R5 vs `GraficasJdbcAdapter` | ❓ ¿Cuál debe usarse en todos lados? Lo lógico es el costo del día de la venta. |
-| C2 | El flete por pieza no se resta a la ganancia, y la gasolina o comida del viaje no entran a «ganancia neta» si no se anotan también en Gastos. Si se anotan en los dos, se cuentan dos veces. | `ProductoConFlete`, `GastoDeViaje`, `gastos_surtir` | ❓ ¿El flete y los gastos de viaje deben restarse a la ganancia? ¿Se anotan hoy también en Gastos? |
+| C2 | ✅ Resuelto: el flete y los gastos del viaje no se restan a la ganancia a propósito. | `ProductoConFlete`, `GastoDeViaje` | Ver 11.4, regla R-F1. |
 | C3 | Una venta a crédito aparece en los reportes el día que se liquida, no cuando entra el dinero de cada abono. | `AbonoServiceImpl`, gráficas | ❓ ¿El dinero de los abonos debe contar el día que se recibe? |
 | C4 | Un pedido Pendiente sin fecha de recogida nunca se cancela solo y aparta el stock para siempre. | `PedidoCancelacionScheduler` | ❓ ¿Qué plazo se le da? |
 | C5 | Editar un pedido ya pagado no recalcula su venta; no está confirmado qué pasa con la venta de un pedido cancelado. | `revisionventas` | ❓ Confirmar la regla. |
 | C6 | Saldo a favor y devoluciones de dinero no se registran como salida, así que la caja no cuadra. | Pedidos | ❓ ¿Se anota como salida de caja? |
-| C7 | Al pasar de Ir pagando a Apartado **no** se vuelve a poner el precio de campaña (regla del 2026-11-10), pero la regla dice que el Apartado sí entra a campaña. | `PedidoServiceImpl.cambiarTipo` | ❓ ¿Se queda así o se vuelve a aplicar la campaña si sigue activa? |
+| C7 | ✅ Resuelto: Ir pagando → Apartado se queda sin precio de campaña, y Apartado → Ir pagando pierde la campaña con aviso al cliente. | `PedidoServiceImpl.cambiarTipo` | Ver 11.4, reglas R-C1 y R-C2. |
 | C8 | Al quitar artículos de un pedido o en una devolución parcial, no está claro que el precio por cantidad del grupo se recalcule. | Grupos, `pedidoarticulo` | ❓ Si ya no junta el mínimo, ¿el resto sube a precio normal? |
 | C9 | La rifa castiga la cancelación automática aunque el pedido se haya cancelado por algo del negocio. | Rifa | ❓ ¿Solo debe contar cuando el cliente no se presentó? |
 | C10 | Promoción, campaña y precio por grupo: para el grupo «gana el más bajo», pero no hay regla escrita de cuál gana entre los tres. | Campañas, grupos, promociones | ❓ ¿Cuál gana? |
@@ -274,3 +274,22 @@ y otra en Pedidos, Abonos, Gastos, Campañas o Fletes. **Solo se leyó el códig
 
 Corte de caja, gráficas y dashboard, revisión de ventas, rifa, ramos de flores, dividir pedidos, saldo a favor,
 pago con tarjeta y entregas (la entrega va aparte del pago: `pedidos.entregado`).
+
+### 11.4 Respuestas del dueño (2026-12-17)
+
+**R-F1. Flete y gastos del viaje.** No se restan a la ganancia a propósito: solo sirven para calcular el precio que
+cubre el flete. Cuando llega más producto del mismo artículo en otro viaje, ese flete es nuevo y se calcula aparte,
+aunque las piezas del flete anterior ya se hayan acabado.
+
+**R-C1. Apartado → Ir pagando (en un pedido o en venta directa).** Antes de cambiar hay que avisarle al cliente que,
+si hay una campaña activa, sus precios de descuento ya no valen y los artículos pasan a precio normal.
+Hoy el back regresa los juguetes a su precio normal y vuelve a cuadrar lo abonado, y la pantalla de pedidos muestra
+un aviso de campaña al cambiar (`mis-pedidos.component.ts`, ~línea 1100).
+- 🔍 Revisar que el aviso diga claramente que el precio cambia a normal y cuánto sube el total.
+- 🔍 **Ticket:** revisar qué sale si se reimprime después del cambio (que ya no diga «Precio de campaña» y muestre el total nuevo).
+- 🔍 **Políticas:** que en las políticas de la tienda quede escrito que Ir pagando no entra a campañas y que, al cambiar
+  de Apartado a Ir pagando, el precio pasa a normal.
+
+**R-C2. Ir pagando → Apartado.** Se queda como está: no se vuelve a poner el precio de campaña.
+
+**C1 (ganancia) sigue abierta:** se le explicó al dueño con un ejemplo; falta su respuesta.
