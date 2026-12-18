@@ -34,6 +34,16 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
 
     /** Una forma de buscar un tipo: su consulta, con qué parámetros, cómo ordenar y cómo contar el caso en una frase. */
     private record Consulta(String sql, ParametrosPorFecha parametros, String ordenarPor, RowMapper<Hallazgo> aHallazgo) {
+
+        /** Cuenta los renglones de la consulta. El SQL es fijo de esta clase; las fechas van como parámetros. */
+        String sqlParaContar() {
+            return "SELECT COUNT(*) FROM (" + sql + ") t";
+        }
+
+        /** Trae los primeros ejemplos, los más recientes primero; el límite va como parámetro. */
+        String sqlParaEjemplos() {
+            return "SELECT * FROM (" + sql + ") t ORDER BY " + ordenarPor + " DESC LIMIT ?";
+        }
     }
 
     /**
@@ -228,13 +238,12 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
     /** Cuenta los casos de una consulta y trae los primeros como ejemplo. */
     private BusquedaDeHallazgos correr(Consulta consulta, LocalDate desde, LocalDate hasta, int limiteEjemplos) {
         Object[] fechas = consulta.parametros().de(desde, hasta);
-        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM (" + consulta.sql() + ") t", Integer.class, fechas);
+        Integer total = jdbc.queryForObject(consulta.sqlParaContar(), Integer.class, fechas);
         List<Hallazgo> ejemplos = new ArrayList<>();
         if (total != null && total > 0 && limiteEjemplos > 0) {
             Object[] conLimite = java.util.Arrays.copyOf(fechas, fechas.length + 1);
             conLimite[fechas.length] = limiteEjemplos;
-            ejemplos = jdbc.query("SELECT * FROM (" + consulta.sql() + ") t ORDER BY " + consulta.ordenarPor() + " DESC LIMIT ?",
-                    consulta.aHallazgo(), conLimite);
+            ejemplos = jdbc.query(consulta.sqlParaEjemplos(), consulta.aHallazgo(), conLimite);
         }
         return new BusquedaDeHallazgos(total == null ? 0 : total, ejemplos);
     }
