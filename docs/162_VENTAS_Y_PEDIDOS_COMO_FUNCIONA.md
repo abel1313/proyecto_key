@@ -338,9 +338,15 @@ En vez de solo cancelar, el admin ve un aviso cuando hay pedidos con días de re
 cambia con él**. Ejemplo: un Ir pagando de $500 se termina de pagar y se crea su venta por $500; si después se le
 quita un artículo de $100, el pedido queda en $400 y la venta también tiene que bajar a $400 (sus líneas, total y
 ganancia), para que los reportes no muestren $100 que no existen.
-- 🐞 **Por corregir después:** hoy `PedidoEditable` solo cierra Entregado y cancelado, así que un pedido PAGADO a
-  crédito se edita (`pedidoarticulo`) pero su venta, creada al liquidar en `AbonoServiceImpl`, se queda igual.
-- 🔍 Al corregir, revisar también qué pasa con lo ya pagado si el total baja (queda dinero de más: se junta con la duda C6).
+- 🐞 **Lo que pasaba (revisado 2026-12-18):** la venta sí cambiaba, pero `AbonoServiceImpl.ajustarTrasEditarArticulos`
+  la borraba y creaba otra con la **fecha de la edición**, así que el dinero se movía de día en los reportes. Y si el total
+  bajaba, lo pagado de más se quedaba en el pedido (`totalPagado` > total) sin llegar al saldo a favor.
+- ✅ **Programado (2026-12-18, decisión del dueño):** si sigue pagado, es la **misma venta con su fecha de pago**; solo
+  cambian sus líneas, total y ganancia. Si ya no cubre, la venta se borra y vuelve a deber (como antes). Si sobra dinero,
+  quien edita elige, igual que al cancelar (R-D1): **regresarlo** (salida de dinero de hoy, motivo `DINERO_DE_MAS`) o
+  **dejarlo a favor** del cliente; si no elige, queda a favor. Lo pagado del pedido es la suma de abonos menos lo que ya
+  salió como dinero de más. Endpoint `POST /v1/dinero-devuelto/pedido/{id}/dinero-de-mas`; el detalle del pedido pregunta
+  al terminar de editar.
 
 **R-D1. Dinero de un pedido cancelado (decisión del dueño, 2026-12-17).** Al cancelar un pedido que tiene dinero
 (abonos de un Apartado o Ir pagando, o un pedido ya pagado), quien cancela **elige** qué pasa con ese dinero:
@@ -359,7 +365,7 @@ queda con $200 a favor.
   si el cliente del pedido tiene saldo a favor sale «Usar el saldo a favor». Se usa lo que alcance: si no cubre el pago, el resto se
   cobra en efectivo o transferencia (dos renglones del mismo pago, se anulan juntos; R8 de `hexagonal/dinerodevuelto`).
 - ⏳ **Falta:** usar el saldo en una venta de contado; que los reportes resten las salidas y no cuenten un abono con
-  saldo como dinero que entra ese día (va con R-A1, punto 6); y el dinero de más al editar (R-E1) o devolver (R-G2).
+  saldo como dinero que entra ese día (va con R-A1, punto 6); y el dinero de más al devolver (R-G2). El de editar (R-E1) ya está.
 
 **R-G2. Precio por grupo en una devolución parcial (decisión del dueño, 2026-12-17).** Si el cliente regresa parte de
 algo ya entregado o pagado y lo que se queda ya no junta el mínimo del grupo, **se recalcula**: lo que se queda pasa
@@ -396,7 +402,7 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 | 2 | ✅ Aviso de pedidos atrasados y cancelación automática a un mes (hecho 2026-12-17) | P-A1 | `PedidoCancelacionScheduler`, `shared/aviso-whatsapp`, Pedidos |
 | 3 | ✅ Pedido de la frase del ramo con comprador y lugar de entrega (hecho 2026-12-17) | R-R1 | `RamoPedidoDetalleServiceImpl.crearPedidoAnticipoFrase` |
 | 4 | ✅ Salida de dinero y saldo a favor al cancelar (hecho 2026-12-17; falta usarlo de contado y restarlo en reportes) | R-D1 | `hexagonal/dinerodevuelto`, `AbonoServiceImpl`, `PedidoServiceImpl` |
-| 5 | La venta cambia al editar un pedido a crédito ya pagado | R-E1 | `PedidoEditable`, `AbonoServiceImpl` |
+| 5 | ✅ La venta cambia al editar un pedido a crédito ya pagado, con su fecha, y el dinero de más se regresa o queda a favor (hecho 2026-12-18) | R-E1 | `AbonoServiceImpl`, `hexagonal/dinerodevuelto` |
 | 6 | Abonos contados el día que entran en reportes | R-A1 | gráficas, dashboard, corte de caja |
 | 7 | Devoluciones parciales con precio por grupo recalculado | R-G2 y sección 9 | `RepreciarPorCantidadAdapter` |
 | 8 | Aviso claro al pasar de Apartado a Ir pagando, ticket y políticas | R-C1 | `mis-pedidos.component.ts`, ticket |

@@ -65,6 +65,13 @@ public class SaldoAFavorJdbcAdapter implements SaldoAFavorPort {
     }
 
     @Override
+    public BigDecimal montoDelPedido(int pedidoId, TipoDeMovimiento tipo) {
+        BigDecimal suma = jdbc.queryForObject("SELECT COALESCE(SUM(ABS(monto)), 0) FROM saldo_a_favor_movimiento WHERE pedido_id = ? AND tipo = ?",
+                BigDecimal.class, pedidoId, tipo.name());
+        return suma == null ? BigDecimal.ZERO : suma;
+    }
+
+    @Override
     public BigDecimal transferidoDesde(int pedidoOrigenId) {
         BigDecimal suma = jdbc.queryForObject("SELECT COALESCE(SUM(-monto), 0) FROM saldo_a_favor_movimiento WHERE pedido_id = ? AND tipo = ?",
                 BigDecimal.class, pedidoOrigenId, TipoDeMovimiento.TRANSFERENCIA.name());

@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -183,6 +184,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P26 -> prueba26(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P27 -> prueba27(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P28 -> prueba28(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P29 -> prueba29(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -504,6 +506,33 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                         + "no se cobra nada y el saldo baja a $50. En el Apartado pulsa 💵 Liquidar, marca «Usar el saldo a favor»: salen $50 del "
                         + "saldo y se cobran $100 en efectivo. Si repites la prueba el saldo puede ser mayor: al reiniciar, los pedidos anteriores "
                         + "se cancelan y lo que tenían pagado queda a favor.");
+    }
+
+    /**
+     * 29 (R-E1 de la doc 162): dos Ir pagando de 2 piezas ($300) ya pagados, con su venta fechada hace 3 días. FA es de un
+     * cliente sin registro (al bajar el total se ofrece regresar o dejar a favor el dinero de más); RE es una venta sin
+     * registrar al cliente, así que el dinero de más solo se puede regresar.
+     */
+    private EscenarioPreparado prueba29(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P29;
+        int zona = escenarios.zonaDePrueba();
+        LineaDePedido dosPiezas = new LineaDePedido(linea.articuloId(), 2, linea.precio());
+        double total = dosPiezas.cantidad() * dosPiezas.precio();
+        LocalDate haceTresDias = LocalDate.now().minusDays(3);
+        int aFavor = escenarios.ventaDirecta("FIADO", e.prueba(), "FA", usuarioId, List.of(dosPiezas), zona, false);
+        pedidos.abonar(aFavor, total, usuarioId);
+        escenarios.fecharVentaDelPedido(aFavor, haceTresDias);
+        int soloRegresar = escenarios.ventaDirectaConNombreEscrito("FIADO", e.prueba(), "RE", usuarioId, List.of(dosPiezas), zona, false);
+        pedidos.abonar(soloRegresar, total, usuarioId);
+        escenarios.fecharVentaDelPedido(soloRegresar, haceTresDias);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "FA", aFavor, String.format("✅ Ir pagando de 2 piezas ($%.0f) ya pagado, venta del %s: al quitar una pieza "
+                        + "sobran $%.0f y se elige regresarlos o dejarlos a favor", total, haceTresDias, linea.precio())),
+                pedido(e, "RE", soloRegresar, String.format("✅ Ir pagando de 2 piezas ($%.0f) ya pagado, venta sin registrar al cliente: "
+                        + "los $%.0f de más solo se pueden regresar", total, linea.precio()))),
+                "Abre Mis pedidos, escribe \"Prueba 29\" y abre el detalle de cada pedido. Baja la cantidad de la línea de 2 a 1 con el "
+                        + "botón −: el pedido queda en la mitad, sigue pagado y sale la pregunta de qué hacer con lo que sobra. La venta "
+                        + "sigue con la fecha de hace 3 días.");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */

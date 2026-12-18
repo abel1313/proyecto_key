@@ -6,6 +6,7 @@ import com.ventas.key.hexagonal.preciocantidad.infraestructura.salida.persistenc
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.List;
@@ -38,8 +39,17 @@ public class SalidasDeDineroJdbcAdapter implements SalidasDeDineroPort {
 
     @Override
     public boolean hayDelPedido(int pedidoId) {
-        Integer cuantas = jdbc.queryForObject("SELECT COUNT(*) FROM salida_dinero WHERE pedido_id = ?", Integer.class, pedidoId);
+        // Solo la de la cancelación: el dinero de más que se regresó antes (R-E1) no quita lo que se puede transferir.
+        Integer cuantas = jdbc.queryForObject("SELECT COUNT(*) FROM salida_dinero WHERE pedido_id = ? AND motivo = ?", Integer.class,
+                pedidoId, SalidaDeDinero.MOTIVO_CANCELACION);
         return cuantas != null && cuantas > 0;
+    }
+
+    @Override
+    public BigDecimal montoDelPedido(int pedidoId, String motivo) {
+        BigDecimal suma = jdbc.queryForObject("SELECT COALESCE(SUM(monto), 0) FROM salida_dinero WHERE pedido_id = ? AND motivo = ?",
+                BigDecimal.class, pedidoId, motivo);
+        return suma == null ? BigDecimal.ZERO : suma;
     }
 
     @Override

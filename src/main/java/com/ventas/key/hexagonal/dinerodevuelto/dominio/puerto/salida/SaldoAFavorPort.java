@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.salida;
 
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DuenoDelSaldo;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.MovimientoDeSaldo;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.TipoDeMovimiento;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -19,6 +20,9 @@ public interface SaldoAFavorPort {
     BigDecimal saldoBloqueadoDe(DuenoDelSaldo dueno);
 
     boolean hayCancelacionDelPedido(int pedidoId);
+
+    /** Suma, sin signo, de los movimientos de ese pedido con ese tipo; cero si no hay. */
+    BigDecimal montoDelPedido(int pedidoId, TipoDeMovimiento tipo);
 
     /** Lo que ya se transfirió desde ese pedido cancelado (renglones TRANSFERENCIA con ese pedido). */
     BigDecimal transferidoDesde(int pedidoOrigenId);

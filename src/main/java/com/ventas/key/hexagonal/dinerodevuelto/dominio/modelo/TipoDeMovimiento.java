@@ -12,7 +12,9 @@ public enum TipoDeMovimiento {
     /** Entra: se anuló un pago que se había hecho con el saldo. */
     PAGO_ANULADO(1),
     /** Sale: se pasó a un artículo nuevo con «Transferir» desde el Apartado cancelado. */
-    TRANSFERENCIA(-1);
+    TRANSFERENCIA(-1),
+    /** Entra: al editar un pedido de crédito su total quedó abajo de lo que el cliente ya pagó y la diferencia se le dejó a favor (R-E1). */
+    DINERO_DE_MAS(1);
 
     private final int signo;
 
