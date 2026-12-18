@@ -3544,3 +3544,33 @@ Debe comprobar:
 - Una `salida_dinero` con motivo `CANCELACION` del mismo pedido no se resta.
 - Sin las tablas `salida_dinero` y `saldo_a_favor_movimiento` (base sin la migración #29) → usa la consulta de respaldo y sigue avisando como antes, sin «No se pudo revisar».
 - Un tipo sin respaldo al que le falta una tabla sigue dando `RevisionNoDisponible`.
+
+
+## 2026-12-18 — Reportes: el dinero cuenta el día que entra (R-A1)
+
+Dónde: `hexagonal/dineroporfecha` (`ConsultarDineroPorFechaService.delPeriodo`, `MovimientosDeDineroJdbcAdapter.entradas` y `salidas`);
+`ReporteVentasServiceImpl.reporteDiario`, `reporteMensual` y `diasDelMes`; `DashboardServiceImpl.resumen`; `GastosServiceImpl.reporte`;
+`GraficasJdbcAdapter.ventasPorFormaDePago`, `entradasPorFormaDePago`, `ventasPorMes` y `conElDineroQueEntro`.
+
+Debe comprobar:
+- Ir pagando de $500 (ganancia $200) con abonos $300 el 10/11 y $200 el 05/12 (se liquida el 05/12) → reporte del 10/11: `totalVenta` 300,
+  ganancia 0, ventas 0; del 05/12: `totalVenta` 200, ganancia 200, ventas 1. Mensual de noviembre: 300 y el día 10 aparece en `porDia`.
+- Venta directa de contado de $100 con tarjeta → cuenta $100 el día de la venta, con su comisión en «por forma de pago».
+- Abono de $50 pagado con saldo a favor → no suma; pago mixto $30 saldo + $20 efectivo → suma solo $20 en Efectivo.
+- Ir pagando cancelado con $300 en abonos y «Regresarlo» el 12/12 → los $300 cuentan en sus días y el 12/12 `salidasDeDinero` 300,
+  `dineroNeto` = entradas − 300. Con «Dejarlo a favor» → los $300 cuentan y no hay salida.
+- Ir pagando cancelado antes de R-D1 (sin `salida_dinero` ni `saldo_a_favor_movimiento` de `CANCELACION`) → sus abonos no cuentan.
+- Venta de contado «Devuelta» cuyo pedido tiene salida `CANCELACION` → la venta cuenta el día que se vendió y la salida resta el día que se
+  regresó; sin ese registro → no cuenta (como antes).
+- Ir pagando viejo con venta y sin ningún abono en `abono_pedido` → su venta cuenta el día de la venta.
+- Dinero de más regresado al editar (salida `DINERO_DE_MAS`) → resta el día que salió.
+- Dashboard: `ventasHoy` = entradas de hoy; `gananciaMes` sigue saliendo de las ventas.
+- Gráfica por mes: un mes con solo abonos sale con `ventas` > 0 y `numeroVentas` 0.
+- Base sin las tablas `salida_dinero` y `saldo_a_favor_movimiento` → sin error: salidas vacías y los cancelados no cuentan.
+- `delPeriodo` con desde después de hasta → `DineroPorFechaException`; el reporte de gastos con fechas al revés no truena (usa el criterio viejo).
+- Tests viejos: `GraficasJdbcAdapterTest` y los otros H2 construyen `new GraficasJdbcAdapter(jdbc)` → siguen con el criterio viejo (sin el puerto).
+
+- Prueba 30 (`PrepararPruebaService.prueba30`, `PedidosPruebaVentaAdapter.abonarEnElDia`): crea el IP con $50 abonados hace 2 días y $50
+  ayer, y el RG con $60 ayer; los abonos quedan con esas `fecha_pago` y el total pagado del IP es $100 de $150.
+- Abono con «Fecha de pago» de otro día en 💳 Dar abono → el dinero cuenta en ese día, no en el día en que se capturó.
+- Tests viejos: el doble de `PedidosPruebaPort` en `GenerarDatosPruebaServiceTest` no tiene `abonarEnElDia` → ese test ya no compila.

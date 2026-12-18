@@ -91,10 +91,15 @@ public class PedidosPruebaVentaAdapter implements PedidosPruebaPort {
 
     @Override
     public void abonar(int pedidoId, double monto, int usuarioId) {
+        abonarEnElDia(pedidoId, monto, usuarioId, LocalDate.now());
+    }
+
+    @Override
+    public void abonarEnElDia(int pedidoId, double monto, int usuarioId, LocalDate dia) {
         AbonoRequest req = new AbonoRequest();
         req.setUsuarioId(usuarioId);
         req.setMonto(monto);
-        req.setFechaPago(LocalDate.now());
+        req.setFechaPago(dia);
         req.setMetodoPago("EFECTIVO");
         req.setNota("Abono de prueba");
         abonos.registrarAbono(pedidoId, req);

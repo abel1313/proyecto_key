@@ -10,6 +10,17 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-18 — Reportes: el dinero cuenta el día que entra (R-A1; campos nuevos, sin cambio de rutas)
+
+- `GET` del reporte diario y mensual: **`totalVenta` ahora es el dinero que entró** (ventas de contado + abonos de Apartado / Ir pagando
+  por la fecha del abono, sin los pagados con saldo a favor). `totalGanancia` y `cantidadVentas` no cambian (van por la venta; la de un Ir
+  pagando, el día que se liquida).
+- Campos nuevos en el diario, en el mensual y en cada renglón de `porDia`: **`salidasDeDinero`** (dinero regresado al cliente ese día o mes)
+  y **`dineroNeto`** (`totalVenta − salidasDeDinero`).
+- `porDia` ahora también trae los días que solo tuvieron abonos o salidas (con `cantidadVentas` 0).
+- Dashboard (`ventasHoy`, `ventasMes`), reporte de gastos (`totalVentas`) y las gráficas «por forma de pago» y «por mes»: mismo criterio de
+  dinero que entra. Sin cambio de campos.
+
 ## 2026-12-18 — Editar un pedido de crédito ya pagado: la venta se queda con su fecha y el dinero de más se elige (R-E1; campo nuevo y endpoint nuevo)
 
 - Sin cambio de rutas al editar (agregar, cambiar, quitar promoción, el − y pasar a cliente). Lo que cambia es la venta de un Apartado o Ir pagando
