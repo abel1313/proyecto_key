@@ -15,4 +15,8 @@ public class ReporteMensualDto {
     private Double totalGanancia;
     private Long cantidadVentas;
     private List<ReporteDiarioDto> porDia;
+    /** Dinero que se le regresó al cliente en el mes (salidas de dinero). */
+    private Double salidasDeDinero;
+    /** totalVenta − salidasDeDinero. */
+    private Double dineroNeto;
 }

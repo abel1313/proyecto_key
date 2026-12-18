@@ -185,6 +185,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P27 -> prueba27(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P28 -> prueba28(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P29 -> prueba29(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P30 -> prueba30(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -533,6 +534,37 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                 "Abre Mis pedidos, escribe \"Prueba 29\" y abre el detalle de cada pedido. Baja la cantidad de la línea de 2 a 1 con el "
                         + "botón −: el pedido queda en la mitad, sigue pagado y sale la pregunta de qué hacer con lo que sobra. La venta "
                         + "sigue con la fecha de hace 3 días.");
+    }
+
+    /**
+     * 30 (R-A1 de la doc 162): en los reportes el dinero cuenta el día que entra. IP es un Ir pagando de una pieza con un abono
+     * de $50 de hace 2 días y otro de $50 de ayer; se liquida hoy con el resto, y la ganancia cuenta completa hoy («Al
+     * liquidar», decisión del dueño). RG es un Ir pagando con $60 abonados ayer: al cancelarlo y regresar el dinero, ayer sigue
+     * con su entrada y hoy sale «Dinero regresado» de $60.
+     */
+    private EscenarioPreparado prueba30(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P30;
+        int zona = escenarios.zonaDePrueba();
+        LocalDate haceDosDias = LocalDate.now().minusDays(2);
+        LocalDate ayer = LocalDate.now().minusDays(1);
+        double abono = 50.0;
+        double paraRegresar = 60.0;
+        int irPagando = escenarios.ventaDirecta("FIADO", e.prueba(), "IP", usuarioId, List.of(linea), zona, false);
+        pedidos.abonarEnElDia(irPagando, abono, usuarioId, haceDosDias);
+        pedidos.abonarEnElDia(irPagando, abono, usuarioId, ayer);
+        int paraCancelar = escenarios.ventaDirecta("FIADO", e.prueba(), "RG", usuarioId, List.of(linea), zona, false);
+        pedidos.abonarEnElDia(paraCancelar, paraRegresar, usuarioId, ayer);
+        double resto = linea.precio() - 2 * abono;
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "IP", irPagando, String.format("💳 Ir pagando de $%.0f con $%.0f abonados el %s y $%.0f el %s: liquídalo hoy "
+                        + "con $%.0f", linea.precio(), abono, haceDosDias, abono, ayer, resto)),
+                pedido(e, "RG", paraCancelar, String.format("💳 Ir pagando con $%.0f abonados el %s: cancélalo y elige regresar el "
+                        + "dinero", paraRegresar, ayer))),
+                "Antes de tocar nada, abre Reportes de ventas y anota el «Dinero que entró» de hoy, de ayer y de hace 2 días. Luego abre "
+                        + "Mis pedidos, escribe \"Prueba 30\", liquida el IP y cancela el RG regresando el dinero. Vuelve a Reportes: "
+                        + "hace 2 días subió $" + Math.round(abono) + ", ayer subió $" + Math.round(abono + paraRegresar)
+                        + ", y hoy entra el resto del IP, la ganancia del IP cuenta completa hoy y sale «Dinero regresado» de $"
+                        + Math.round(paraRegresar) + ".");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */

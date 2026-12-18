@@ -16,4 +16,8 @@ public class ReporteDiarioDto {
     private Double totalVenta;
     private Double totalGanancia;
     private Long cantidadVentas;
+    /** Dinero que se le regresó al cliente ese día (salidas de dinero, regla D5 de dineroporfecha). */
+    private Double salidasDeDinero;
+    /** totalVenta − salidasDeDinero. */
+    private Double dineroNeto;
 }

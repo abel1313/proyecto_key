@@ -303,9 +303,17 @@ el costo suba a $120.
 
 **R-A1. Abonos en los reportes.** Cada abono cuenta el día que entra el dinero, no el día que se liquida el pedido.
 Ejemplo: $300 en abonos en noviembre y la liquidación en diciembre → los $300 cuentan en noviembre.
-- 🐞 **Por corregir después:** hoy la venta a crédito se crea al liquidar (`AbonoServiceImpl`) y las gráficas, el
-  dashboard y el corte de caja cuentan todo en esa fecha. Hay que decidir al corregir cómo se reparte la ganancia de
-  un pedido a crédito entre sus abonos (por ejemplo, en proporción a lo que se pagó).
+- 🐞 **Lo que pasaba (revisado 2026-12-18):** la venta a crédito se crea al liquidar (`AbonoServiceImpl`) y los reportes de
+  ventas, el dashboard, el reporte de gastos y las gráficas contaban todo el dinero en esa fecha. El corte de caja no va por
+  fechas (es lo abierto hoy), así que no le toca.
+- ✅ **Decisión del dueño (2026-12-18):** la **ganancia** (y el número de ventas) de un Ir pagando cuenta **completa el día que
+  se liquida**; no se reparte entre los abonos. Ejemplo: $300 en noviembre y $200 en diciembre con $200 de ganancia → el dinero
+  sale $300 en noviembre y $200 en diciembre; la ganancia, $200 en diciembre.
+- ✅ **Programado (2026-12-18, dominio `hexagonal/dineroporfecha`, reglas D1–D7 en su README):** el dinero de cada abono cuenta
+  el día que entra; los pagos con saldo a favor no cuentan otra vez; el dinero regresado (salidas) se resta el día que sale.
+- ⚠️ **Queda por decidir:** el día del abono es la «Fecha de pago» que se elige en 💳 Dar abono (viene ya con hoy). Si alguien
+  pone otro día, el dinero se suma a ese día en los reportes, aunque haya entrado hoy. Se puede dejar así (para capturar abonos
+  atrasados) o no dejar elegir un día que no sea hoy. Prueba 30 (botón 🧪) para revisarlo en QA.
 
 **P-A1. Aviso de pedidos atrasados — propuesta del dueño (2026-12-17) 🆕**
 En vez de solo cancelar, el admin ve un aviso cuando hay pedidos con días de retraso.
@@ -364,8 +372,8 @@ queda con $200 a favor.
 - ✅ **Pagar con el saldo (2026-12-18):** en 💳 Dar abono, 💵 Liquidar (Mis pedidos), Créditos / Abonos y el detalle del pedido,
   si el cliente del pedido tiene saldo a favor sale «Usar el saldo a favor». Se usa lo que alcance: si no cubre el pago, el resto se
   cobra en efectivo o transferencia (dos renglones del mismo pago, se anulan juntos; R8 de `hexagonal/dinerodevuelto`).
-- ⏳ **Falta:** usar el saldo en una venta de contado; que los reportes resten las salidas y no cuenten un abono con
-  saldo como dinero que entra ese día (va con R-A1, punto 6); y el dinero de más al devolver (R-G2). El de editar (R-E1) ya está.
+- ✅ **Reportes (2026-12-18, con R-A1):** restan las salidas y no cuentan un abono con saldo como dinero que entra ese día.
+- ⏳ **Falta:** usar el saldo en una venta de contado; y el dinero de más al devolver (R-G2). El de editar (R-E1) ya está.
 
 **R-G2. Precio por grupo en una devolución parcial (decisión del dueño, 2026-12-17).** Si el cliente regresa parte de
 algo ya entregado o pagado y lo que se queda ya no junta el mínimo del grupo, **se recalcula**: lo que se queda pasa
@@ -403,7 +411,7 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 | 3 | ✅ Pedido de la frase del ramo con comprador y lugar de entrega (hecho 2026-12-17) | R-R1 | `RamoPedidoDetalleServiceImpl.crearPedidoAnticipoFrase` |
 | 4 | ✅ Salida de dinero y saldo a favor al cancelar (hecho 2026-12-17; falta usarlo de contado y restarlo en reportes) | R-D1 | `hexagonal/dinerodevuelto`, `AbonoServiceImpl`, `PedidoServiceImpl` |
 | 5 | ✅ La venta cambia al editar un pedido a crédito ya pagado, con su fecha, y el dinero de más se regresa o queda a favor (hecho 2026-12-18) | R-E1 | `AbonoServiceImpl`, `hexagonal/dinerodevuelto` |
-| 6 | Abonos contados el día que entran en reportes | R-A1 | gráficas, dashboard, corte de caja |
+| 6 | ✅ Abonos contados el día que entran en reportes; la ganancia de un Ir pagando, al liquidar (hecho 2026-12-18) | R-A1 | `hexagonal/dineroporfecha`, reportes, dashboard, gráficas |
 | 7 | Devoluciones parciales con precio por grupo recalculado | R-G2 y sección 9 | `RepreciarPorCantidadAdapter` |
 | 8 | Aviso claro al pasar de Apartado a Ir pagando, ticket y políticas | R-C1 | `mis-pedidos.component.ts`, ticket |
 

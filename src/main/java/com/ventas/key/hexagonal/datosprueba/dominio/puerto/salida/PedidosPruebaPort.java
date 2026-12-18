@@ -3,6 +3,7 @@ package com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida;
 import com.ventas.key.hexagonal.datosprueba.dominio.modelo.LineaDePedido;
 import com.ventas.key.hexagonal.datosprueba.dominio.modelo.TipoPedidoPrueba;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -28,6 +29,12 @@ public interface PedidosPruebaPort {
      * crea si el abono termina de pagar el pedido.
      */
     void abonar(int pedidoId, double monto, int usuarioId);
+
+    /**
+     * El mismo abono en efectivo, pero anotado en otro día (como si se hubiera cobrado ese día). Solo para preparar
+     * pruebas de reportes por fecha (R-A1).
+     */
+    void abonarEnElDia(int pedidoId, double monto, int usuarioId, LocalDate dia);
 
     record PedidoCreado(Integer pedidoId, double total) {
     }
