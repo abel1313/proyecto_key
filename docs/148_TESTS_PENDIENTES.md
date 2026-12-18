@@ -3574,3 +3574,34 @@ Debe comprobar:
   ayer, y el RG con $60 ayer; los abonos quedan con esas `fecha_pago` y el total pagado del IP es $100 de $150.
 - Abono con «Fecha de pago» de otro día en 💳 Dar abono → el dinero cuenta en ese día, no en el día en que se capturó.
 - Tests viejos: el doble de `PedidosPruebaPort` en `GenerarDatosPruebaServiceTest` no tiene `abonarEnElDia` → ese test ya no compila.
+
+## 2026-12-18 · Devolver artículos de un pedido ya cobrado (R-G2, dominio `hexagonal/devolucion`)
+
+Dónde: `PedidoADevolver.revisar`, `NotaDeDevolucion.de`, `DevolverArticulosService.devolver`, `PedidoParaDevolverJpaAdapter`,
+`DineroSobranteEnDevolucionAdapter`, `PiezasDanadasJdbcAdapter`, `DevolucionController`; `PedidoConDineroDeMas.dineroDeMas` (contado
+«Entregado»); `DineroDeMasService.resolver(…, porQue)`; `AbonoServiceImpl.rehacerVentaDelPedido`, `rehacerLineasDeLaVenta` (conserva el
+costo) y `lineasDeVentaDe` (copia la promoción); `MovimientosDeDineroJdbcAdapter`
+(regla D6); `ReporteVentasServiceImpl` (`perdidaPorDanados`); `PrepararPruebaService.prueba31`.
+
+Debe comprobar:
+- Contado «Entregado» de 3 piezas a $150 (costo $60), cliente sin registro: devolver 1 buena y 1 dañada sin elegir → total $150, stock del
+  artículo y del producto +1, `pieza_danada` con cantidad 1, costo 60, pérdida 60 y la fecha de hoy; sobran $300 a favor del cliente,
+  `totalPagado` del pedido queda en $150 (si era 0, como en un contado confirmado o cobrado con tarjeta, se queda en 0); la venta conserva su id y su fecha con 1 pieza, total $150 y costo 60.
+- El mismo con «REGRESARLO» → `salida_dinero` de $300 motivo `DINERO_DE_MAS` con fecha de hoy.
+- Contado vendido sin registrar al cliente y sin elegir → 400 «…solo se le pueden regresar…» y nada cambia (ni stock ni pedido).
+- Ir pagando «PAGADO» de 2 piezas ($300): devolver 1 buena con «REGRESARLO» → sigue «PAGADO», total $150, `totalPagado` 150, misma venta.
+- Grupo de precio 3 × $100 (normal $120), contado de 3 ($300): devolver 1 → las 2 que se quedan pasan a $120, total $240, sobran $60.
+- Línea de promoción sola o una promoción a medias → 400 «…la promoción se devuelve completa…»; la promoción completa → se acepta.
+- Devolver todas las piezas → 400 «…para eso cancélalo»; 0 piezas → 400; 4 de una línea de 3 → 400 «De «X» solo hay 3…»; negativas → 400.
+- Pedido «Pendiente», Apartado sin liquidar o cancelado → 400; pedido que no existe → 400 «Pedido no encontrado».
+- Nota con `<script>` o de 201 letras → 400; nota vacía → se guarda null.
+- Sin la tabla `pieza_danada`: con dañadas → 400 «Falta correr la migración…»; solo buenas → se hace.
+- Reporte diario de hoy → `perdidaPorDanados` 60; mensual → suma del mes y el día en `porDia` aunque no haya ventas ese día.
+- R-A1: contado de $300 vendido el día 10, devuelto el 18 con $100 regresados → el día 10 sigue en $300 de entrada, el 18 sale $100 en
+  salidas; con «a favor» → el 10 sigue en $300 y no hay salida. Sin las tablas de dinero devuelto, el 10 cuenta el total de la venta.
+- Editar (R-E1) un crédito pagado cuyo producto cambió de costo después de la venta → la venta conserva el costo de cuando se vendió.
+- Permiso: sin la acción `devolver-articulos` → 403; `/v1/devoluciones/otra-cosa` → 403.
+- Prueba 31: crea CO (contado de 3, cobrado y entregado, cliente sin registro) e IP (Ir pagando de 2 liquidado, nombre escrito).
+- Tests viejos: los dobles de `DineroDeMasCasoUso` e `IAbonoService` en los tests no implementan los métodos nuevos → ya no compilan;
+  `MovimientosDeDineroJdbcAdapterTest` (si existe con H2) puede necesitar las tablas `salida_dinero` y `saldo_a_favor_movimiento`.
+

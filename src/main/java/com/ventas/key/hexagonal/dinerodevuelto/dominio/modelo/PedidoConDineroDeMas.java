@@ -11,8 +11,8 @@ import java.util.Set;
  * lo que el cliente ya pagó (regla R-E1 de la doc 162).
  *
  * <ul>
- *   <li>R-E1.1 Solo Apartado o Ir pagando que no estén cancelados: en un contado el cobro se corrige al cambiar el pedido, y
- *       un cancelado ya repartió su dinero con la cancelación.</li>
+ *   <li>R-E1.1 Apartado o Ir pagando que no estén cancelados (un cancelado ya repartió su dinero con la cancelación), o un
+ *       contado ya cobrado (estado «Entregado»), al que le sobra dinero cuando le devuelven piezas (R-G2, 2026-12-18).</li>
  *   <li>R-E1.2 El dinero de más es lo pagado menos el total. Lo pagado ya viene sin el dinero de más que se sacó antes.</li>
  * </ul>
  *
@@ -26,7 +26,10 @@ public record PedidoConDineroDeMas(int pedidoId, String tipoPedido, String estad
     private static final BigDecimal UN_CENTAVO = new BigDecimal("0.01");
 
     public BigDecimal dineroDeMas() {
-        if (!TIPOS_CREDITO.contains(tipoPedido) || "cancelado".equals(estadoPedido)) {
+        // Crédito que no está cancelado, o contado ya cobrado («Entregado»): a este le sobra dinero cuando le devuelven piezas (R-G2).
+        boolean contadoCobrado = !TIPOS_CREDITO.contains(tipoPedido) && "Entregado".equals(estadoPedido);
+        boolean creditoVivo = TIPOS_CREDITO.contains(tipoPedido) && !"cancelado".equals(estadoPedido);
+        if (!contadoCobrado && !creditoVivo) {
             return BigDecimal.ZERO;
         }
         BigDecimal sobra = cero(totalPagado).subtract(cero(totalPedido)).setScale(2, RoundingMode.HALF_UP);

@@ -52,4 +52,10 @@ public interface IAbonoService {
      * @param destinoTexto REGRESARLO, DEJARLO_A_FAVOR o vacio
      */
     DineroDeMasResponse resolverDineroDeMas(int pedidoId, String destinoTexto);
+
+    /**
+     * R-G2: la venta del pedido (contado o crédito) se queda con su id y su fecha; sus líneas pasan a ser las del pedido de ahora,
+     * con el costo con el que se vendió cada artículo. Si el pedido no tiene venta, no hace nada.
+     */
+    void rehacerVentaDelPedido(int pedidoId);
 }

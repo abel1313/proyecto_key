@@ -40,12 +40,26 @@ public class MovimientosDeDineroJdbcAdapter implements MovimientosDeDineroPort {
     /** Ambiente sin las tablas de dinerodevuelto: ningún pedido cancelado tiene su dinero anotado. */
     private static final String SIN_DINERO_ANOTADO = "(1 = 0)";
 
-    private static final String INICIO =
+    /**
+     * D6 (R-G2, 2026-12-18): si al contado le devolvieron piezas, su venta bajó, pero ese día sí entró lo que se cobró. Lo que se le
+     * regresó o se le dejó a favor después se suma de vuelta aquí, y lo regresado sale como salida el día de la devolución.
+     */
+    private static final String DINERO_DE_MAS_DEL_PEDIDO =
+            "COALESCE((SELECT SUM(sd.monto) FROM salida_dinero sd WHERE sd.pedido_id = p.id AND sd.motivo = 'DINERO_DE_MAS'), 0) "
+                    + "+ COALESCE((SELECT SUM(sf.monto) FROM saldo_a_favor_movimiento sf WHERE sf.pedido_id = p.id AND sf.tipo = 'DINERO_DE_MAS'), 0)";
+
+    /** Ambiente sin las tablas de dinerodevuelto: no hay dinero de más anotado. */
+    private static final String SIN_DINERO_DE_MAS = "0";
+
+    private static final String INICIO_HASTA_EL_MONTO =
             "SELECT m.dia AS dia, m.forma AS forma, COUNT(*) AS movimientos, "
                     + "COALESCE(SUM(m.monto), 0) AS monto, COALESCE(SUM(m.comision), 0) AS comision FROM ("
                     // D1 y D3: ventas que no son de un pedido a crédito con abonos, por el día de la venta.
                     + "SELECT CAST(v.fecha_venta AS DATE) AS dia, COALESCE(tp.forma_pago, " + SIN_FORMA + ") AS forma, "
-                    + "v.total_venta AS monto, "
+                    + "v.total_venta + ";
+
+    private static final String INICIO =
+            " AS monto, "
                     + "v.total_venta * (COALESCE(tt.tarifa, 0) + COALESCE(it.iva, 0)) / 100.0 AS comision "
                     + "FROM ventas v "
                     + "LEFT JOIN pedidos p ON p.id = v.pedido_id "
@@ -76,10 +90,10 @@ public class MovimientosDeDineroJdbcAdapter implements MovimientosDeDineroPort {
     private static final String FIN = ")) m GROUP BY m.dia, m.forma";
 
     private static final String ENTRADAS =
-            INICIO + DINERO_ANOTADO_AL_CANCELAR + ABONOS + DINERO_ANOTADO_AL_CANCELAR + FIN;
+            INICIO_HASTA_EL_MONTO + DINERO_DE_MAS_DEL_PEDIDO + INICIO + DINERO_ANOTADO_AL_CANCELAR + ABONOS + DINERO_ANOTADO_AL_CANCELAR + FIN;
 
     private static final String ENTRADAS_SIN_TABLAS_DE_DINERO_DEVUELTO =
-            INICIO + SIN_DINERO_ANOTADO + ABONOS + SIN_DINERO_ANOTADO + FIN;
+            INICIO_HASTA_EL_MONTO + SIN_DINERO_DE_MAS + INICIO + SIN_DINERO_ANOTADO + ABONOS + SIN_DINERO_ANOTADO + FIN;
 
     /** D5: el dinero que se le regresó al cliente, por el día en que salió. */
     private static final String SALIDAS =

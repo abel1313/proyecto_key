@@ -30,6 +30,7 @@ public enum EscenarioDePrueba {
     P28("28", "Pagar con el saldo a favor: todo del saldo o una parte y el resto en efectivo"),
     P29("29", "Editar un pedido ya pagado: la venta sigue con su fecha y el dinero de más se regresa o queda a favor"),
     P30("30", "Reportes: cada abono cuenta el día que entra y lo regresado se resta el día que sale"),
+    P31("31", "Devolver artículos de un pedido ya cobrado: buenas al stock, dañadas como pérdida y el dinero que sobra"),
     FL("F", "Fletes: productos con y sin flete guardado, una campaña que los trae y ventas anteriores para ligar");
 
     private final String prueba;

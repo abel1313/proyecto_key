@@ -19,4 +19,6 @@ public class ReporteMensualDto {
     private Double salidasDeDinero;
     /** totalVenta − salidasDeDinero. */
     private Double dineroNeto;
+    /** Lo que costaron las piezas que regresaron dañadas (R-G2): no es dinero que salió, es mercancía que se perdió. */
+    private Double perdidaPorDanados;
 }

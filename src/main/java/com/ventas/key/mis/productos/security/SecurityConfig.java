@@ -587,7 +587,7 @@ public class SecurityConfig {
                         // El detalle del pedido también lo consulta después de editar artículos, para ver si sobró dinero (R-E1).
                         .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/pedido/*")
                                 .hasAnyAuthority(acciones("pedidos/mis-pedidos", "cancelar-pedido", "abonar",
-                                        "cambiar-articulo", "quitar-promocion"))
+                                        "cambiar-articulo", "quitar-promocion", "devolver-articulos"))
                         // Regresar o dejar a favor el dinero de más (R-E1): quien puede bajar el total de un pedido
                         // (cambiar un artículo, quitar una promoción) o decidir el dinero al cancelarlo. El − y Pasar a
                         // cliente son solo de ADMIN, que ya entra con cualquiera de estas.
@@ -595,6 +595,12 @@ public class SecurityConfig {
                                 .hasAnyAuthority(acciones("pedidos/mis-pedidos", "cambiar-articulo", "quitar-promocion",
                                         "cancelar-pedido"))
                         .requestMatchers("/v1/dinero-devuelto/**").denyAll()
+
+                        // ── Devolver artículos de un pedido ya cobrado (R-G2, dominio devolucion, 2026-12-18) ──
+                        // Acción propia de Mis pedidos: mueve stock, la venta y dinero (migración #30).
+                        .requestMatchers(HttpMethod.POST, "/v1/devoluciones/pedido/*")
+                                .hasAnyAuthority(accion("pedidos/mis-pedidos", "devolver-articulos"))
+                        .requestMatchers("/v1/devoluciones/**").denyAll()
 
                         // ── Abonos (apartado / fiado) ────────────────────────────────────
                         // Anular un pago (2026-12-11): acción propia de Mis pedidos, con motivo obligatorio.

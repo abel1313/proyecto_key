@@ -43,6 +43,11 @@ public class DineroDeMasService implements DineroDeMasCasoUso {
 
     @Override
     public DineroDeCancelacion resolver(PedidoConDineroDeMas pedido, DestinoDelDinero elegido, Integer usuarioId) {
+        return resolver(pedido, elegido, usuarioId, "al editarlo");
+    }
+
+    @Override
+    public DineroDeCancelacion resolver(PedidoConDineroDeMas pedido, DestinoDelDinero elegido, Integer usuarioId, String porQue) {
         BigDecimal dineroDeMas = pedido.exigirDineroDeMas();
         if (elegido == null && pedido.dueno() == null) {
             throw new DineroDevueltoException(String.format(
@@ -58,7 +63,7 @@ public class DineroDeMasService implements DineroDeMasCasoUso {
         }
         exigirTabla(saldos.disponible());
         saldos.guardar(new MovimientoDeSaldo(decision.dueno(), TipoDeMovimiento.DINERO_DE_MAS, decision.monto(), pedido.pedidoId(),
-                ahora, usuarioId, "Le sobró dinero al pedido #" + pedido.pedidoId() + " al editarlo"));
+                ahora, usuarioId, "Le sobró dinero al pedido #" + pedido.pedidoId() + " " + porQue));
         return new DineroDeCancelacion(decision, true, saldos.saldoDe(decision.dueno()));
     }
 

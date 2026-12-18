@@ -33,6 +33,7 @@ haciendo y que hace falta que se haga para que al final se haga porque no quiero
 | Categorías (palabras clave): nombre, hasta 80 letras | `PalabraClaveServiceImpl.rechazarNombreNoValido` → `TextoSinCodigo` | En QA (2026-12-17) se guardó la categoría `<script>alert(1)</script>`; la lista la pintó como texto, pero el aviso de «¿Eliminar…?» la metía como HTML (corregido en el front) | 🔧 back (PR de categorías) |
 | Zonas de entrega: nombre (hasta 80 letras), costo de envío, horas extra, día de entrega y punto del mapa | `LugarEntregaServiceImpl.rechazarNombreNoValido` → `TextoSinCodigo`; `rechazarNumerosNoValidos` | En QA (2026-12-17) se guardó la zona `Qa zona <script>alert(1)</script>` y el aviso de «¿Eliminar…?» la metía como HTML; el back aceptaba costo y horas negativas y un día fuera de 1..7 (tronaba después con 500) | 🔧 back (PR de zonas) |
 | Entregas por zona: punto de encuentro (hasta 255 letras), hora (HH:mm), fecha no pasada, punto del mapa; y el correo al cliente | `EntregaZonaServiceImpl.rechazarViajeNoValido` → `TextoSinCodigo`; `EmailService.enviarProgramacionEntregaZona` escapa zona, hora y punto | Revisión de código (2026-12-17): punto y hora iban tal cual dentro del HTML del correo a todos los clientes de la zona, y una hora de más de 10 letras tronaba la columna con 500 | 🔧 back (PR de entregas por zona) |
+| Devolver artículos: nota (hasta 200 letras) | `hexagonal/devolucion/dominio/modelo/NotaDeDevolucion` | Código escrito con la regla (2026-12-18) | ✅ nuevo |
 
 ## Falta o está sin revisar
 
