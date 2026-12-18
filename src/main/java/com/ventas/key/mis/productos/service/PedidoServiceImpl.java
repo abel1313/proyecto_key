@@ -1051,7 +1051,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
         resp.setAbonos(iAbonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedido.getId()).stream()
                 .map(a -> new AbonoDetalleItem(
-                        a.getId(), a.getMonto(), a.getFechaPago(), a.getMetodoPago(), a.getNota(), a.getMontoDado()))
+                        a.getId(), a.getMonto(), a.getFechaPago(), a.getMetodoPago(), a.getNota(), a.getMontoDado(),
+                        a.getPagoRef()))
                 .toList());
 
         // esRamoFlores / esLineaInterna: para que el front pueda distinguir el pedido de flores y
