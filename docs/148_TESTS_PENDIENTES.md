@@ -3475,3 +3475,18 @@ renglones de `abono_pedido` con el mismo `pago_ref`.
 - Abono al grupo (trae `pagoRef`) sin `montoConSaldo` → igual que antes, un renglón por pedido con ese `pagoRef`.
 - 🧪 Preparar prueba 28: queda el pedido «Saldo» cancelado, el cliente «Prueba 28 SF» con $80 a favor (o más si se repite), IP Ir pagando de $150
   y AP Apartado de $150 del mismo cliente.
+
+## 2026-12-18 · Cancelar sin elegir qué pasa con el dinero se quedaba sin transacción
+
+Dónde vive: `PedidoServiceImpl.deletePedidoById(int, String)` (antes era un `default` en `IPedidoService`). Lo usan el
+cancelador automático (`PedidoCancelacionScheduler`, motivo TIMEOUT), la cancelación del ramo por el cliente
+(`RamoPedidoDetalleServiceImpl`) y el reinicio de las 🧪 pruebas (`EscenariosPruebaAdapter.cancelar`).
+
+Qué pasaba: el `default` llamaba al de 3 parámetros dentro del mismo objeto, Spring no abría la transacción y
+`findByIdWithLock` fallaba con «No se pudo guardar el cambio». Se encontró al preparar la 🧪 prueba 28 en QA.
+
+Debe comprobar:
+- Llamar `deletePedidoById(id, "TIMEOUT")` desde fuera de una transacción → el pedido queda `cancelado` (no lanza `TransactionRequiredException`).
+- Ir pagando con $80 de un cliente sin registro, cancelado con el de 2 parámetros → `saldo_a_favor_movimiento` con +80 de tipo CANCELACION (R4).
+- Venta sin datos del cliente con $50, cancelada con el de 2 parámetros → cancelado, sin salida ni saldo (R4b).
+- 🧪 Preparar prueba 28 dos veces seguidas → las dos terminan bien y la segunda cancela los pedidos de la primera.

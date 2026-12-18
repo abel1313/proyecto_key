@@ -740,6 +740,13 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         }
     }
 
+    /** Con su propia transacción: llamar al de abajo desde aquí la reusa (sin ella, el bloqueo del pedido falla). */
+    @Transactional
+    @Override
+    public void deletePedidoById(int id, String motivo) {
+        deletePedidoById(id, motivo, null);
+    }
+
     @Transactional
     @Override
     public String deletePedidoById(int id, String motivo, String destinoDinero) {
