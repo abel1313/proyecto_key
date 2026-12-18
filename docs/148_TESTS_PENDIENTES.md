@@ -3490,3 +3490,13 @@ Debe comprobar:
 - Ir pagando con $80 de un cliente sin registro, cancelado con el de 2 parámetros → `saldo_a_favor_movimiento` con +80 de tipo CANCELACION (R4).
 - Venta sin datos del cliente con $50, cancelada con el de 2 parámetros → cancelado, sin salida ni saldo (R4b).
 - 🧪 Preparar prueba 28 dos veces seguidas → las dos terminan bien y la segunda cancela los pedidos de la primera.
+
+## 2026-12-18 · El detalle del pedido dice qué renglones son el mismo pago (`pagoRef`)
+
+Dónde vive: `AbonoDetalleItem.pagoRef` y el armado de `abonos` en `PedidoServiceImpl` (detalle del pedido).
+
+Debe comprobar:
+- Pago mixto (Apartado de $150 con $130 del saldo y $20 en efectivo) → el detalle trae 2 renglones con el mismo `pagoRef`, no nulo.
+- Abono normal en efectivo → `pagoRef` null.
+- Abono con todo del saldo (un solo renglón `SALDO_A_FAVOR`) → `pagoRef` null.
+- Abono al grupo → los renglones de este pedido traen el `pagoRef` del pago al grupo.

@@ -24254,3 +24254,11 @@ Un pago al grupo trae varios pedidos (se anulan **todas** sus partes juntas).
 **Historial:** `GET /v1/abonos/{pedidoId}/anulados` → `[{ id, pedidoId, monto, fechaPago, metodoPago, nota, motivo, fechaAnulacion, anuladoPor }]` (el más reciente primero). Los pagos anulados **ya no aparecen** en `GET /v1/abonos/{pedidoId}` ni en `detalle.abonos`, ni cuentan en saldos, reportes o corte.
 
 **Pagos al grupo:** cada parte lleva un `pago_ref` común, así anular cualquier parte anula todo el pago. Los abonos al grupo hechos **antes** de esta versión no tienen `pago_ref`: se anulan fila por fila (solo la parte de ese pedido).
+
+## 2026-12-18 · `detalle.abonos[].pagoRef`: saber qué renglones son el mismo pago
+
+`GET` del detalle del pedido: cada elemento de `abonos` trae ahora `pagoRef` (texto, o `null` si fue un pago solo).
+Los renglones con el mismo `pagoRef` son partes de un mismo pago: un pago mixto (una parte `SALDO_A_FAVOR` y otra
+en efectivo o transferencia) o un pago al grupo. Anular cualquiera de ellos anula todos y lo que salió del saldo
+regresa a favor del cliente. El front lo usa para que el aviso «Anular este pago» diga el total y la parte del saldo.
+Solo se lee; no cambia nada de lo que se manda.
