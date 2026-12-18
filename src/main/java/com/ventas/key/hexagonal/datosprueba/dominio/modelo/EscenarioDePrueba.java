@@ -27,6 +27,7 @@ public enum EscenarioDePrueba {
     P24("24", "Unir un Ir pagando que ya tiene dinero"),
     P26("26", "Mis pedidos con caché: rápido y sin datos viejos"),
     P27("27", "Cancelar con dinero: dejarlo a favor o regresarlo"),
+    P28("28", "Pagar con el saldo a favor: todo del saldo o una parte y el resto en efectivo"),
     FL("F", "Fletes: productos con y sin flete guardado, una campaña que los trae y ventas anteriores para ligar");
 
     private final String prueba;

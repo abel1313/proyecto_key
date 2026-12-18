@@ -2,6 +2,7 @@ package com.ventas.key.mis.productos.service;
 
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DineroDeCancelacion;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.AbonoConSaldo;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DuenoDelSaldo;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoACancelar;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.RegistrarDineroDeCancelacionCasoUso;
@@ -117,33 +118,37 @@ public class AbonoServiceImpl implements IAbonoService {
             throw new RuntimeException("Los pedidos de crédito (APARTADO/FIADO) solo aceptan EFECTIVO o TRANSFERENCIA");
         }
 
-        // Con el saldo a favor (R-D1): sale del saldo del mismo cliente del pedido y nunca de más de lo que tiene.
-        boolean pagaConSaldo = PAGO_CON_SALDO.equals(metodoPago);
-        if (pagaConSaldo) {
+        // Con el saldo a favor (R-D1, R8 de dinerodevuelto): todo o una parte sale del saldo del mismo cliente del pedido,
+        // nunca de más de lo que tiene; el resto se cobra con la forma de pago elegida.
+        AbonoConSaldo reparto = AbonoConSaldo.de(request.getMonto(), metodoPago, request.getMontoConSaldo());
+        String formaDeCobro = reparto.hayQueCobrar() ? metodoPago : PAGO_CON_SALDO;
+        double montoCobrado = reparto.aCobrar().doubleValue();
+
+        // NF-3: validar monto_dado cuando se recibe efectivo (contra lo que se cobra, no contra lo que sale del saldo)
+        if ("EFECTIVO".equals(formaDeCobro) && request.getMontoDado() != null
+                && request.getMontoDado() < montoCobrado) {
+            throw new RuntimeException(
+                String.format("El monto entregado $%.2f es menor a lo que se cobra $%.2f",
+                        request.getMontoDado(), montoCobrado));
+        }
+        if (reparto.usaSaldo()) {
             if (saldoAFavor == null) {
                 throw new RuntimeException("El saldo a favor no está disponible");
             }
-            saldoAFavor.pagarCon(PedidoACancelarDesdeEntidad.duenoDelSaldo(pedido), BigDecimal.valueOf(request.getMonto()), pedidoId,
+            saldoAFavor.pagarCon(PedidoACancelarDesdeEntidad.duenoDelSaldo(pedido), reparto.delSaldo(), pedidoId,
                     usuarioActualId());
         }
 
-        // NF-3: validar monto_dado cuando se recibe efectivo
-        if ("EFECTIVO".equals(metodoPago) && request.getMontoDado() != null
-                && request.getMontoDado() < request.getMonto()) {
-            throw new RuntimeException(
-                String.format("El monto entregado $%.2f es menor al monto del abono $%.2f",
-                        request.getMontoDado(), request.getMonto()));
+        // Un pago mixto son dos filas con la misma referencia: así «Anular» quita las dos y regresa lo del saldo.
+        String referenciaDelPago = reparto.esMixto() && request.getPagoRef() == null
+                ? java.util.UUID.randomUUID().toString() : request.getPagoRef();
+        LocalDate fechaDelPago = request.getFechaPago() != null ? request.getFechaPago() : LocalDate.now();
+        if (reparto.esMixto()) {
+            guardarParteDelAbono(pedido, reparto.delSaldo().doubleValue(), PAGO_CON_SALDO, request.getNota(), null,
+                    referenciaDelPago, fechaDelPago);
         }
-
-        AbonoPedido abono = new AbonoPedido();
-        abono.setPedido(pedido);
-        abono.setMonto(request.getMonto());
-        abono.setFechaPago(request.getFechaPago() != null ? request.getFechaPago() : LocalDate.now());
-        abono.setMetodoPago(metodoPago);
-        abono.setNota(request.getNota());
-        abono.setMontoDado("EFECTIVO".equals(metodoPago) ? request.getMontoDado() : null);
-        abono.setPagoRef(request.getPagoRef());
-        abonoRepository.save(abono);
+        AbonoPedido abono = guardarParteDelAbono(pedido, reparto.hayQueCobrar() ? montoCobrado : reparto.total().doubleValue(), formaDeCobro,
+                request.getNota(), "EFECTIVO".equals(formaDeCobro) ? request.getMontoDado() : null, referenciaDelPago, fechaDelPago);
 
         double nuevoTotalPagado = totalPagado + request.getMonto();
         pedido.setTotalPagado(nuevoTotalPagado);
@@ -154,13 +159,17 @@ public class AbonoServiceImpl implements IAbonoService {
                 pedido.setFechaRecogida(LocalDate.now());
             }
             log.info("Pedido {} liquidado — tipo: {}, total: {}", pedidoId, pedido.getTipoPedido(), pedido.getTotalPedido());
-            crearVentaDesdePedido(pedido, metodoPago, request.getUsuarioId());
+            crearVentaDesdePedido(pedido, formaDeCobro, request.getUsuarioId());
         }
 
         pedidoRepository.save(pedido);
 
         double saldo = Math.max(0.0, pedido.getTotalPedido() - nuevoTotalPagado);
         AbonoResponse resp = toAbonoResponse(abono);
+        if (reparto.usaSaldo()) {
+            resp.setMonto(reparto.total().doubleValue());
+            resp.setMontoConSaldo(reparto.delSaldo().doubleValue());
+        }
         resp.setEstadoPedido(pedido.getEstadoPedido());
         resp.setSaldoRestante(saldo);
 
@@ -752,6 +761,20 @@ public class AbonoServiceImpl implements IAbonoService {
             asignadorDeViaje.asignar(venta);
         }
         log.info("Venta creada para pedido {} — total: {}, método: {}", pedido.getId(), totalVenta, metodoPago);
+    }
+
+    /** Guarda una fila de pago. Solo escribe el abono; lo pagado del pedido lo suma quien llama. */
+    private AbonoPedido guardarParteDelAbono(Pedido pedido, double monto, String formaDePago, String nota, Double montoDado,
+                                             String referenciaDelPago, LocalDate fechaDelPago) {
+        AbonoPedido parte = new AbonoPedido();
+        parte.setPedido(pedido);
+        parte.setMonto(monto);
+        parte.setFechaPago(fechaDelPago);
+        parte.setMetodoPago(formaDePago);
+        parte.setNota(nota);
+        parte.setMontoDado(montoDado);
+        parte.setPagoRef(referenciaDelPago);
+        return abonoRepository.save(parte);
     }
 
     private AbonoResponse toAbonoResponse(AbonoPedido a) {
