@@ -182,6 +182,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P24 -> prueba24(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P26 -> prueba26(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P27 -> prueba27(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P28 -> prueba28(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -479,6 +480,30 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                 pedido(e, "RE", soloRegresar, "💳 Ir pagando con $50, venta sin registrar al cliente: solo se puede regresar"),
                 pedido(e, "SD", sinDinero, "📦 Apartado sin dinero: no pregunta nada")),
                 "Abre Mis pedidos, escribe \"Prueba 27\" y cancela cada tarjeta con ✖ Cancelar.");
+    }
+
+    /**
+     * Saldo a favor (R8 de dinerodevuelto): el mismo cliente sin registro «Prueba 28 SF» en los tres pedidos. El primero se
+     * cancela con $80 pagados y sin elegir, así que quedan a su favor (R4). Con eso se abona el Ir pagando (todo del saldo)
+     * y se liquida el Apartado (una parte del saldo y el resto en efectivo).
+     */
+    private EscenarioPreparado prueba28(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P28;
+        int zona = escenarios.zonaDePrueba();
+        String mismoCliente = "SF";
+        int origenDelSaldo = escenarios.ventaDirecta("FIADO", e.prueba(), mismoCliente, usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(origenDelSaldo, 80.0, usuarioId);
+        escenarios.cancelar(origenDelSaldo);
+        int irPagando = escenarios.ventaDirecta("FIADO", e.prueba(), mismoCliente, usuarioId, List.of(linea), zona, false);
+        int apartado = escenarios.ventaDirecta("APARTADO", e.prueba(), mismoCliente, usuarioId, List.of(linea), zona, false);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "Saldo", origenDelSaldo, "✖ Ir pagando cancelado con $80 pagados: esos $80 quedaron a favor del cliente"),
+                pedido(e, "IP", irPagando, "💳 Ir pagando de $150 del mismo cliente: abonar $30 todo con el saldo a favor"),
+                pedido(e, "AP", apartado, "📦 Apartado de $150 del mismo cliente: liquidar con $50 del saldo y $100 en efectivo")),
+                "Abre Mis pedidos y escribe \"Prueba 28\". En el Ir pagando pulsa 💳 Dar abono, escribe 30 y marca «Usar el saldo a favor»: "
+                        + "no se cobra nada y el saldo baja a $50. En el Apartado pulsa 💵 Liquidar, marca «Usar el saldo a favor»: salen $50 del "
+                        + "saldo y se cobran $100 en efectivo. Si repites la prueba el saldo puede ser mayor: al reiniciar, los pedidos anteriores "
+                        + "se cancelan y lo que tenían pagado queda a favor.");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */

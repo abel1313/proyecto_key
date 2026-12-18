@@ -355,6 +355,9 @@ queda con $200 a favor.
   datos del cliente la cuenta es la de quien vendió, así que ahí solo se puede regresar. El saldo se usa como forma de
   pago `SALDO_A_FAVOR` en los abonos, y la transferencia del Apartado cancelado ahora sale del saldo (ya no se puede
   transferir dos veces ni transferir lo que se regresó).
+- ✅ **Pagar con el saldo (2026-12-18):** en 💳 Dar abono, 💵 Liquidar (Mis pedidos), Créditos / Abonos y el detalle del pedido,
+  si el cliente del pedido tiene saldo a favor sale «Usar el saldo a favor». Se usa lo que alcance: si no cubre el pago, el resto se
+  cobra en efectivo o transferencia (dos renglones del mismo pago, se anulan juntos; R8 de `hexagonal/dinerodevuelto`).
 - ⏳ **Falta:** usar el saldo en una venta de contado; que los reportes resten las salidas y no cuenten un abono con
   saldo como dinero que entra ese día (va con R-A1, punto 6); y el dinero de más al editar (R-E1) o devolver (R-G2).
 

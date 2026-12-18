@@ -14,6 +14,7 @@ elige **regresarlo** (queda una salida de dinero ese día) o **dejarlo a favor**
 | R5 | Solo se deja a favor si hay dueño: el cliente sin registro, o la cuenta si es de un cliente (`ROLE_USUARIO`). En una venta de mostrador sin datos del cliente la cuenta es de quien vendió: ahí solo se regresa | `DecisionDelDinero`, `PedidoACancelarDesdeEntidad` |
 | R4b | Si nadie eligió y no hay dueño (cancelador automático, ramo del cliente, reinicio de una prueba 🧪), no se anota nada y el mensaje lo dice. Sin esto esas cancelaciones fallaban con «no se pueden dejar a su favor» | `DecisionDelDinero.decidir` |
 | R6 | El saldo nunca queda negativo | `SaldoAFavor.exigirQueAlcance` |
+| R8 | Un abono puede salir completo del saldo, completo en efectivo o transferencia, o una parte de cada uno (`montoConSaldo`). Las dos partes se guardan con la misma referencia (`pago_ref`), así «Anular» quita las dos y regresa al saldo lo que salió de él. Así se liquida un Apartado con lo que el cliente tiene a favor más lo que falte | `AbonoConSaldo`, `AbonoServiceImpl.registrarAbono` |
 | R7 | Transferir desde un Apartado cancelado: lo que pagó ese pedido, sin pasar del saldo; nada si se regresó o ya se usó | `SaldoAFavorService.disponibleParaTransferir` |
 
 Se revisa **antes** de tocar el stock (`revisar`) y se guarda dentro de la misma transacción de la cancelación.
@@ -26,6 +27,8 @@ antes y el mensaje avisa que no quedó registro.
 ## Pendiente
 
 - Usar el saldo en una venta de contado (hoy solo en abonos de Apartado / Ir pagando).
+- Un pedido que se liquida **todo** con saldo crea su venta como efectivo (no hay forma de pago «saldo» en `pagos_y_meses`); los reportes lo
+  cuentan como dinero que entra ese día. Va con R-A1 (punto 6).
 - Que gráficas y reportes resten las salidas y no cuenten como dinero nuevo un abono pagado con saldo (punto 6 de 11.5, R-A1).
 - Regresar en efectivo, después, un saldo que se dejó a favor.
 - El dinero de más al editar un pedido pagado (R-E1) o en una devolución parcial (R-G2).

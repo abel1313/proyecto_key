@@ -10,6 +10,21 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-18 — Pagar una parte con el saldo a favor y el resto en efectivo o transferencia (campo nuevo, opcional)
+
+- `POST /v1/abonos/{pedidoId}`: campo nuevo en el body, `montoConSaldo` (número, opcional). Es la parte de `monto` que sale del saldo a favor
+  del cliente del pedido; el resto (`monto − montoConSaldo`) se cobra con `metodoPago` (`EFECTIVO` o `TRANSFERENCIA`). `montoDado` se compara
+  contra lo que se cobra, no contra `monto`.
+  - `montoConSaldo = monto` → todo sale del saldo (lo mismo que `metodoPago: "SALDO_A_FAVOR"`, que sigue funcionando).
+  - `montoConSaldo > monto` → 400 «Del saldo a favor no se pueden usar $X en un abono de $Y». Negativo → 400.
+  - Más de lo que tiene a favor → 400 «El cliente solo tiene $X a favor…» y no se guarda nada.
+  - Un Apartado se sigue pagando completo: `monto` es lo que debe, aunque una parte salga del saldo.
+- Respuesta: si se usó saldo, `monto` es el total del pago y viene `montoConSaldo`; `metodoPago` es la forma del resto (o `SALDO_A_FAVOR` si todo
+  salió del saldo).
+- En el historial de abonos el pago mixto sale como **dos** renglones (uno `SALDO_A_FAVOR` y otro con la forma de pago). Anular cualquiera de los
+  dos anula el pago completo y regresa al saldo lo que salió de él.
+- Para saber si ofrecer el saldo: `GET /v1/dinero-devuelto/pedido/{pedidoId}` → `disponible`, `puedeDejarseAFavor` (hay dueño) y `saldoAFavor`.
+
 ## 2026-12-17 — Dinero al cancelar: regresarlo o dejarlo a favor del cliente (R-D1; campo nuevo, endpoint nuevo y forma de pago nueva)
 
 **Al cancelar un pedido con dinero, quien cancela elige qué pasa con él.**

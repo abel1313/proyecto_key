@@ -3449,3 +3449,29 @@ abonos, y la transferencia del Apartado cancelado sale del saldo.
 - Sin las tablas (migración sin correr): cancelar funciona como antes y el mensaje termina con «No quedó registrado…»; pagar con saldo → 400.
 - `GET /v1/dinero-devuelto/pedido/{id}`: pedido cancelado → `dineroAlCancelar = 0`; mostrador sin datos → `puedeDejarseAFavor = false`.
 - `GET /v1/dinero-devuelto/salidas` con `hasta` antes de `desde` → 400; rango de más de un año → 400; sin ADMIN → 403.
+
+## 2026-12-18 · Pagar con el saldo a favor: todo o una parte (R8 de dinerodevuelto)
+
+**Qué se hizo:** un abono puede salir del saldo a favor completo o una parte, y el resto en efectivo o transferencia. El pago mixto son dos
+renglones de `abono_pedido` con el mismo `pago_ref`.
+
+**Dónde vive:** `hexagonal/dinerodevuelto/dominio/modelo/AbonoConSaldo` (`de`, `aCobrar`, `esMixto`); `AbonoServiceImpl.registrarAbono` y
+`guardarParteDelAbono`; `AbonoRequest.montoConSaldo`, `AbonoResponse.montoConSaldo`; 🧪 prueba 28 (`PrepararPruebaService.prueba28`).
+
+**Debe comprobar:**
+- Dominio: `AbonoConSaldo.de(100, "EFECTIVO", 30)` → `delSaldo` 30, `aCobrar` 70, `esMixto` true. `de(100, "SALDO_A_FAVOR", null)` → todo del saldo,
+  `hayQueCobrar` false. `de(100, "EFECTIVO", null)` → `usaSaldo` false. `de(100, "EFECTIVO", 120)` → excepción «no se pueden usar $120.00 en un abono
+  de $100.00». `de(100, "EFECTIVO", -5)` → excepción. `de(0, …)` → excepción.
+- Ir pagando de $150, cliente con $80 a favor, `monto 30, montoConSaldo 30` → 1 renglón `SALDO_A_FAVOR` de 30, saldo 50, pagado 30, respuesta
+  `metodoPago SALDO_A_FAVOR`, `montoConSaldo 30`.
+- Apartado de $150, cliente con $50 a favor, `monto 150, montoConSaldo 50, metodoPago EFECTIVO, montoDado 200` → 2 renglones con el mismo
+  `pago_ref` (50 `SALDO_A_FAVOR` sin `monto_dado`, 100 `EFECTIVO` con `monto_dado` 200), saldo 0, pedido PAGADO, venta creada como efectivo,
+  respuesta `monto 150`, `montoConSaldo 50`, `cambio 100`.
+- El mismo con `montoDado 90` → 400 «El monto entregado $90.00 es menor a lo que se cobra $100.00» y no se guarda nada (ni el saldo).
+- Apartado de $150 con `monto 50, montoConSaldo 50` → 400 «Un Apartado se paga completo…» y el saldo no cambia.
+- `montoConSaldo` mayor que el saldo del cliente → 400 «El cliente solo tiene $X a favor…».
+- Pedido sin datos del cliente (cuenta del admin) con `montoConSaldo > 0` → 400 «…no tiene datos del cliente…».
+- Anular uno de los dos renglones del pago mixto → se anulan los dos, renglón `PAGO_ANULADO` de 50 en el saldo, el Apartado vuelve a «Falta pagar».
+- Abono al grupo (trae `pagoRef`) sin `montoConSaldo` → igual que antes, un renglón por pedido con ese `pagoRef`.
+- 🧪 Preparar prueba 28: queda el pedido «Saldo» cancelado, el cliente «Prueba 28 SF» con $80 a favor (o más si se repite), IP Ir pagando de $150
+  y AP Apartado de $150 del mismo cliente.
