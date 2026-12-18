@@ -36,6 +36,12 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
     private record Consulta(String sql, ParametrosPorFecha parametros, String ordenarPor, RowMapper<Hallazgo> aHallazgo) {
     }
 
+    /**
+     * Consultas de respaldo para los tipos que leen tablas de una migración que puede faltar en un ambiente: si la
+     * consulta principal falla porque no existe la tabla, se usa esta (sin esa parte) en lugar de perder el tipo entero.
+     */
+    private final Map<TipoHallazgo, Consulta> consultasSinTablasNuevas = new EnumMap<>(TipoHallazgo.class);
+
     private interface ParametrosPorFecha {
         Object[] de(LocalDate desde, LocalDate hasta);
     }
@@ -92,17 +98,30 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
                         "Venta #" + rs.getInt("venta_id") + ": el total guardado es " + pesos(rs.getDouble("guardado"))
                                 + " pero sus artículos suman " + pesos(rs.getDouble("suma")) + ".")));
 
+        // Lo pagado se guarda ya sin el dinero que le sobró al editarlo (regresado o dejado a favor, R-E1): ese dinero
+        // se resta de los abonos para comparar. Las dos tablas son de la migración #29.
         consultas.put(TipoHallazgo.ABONOS_NO_CUADRAN, new Consulta(
-                "SELECT p.id AS pedido_id, p.tipo_pedido AS tipo, COALESCE(p.total_pagado, 0) AS pagado, COALESCE(a.suma, 0) AS abonos FROM pedidos p "
+                "SELECT p.id AS pedido_id, p.tipo_pedido AS tipo, COALESCE(p.total_pagado, 0) AS pagado, "
+                        + "COALESCE(a.suma, 0) AS abonos, COALESCE(s.suma, 0) + COALESCE(f.suma, 0) AS sacado FROM pedidos p "
+                        + "LEFT JOIN (SELECT pedido_id, SUM(monto) AS suma FROM abono_pedido GROUP BY pedido_id) a ON a.pedido_id = p.id "
+                        + "LEFT JOIN (SELECT pedido_id, SUM(monto) AS suma FROM salida_dinero "
+                        + "WHERE motivo = 'DINERO_DE_MAS' GROUP BY pedido_id) s ON s.pedido_id = p.id "
+                        + "LEFT JOIN (SELECT pedido_id, SUM(ABS(monto)) AS suma FROM saldo_a_favor_movimiento "
+                        + "WHERE tipo = 'DINERO_DE_MAS' GROUP BY pedido_id) f ON f.pedido_id = p.id "
+                        + "WHERE p.tipo_pedido IN ('FIADO', 'APARTADO') "
+                        + "AND UPPER(COALESCE(p.estado_pedido, '')) <> 'CANCELADO' "
+                        + "AND p.fecha_pedido BETWEEN ? AND ? "
+                        + "AND ABS(COALESCE(p.total_pagado, 0) - (COALESCE(a.suma, 0) - COALESCE(s.suma, 0) - COALESCE(f.suma, 0))) > 0.01",
+                FECHA_DEL_PEDIDO, "pedido_id", HallazgosJdbcAdapter::abonosQueNoCuadran));
+        consultasSinTablasNuevas.put(TipoHallazgo.ABONOS_NO_CUADRAN, new Consulta(
+                "SELECT p.id AS pedido_id, p.tipo_pedido AS tipo, COALESCE(p.total_pagado, 0) AS pagado, "
+                        + "COALESCE(a.suma, 0) AS abonos, 0 AS sacado FROM pedidos p "
                         + "LEFT JOIN (SELECT pedido_id, SUM(monto) AS suma FROM abono_pedido GROUP BY pedido_id) a ON a.pedido_id = p.id "
                         + "WHERE p.tipo_pedido IN ('FIADO', 'APARTADO') "
                         + "AND UPPER(COALESCE(p.estado_pedido, '')) <> 'CANCELADO' "
                         + "AND p.fecha_pedido BETWEEN ? AND ? "
                         + "AND ABS(COALESCE(p.total_pagado, 0) - COALESCE(a.suma, 0)) > 0.01",
-                FECHA_DEL_PEDIDO, "pedido_id",
-                (rs, n) -> new Hallazgo(TipoHallazgo.ABONOS_NO_CUADRAN, rs.getInt("pedido_id"), null, null,
-                        "Pedido #" + rs.getInt("pedido_id") + " (" + etiqueta(rs.getString("tipo")) + "): dice que lleva pagado "
-                                + pesos(rs.getDouble("pagado")) + " pero sus abonos suman " + pesos(rs.getDouble("abonos")) + ".")));
+                FECHA_DEL_PEDIDO, "pedido_id", HallazgosJdbcAdapter::abonosQueNoCuadran));
 
         consultas.put(TipoHallazgo.COBRO_TARJETA_SIN_APLICAR, new Consulta(
                 "SELECT i.id AS intento_id, i.pedido_id AS pedido_id, i.monto AS monto, i.estado AS estado FROM pago_tarjeta_intento i "
@@ -187,25 +206,54 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
     @Override
     @Transactional(readOnly = true)
     public BusquedaDeHallazgos buscar(TipoHallazgo tipo, LocalDate desde, LocalDate hasta, int limiteEjemplos) {
-        Consulta c = consultas.get(tipo);
-        if (c == null) {
+        Consulta consulta = consultas.get(tipo);
+        if (consulta == null) {
             throw new RevisionVentasException.RevisionNoDisponible("No hay consulta para " + tipo);
         }
-        Object[] fechas = c.parametros().de(desde, hasta);
         try {
-            Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM (" + c.sql() + ") t", Integer.class, fechas);
-            List<Hallazgo> ejemplos = new ArrayList<>();
-            if (total != null && total > 0 && limiteEjemplos > 0) {
-                Object[] conLimite = java.util.Arrays.copyOf(fechas, fechas.length + 1);
-                conLimite[fechas.length] = limiteEjemplos;
-                ejemplos = jdbc.query("SELECT * FROM (" + c.sql() + ") t ORDER BY " + c.ordenarPor() + " DESC LIMIT ?",
-                        c.aHallazgo(), conLimite);
+            return correr(consulta, desde, hasta, limiteEjemplos);
+        } catch (BadSqlGrammarException faltaTabla) {
+            Consulta respaldo = consultasSinTablasNuevas.get(tipo);
+            if (respaldo == null) {
+                throw sinRevisar(tipo, faltaTabla);
             }
-            return new BusquedaDeHallazgos(total == null ? 0 : total, ejemplos);
-        } catch (BadSqlGrammarException e) {
-            // Falta una tabla o columna en este ambiente (por ejemplo producción sin la migración del cobro con tarjeta).
-            throw new RevisionVentasException.RevisionNoDisponible("No se pudo revisar " + tipo + ": " + e.getMostSpecificCause().getMessage());
+            try {
+                return correr(respaldo, desde, hasta, limiteEjemplos);
+            } catch (BadSqlGrammarException tambienFalta) {
+                throw sinRevisar(tipo, tambienFalta);
+            }
         }
+    }
+
+    /** Cuenta los casos de una consulta y trae los primeros como ejemplo. */
+    private BusquedaDeHallazgos correr(Consulta consulta, LocalDate desde, LocalDate hasta, int limiteEjemplos) {
+        Object[] fechas = consulta.parametros().de(desde, hasta);
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM (" + consulta.sql() + ") t", Integer.class, fechas);
+        List<Hallazgo> ejemplos = new ArrayList<>();
+        if (total != null && total > 0 && limiteEjemplos > 0) {
+            Object[] conLimite = java.util.Arrays.copyOf(fechas, fechas.length + 1);
+            conLimite[fechas.length] = limiteEjemplos;
+            ejemplos = jdbc.query("SELECT * FROM (" + consulta.sql() + ") t ORDER BY " + consulta.ordenarPor() + " DESC LIMIT ?",
+                    consulta.aHallazgo(), conLimite);
+        }
+        return new BusquedaDeHallazgos(total == null ? 0 : total, ejemplos);
+    }
+
+    /** Falta una tabla o columna en este ambiente (por ejemplo producción sin la migración del cobro con tarjeta). */
+    private static RevisionVentasException.RevisionNoDisponible sinRevisar(TipoHallazgo tipo, BadSqlGrammarException causa) {
+        return new RevisionVentasException.RevisionNoDisponible("No se pudo revisar " + tipo + ": " + causa.getMostSpecificCause().getMessage());
+    }
+
+    /** La frase de un Apartado o Ir pagando cuyo pagado no es la suma de sus abonos (menos lo que le sobró al editarlo). */
+    private static Hallazgo abonosQueNoCuadran(ResultSet rs, int fila) throws SQLException {
+        double sacado = rs.getDouble("sacado");
+        String loQueSobro = sacado > 0.005
+                ? " y se le quitaron " + pesos(sacado) + " que le sobraron al editarlo (deberían quedar "
+                        + pesos(rs.getDouble("abonos") - sacado) + ")"
+                : "";
+        return new Hallazgo(TipoHallazgo.ABONOS_NO_CUADRAN, rs.getInt("pedido_id"), null, null,
+                "Pedido #" + rs.getInt("pedido_id") + " (" + etiqueta(rs.getString("tipo")) + "): dice que lleva pagado "
+                        + pesos(rs.getDouble("pagado")) + " pero sus abonos suman " + pesos(rs.getDouble("abonos")) + loQueSobro + ".");
     }
 
     private static String pesos(double monto) {
