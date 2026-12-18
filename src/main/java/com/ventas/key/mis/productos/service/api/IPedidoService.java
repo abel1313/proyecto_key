@@ -29,10 +29,12 @@ public interface IPedidoService extends ICrud<
     PageableDto<List<PedidoGenerico>> obtenerPedido(int id, int size, int pageSize);
     PageableDto<List<PedidoGenerico>> obtenerPedidoPorId(int id, int idCliente, int size, int pageSize);
     PageableDto<List<PedidoGenerico>> buscarClientePorPedido(String buscar, Integer lugarEntregaId, List<String> tipoPedido, List<String> estadoPedido, int size, int pageSize);
-    /** Cancela sin elegir qué pasa con el dinero: si hay, se queda a favor del cliente (R-D1, regla R4 de dinerodevuelto). */
-    default void deletePedidoById(int id, String motivo) {
-        deletePedidoById(id, motivo, null);
-    }
+    /**
+     * Cancela sin elegir qué pasa con el dinero: si hay, se queda a favor del cliente (R-D1, regla R4 de dinerodevuelto).
+     * No es {@code default}: el de la interfaz llamaba al de 3 parámetros desde dentro del mismo objeto y Spring no abría
+     * la transacción, así que el bloqueo del pedido fallaba (cancelador automático, ramo del cliente y reinicio de pruebas).
+     */
+    void deletePedidoById(int id, String motivo);
 
     /**
      * Cancela el pedido. {@code destinoDinero} (REGRESARLO o DEJARLO_A_FAVOR) dice qué pasa con lo que ya pagó el cliente;
