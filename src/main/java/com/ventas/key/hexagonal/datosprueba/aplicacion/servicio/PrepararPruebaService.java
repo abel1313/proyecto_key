@@ -186,6 +186,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P28 -> prueba28(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P29 -> prueba29(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P30 -> prueba30(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P31 -> prueba31(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -565,6 +566,32 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                         + "hace 2 días subió $" + Math.round(abono) + ", ayer subió $" + Math.round(abono + paraRegresar)
                         + ", y hoy entra el resto del IP, la ganancia del IP cuenta completa hoy y sale «Dinero regresado» de $"
                         + Math.round(paraRegresar) + ".");
+    }
+
+    /**
+     * 31 (R-G2 de la doc 162): devolver piezas de un pedido ya cobrado. CO es un contado de 3 piezas ($450) ya cobrado, de un
+     * cliente sin registro: se devuelven una buena y una dañada (la dañada cuenta como pérdida a lo que costó, $60) y sobran $300.
+     * IP es un Ir pagando de 2 piezas ($300) ya liquidado, vendido sin registrar al cliente: al devolver una buena, los $150 que
+     * sobran solo se pueden regresar.
+     */
+    private EscenarioPreparado prueba31(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P31;
+        int zona = escenarios.zonaDePrueba();
+        LineaDePedido tresPiezas = new LineaDePedido(linea.articuloId(), 3, linea.precio());
+        LineaDePedido dosPiezas = new LineaDePedido(linea.articuloId(), 2, linea.precio());
+        int contado = escenarios.ventaDirecta("NORMAL", e.prueba(), "CO", usuarioId, List.of(tresPiezas), zona, true);
+        int irPagando = escenarios.ventaDirectaConNombreEscrito("FIADO", e.prueba(), "IP", usuarioId, List.of(dosPiezas), zona, true);
+        pedidos.abonar(irPagando, dosPiezas.cantidad() * dosPiezas.precio(), usuarioId);
+        long costo = Math.round(linea.precio() * 0.4);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "CO", contado, String.format("✅ Contado de 3 piezas ($%.0f) ya cobrado y entregado: devuelve 1 buena y 1 dañada; "
+                        + "queda en $%.0f, la dañada es pérdida de $%d y sobran $%.0f para regresar o dejar a favor",
+                        3 * linea.precio(), linea.precio(), costo, 2 * linea.precio())),
+                pedido(e, "IP", irPagando, String.format("✅ Ir pagando de 2 piezas ($%.0f) ya liquidado, venta sin registrar al cliente: "
+                        + "devuelve 1 buena; los $%.0f que sobran solo se pueden regresar", 2 * linea.precio(), linea.precio()))),
+                "Antes de tocar nada, abre Reportes de ventas y anota el día de hoy. Abre Mis pedidos, escribe \"Prueba 31\", abre cada "
+                        + "detalle y toca ↩ Devolver artículos. Después, en Reportes hoy sale «Pérdida por dañados» de $" + costo
+                        + " y «Dinero regresado» con lo que regresaste; el stock del artículo sube con las piezas buenas.");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */

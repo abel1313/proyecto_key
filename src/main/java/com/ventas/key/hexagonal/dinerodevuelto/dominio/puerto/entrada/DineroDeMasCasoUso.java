@@ -20,4 +20,7 @@ public interface DineroDeMasCasoUso {
      * eligió y el pedido no tiene datos del cliente, falla pidiendo que se elija regresarlo.
      */
     DineroDeCancelacion resolver(PedidoConDineroDeMas pedido, DestinoDelDinero elegido, Integer usuarioId);
+
+    /** Igual que {@link #resolver(PedidoConDineroDeMas, DestinoDelDinero, Integer)}; {@code porQue} completa la nota del saldo a favor (ej. «al devolver artículos»). */
+    DineroDeCancelacion resolver(PedidoConDineroDeMas pedido, DestinoDelDinero elegido, Integer usuarioId, String porQue);
 }

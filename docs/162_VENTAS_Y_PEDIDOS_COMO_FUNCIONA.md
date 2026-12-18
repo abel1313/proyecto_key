@@ -201,7 +201,13 @@ que salir bien: se perdieron $200 porque se canceló un pedido y 2 venían daña
 `Devuelta` (sale de los reportes de ventas). No hay forma de decir que algo vino dañado ni de registrar
 la pérdida.
 
-**Propuesta** (❓ que el dueño la confirme antes de programar, porque toca las cuentas):
+✅ **Programado (2026-12-18, back `hexagonal/devolucion` + front «↩ Devolver artículos»):** el dueño dijo «Sí, sigue» y eligió
+que la pérdida cuente **a lo que costó** la pieza. Se hizo para un pedido **ya cobrado** (contado «Entregado» o crédito
+«PAGADO»), sin cancelarlo; cancelar sigue regresando todo como antes. Las reglas D1 a D9 están en
+`src/main/java/com/ventas/key/hexagonal/devolucion/README.md`. No entró al corte de caja: el corte junta los pedidos por cobrar
+de cada zona y una pieza dañada no es dinero por cobrar; la pérdida sale en Reportes (diario y mensual). Prueba 🧪 31.
+
+**Propuesta original** (ya confirmada y programada, ver arriba):
 - **Pantalla:** al cancelar o recibir de vuelta un pedido, sale la lista de sus artículos. Por cada uno
   se dice cuántas piezas regresan **bien** y cuántas **dañadas**, con una nota.
 - **Stock:** las buenas regresan al stock; las dañadas **no**.
@@ -209,7 +215,7 @@ la pérdida.
   dañadas quedan registradas como **pérdida** del negocio.
 - **Reportes:** una sección de **pérdidas por dañados** (fecha, pedido, artículo, piezas y monto) en
   reportes y corte de caja, para que las cuentas cuadren.
-- ❓ La pérdida se cuenta **a lo que costó** la pieza o **a su precio de venta**.
+- ✅ La pérdida se cuenta **a lo que costó** la pieza (decisión del dueño, 2026-12-18).
 - Necesita una tabla nueva para las piezas dañadas (se anota en `docs/tablas.md` y su migración en
   `docs/migraciones.md` cuando se haga).
 
@@ -373,15 +379,17 @@ queda con $200 a favor.
   si el cliente del pedido tiene saldo a favor sale «Usar el saldo a favor». Se usa lo que alcance: si no cubre el pago, el resto se
   cobra en efectivo o transferencia (dos renglones del mismo pago, se anulan juntos; R8 de `hexagonal/dinerodevuelto`).
 - ✅ **Reportes (2026-12-18, con R-A1):** restan las salidas y no cuentan un abono con saldo como dinero que entra ese día.
-- ⏳ **Falta:** usar el saldo en una venta de contado; y el dinero de más al devolver (R-G2). El de editar (R-E1) ya está.
+- ✅ **Dinero de más al devolver (R-G2, 2026-12-18):** mismo caso de uso que al editar; en un contado cobrado lo pagado baja al total nuevo.
+- ⏳ **Falta:** usar el saldo en una venta de contado.
 
 **R-G2. Precio por grupo en una devolución parcial (decisión del dueño, 2026-12-17).** Si el cliente regresa parte de
 algo ya entregado o pagado y lo que se queda ya no junta el mínimo del grupo, **se recalcula**: lo que se queda pasa
 a su precio normal y se le regresa la diferencia. Es la misma regla que al quitar piezas de un pedido abierto.
 Ejemplo: el grupo da 3 piezas a $100 (normal $120). Pagó $300 por 3 y regresa 1: las 2 que se queda pasan a $120
 ($240), así que se le regresan $60. El dinero que se regresa sigue la regla R-D1 (regresarlo o dejarlo a favor).
-- 🔍 Al programar las devoluciones parciales (sección 9), reusar `RepreciarPorCantidadAdapter` y actualizar la venta
-  como pide R-E1.
+- ✅ **Programado (2026-12-18):** «↩ Devolver artículos» reusa `RepreciarPorCantidadAdapter` y deja la misma venta con sus
+  líneas nuevas, como R-E1 (dominio `hexagonal/devolucion`). En los reportes, el contado devuelto sigue contando lo que se
+  cobró el día de la venta y lo regresado sale el día de la devolución (regla D6 de `MovimientosDeDineroJdbcAdapter`).
 
 **R-P1. Qué precio gana (confirmado por el dueño, 2026-12-17).** Se queda como funciona hoy (`VentaServiceImpl`, ~línea 236):
 - **Promoción (combo):** se cobra a su precio de combo; no entra al precio por grupo ni a la campaña, y sus piezas no
@@ -412,7 +420,7 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 | 4 | ✅ Salida de dinero y saldo a favor al cancelar (hecho 2026-12-17; falta usarlo de contado y restarlo en reportes) | R-D1 | `hexagonal/dinerodevuelto`, `AbonoServiceImpl`, `PedidoServiceImpl` |
 | 5 | ✅ La venta cambia al editar un pedido a crédito ya pagado, con su fecha, y el dinero de más se regresa o queda a favor (hecho 2026-12-18) | R-E1 | `AbonoServiceImpl`, `hexagonal/dinerodevuelto` |
 | 6 | ✅ Abonos contados el día que entran en reportes; la ganancia de un Ir pagando, al liquidar (hecho 2026-12-18) | R-A1 | `hexagonal/dineroporfecha`, reportes, dashboard, gráficas |
-| 7 | Devoluciones parciales con precio por grupo recalculado | R-G2 y sección 9 | `RepreciarPorCantidadAdapter` |
+| 7 | ✅ Devoluciones parciales de un pedido ya cobrado: buenas al stock, dañadas como pérdida a lo que costaron, precio por grupo recalculado y el dinero que sobra se regresa o queda a favor (programado 2026-12-18) | R-G2 y sección 9 | `hexagonal/devolucion`, `RepreciarPorCantidadAdapter` |
 | 8 | Aviso claro al pasar de Apartado a Ir pagando, ticket y políticas | R-C1 | `mis-pedidos.component.ts`, ticket |
 
 Los puntos 4, 5 y 7 dependen uno del otro (el dinero de más que queda al editar o devolver usa R-D1), así que

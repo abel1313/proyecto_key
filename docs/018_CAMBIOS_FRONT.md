@@ -24290,3 +24290,25 @@ Los renglones con el mismo `pagoRef` son partes de un mismo pago: un pago mixto 
 en efectivo o transferencia) o un pago al grupo. Anular cualquiera de ellos anula todos y lo que salió del saldo
 regresa a favor del cliente. El front lo usa para que el aviso «Anular este pago» diga el total y la parte del saldo.
 Solo se lee; no cambia nada de lo que se manda.
+
+## 2026-12-18 · ↩ Devolver artículos de un pedido ya cobrado (R-G2)
+
+**Request:** `POST /v1/devoluciones/pedido/{pedidoId}` — body
+`{ "lineas": [{ "detalleId": 10, "buenas": 1, "danadas": 1 }], "nota": "texto opcional", "destinoDinero": "REGRESARLO" | "DEJARLO_A_FAVOR" | null }`.
+`detalleId` es el `id` de cada línea en `detalle.detalles[]` del detalle del pedido. Permiso: acción `devolver-articulos` de Mis pedidos
+(migración #30; solo ROLE_ADMIN de arranque). Solo para un contado cobrado (`estadoPedido` = `Entregado`) o un crédito liquidado (`PAGADO`).
+
+**Response (200):** `{ data: { pedidoId, piezasAlStock, piezasDanadas, perdida, totalAntes, totalNuevo, dineroDeMas, destinoDinero, mensaje } }`.
+`mensaje` ya trae todo en palabras para el aviso. `destinoDinero` es `null` si no sobró dinero.
+
+**Qué pasa:** las buenas vuelven al stock; las dañadas no, y cuentan como pérdida a lo que costaron. El pedido baja y su precio por cantidad
+se recalcula; la venta es la misma (misma fecha). Lo que sobra se regresa (salida de dinero de hoy) o queda a favor; sin elegir, a favor.
+Para saber antes si se puede dejar a favor, `GET /v1/dinero-devuelto/pedido/{id}` (`tieneDueno`), que ahora también acepta esta acción.
+
+**Errores (400) con su mensaje:** pedido sin cobrar o cancelado; ninguna pieza; más piezas de las que hay; negativas; una línea de promoción
+sin el resto de la promoción completa; todo el pedido («para eso cancélalo»); nota con código o de más de 200; dinero de más sin datos del
+cliente y sin elegir «REGRESARLO»; piezas dañadas sin la migración #30.
+
+**Reportes:** `ReporteDiarioDto` y `ReporteMensualDto` (y cada día de `porDia`) traen `perdidaPorDanados`. «Dinero que entró» no baja por la
+devolución de un contado: cuenta lo cobrado el día de la venta y lo regresado sale en «Dinero regresado» el día de la devolución.
+

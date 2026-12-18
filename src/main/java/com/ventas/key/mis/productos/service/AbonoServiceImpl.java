@@ -757,10 +757,19 @@ public class AbonoServiceImpl implements IAbonoService {
      */
     private void rehacerLineasDeLaVenta(Venta venta, Pedido pedido) {
         LocalDate diaDeLaVenta = venta.getFechaVenta() != null ? venta.getFechaVenta().toLocalDate() : LocalDate.now();
-        List<DetalleVentaVariante> lineasNuevas = lineasDeVentaDe(pedido, diaDeLaVenta);
         if (venta.getDetalles() == null) {
             venta.setDetalles(new ArrayList<>());
         }
+        java.util.Map<Integer, Double> costoDeLaVentaPorArticulo = costoDeCadaArticuloEn(venta);
+        List<DetalleVentaVariante> lineasNuevas = lineasDeVentaDe(pedido, diaDeLaVenta);
+        // Lo que costó cada pieza se queda como se vendió (2026-12-18): si el costo del producto cambió después, la ganancia de esa venta no se mueve.
+        lineasNuevas.forEach(linea -> {
+            Double costoAlVender = costoDeLaVentaPorArticulo.get(linea.getVariante().getId());
+            if (costoAlVender != null) {
+                linea.setPrecioCosto(costoAlVender);
+                linea.setGanancia(linea.getSubTotal() - costoAlVender * linea.getCantidad());
+            }
+        });
         venta.getDetalles().clear();
         lineasNuevas.forEach(linea -> linea.setVenta(venta));
         venta.getDetalles().addAll(lineasNuevas);
@@ -774,6 +783,25 @@ public class AbonoServiceImpl implements IAbonoService {
         }
         log.info("Venta {} del pedido {} actualizada tras editarlo: total {}, sigue con fecha {}", venta.getId(), pedido.getId(),
                 venta.getTotalVenta(), diaDeLaVenta);
+    }
+
+    /** El costo unitario con el que se vendió cada artículo en esa venta (el primero que aparezca). */
+    private static java.util.Map<Integer, Double> costoDeCadaArticuloEn(Venta venta) {
+        java.util.Map<Integer, Double> costoPorArticulo = new java.util.HashMap<>();
+        for (DetalleVentaVariante linea : venta.getDetalles()) {
+            if (linea.getVariante() != null && linea.getPrecioCosto() != null) {
+                costoPorArticulo.putIfAbsent(linea.getVariante().getId(), linea.getPrecioCosto());
+            }
+        }
+        return costoPorArticulo;
+    }
+
+    @Override
+    @Transactional
+    public void rehacerVentaDelPedido(int pedidoId) {
+        Pedido pedido = pedidoRepository.findById(pedidoId)
+                .orElseThrow(() -> new RuntimeException("Pedido no encontrado: " + pedidoId));
+        ventaRepository.findByPedidoId(pedidoId).ifPresent(venta -> rehacerLineasDeLaVenta(venta, pedido));
     }
 
     /** Frase del dinero para el mensaje de la cancelación. Sin el caso de uso (fuera de Spring), la de antes. */
@@ -850,6 +878,7 @@ public class AbonoServiceImpl implements IAbonoService {
             dvv.setGanancia(ganancia);
             dvv.setFechaVenta(fechaDeLaVenta);
             dvv.setVariante(dp.getVariante());
+            dvv.setPromocion(dp.getPromocion());
             dvv.setTipoPrecio(clasificadorTipoPrecio == null ? null : clasificadorTipoPrecio.deLinea(dp, origenesDePrecio));
             lineas.add(dvv);
         }
