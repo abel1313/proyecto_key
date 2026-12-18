@@ -3500,3 +3500,35 @@ Debe comprobar:
 - Abono normal en efectivo → `pagoRef` null.
 - Abono con todo del saldo (un solo renglón `SALDO_A_FAVOR`) → `pagoRef` null.
 - Abono al grupo → los renglones de este pedido traen el `pagoRef` del pago al grupo.
+
+## 2026-12-18 · Editar un pedido de crédito ya pagado: misma venta y dinero de más (R-E1)
+
+Dónde vive: `AbonoServiceImpl.ajustarTrasEditarArticulos`, `rehacerLineasDeLaVenta`, `ajustarEstadoALosAbonos` (lo pagado = abonos − dinero de
+más sacado), `resolverDineroDeMas` y `revisarQueNoQuedePagadoNegativo`; dominio `hexagonal/dinerodevuelto` (`PedidoConDineroDeMas`,
+`DineroDeMasService`, `DecisionDelDinero.decidir(pedidoId, monto, dueno, elegido)`); `POST /v1/dinero-devuelto/pedido/{id}/dinero-de-mas`.
+
+Debe comprobar:
+- Ir pagando de $500 pagado el 2026-12-10 (venta id V, fecha 10), se le quita un artículo de $100 → la venta sigue siendo V, con fecha 10, total 400,
+  ganancia recalculada y sus líneas con `fecha_venta` 10; el pedido sigue PAGADO con `totalPagado` 500.
+- Mismo pedido, `GET /v1/dinero-devuelto/pedido/{id}` → `dineroDeMas` 100.
+- `POST …/dinero-de-mas?destinoDinero=REGRESARLO` → `salida_dinero` de 100 con motivo `DINERO_DE_MAS` y fecha de hoy; `totalPagado` 400; sigue PAGADO;
+  `dineroDeMas` 0; el mensaje dice «Se le regresaron $100.00…».
+- Lo mismo sin `destinoDinero` (cliente sin registro con dueño) → movimiento `DINERO_DE_MAS` +100 en `saldo_a_favor_movimiento`; `saldoAFavor` sube 100.
+- Pedido sin datos del cliente, sin `destinoDinero` → 400 «…solo se le pueden regresar» y no se guarda nada; con `DEJARLO_A_FAVOR` → 400 «…no se pueden
+  dejar a su favor».
+- Pedido sin dinero de más → 400 «…no le sobra dinero». Pedido de contado o cancelado → 400 igual.
+- Llamarlo dos veces seguidas → la segunda da 400 (ya no sobra), no se anota dos veces.
+- Pagado con $500 en abonos y $100 ya regresados (total 400): se le cambia un artículo por uno $50 más caro (total 450) → lo pagado es 400, así que
+  vuelve a Ir pagando, se borra la venta y debe $50.
+- Pagado que se cambia por algo más caro (sin dinero de más antes) → vuelve a Apartado / Ir pagando y se borra la venta (como antes).
+- Apartado sin pagar al que se le baja el total por debajo de lo abonado → queda PAGADO con venta de hoy y `dineroDeMas` > 0.
+- Anular un abono de $300 de un pedido con abonos 300 + 200 y $250 ya sacados como dinero de más → 400 «…quedaría pagado en menos de cero»; anular el de 200 → pasa.
+- Cancelar el pedido después de regresar $100 de dinero de más → `dineroAlCancelar` = 400 (lo pagado neto), no 500.
+- Transferir desde un Apartado cancelado al que antes se le regresó dinero de más (salida `DINERO_DE_MAS`) → sí deja transferir (`hayDelPedido` solo
+  cuenta las salidas `CANCELACION`).
+- Las líneas viejas de la venta ya no existen y su liga a un viaje (`venta_detalle_lote`) se fue con ellas; las nuevas quedan ligadas otra vez.
+- Permisos: `POST …/dinero-de-mas` con solo `cambiar-articulo` → 200; con solo `abonar` → 403.
+
+- 🧪 Preparar prueba 29 → dos Ir pagando de 2 piezas pagados (FA con cliente sin registro, RE con nombre escrito), con su venta y sus líneas con fecha de hace
+  3 días. `fecharVentaDelPedido` con un pedido que tiene un producto que no es de prueba → error y no cambia nada.
+

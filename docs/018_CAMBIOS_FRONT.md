@@ -10,6 +10,23 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-18 — Editar un pedido de crédito ya pagado: la venta se queda con su fecha y el dinero de más se elige (R-E1; campo nuevo y endpoint nuevo)
+
+- Sin cambio de rutas al editar (agregar, cambiar, quitar promoción, el − y pasar a cliente). Lo que cambia es la venta de un Apartado o Ir pagando
+  **ya pagado** que sigue pagado después de editarlo: es la **misma** venta (mismo id, misma fecha de pago); solo cambian sus líneas, total y ganancia.
+  Antes se borraba y se creaba otra con la fecha de la edición.
+- Si al editar el total queda **abajo de lo pagado**, `totalPagado` sigue siendo mayor que `totalPedido` hasta que se elige qué hacer con la diferencia.
+- `GET /v1/dinero-devuelto/pedido/{pedidoId}`: campo nuevo **`dineroDeMas`** (número; 0 = no sobra nada). Solo es mayor que 0 en Apartado / Ir pagando
+  no cancelados con `totalPagado > totalPedido`. Ahora también lo pueden llamar quienes tienen `cambiar-articulo` o `quitar-promocion` de Mis pedidos.
+- **Nuevo** `POST /v1/dinero-devuelto/pedido/{pedidoId}/dinero-de-mas?destinoDinero=REGRESARLO|DEJARLO_A_FAVOR` (permiso `cambiar-articulo`,
+  `quitar-promocion` o `cancelar-pedido` de Mis pedidos, o ADMIN) →
+  `{ data: { pedidoId, monto, destino, mensaje, saldoAFavor } }`.
+  - `REGRESARLO` → salida de dinero de hoy con motivo `DINERO_DE_MAS`. `DEJARLO_A_FAVOR` o sin `destinoDinero` → se suma al saldo a favor del cliente
+    (movimiento de tipo `DINERO_DE_MAS` en `movimientos`).
+  - Después, `totalPagado` del pedido baja a su total y el pedido sigue PAGADO.
+  - Sin dinero de más → 400 «Al pedido #N no le sobra dinero…». Pedido sin datos del cliente y sin `REGRESARLO` → 400 «…solo se le pueden regresar».
+- Anular un pago (`POST /v1/abonos/{abonoId}/anular`) de un pedido al que ya se le sacó dinero de más → 400 si el pedido quedaría pagado en menos de cero.
+
 ## 2026-12-18 — Pagar una parte con el saldo a favor y el resto en efectivo o transferencia (campo nuevo, opcional)
 
 - `POST /v1/abonos/{pedidoId}`: campo nuevo en el body, `montoConSaldo` (número, opcional). Es la parte de `monto` que sale del saldo a favor

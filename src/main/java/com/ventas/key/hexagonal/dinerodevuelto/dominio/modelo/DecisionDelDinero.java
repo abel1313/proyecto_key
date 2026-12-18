@@ -24,21 +24,28 @@ import java.math.BigDecimal;
 public record DecisionDelDinero(DestinoDelDinero destino, BigDecimal monto, DuenoDelSaldo dueno) {
 
     public static DecisionDelDinero decidir(PedidoACancelar pedido, DestinoDelDinero elegido) {
-        BigDecimal monto = pedido.dineroDelCliente();
-        if (monto.signum() <= 0) {
+        return decidir(pedido.pedidoId(), pedido.dineroDelCliente(), pedido.dueno(), elegido);
+    }
+
+    /**
+     * Las mismas reglas para cualquier dinero del cliente que sale de un pedido: el de una cancelación o el dinero de más que
+     * queda al editar un pedido ya pagado (R-E1).
+     */
+    public static DecisionDelDinero decidir(int pedidoId, BigDecimal monto, DuenoDelSaldo dueno, DestinoDelDinero elegido) {
+        if (monto == null || monto.signum() <= 0) {
             return new DecisionDelDinero(null, BigDecimal.ZERO, null);
         }
-        if (elegido == null && pedido.dueno() == null) {
+        if (elegido == null && dueno == null) {
             return new DecisionDelDinero(null, monto, null);
         }
         DestinoDelDinero destino = elegido != null ? elegido : DestinoDelDinero.DEJARLO_A_FAVOR;
-        if (destino == DestinoDelDinero.DEJARLO_A_FAVOR && pedido.dueno() == null) {
+        if (destino == DestinoDelDinero.DEJARLO_A_FAVOR && dueno == null) {
             throw new DineroDevueltoException(String.format(
                     "El pedido #%d no tiene datos del cliente, así que los $%.2f no se pueden dejar a su favor. "
                             + "Elige regresarle el dinero, o primero agrega los datos del cliente",
-                    pedido.pedidoId(), monto));
+                    pedidoId, monto));
         }
-        return new DecisionDelDinero(destino, monto, destino == DestinoDelDinero.DEJARLO_A_FAVOR ? pedido.dueno() : null);
+        return new DecisionDelDinero(destino, monto, destino == DestinoDelDinero.DEJARLO_A_FAVOR ? dueno : null);
     }
 
     public boolean hayDinero() {

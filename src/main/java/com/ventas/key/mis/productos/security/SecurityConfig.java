@@ -584,9 +584,16 @@ public class SecurityConfig {
                         // ── Dinero al cancelar (R-D1, dominio dinerodevuelto, 2026-12-17) ──
                         // Lo consultan los diálogos de Cancelar y de Abonar de Mis pedidos; las salidas de dinero, solo ADMIN.
                         .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/salidas").hasRole("ADMIN")
+                        // El detalle del pedido también lo consulta después de editar artículos, para ver si sobró dinero (R-E1).
                         .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/pedido/*")
-                                .hasAnyAuthority(unir(accion("pedidos/mis-pedidos", "cancelar-pedido"),
-                                        accion("pedidos/mis-pedidos", "abonar")))
+                                .hasAnyAuthority(acciones("pedidos/mis-pedidos", "cancelar-pedido", "abonar",
+                                        "cambiar-articulo", "quitar-promocion"))
+                        // Regresar o dejar a favor el dinero de más (R-E1): quien puede bajar el total de un pedido
+                        // (cambiar un artículo, quitar una promoción) o decidir el dinero al cancelarlo. El − y Pasar a
+                        // cliente son solo de ADMIN, que ya entra con cualquiera de estas.
+                        .requestMatchers(HttpMethod.POST, "/v1/dinero-devuelto/pedido/*/dinero-de-mas")
+                                .hasAnyAuthority(acciones("pedidos/mis-pedidos", "cambiar-articulo", "quitar-promocion",
+                                        "cancelar-pedido"))
                         .requestMatchers("/v1/dinero-devuelto/**").denyAll()
 
                         // ── Abonos (apartado / fiado) ────────────────────────────────────

@@ -9,7 +9,9 @@ import com.ventas.key.hexagonal.dinerodevuelto.infraestructura.entrada.rest.dto.
 import com.ventas.key.hexagonal.dinerodevuelto.infraestructura.salida.persistencia.PedidoACancelarDesdeEntidad;
 import com.ventas.key.mis.productos.entity.Pedido;
 import com.ventas.key.mis.productos.models.ResponseGeneric;
+import com.ventas.key.mis.productos.models.abonos.DineroDeMasResponse;
 import com.ventas.key.mis.productos.repository.IPedidoRepository;
+import com.ventas.key.mis.productos.service.api.IAbonoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,7 +30,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * [Hexagonal: Driving Adapter] Consultas del dinero que se le regresa al cliente (R-D1). Sin lógica: traduce HTTP a los
+ * [Hexagonal: Driving Adapter] Consultas del dinero que se le regresa al cliente (R-D1) y el dinero de más al editar (R-E1). Sin lógica: traduce HTTP a los
  * casos de uso. Permisos en {@code SecurityConfig} ({@code /v1/dinero-devuelto/**}).
  */
 @RestController
@@ -40,6 +43,7 @@ public class DineroDevueltoController {
     private final SaldoAFavorCasoUso saldos;
     private final SalidasDeDineroPort salidas;
     private final IPedidoRepository pedidos;
+    private final IAbonoService abonos;
 
     /** Para los diálogos de Cancelar y Abonar: cuánto dinero hay en juego, a nombre de quién y cuánto tiene a favor. */
     @GetMapping("/pedido/{pedidoId}")
@@ -59,8 +63,23 @@ public class DineroDevueltoController {
                         .map(m -> new DineroDelPedidoResponse.MovimientoResponse(m.tipo().name(), m.montoConSigno(), m.pedidoId(),
                                 m.fechaHora().toString(), m.nota()))
                         .toList();
+        BigDecimal dineroDeMas = PedidoACancelarDesdeEntidad.conDineroDeMas(pedido).dineroDeMas();
         return ResponseEntity.ok(new ResponseGeneric<>(new DineroDelPedidoResponse(pedidoId, dineroAlCancelar,
-                dueno == null ? null : dueno.nombre(), dueno != null, saldo, saldos.disponible(), movimientos)));
+                dueno == null ? null : dueno.nombre(), dueno != null, saldo, saldos.disponible(), movimientos, dineroDeMas)));
+    }
+
+    /**
+     * R-E1: qué se hace con el dinero que le sobró a un pedido de crédito al editarlo. {@code destinoDinero}: REGRESARLO,
+     * DEJARLO_A_FAVOR o vacío (= a favor). Los errores de regla regresan 400 con su mensaje.
+     */
+    @PostMapping("/pedido/{pedidoId}/dinero-de-mas")
+    public ResponseEntity<ResponseGeneric<DineroDeMasResponse>> resolverDineroDeMas(@PathVariable int pedidoId,
+            @RequestParam(required = false) String destinoDinero) {
+        try {
+            return ResponseEntity.ok(new ResponseGeneric<>(abonos.resolverDineroDeMas(pedidoId, destinoDinero)));
+        } catch (RuntimeException e) {
+            return error(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     /** Salidas de dinero entre dos fechas (incluidas), de la más nueva a la más vieja, hasta 500. Máximo un año. */

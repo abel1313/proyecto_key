@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
 public record SalidaDeDinero(BigDecimal monto, int pedidoId, String motivo, LocalDateTime fechaHora, Integer usuarioId) {
 
     public static final String MOTIVO_CANCELACION = "CANCELACION";
+    /** Al editar un pedido de crédito su total quedó abajo de lo que pagó el cliente y se le regresó la diferencia (R-E1). */
+    public static final String MOTIVO_DINERO_DE_MAS = "DINERO_DE_MAS";
 
     public SalidaDeDinero {
         if (monto == null || monto.signum() <= 0) {

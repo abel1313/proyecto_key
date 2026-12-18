@@ -5,6 +5,7 @@ import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DineroDeCancelacio
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.AbonoConSaldo;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DuenoDelSaldo;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoACancelar;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.DineroDeMasCasoUso;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.RegistrarDineroDeCancelacionCasoUso;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.SaldoAFavorCasoUso;
 import com.ventas.key.hexagonal.dinerodevuelto.infraestructura.salida.persistencia.PedidoACancelarDesdeEntidad;
@@ -55,6 +56,9 @@ public class AbonoServiceImpl implements IAbonoService {
     /** Saldo a favor del cliente: pagar un abono con él y la transferencia de un Apartado cancelado. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SaldoAFavorCasoUso saldoAFavor;
+    /** Dinero de más al editar un pedido ya pagado (R-E1). null fuera de Spring = lo pagado es la suma de los abonos, como antes. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DineroDeMasCasoUso dineroDeMas;
 
     /** Forma de pago de un abono hecho con el saldo a favor (cabe en abono_pedido.metodo_pago, VARCHAR(15)). */
     static final String PAGO_CON_SALDO = "SALDO_A_FAVOR";
@@ -224,6 +228,10 @@ public class AbonoServiceImpl implements IAbonoService {
                 throw new RuntimeException("El pedido " + pid + " es de contado: para corregir su cobro "
                         + "cámbialo a Apartado o Ir pagando");
             }
+        }
+
+        for (Integer pid : pedidoIds) {
+            revisarQueNoQuedePagadoNegativo(pid, partes);
         }
 
         Integer usuarioId = AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null);
@@ -645,12 +653,11 @@ public class AbonoServiceImpl implements IAbonoService {
         if (!TIPOS_CREDITO.contains(pedido.getTipoPedido()) || "cancelado".equals(pedido.getEstadoPedido())) {
             return;
         }
-        if ("PAGADO".equals(pedido.getEstadoPedido())) {
-            // La venta se creo con los articulos de antes de la edicion. Se borra y, si los abonos
-            // siguen cubriendo el total, ajustarEstadoALosAbonos la vuelve a crear con los de ahora.
-            ventaRepository.findByPedidoId(pedidoId).ifPresent(ventaRepository::delete);
-            ventaRepository.flush();
-            pedido.setEstadoPedido(pedido.getTipoPedido());
+        if ("PAGADO".equals(pedido.getEstadoPedido()) && pagadoSinDineroDeMas(pedidoId) >= pedido.getTotalPedido() - 0.005) {
+            // R-E1: sigue pagado. La venta es la misma, con su fecha de pago; solo cambian sus lineas.
+            ventaRepository.findByPedidoId(pedidoId).ifPresentOrElse(
+                    venta -> rehacerLineasDeLaVenta(venta, pedido),
+                    () -> pedido.setEstadoPedido(pedido.getTipoPedido()));   // pagado sin venta: se crea abajo, como antes
             pedidoRepository.save(pedido);
         }
         ajustarEstadoALosAbonos(pedidoId, usuarioId);
@@ -665,7 +672,7 @@ public class AbonoServiceImpl implements IAbonoService {
             return;
         }
         List<AbonoPedido> abonos = abonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedidoId);
-        double pagado = abonos.stream().mapToDouble(AbonoPedido::getMonto).sum();
+        double pagado = pagadoSinDineroDeMas(pedidoId);
         pedido.setTotalPagado(pagado);
 
         boolean cubre = pagado >= pedido.getTotalPedido() - 0.005;
@@ -687,6 +694,86 @@ public class AbonoServiceImpl implements IAbonoService {
                     pedido.getTipoPedido(), pagado, pedido.getTotalPedido());
         }
         pedidoRepository.save(pedido);
+    }
+
+    @Override
+    @Transactional
+    public DineroDeMasResponse resolverDineroDeMas(int pedidoId, String destinoTexto) {
+        if (dineroDeMas == null) {
+            throw new RuntimeException("Todavía no se puede anotar el dinero de más");
+        }
+        DestinoDelDinero elegido = DestinoDelDinero.desdeTexto(destinoTexto);
+        Pedido pedido = pedidoRepository.findByIdWithLock(pedidoId)
+                .orElseThrow(() -> new RuntimeException("Pedido no encontrado: " + pedidoId));
+        Integer usuarioId = usuarioActualId();
+        DineroDeCancelacion dinero = dineroDeMas.resolver(PedidoACancelarDesdeEntidad.conDineroDeMas(pedido), elegido, usuarioId);
+        ajustarEstadoALosAbonos(pedidoId, usuarioId);   // lo pagado baja a lo que cuesta el pedido
+
+        String frase = dinero.decision().enPalabras();
+        String registro = String.format("[%s] Le sobraron $%.2f al editar el pedido. %s", LocalDate.now(), dinero.decision().monto(), frase);
+        String previas = pedido.getObservaciones();
+        pedido.setObservaciones(previas == null || previas.isBlank() ? registro : previas + "\n" + registro);
+        pedidoRepository.save(pedido);
+        if (cacheService != null) cacheService.evictAll();
+        log.info("Dinero de más del pedido {}: ${} -> {} (usuario {})", pedidoId, dinero.decision().monto(),
+                dinero.decision().destino(), usuarioId);
+        return new DineroDeMasResponse(pedidoId, dinero.decision().monto(), dinero.decision().destino().name(), frase,
+                dinero.saldoDelCliente());
+    }
+
+    /** Lo que cuenta como pagado: los abonos menos el dinero de más que ya se regresó o se dejó a favor (R-E1). */
+    private double pagadoSinDineroDeMas(int pedidoId) {
+        double abonos = abonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedidoId).stream()
+                .mapToDouble(AbonoPedido::getMonto).sum();
+        return abonos - dineroDeMasSacadoDe(pedidoId);
+    }
+
+    private double dineroDeMasSacadoDe(int pedidoId) {
+        return dineroDeMas == null ? 0.0 : dineroDeMas.yaSacadoDe(pedidoId).doubleValue();
+    }
+
+    /**
+     * Un pago no se anula si de ese pedido ya salió más dinero de más (regresado o a favor) que lo que quedaría pagado:
+     * el pedido quedaría pagado en negativo y ese dinero se habría dado dos veces.
+     */
+    private void revisarQueNoQuedePagadoNegativo(int pedidoId, List<AbonoPedido> partesQueSeAnulan) {
+        double sacado = dineroDeMasSacadoDe(pedidoId);
+        if (sacado <= 0.005) {
+            return;
+        }
+        double queda = abonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedidoId).stream()
+                .filter(abono -> partesQueSeAnulan.stream().noneMatch(parte -> parte.getId().equals(abono.getId())))
+                .mapToDouble(AbonoPedido::getMonto).sum();
+        if (queda - sacado < -0.005) {
+            throw new RuntimeException(String.format("Del pedido %d ya salieron $%.2f de dinero de más (se le regresaron al cliente "
+                    + "o quedaron a su favor). Si anulas este pago, el pedido quedaría pagado en menos de cero", pedidoId, sacado));
+        }
+    }
+
+    /**
+     * R-E1: la venta de un pedido pagado que se edita se queda con su id, su fecha de pago, su forma de pago y quien la
+     * registró; sus lineas se cambian por las del pedido de ahora (con la fecha de la venta) y se recalculan total y ganancia.
+     * Las lineas viejas se borran por orphanRemoval (y su liga a un viaje, por la llave en cascada).
+     */
+    private void rehacerLineasDeLaVenta(Venta venta, Pedido pedido) {
+        LocalDate diaDeLaVenta = venta.getFechaVenta() != null ? venta.getFechaVenta().toLocalDate() : LocalDate.now();
+        List<DetalleVentaVariante> lineasNuevas = lineasDeVentaDe(pedido, diaDeLaVenta);
+        if (venta.getDetalles() == null) {
+            venta.setDetalles(new ArrayList<>());
+        }
+        venta.getDetalles().clear();
+        lineasNuevas.forEach(linea -> linea.setVenta(venta));
+        venta.getDetalles().addAll(lineasNuevas);
+        venta.setTotalVenta(lineasNuevas.stream().mapToDouble(DetalleVentaVariante::getSubTotal).sum());
+        venta.setGananciaTotal(lineasNuevas.stream().mapToDouble(DetalleVentaVariante::getGanancia).sum());
+        venta.setCliente(pedido.getCliente());
+        venta.setClienteSinRegistro(pedido.getClienteSinRegistro());
+        ventaRepository.saveAndFlush(venta);   // las lineas nuevas necesitan id para ligarlas a su viaje
+        if (asignadorDeViaje != null) {
+            asignadorDeViaje.asignar(venta);
+        }
+        log.info("Venta {} del pedido {} actualizada tras editarlo: total {}, sigue con fecha {}", venta.getId(), pedido.getId(),
+                venta.getTotalVenta(), diaDeLaVenta);
     }
 
     /** Frase del dinero para el mensaje de la cancelación. Sin el caso de uso (fuera de Spring), la de antes. */
@@ -721,24 +808,7 @@ public class AbonoServiceImpl implements IAbonoService {
         PagosYMeses pagosYMeses = pagosYMesesRepository.findById(pagosYMesesId)
                 .orElseThrow(() -> new RuntimeException("Catálogo de pago no encontrado: " + pagosYMesesId));
 
-        List<DetalleVentaVariante> detallesVenta = new ArrayList<>();
-        java.util.Map<Integer, String> origenesDePrecio = clasificadorTipoPrecio == null ? null : clasificadorTipoPrecio.origenesDe(pedido.getDetalles());
-        for (DetallePedido dp : pedido.getDetalles()) {
-            double precioCosto = dp.getVariante().getProducto().getPrecioCosto();
-            double subTotal    = dp.getSubTotal();
-            double ganancia    = subTotal - (precioCosto * dp.getCantidad());
-
-            DetalleVentaVariante dvv = new DetalleVentaVariante();
-            dvv.setCantidad(dp.getCantidad());
-            dvv.setPrecioUnitario(dp.getPrecioUnitario());
-            dvv.setSubTotal(subTotal);
-            dvv.setPrecioCosto(precioCosto);
-            dvv.setGanancia(ganancia);
-            dvv.setFechaVenta(LocalDate.now());
-            dvv.setVariante(dp.getVariante());
-            dvv.setTipoPrecio(clasificadorTipoPrecio == null ? null : clasificadorTipoPrecio.deLinea(dp, origenesDePrecio));
-            detallesVenta.add(dvv);
-        }
+        List<DetalleVentaVariante> detallesVenta = lineasDeVentaDe(pedido, LocalDate.now());
 
         double totalVenta    = detallesVenta.stream().mapToDouble(DetalleVentaVariante::getSubTotal).sum();
         double gananciaTotal = detallesVenta.stream().mapToDouble(DetalleVentaVariante::getGanancia).sum();
@@ -761,6 +831,29 @@ public class AbonoServiceImpl implements IAbonoService {
             asignadorDeViaje.asignar(venta);
         }
         log.info("Venta creada para pedido {} — total: {}, método: {}", pedido.getId(), totalVenta, metodoPago);
+    }
+
+    /** Una linea de venta por cada linea del pedido, con su costo, ganancia y tipo de precio de hoy. */
+    private List<DetalleVentaVariante> lineasDeVentaDe(Pedido pedido, LocalDate fechaDeLaVenta) {
+        List<DetalleVentaVariante> lineas = new ArrayList<>();
+        java.util.Map<Integer, String> origenesDePrecio = clasificadorTipoPrecio == null ? null : clasificadorTipoPrecio.origenesDe(pedido.getDetalles());
+        for (DetallePedido dp : pedido.getDetalles()) {
+            double precioCosto = dp.getVariante().getProducto().getPrecioCosto();
+            double subTotal    = dp.getSubTotal();
+            double ganancia    = subTotal - (precioCosto * dp.getCantidad());
+
+            DetalleVentaVariante dvv = new DetalleVentaVariante();
+            dvv.setCantidad(dp.getCantidad());
+            dvv.setPrecioUnitario(dp.getPrecioUnitario());
+            dvv.setSubTotal(subTotal);
+            dvv.setPrecioCosto(precioCosto);
+            dvv.setGanancia(ganancia);
+            dvv.setFechaVenta(fechaDeLaVenta);
+            dvv.setVariante(dp.getVariante());
+            dvv.setTipoPrecio(clasificadorTipoPrecio == null ? null : clasificadorTipoPrecio.deLinea(dp, origenesDePrecio));
+            lineas.add(dvv);
+        }
+        return lineas;
     }
 
     /** Guarda una fila de pago. Solo escribe el abono; lo pagado del pedido lo suma quien llama. */

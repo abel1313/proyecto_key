@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.dinerodevuelto.infraestructura.salida.persisten
 
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DuenoDelSaldo;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoACancelar;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoConDineroDeMas;
 import com.ventas.key.mis.productos.Utils.CompradorDelPedido;
 import com.ventas.key.mis.productos.entity.Cliente;
 import com.ventas.key.mis.productos.entity.ClienteSinRegistro;
@@ -27,6 +28,12 @@ public final class PedidoACancelarDesdeEntidad {
 
     public static PedidoACancelar de(Pedido pedido) {
         return new PedidoACancelar(pedido.getId(), pedido.getTipoPedido(), pedido.getEstadoPedido(), pedido.isEntregado(),
+                monto(pedido.getTotalPedido()), monto(pedido.getTotalPagado()), duenoDelSaldo(pedido));
+    }
+
+    /** El mismo pedido visto como uno al que le puede sobrar dinero después de editarlo (R-E1). */
+    public static PedidoConDineroDeMas conDineroDeMas(Pedido pedido) {
+        return new PedidoConDineroDeMas(pedido.getId(), pedido.getTipoPedido(), pedido.getEstadoPedido(),
                 monto(pedido.getTotalPedido()), monto(pedido.getTotalPagado()), duenoDelSaldo(pedido));
     }
 

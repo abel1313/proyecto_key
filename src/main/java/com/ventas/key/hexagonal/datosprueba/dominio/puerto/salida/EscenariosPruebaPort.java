@@ -4,6 +4,7 @@ import com.ventas.key.hexagonal.datosprueba.dominio.modelo.CompraConCodigo;
 import com.ventas.key.hexagonal.datosprueba.dominio.modelo.DatosDelModelo;
 import com.ventas.key.hexagonal.datosprueba.dominio.modelo.LineaDePedido;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -106,6 +107,12 @@ public interface EscenariosPruebaPort {
 
     /** Borra las campañas de prueba APAGADAS de esa prueba (su nombre empieza con «QA Prueba {prueba} »). Regresa cuántas. 0 si no hay tabla. */
     int quitarCampanasDeLaPrueba(String prueba);
+
+    /**
+     * Le pone a la venta de ese pedido (y a sus líneas) otra fecha, como si se hubiera pagado ese día. Solo para pedidos de
+     * prueba: así se ve que al editarlo la venta se queda con su fecha (R-E1).
+     */
+    void fecharVentaDelPedido(int pedidoId, LocalDate dia);
 
     /** Que la tienda muestre lo nuevo de inmediato (la misma limpieza que hace guardar un pedido). */
     void limpiarCache();

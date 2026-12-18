@@ -377,6 +377,23 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
     }
 
     @Override
+    public void fecharVentaDelPedido(int pedidoId, LocalDate dia) {
+        // Solo un pedido de prueba: todas sus líneas son de productos de prueba (marca «Prueba QA»), igual que pedidosDeLaPrueba.
+        Integer lineasQueNoSonDePrueba = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM detalle_pedidos d
+                  JOIN variantes v ON v.id = d.variante_id
+                  JOIN producto m ON m.id = v.producto_id
+                WHERE d.pedido_id = ? AND COALESCE(m.marca, '') <> ?""", Integer.class, pedidoId, ModeloDePrueba.MARCA);
+        Integer lineas = jdbc.queryForObject("SELECT COUNT(*) FROM detalle_pedidos WHERE pedido_id = ?", Integer.class, pedidoId);
+        if (lineas == null || lineas == 0 || lineasQueNoSonDePrueba == null || lineasQueNoSonDePrueba > 0) {
+            throw new IllegalStateException("El pedido " + pedidoId + " no es de una prueba: no se le cambia la fecha a su venta");
+        }
+        jdbc.update("UPDATE ventas SET fecha_venta = ? WHERE pedido_id = ?", java.sql.Timestamp.valueOf(dia.atTime(12, 0)), pedidoId);
+        jdbc.update("UPDATE detalle_venta_variantes SET fecha_venta = ? WHERE venta_id IN (SELECT id FROM ventas WHERE pedido_id = ?)",
+                java.sql.Date.valueOf(dia), pedidoId);
+    }
+
+    @Override
     public void limpiarCache() {
         catalogoCambio.catalogoCambio();
     }

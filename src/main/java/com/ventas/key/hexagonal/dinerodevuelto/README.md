@@ -16,6 +16,9 @@ elige **regresarlo** (queda una salida de dinero ese día) o **dejarlo a favor**
 | R6 | El saldo nunca queda negativo | `SaldoAFavor.exigirQueAlcance` |
 | R8 | Un abono puede salir completo del saldo, completo en efectivo o transferencia, o una parte de cada uno (`montoConSaldo`). Las dos partes se guardan con la misma referencia (`pago_ref`), así «Anular» quita las dos y regresa al saldo lo que salió de él. Así se liquida un Apartado con lo que el cliente tiene a favor más lo que falte | `AbonoConSaldo`, `AbonoServiceImpl.registrarAbono` |
 | R7 | Transferir desde un Apartado cancelado: lo que pagó ese pedido, sin pasar del saldo; nada si se regresó o ya se usó | `SaldoAFavorService.disponibleParaTransferir` |
+| R9 | Dinero de más (R-E1 de la doc 162): si al editar un Apartado o Ir pagando su total queda abajo de lo pagado, la diferencia se regresa (salida con motivo `DINERO_DE_MAS`) o se deja a favor (movimiento `DINERO_DE_MAS`). Sin elegir, a favor; sin elegir y sin dueño, error que pide regresarlo. Mismas reglas que R2–R5 | `PedidoConDineroDeMas`, `DineroDeMasService` |
+| R10 | Lo pagado de un pedido = sus abonos menos lo que ya salió como dinero de más. No se anula un pago si el pedido quedaría pagado en negativo | `AbonoServiceImpl.ajustarEstadoALosAbonos`, `revisarQueNoQuedePagadoNegativo` |
+| R11 | «Ya se regresó el dinero de este pedido» (R7) solo cuenta la salida de la cancelación, no la del dinero de más | `SalidasDeDineroJdbcAdapter.hayDelPedido` |
 
 Se revisa **antes** de tocar el stock (`revisar`) y se guarda dentro de la misma transacción de la cancelación.
 
@@ -31,4 +34,4 @@ antes y el mensaje avisa que no quedó registro.
   cuentan como dinero que entra ese día. Va con R-A1 (punto 6).
 - Que gráficas y reportes resten las salidas y no cuenten como dinero nuevo un abono pagado con saldo (punto 6 de 11.5, R-A1).
 - Regresar en efectivo, después, un saldo que se dejó a favor.
-- El dinero de más al editar un pedido pagado (R-E1) o en una devolución parcial (R-G2).
+- El dinero de más en una devolución parcial (R-G2). El de editar un pedido pagado (R-E1) ya está (R9).
