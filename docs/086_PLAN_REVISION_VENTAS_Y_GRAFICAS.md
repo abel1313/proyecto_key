@@ -23,7 +23,7 @@ fecha; stock y cobros se revisan siempre completos). Cada tipo devuelve el total
 | `VENTA_SIN_PEDIDO` | Venta que no está ligada a ningún pedido | `ventas.pedido_id` es NULL | Media |
 | `TOTAL_PEDIDO_NO_CUADRA` | El total del pedido no es la suma de sus artículos | `|total_pedido − Σ detalle_pedidos.sub_total| > 0.01`, no cancelado | Alta |
 | `TOTAL_VENTA_NO_CUADRA` | El total de la venta no es la suma de sus artículos | `|total_venta − Σ detalle_venta_variantes.sub_total| > 0.01` (solo ventas que tienen renglones ahí) | Alta |
-| `ABONOS_NO_CUADRAN` | Lo pagado de un Apartado / Ir pagando no coincide con sus abonos | Pedido FIADO o APARTADO no cancelado: `|total_pagado − Σ abono_pedido.monto| > 0.01` | Alta |
+| `ABONOS_NO_CUADRAN` | Lo pagado de un Apartado / Ir pagando no coincide con sus abonos | Pedido FIADO o APARTADO no cancelado: `|total_pagado − (Σ abono_pedido.monto − dinero de más)| > 0.01`, donde dinero de más = `salida_dinero` con motivo `DINERO_DE_MAS` + `saldo_a_favor_movimiento` tipo `DINERO_DE_MAS` (R-E1, 2026-12-18). Sin esas tablas (falta la migración #29) se compara solo con los abonos | Alta |
 | `STOCK_NEGATIVO` | Artículo o modelo con stock negativo | `variantes.stock < 0` o `producto.stock < 0` | Alta |
 | `ARTICULO_CON_STOCK_SIN_MODELO` | Se ve con stock en la tienda pero el pedido lo rechaza ("Disponible: 0") | Artículo habilitado con `stock > 0` cuyo modelo (habilitado) tiene `stock < 1` — el caso de *Great Jeans talla 14* del 2026-10-31 | Alta |
 | `COBRO_TARJETA_SIN_APLICAR` | Se cobró con tarjeta y no quedó aplicado al pedido | `pago_tarjeta_intento.estado = COBRADO_SIN_APLICAR`, o APROBADO con pedido no pagado. Si la tabla no existe (producción sin la migración) se omite y se avisa | Alta |

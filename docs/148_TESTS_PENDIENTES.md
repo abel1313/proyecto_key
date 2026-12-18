@@ -3532,3 +3532,15 @@ Debe comprobar:
 - 🧪 Preparar prueba 29 → dos Ir pagando de 2 piezas pagados (FA con cliente sin registro, RE con nombre escrito), con su venta y sus líneas con fecha de hace
   3 días. `fecharVentaDelPedido` con un pedido que tiene un producto que no es de prueba → error y no cambia nada.
 
+
+## 2026-12-18 — Revisión de ventas: «Lo pagado no coincide con los abonos» resta el dinero de más (R-E1)
+
+Dónde: `HallazgosJdbcAdapter` (consulta `ABONOS_NO_CUADRAN`, su respaldo en `consultasSinTablasNuevas`, `buscar`, `correr`, `abonosQueNoCuadran`).
+
+Debe comprobar:
+- Ir pagando con abonos $300, editado a $150 y los $150 dejados a favor (`saldo_a_favor_movimiento` tipo `DINERO_DE_MAS`) y `total_pagado` 150 → no sale en la revisión.
+- Lo mismo con los $150 regresados (`salida_dinero` motivo `DINERO_DE_MAS`) → no sale.
+- Abonos $300, $150 regresados y `total_pagado` 300 → sale con la frase «…sus abonos suman $300.00 y se le quitaron $150.00 que le sobraron al editarlo (deberían quedar $150.00).»
+- Una `salida_dinero` con motivo `CANCELACION` del mismo pedido no se resta.
+- Sin las tablas `salida_dinero` y `saldo_a_favor_movimiento` (base sin la migración #29) → usa la consulta de respaldo y sigue avisando como antes, sin «No se pudo revisar».
+- Un tipo sin respaldo al que le falta una tabla sigue dando `RevisionNoDisponible`.
