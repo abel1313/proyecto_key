@@ -3605,3 +3605,36 @@ Debe comprobar:
 - Tests viejos: los dobles de `DineroDeMasCasoUso` e `IAbonoService` en los tests no implementan los métodos nuevos → ya no compilan;
   `MovimientosDeDineroJdbcAdapterTest` (si existe con H2) puede necesitar las tablas `salida_dinero` y `saldo_a_favor_movimiento`.
 
+
+## 2026-12-19 · Comisión de terminal: efectivo y transferencia no restan, tarjeta resta tarifa más el IVA de la tarifa
+
+Pedido del dueño («Sí, arréglalo»): en QA una venta de $450 en efectivo restaba $87.75 de ganancia (19.5 %), porque la fila de
+efectivo del catálogo tenía tarifa de terminal y la comisión se calculaba como precio × (tarifa + IVA).
+
+Dónde: `hexagonal/comisionterminal/dominio/modelo/ComisionDeTerminal` (`formaDePagoSinTerminal`, `porcentajeDelPrecio`, `pesosDe`);
+`ComisionDelCatalogoDePagos.porcentajeDe` y `PESOS_DE_LA_VENTA_SQL`; `VentaServiceImpl.saveVentaDetalle`;
+`PedidoServiceImpl` (confirmar contado); `PedidoCobroAdapter.crearVenta` (cobro con Mercado Pago);
+`AbonoServiceImpl.rehacerLineasDeLaVenta` (editar R-E1 y devolver R-G2), `crearVentaDesdePedido`, `lineasDeVentaDe`;
+`GraficasJdbcAdapter.ventasPorFormaDePago` y `MovimientosDeDineroJdbcAdapter` (columna `comision`); calculadora:
+`ComisionTerminal.totalPct` y `ComisionesTerminalJpaAdapter.listar`.
+
+Debe comprobar:
+- `porcentajeDelPrecio("Efectivo", 3.5, 16)` → 0; `" EFECTIVO "` → 0; `"Transferencia"` y `"Trasferencia"` → 0; `null` como forma → se
+  trata como tarjeta.
+- `porcentajeDelPrecio("Tarjeta credito", 3.5, 16)` → 4.06; tarifa 3.5 con IVA `null` → 3.5; tarifa `null` o 0 → 0.
+- `pesosDe(450, 4.06)` → 18.27.
+- Venta directa en efectivo de $450 con costo $180 y fila de efectivo con tarifa → ganancia 270 (antes 182.25).
+- Venta directa con tarjeta a 1 pago (3.5 % + 16 % de IVA) de $450 con costo $180 → comisión 18.27, ganancia 251.73 (antes 182.25).
+- Confirmar un pedido de contado (`PedidoServiceImpl`) por transferencia → ganancia sin comisión; con tarjeta → la misma de arriba.
+- Cobro con Mercado Pago de un contado (`PedidoCobroAdapter`) → ganancia con 4.06 % de comisión, no 19.5 %.
+- Ir pagando o Apartado liquidado, aunque el último abono sea con tarjeta → la venta nace sin comisión.
+- Devolver 1 de 3 piezas de un contado cobrado con tarjeta → la venta rehecha sigue restando la comisión (4.06 % de lo que queda); de un
+  contado en efectivo → sin comisión, aunque la venta vieja la tuviera (se corrige al rehacerla).
+- Editar (R-E1) un crédito pagado → sigue sin comisión.
+- Reporte de formas de pago y de dinero por fecha: efectivo y transferencia con `comision` 0; tarjeta de $1000 a 3.5 % + 16 % → 40.60.
+- Calculadora `GET /mis-productos/v1/calculos-precio/comisiones` → ya no trae filas de efectivo ni transferencia; `totalPct` de
+  3.5 + 16 → 4.06.
+- Ventas ya guardadas no cambian su `ganancia_total` (no hay migración); solo las nuevas y las que se rehacen.
+
+Tests existentes que quedaron viejos: ninguno conocido (`VentaDirectaConTarjetaPendienteTest` y `VentaDirectaCampanaTest` arman tarifas
+pero no comparan la ganancia; no se corrieron).

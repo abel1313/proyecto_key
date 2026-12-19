@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.graficasventas.infraestructura.salida.persistencia;
 
+import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.hexagonal.graficasventas.dominio.modelo.ArticuloParado;
 import com.ventas.key.hexagonal.graficasventas.dominio.modelo.CategoriaPedido;
 import com.ventas.key.hexagonal.graficasventas.dominio.modelo.ClienteVentas;
@@ -67,7 +68,7 @@ public class GraficasJdbcAdapter implements GraficasPort {
         return jdbc.query(
                 "SELECT COALESCE(tp.forma_pago, '" + SIN_FORMA + "') AS forma, COUNT(*) AS ventas, "
                         + "COALESCE(SUM(v.total_venta), 0) AS total, "
-                        + "COALESCE(SUM(v.total_venta * (COALESCE(tt.tarifa, 0) + COALESCE(it.iva, 0)) / 100.0), 0) AS comision "
+                        + "COALESCE(SUM(" + ComisionDelCatalogoDePagos.PESOS_DE_LA_VENTA_SQL + "), 0) AS comision "
                         + "FROM ventas v "
                         + "LEFT JOIN pagos_y_meses pm ON pm.id = v.pagos_y_meses_id "
                         + "LEFT JOIN tipo_pago tp ON tp.id = pm.tipo_pago_id "

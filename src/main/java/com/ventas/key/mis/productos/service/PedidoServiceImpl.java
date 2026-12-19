@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.comisionterminal.dominio.modelo.ComisionDeTerminal;
+import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
 import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.exeption.ExceptionOperacionNoPermitida;
@@ -565,11 +567,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
         MesesIntereses mesesIntereses = pagosYMeses.getMesesIntereses();
 
-        // tarifa e IVA son null cuando es efectivo/transferencia → se tratan como 0
-        double tasaTarifa = mesesIntereses.getTarifaTerminal() != null
-                ? mesesIntereses.getTarifaTerminal().getTarifa() / 100.0 : 0.0;
-        double tasaIva = mesesIntereses.getIvaTerminal() != null
-                ? mesesIntereses.getIvaTerminal().getIva() / 100.0 : 0.0;
+        // Lo que se queda la terminal, en % del precio: 0 en efectivo y transferencia; con tarjeta, la tarifa más su IVA.
+        double porcentajeDeComision = ComisionDelCatalogoDePagos.porcentajeDe(pagosYMeses);
 
         // detallePago solo aplica cuando hay tarifa/IVA (para tarjetas)
         DetallePago detallePago = null;
@@ -602,7 +601,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             double precioCosto  = dp.getVariante().getProducto().getPrecioCosto();
             double subTotal     = dp.getSubTotal();
             double costoTotal   = precioCosto * dp.getCantidad();
-            double comision     = subTotal * (tasaTarifa + tasaIva);
+            double comision     = ComisionDeTerminal.pesosDe(subTotal, porcentajeDeComision);
             double ganancia     = subTotal - costoTotal - comision;
 
             DetalleVentaVariante dvv = new DetalleVentaVariante();

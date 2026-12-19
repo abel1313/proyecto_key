@@ -23353,7 +23353,7 @@ Solo administrador (todo `/v1/dashboard/**` ya lo es). Solo lectura. Las ventas 
 { "desde": "2026-11-01", "hasta": "2026-11-15", "total": 4000.0, "comisionTotal": 81.2,
   "formas": [ { "forma": "Tarjeta crédito", "ventas": 3, "total": 2000.0, "porcentaje": 50.0, "comision": 81.2 } ] }
 ```
-- `formas` viene de la que más vendió a la que menos y vacío si no hubo ventas. `porcentaje` va de 0 a 100 con un decimal. `comision` = lo que se queda la terminal (tarifa + IVA de la terminal); 0 en efectivo.
+- `formas` viene de la que más vendió a la que menos y vacío si no hubo ventas. `porcentaje` va de 0 a 100 con un decimal. `comision` = lo que se queda la terminal (la tarifa más el IVA de esa tarifa, desde 2026-12-19); 0 en efectivo y transferencia.
 - Una venta sin forma de pago registrada sale como `"Sin forma de pago registrada"`.
 - `400` si `desde` es posterior a `hasta`.
 
@@ -23957,7 +23957,7 @@ Migración: `migration_calculo_precio.sql` (tabla `producto_calculo_precio`). To
 Trae **el último cálculo de cada producto** (los que nunca tuvieron uno no salen), del más reciente al más viejo. `precioCambio` = true cuando el precio de venta de hoy ya no es el que se cobró en ese cálculo (se cambió el precio después).
 
 ### Comisiones de terminal (para elegir en la calculadora)
-`GET /mis-productos/v1/calculos-precio/comisiones` → `ResponseGeneric.lista` = `[ { pagosYMesesId, descripcion, tarifaPct, ivaPct, totalPct } ]`. Sale del catálogo de pagos que **ya usa el cobro con tarjeta** (forma de pago + plan, con su tarifa e IVA de terminal); `totalPct` = tarifa + IVA, igual que al registrar la venta. La calculadora deja elegir una (por defecto «sin comisión») y manda su `totalPct` como `comisionPct` y su `descripcion` como `comisionDescripcion`.
+`GET /mis-productos/v1/calculos-precio/comisiones` → `ResponseGeneric.lista` = `[ { pagosYMesesId, descripcion, tarifaPct, ivaPct, totalPct } ]`. Sale del catálogo de pagos que **ya usa el cobro con tarjeta** (forma de pago + plan, con su tarifa e IVA de terminal); `totalPct` = la tarifa más el IVA de esa tarifa (3.5 con 16 % de IVA → 4.06), igual que al registrar la venta; antes de 2026-12-19 era tarifa + IVA (19.5). Desde esa fecha la lista ya no trae efectivo ni transferencia, que no pasan por la terminal. La calculadora deja elegir una (por defecto «sin comisión») y manda su `totalPct` como `comisionPct` y su `descripcion` como `comisionDescripcion`.
 
 **Fórmulas del back:** costo total = compra + transporte + otros · comisión = precio cobrado × comisión % · ganancia real = cobrado − costo total − comisión · margen real = ganancia ÷ cobrado.
 **Cambia respecto a antes:** antes la calculadora no guardaba nada; ahora, al pulsar «Usar este precio» y guardar el producto, el front manda este cálculo.
@@ -24312,3 +24312,11 @@ cliente y sin elegir «REGRESARLO»; piezas dañadas sin la migración #30.
 **Reportes:** `ReporteDiarioDto` y `ReporteMensualDto` (y cada día de `porDia`) traen `perdidaPorDanados`. «Dinero que entró» no baja por la
 devolución de un contado: cuenta lo cobrado el día de la venta y lo regresado sale en «Dinero regresado» el día de la devolución.
 
+
+---
+
+## 2026-12-19 · Comisión de terminal (sin cambio de forma)
+
+- `GET /mis-productos/v1/calculos-precio/comisiones`: misma forma. Ya no vienen las filas de efectivo ni transferencia, y `totalPct` es la tarifa más el IVA de esa tarifa (3.5 % con 16 % → 4.06), no la suma 19.5.
+- Reportes con `comision` (formas de pago y dinero por fecha): misma forma; el número baja a la comisión real y es 0 en efectivo y transferencia.
+- La ganancia de las ventas nuevas ya no resta comisión en efectivo ni transferencia. El front no cambia nada.
