@@ -207,6 +207,20 @@ que la pérdida cuente **a lo que costó** la pieza. Se hizo para un pedido **ya
 `src/main/java/com/ventas/key/hexagonal/devolucion/README.md`. No entró al corte de caja: el corte junta los pedidos por cobrar
 de cada zona y una pieza dañada no es dinero por cobrar; la pérdida sale en Reportes (diario y mensual). Prueba 🧪 31.
 
+**Probado en QA (2026-12-19, prueba 🧪 31, artículo de $150 que costó $60):**
+- ✅ Contado #263 ($450, 3 piezas): 1 buena + 1 dañada, dejarlo a favor. Mensaje: el pedido bajó de $450 a $150, 1 pieza
+  regresó al stock, 1 dañada quedó como pérdida de $60 y quedan $300 a favor del cliente. El detalle queda en 1 pieza de $150.
+- ✅ Ir pagando #264 ($300, 2 piezas, liquidado, sin datos del cliente): no salen las opciones, sale la nota de que el dinero
+  se regresa. 1 buena: bajó de $300 a $150 y se regresaron $150 (salida de dinero de hoy). El abono de $300 sigue en la lista.
+- ✅ Validaciones: sin piezas → «Escribe cuántas piezas regresan.»; 2 buenas + 2 dañadas de 3 → «De «QA Prueba 31
+  Artículo» solo hay 3.»; nota con código → «La nota no puede llevar código. Escribe solo el texto.»
+- ✅ Reportes del 19 dic: dinero regresado −$150 y pérdida por dañados −$60 (con su explicación). Ventas 0, ganancia $0.
+- ✅ Reportes → Revisión (90 días): ninguna alerta nueva; los totales de pedidos, ventas y abonos cuadran.
+- ⚠️ Por revisar: la ganancia del 18 dic (día de las ventas) bajó $182.25 y el código esperaba $270 (contado 270→90 e Ir
+  pagando 180→90). Hay que ver en la base las líneas de las ventas de los pedidos 263 y 264 para saber de dónde sale la
+  diferencia de $87.75.
+- Detalle menor de antes: la tarjeta «Queda» escribe `$-150.00` y las otras `−$150.00`.
+
 **Propuesta original** (ya confirmada y programada, ver arriba):
 - **Pantalla:** al cancelar o recibir de vuelta un pedido, sale la lista de sus artículos. Por cada uno
   se dice cuántas piezas regresan **bien** y cuántas **dañadas**, con una nota.
@@ -420,9 +434,9 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 | 4 | ✅ Salida de dinero y saldo a favor al cancelar (hecho 2026-12-17; falta usarlo de contado y restarlo en reportes) | R-D1 | `hexagonal/dinerodevuelto`, `AbonoServiceImpl`, `PedidoServiceImpl` |
 | 5 | ✅ La venta cambia al editar un pedido a crédito ya pagado, con su fecha, y el dinero de más se regresa o queda a favor (hecho 2026-12-18) | R-E1 | `AbonoServiceImpl`, `hexagonal/dinerodevuelto` |
 | 6 | ✅ Abonos contados el día que entran en reportes; la ganancia de un Ir pagando, al liquidar (hecho 2026-12-18) | R-A1 | `hexagonal/dineroporfecha`, reportes, dashboard, gráficas |
-| 7 | ✅ Devoluciones parciales de un pedido ya cobrado: buenas al stock, dañadas como pérdida a lo que costaron, precio por grupo recalculado y el dinero que sobra se regresa o queda a favor (programado 2026-12-18) | R-G2 y sección 9 | `hexagonal/devolucion`, `RepreciarPorCantidadAdapter` |
+| 7 | ✅ Devoluciones parciales de un pedido ya cobrado: buenas al stock, dañadas como pérdida a lo que costaron, precio por grupo recalculado y el dinero que sobra se regresa o queda a favor (programado 2026-12-18, probado en QA 2026-12-19) | R-G2 y sección 9 | `hexagonal/devolucion`, `RepreciarPorCantidadAdapter` |
 | 8 | Aviso claro al pasar de Apartado a Ir pagando, ticket y políticas | R-C1 | `mis-pedidos.component.ts`, ticket |
 
 Los puntos 4, 5 y 7 dependen uno del otro (el dinero de más que queda al editar o devolver usa R-D1), así que
-conviene hacerlos juntos. Sigue abierta la duda de la sección 9: si la pérdida por un artículo dañado se cuenta al
-costo o al precio de venta.
+conviene hacerlos juntos. La duda de la sección 9 ya se resolvió: la pérdida por un artículo dañado se cuenta a lo
+que costó la pieza (decisión del dueño, 2026-12-18).
