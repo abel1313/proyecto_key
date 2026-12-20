@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.comisionterminal.dominio.modelo.ComisionDeTerminal;
+import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DineroDeCancelacion;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.AbonoConSaldo;
@@ -761,13 +763,14 @@ public class AbonoServiceImpl implements IAbonoService {
             venta.setDetalles(new ArrayList<>());
         }
         java.util.Map<Integer, Double> costoDeLaVentaPorArticulo = costoDeCadaArticuloEn(venta);
-        List<DetalleVentaVariante> lineasNuevas = lineasDeVentaDe(pedido, diaDeLaVenta);
+        double porcentajeDeComision = porcentajeDeComisionDe(venta, pedido);
+        List<DetalleVentaVariante> lineasNuevas = lineasDeVentaDe(pedido, diaDeLaVenta, porcentajeDeComision);
         // Lo que costó cada pieza se queda como se vendió (2026-12-18): si el costo del producto cambió después, la ganancia de esa venta no se mueve.
         lineasNuevas.forEach(linea -> {
             Double costoAlVender = costoDeLaVentaPorArticulo.get(linea.getVariante().getId());
             if (costoAlVender != null) {
                 linea.setPrecioCosto(costoAlVender);
-                linea.setGanancia(linea.getSubTotal() - costoAlVender * linea.getCantidad());
+                linea.setGanancia(gananciaDeLaLinea(linea.getSubTotal(), costoAlVender, linea.getCantidad(), porcentajeDeComision));
             }
         });
         venta.getDetalles().clear();
@@ -783,6 +786,22 @@ public class AbonoServiceImpl implements IAbonoService {
         }
         log.info("Venta {} del pedido {} actualizada tras editarlo: total {}, sigue con fecha {}", venta.getId(), pedido.getId(),
                 venta.getTotalVenta(), diaDeLaVenta);
+    }
+
+    /**
+     * Lo que se queda la terminal al rehacer una venta (2026-12-19): la misma regla que al crearla. Un pedido a crédito se
+     * cobró en abonos y su venta nace sin comisión ({@link #crearVentaDesdePedido}); uno de contado lleva la de su forma de pago.
+     */
+    private static double porcentajeDeComisionDe(Venta venta, Pedido pedido) {
+        if (TIPOS_CREDITO.contains(pedido.getTipoPedido())) {
+            return 0.0;
+        }
+        return ComisionDelCatalogoDePagos.porcentajeDe(venta.getPagosYMeses());
+    }
+
+    /** Lo que se gana en una línea: lo cobrado menos lo que costó y menos lo que se queda la terminal. */
+    private static double gananciaDeLaLinea(double subTotal, double costoUnitario, int cantidad, double porcentajeDeComision) {
+        return subTotal - costoUnitario * cantidad - ComisionDeTerminal.pesosDe(subTotal, porcentajeDeComision);
     }
 
     /** El costo unitario con el que se vendió cada artículo en esa venta (el primero que aparezca). */
@@ -836,7 +855,9 @@ public class AbonoServiceImpl implements IAbonoService {
         PagosYMeses pagosYMeses = pagosYMesesRepository.findById(pagosYMesesId)
                 .orElseThrow(() -> new RuntimeException("Catálogo de pago no encontrado: " + pagosYMesesId));
 
-        List<DetalleVentaVariante> detallesVenta = lineasDeVentaDe(pedido, LocalDate.now());
+        // Un pedido a crédito se paga en abonos de varias formas: su venta no descuenta comisión de terminal, igual que el
+        // reporte de dinero, que cuenta cada abono sin comisión.
+        List<DetalleVentaVariante> detallesVenta = lineasDeVentaDe(pedido, LocalDate.now(), 0.0);
 
         double totalVenta    = detallesVenta.stream().mapToDouble(DetalleVentaVariante::getSubTotal).sum();
         double gananciaTotal = detallesVenta.stream().mapToDouble(DetalleVentaVariante::getGanancia).sum();
@@ -861,14 +882,14 @@ public class AbonoServiceImpl implements IAbonoService {
         log.info("Venta creada para pedido {} — total: {}, método: {}", pedido.getId(), totalVenta, metodoPago);
     }
 
-    /** Una linea de venta por cada linea del pedido, con su costo, ganancia y tipo de precio de hoy. */
-    private List<DetalleVentaVariante> lineasDeVentaDe(Pedido pedido, LocalDate fechaDeLaVenta) {
+    /** Una linea de venta por cada linea del pedido, con su costo, ganancia (sin lo de la terminal) y tipo de precio de hoy. */
+    private List<DetalleVentaVariante> lineasDeVentaDe(Pedido pedido, LocalDate fechaDeLaVenta, double porcentajeDeComision) {
         List<DetalleVentaVariante> lineas = new ArrayList<>();
         java.util.Map<Integer, String> origenesDePrecio = clasificadorTipoPrecio == null ? null : clasificadorTipoPrecio.origenesDe(pedido.getDetalles());
         for (DetallePedido dp : pedido.getDetalles()) {
             double precioCosto = dp.getVariante().getProducto().getPrecioCosto();
             double subTotal    = dp.getSubTotal();
-            double ganancia    = subTotal - (precioCosto * dp.getCantidad());
+            double ganancia    = gananciaDeLaLinea(subTotal, precioCosto, dp.getCantidad(), porcentajeDeComision);
 
             DetalleVentaVariante dvv = new DetalleVentaVariante();
             dvv.setCantidad(dp.getCantidad());

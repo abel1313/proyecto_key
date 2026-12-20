@@ -1,5 +1,7 @@
 package com.ventas.key.hexagonal.pagotarjeta.infraestructura.salida.persistencia;
 
+import com.ventas.key.hexagonal.comisionterminal.dominio.modelo.ComisionDeTerminal;
+import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.hexagonal.pagotarjeta.dominio.modelo.ArticuloACobrar;
 import com.ventas.key.hexagonal.pagotarjeta.dominio.modelo.CanalDePago;
 import com.ventas.key.hexagonal.pagotarjeta.dominio.modelo.EstadoIntento;
@@ -236,8 +238,7 @@ public class PedidoCobroAdapter implements PedidoACobrarPort, ActualizarPedidoPo
                         "No existe el usuario " + intento.getIniciadoPor() + " para registrar la venta"));
         PagosYMeses forma = formaDePago(intento.getCuotas());
         MesesIntereses meses = forma.getMesesIntereses();
-        double tasa = (meses.getTarifaTerminal() != null ? meses.getTarifaTerminal().getTarifa() / 100.0 : 0.0)
-                + (meses.getIvaTerminal() != null ? meses.getIvaTerminal().getIva() / 100.0 : 0.0);
+        double porcentajeDeComision = ComisionDelCatalogoDePagos.porcentajeDe(forma);
         DetallePago detallePago = null;
         if (meses.getTarifaTerminal() != null && meses.getIvaTerminal() != null) {
             detallePago = detallesPago.findById(new DetallePagoId(forma.getTipoPago().getId(),
@@ -264,7 +265,7 @@ public class PedidoCobroAdapter implements PedidoACobrarPort, ActualizarPedidoPo
             dvv.setPrecioUnitario(dp.getPrecioUnitario());
             dvv.setSubTotal(subTotal);
             dvv.setPrecioCosto(costo);
-            dvv.setGanancia(subTotal - costo * dp.getCantidad() - subTotal * tasa);
+            dvv.setGanancia(subTotal - costo * dp.getCantidad() - ComisionDeTerminal.pesosDe(subTotal, porcentajeDeComision));
             dvv.setFechaVenta(LocalDate.now());
             dvv.setVariante(dp.getVariante());
             dvv.setVenta(venta);

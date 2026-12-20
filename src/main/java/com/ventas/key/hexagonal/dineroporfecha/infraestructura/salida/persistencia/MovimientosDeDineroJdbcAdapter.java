@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.dineroporfecha.infraestructura.salida.persistencia;
 
+import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.hexagonal.dineroporfecha.dominio.modelo.EntradaDeDinero;
 import com.ventas.key.hexagonal.dineroporfecha.dominio.puerto.salida.MovimientosDeDineroPort;
 import org.springframework.jdbc.BadSqlGrammarException;
@@ -60,7 +61,7 @@ public class MovimientosDeDineroJdbcAdapter implements MovimientosDeDineroPort {
 
     private static final String INICIO =
             " AS monto, "
-                    + "v.total_venta * (COALESCE(tt.tarifa, 0) + COALESCE(it.iva, 0)) / 100.0 AS comision "
+                    + ComisionDelCatalogoDePagos.PESOS_DE_LA_VENTA_SQL + " AS comision "
                     + "FROM ventas v "
                     + "LEFT JOIN pedidos p ON p.id = v.pedido_id "
                     + "LEFT JOIN pagos_y_meses pm ON pm.id = v.pagos_y_meses_id "
