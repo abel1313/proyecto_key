@@ -3692,3 +3692,19 @@ precio, redondeado) con su marca, sin prender ninguna campaña. El aviso con mon
 - Cambiar el pedido a Ir pagando (`PUT /v1/pedidos/{id}/tipo` con FIADO) → líneas a $250, total $500, marcas borradas, nota en
   observaciones; volver a pedir el detalle → ya sin `conPrecioDeCampana`.
 - Reiniciar la prueba 32 → cancela el Apartado anterior y crea uno nuevo.
+
+## 2026-12-20 · Corte de caja: un contado ya cobrado no sale «por cobrar» (R7)
+
+**Qué:** el cobro de un pedido desde Mis pedidos (💵 Cobrar) y el de tarjeta crean la venta pero dejan `total_pagado` en 0; el corte
+restaba `total − total_pagado` y ese pedido salía debiendo todo (visto en QA: #278, Entregado, «$150 de $150»). Ahora, en el corte, un
+pedido que no es Apartado ni Ir pagando y está en estado `Entregado` cuenta como pagado completo. No cambia datos ni el JSON.
+**Dónde:** `cortecaja/dominio/modelo/LoPagadoDelPedido.segun`; lo usa `PedidosAbiertosJpaAdapter.aDominio`.
+
+**Debe comprobar:**
+- `segun(null, "Entregado", 150, 0)` → 150; `segun("CONTADO", "entregado", 150, 0)` → 150 (sin importar mayúsculas).
+- `segun(null, "Entregado", 230, 230)` → 230 (el de venta directa ya traía lo cobrado).
+- `segun("FIADO", "Entregado", 300, 50)` → 50 y `segun("APARTADO", "Entregado", 300, 0)` → 0 (créditos: cuentan sus abonos).
+- `segun(null, "Pendiente", 150, 0)` → 0 (contado sin cobrar debe todo); `segun(null, null, 150, null)` → 0.
+- `segun(null, "Entregado", 150, 200)` → 200 (no baja lo guardado si es mayor).
+- Corte de caja con un pedido cobrado desde 💵 Cobrar → «Por cobrar» $0 y su zona suma el total en «Cobrado»; con el filtro
+  «por cobrar» ya no aparece.
