@@ -106,6 +106,12 @@ a preguntarse si ya se ejecutó ni correrla dos veces por las dudas.
 | `migration_usuario_submenu_escritura.sql` (tabla `usuario_submenu_escritura`: ✏️ Editar por persona, encima de su perfil; solo agrega una tabla vacía; correrla antes del back; si el back sube primero el login sigue funcionando; después volver a entrar) | ✅ corrida por el dueño en QA (2026-12-14; probada antes 2 veces en MySQL 8 desechable) | ⏳ pendiente | 2026-12-14 |
 | `migration_accion_productos_detalle.sql` (3 acciones de Productos `productos/buscar`: `ver-detalle` a todo perfil que ya ve la pantalla, `quitar-imagenes` y `compartir-imagenes-articulos` solo ROLE_ADMIN; solo agrega filas; correrla **antes** del back y del front: sin ella nadie que no sea admin ve el botón «Detalle») | ✅ corrida por el dueño en QA (2026-12-15; verificación: `ver-detalle` → ROLE_ADMIN,ROLE_QA_PRUEBA_17; `quitar-imagenes` → ROLE_ADMIN; `compartir-imagenes-articulos` → ROLE_ADMIN). Antes, probada 2 veces en MySQL 8 desechable | ⏳ pendiente (**antes** del back y del front; después volver a entrar). Pasos: `docs/PASOS_A_PROD_RONDAS_QA_2026-12-15.md` | fix/productos-detalle-buscadores 2026-12-15 |
 
+### Hotfix 2026-12-17 — grupos con el titular cancelado (va directo a prod)
+
+| Script | Qué hace | Prod | QA |
+|---|---|---|---|
+| `hotfix_titular_cancelado_grupo.sql` (vive en `main`, en `src/main/resources/static/`; en `qa` todavía no está) | Arregla los grupos de pedidos **activos** cuyo titular ya está cancelado (caso #139/#138): el pedido vivo más viejo pasa a pagar y recoger; si no queda ninguno vivo, el grupo se deshace. Anota una línea en observaciones de cada pedido del grupo. Solo cambia datos (no columnas). Idempotente; la última consulta tiene que dar 0. Probado dos veces en MySQL 8 desechable (2026-12-17) | ✅ corrida en prod por el dueño (2026-12-20), con respaldo de `grupo_pedido` y `pedidos` antes; la verificación dio 0 | ⏳ correrla en `inventario_key_qa` (puede dar 0 grupos) |
+
 ### Pendiente para prod — lista de lo que hay que correr cuando `dev`/`qa` suban a `main`
 
 > **✅ Verificado el 2026-11-26: las migraciones 11 a la 22 de esta lista YA ESTÁN en prod (`inventario_key`).**
