@@ -612,9 +612,10 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                 pedido(e, "AP", apartado, String.format("✅ Apartado de 2 piezas con precio de campaña ($%.0f cada una, normal $%.0f): "
                         + "al pasarlo a Ir pagando el aviso dice «El total sube $%.2f: pasa de $%.2f a $%.2f»",
                         precioCampana, linea.precio(), totalNormal - totalCampana, totalCampana, totalNormal))),
-                "Abre Mis pedidos, escribe \"Prueba 32\" y abre el detalle. Imprime el ticket: sale «Precio de campaña». Toca 🔁 Cambiar "
-                        + "forma de cobro, elige Ir pagando y lee el aviso antes de guardar. Al guardar, el total queda en $"
-                        + String.format("%.2f", totalNormal) + " y al reimprimir el ticket ya no dice «Precio de campaña».");
+                "Abre Mis pedidos, escribe \"Prueba 32\" y abre el detalle. Toca 🔁 Cambiar forma de cobro, elige Ir pagando y lee "
+                        + "el aviso antes de guardar. Escribe un cobro (por ejemplo $50) para que se pueda imprimir el ticket: "
+                        + "un Apartado sin dinero no lo imprime. Al guardar, el total queda en $"
+                        + String.format("%.2f", totalNormal) + " y el ticket ya no dice «Precio de campaña».");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */
