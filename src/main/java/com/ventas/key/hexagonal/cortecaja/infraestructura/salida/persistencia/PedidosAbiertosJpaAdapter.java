@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.cortecaja.infraestructura.salida.persistencia;
 
 import com.ventas.key.hexagonal.cortecaja.dominio.excepcion.CorteDeCajaException;
 import com.ventas.key.hexagonal.cortecaja.dominio.modelo.FiltroDeCorte;
+import com.ventas.key.hexagonal.cortecaja.dominio.modelo.LoPagadoDelPedido;
 import com.ventas.key.hexagonal.cortecaja.dominio.modelo.MontosDeGanancia;
 import com.ventas.key.hexagonal.cortecaja.dominio.modelo.PedidoPorCobrar;
 import com.ventas.key.hexagonal.cortecaja.dominio.puerto.salida.PedidosAbiertosPort;
@@ -157,7 +158,7 @@ public class PedidosAbiertosJpaAdapter implements PedidosAbiertosPort {
                 cliente == null || cliente.isBlank() ? "Sin nombre" : cliente,
                 piezas,
                 dinero(p.getTotalPedido()),
-                dinero(p.getTotalPagado()),
+                LoPagadoDelPedido.segun(p.getTipoPedido(), p.getEstadoPedido(), dinero(p.getTotalPedido()), dinero(p.getTotalPagado())),
                 pagos,
                 p.getFechaPedido(),
                 p.getFechaRecogida(),
