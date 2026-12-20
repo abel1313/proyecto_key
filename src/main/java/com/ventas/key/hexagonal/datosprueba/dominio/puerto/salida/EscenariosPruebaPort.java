@@ -114,6 +114,12 @@ public interface EscenariosPruebaPort {
      */
     void fecharVentaDelPedido(int pedidoId, LocalDate dia);
 
+    /**
+     * Deja las líneas de un pedido de prueba cobradas a {@code precioCampana} por pieza, con su marca de precio de campaña (el precio de antes
+     * se guarda como lo guarda la venta con campaña), como si se hubiera apartado con la campaña. Sin prender ninguna campaña (R-C1, prueba 32).
+     */
+    void precioDeCampanaEnPedido(int pedidoId, double precioCampana);
+
     /** Que la tienda muestre lo nuevo de inmediato (la misma limpieza que hace guardar un pedido). */
     void limpiarCache();
 }

@@ -187,6 +187,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P29 -> prueba29(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P30 -> prueba30(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P31 -> prueba31(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P32 -> prueba32(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -592,6 +593,28 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                 "Antes de tocar nada, abre Reportes de ventas y anota el día de hoy. Abre Mis pedidos, escribe \"Prueba 31\", abre cada "
                         + "detalle y toca ↩ Devolver artículos. Después, en Reportes hoy sale «Pérdida por dañados» de $" + costo
                         + " y «Dinero regresado» con lo que regresaste; el stock del artículo sube con las piezas buenas.");
+    }
+
+    /**
+     * R-C1: un Apartado de 2 piezas apartado con precio de campaña (60 % del precio) sin prender ninguna campaña. Al pasarlo a Ir pagando
+     * el aviso dice cuánto sube; después el total queda al precio normal y el ticket ya no dice «Precio de campaña».
+     */
+    private EscenarioPreparado prueba32(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P32;
+        int zona = escenarios.zonaDePrueba();
+        LineaDePedido dosPiezas = new LineaDePedido(linea.articuloId(), 2, linea.precio());
+        int apartado = escenarios.ventaDirecta("APARTADO", e.prueba(), "AP", usuarioId, List.of(dosPiezas), zona, false);
+        double precioCampana = Math.round(linea.precio() * 0.6);
+        escenarios.precioDeCampanaEnPedido(apartado, precioCampana);
+        double totalCampana = dosPiezas.cantidad() * precioCampana;
+        double totalNormal = dosPiezas.cantidad() * linea.precio();
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "AP", apartado, String.format("✅ Apartado de 2 piezas con precio de campaña ($%.0f cada una, normal $%.0f): "
+                        + "al pasarlo a Ir pagando el aviso dice «El total sube $%.2f: pasa de $%.2f a $%.2f»",
+                        precioCampana, linea.precio(), totalNormal - totalCampana, totalCampana, totalNormal))),
+                "Abre Mis pedidos, escribe \"Prueba 32\" y abre el detalle. Imprime el ticket: sale «Precio de campaña». Toca 🔁 Cambiar "
+                        + "forma de cobro, elige Ir pagando y lee el aviso antes de guardar. Al guardar, el total queda en $"
+                        + String.format("%.2f", totalNormal) + " y al reimprimir el ticket ya no dice «Precio de campaña».");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */

@@ -307,10 +307,16 @@ aunque las piezas del flete anterior ya se hayan acabado.
 si hay una campaña activa, sus precios de descuento ya no valen y los artículos pasan a precio normal.
 Hoy el back regresa los juguetes a su precio normal y vuelve a cuadrar lo abonado, y la pantalla de pedidos muestra
 un aviso de campaña al cambiar (`mis-pedidos.component.ts`, ~línea 1100).
-- 🔍 Revisar que el aviso diga claramente que el precio cambia a normal y cuánto sube el total.
-- 🔍 **Ticket:** revisar qué sale si se reimprime después del cambio (que ya no diga «Precio de campaña» y muestre el total nuevo).
-- 🔍 **Políticas:** que en las políticas de la tienda quede escrito que Ir pagando no entra a campañas y que, al cambiar
-  de Apartado a Ir pagando, el precio pasa a normal.
+- ✅ **Aviso (programado 2026-12-20, front `feature/r-c1-aviso-ir-pagando`):** antes de cambiar, el aviso dice cuánto sube
+  el total y de cuánto a cuánto pasa (`pedidos/aviso-ir-pagando-campana.ts`), en Detalle del pedido, en Liquidar Apartado
+  (Mis pedidos) y en Venta directa (también junto a la forma de pago, donde el Apartado pasa solo a Ir pagando al escribir
+  un enganche). Al confirmar, el aviso de éxito dice el total de antes y el nuevo. El precio por cantidad puede dejar el total
+  un poco más bajo que el del aviso, y el aviso lo dice.
+- ✅ **Ticket (revisado en el código 2026-12-20):** `PreciosDeCampanaEnPedidoJpaAdapter.restaurar` borra las marcas de campaña de
+  las líneas, así que el detalle ya no trae `conPrecioDeCampana` ni `precioNormal` y el ticket reimpreso sale sin «Precio de
+  campaña» y con el total nuevo. Falta verlo en QA.
+- ✅ **Políticas:** Términos y condiciones ya lo decía en «Campaña de temporada»; desde el 2026-12-20 también en «Formas de
+  pago → Ir pagando».
 
 **R-C2. Ir pagando → Apartado.** Se queda como está: no se vuelve a poner el precio de campaña.
 
@@ -435,7 +441,7 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 | 5 | ✅ La venta cambia al editar un pedido a crédito ya pagado, con su fecha, y el dinero de más se regresa o queda a favor (hecho 2026-12-18) | R-E1 | `AbonoServiceImpl`, `hexagonal/dinerodevuelto` |
 | 6 | ✅ Abonos contados el día que entran en reportes; la ganancia de un Ir pagando, al liquidar (hecho 2026-12-18) | R-A1 | `hexagonal/dineroporfecha`, reportes, dashboard, gráficas |
 | 7 | ✅ Devoluciones parciales de un pedido ya cobrado: buenas al stock, dañadas como pérdida a lo que costaron, precio por grupo recalculado y el dinero que sobra se regresa o queda a favor (programado 2026-12-18, probado en QA 2026-12-19) | R-G2 y sección 9 | `hexagonal/devolucion`, `RepreciarPorCantidadAdapter` |
-| 8 | Aviso claro al pasar de Apartado a Ir pagando, ticket y políticas | R-C1 | `mis-pedidos.component.ts`, ticket |
+| 8 | ✅ Aviso al pasar de Apartado a Ir pagando con cuánto sube el total; ticket sin «Precio de campaña» y políticas (programado 2026-12-20) | R-C1 | `aviso-ir-pagando-campana.ts`, Detalle del pedido, Liquidar Apartado, Venta directa, Términos |
 
 Los puntos 4, 5 y 7 dependen uno del otro (el dinero de más que queda al editar o devolver usa R-D1), así que
 conviene hacerlos juntos. La duda de la sección 9 ya se resolvió: la pérdida por un artículo dañado se cuenta a lo
