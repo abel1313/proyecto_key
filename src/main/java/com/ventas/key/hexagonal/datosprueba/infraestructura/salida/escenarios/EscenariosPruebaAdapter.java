@@ -7,7 +7,10 @@ import com.ventas.key.hexagonal.datosprueba.dominio.modelo.ModeloDePrueba;
 import com.ventas.key.hexagonal.datosprueba.dominio.modelo.NombresDePrueba;
 import com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida.EscenariosPruebaPort;
 import com.ventas.key.hexagonal.precio.dominio.puerto.entrada.CambiarPrecioArticuloCasoUso;
+import com.ventas.key.hexagonal.busquedapedido.infraestructura.cache.VersionDeListasDePedidos;
 import com.ventas.key.hexagonal.precio.dominio.puerto.salida.AvisarCambioCatalogoPort;
+import com.ventas.key.hexagonal.preciocantidad.dominio.modelo.OrigenDePrecio;
+import com.ventas.key.hexagonal.preciocantidad.dominio.puerto.salida.PreciosBaseDeLineaPort;
 import com.ventas.key.mis.productos.entity.Cliente;
 import com.ventas.key.mis.productos.entity.ClienteSinRegistro;
 import com.ventas.key.mis.productos.entity.LugarEntrega;
@@ -28,7 +31,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -64,6 +69,8 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
     private final AvisarCambioCatalogoPort catalogoCambio;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaccion;
+    private final PreciosBaseDeLineaPort preciosBase;
+    private final VersionDeListasDePedidos versionDeListas;
 
     @Override
     public int zonaDePrueba() {
@@ -378,7 +385,30 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
 
     @Override
     public void fecharVentaDelPedido(int pedidoId, LocalDate dia) {
-        // Solo un pedido de prueba: todas sus líneas son de productos de prueba (marca «Prueba QA»), igual que pedidosDeLaPrueba.
+        exigirPedidoDePrueba(pedidoId, "no se le cambia la fecha a su venta");
+        jdbc.update("UPDATE ventas SET fecha_venta = ? WHERE pedido_id = ?", java.sql.Timestamp.valueOf(dia.atTime(12, 0)), pedidoId);
+        jdbc.update("UPDATE detalle_venta_variantes SET fecha_venta = ? WHERE venta_id IN (SELECT id FROM ventas WHERE pedido_id = ?)",
+                java.sql.Date.valueOf(dia), pedidoId);
+    }
+
+    @Override
+    public void precioDeCampanaEnPedido(int pedidoId, double precioCampana) {
+        exigirPedidoDePrueba(pedidoId, "no se le pone precio de campaña");
+        transaccion.executeWithoutResult(estado -> {
+            Map<Integer, BigDecimal> preciosDeAntes = new HashMap<>();
+            jdbc.query("SELECT id, precio_unitario FROM detalle_pedidos WHERE pedido_id = ?",
+                    renglon -> { preciosDeAntes.put(renglon.getInt("id"), renglon.getBigDecimal("precio_unitario")); }, pedidoId);
+            jdbc.update("UPDATE detalle_pedidos SET precio_unitario = ?, sub_total = ? * cantidad WHERE pedido_id = ?",
+                    precioCampana, precioCampana, pedidoId);
+            jdbc.update("UPDATE pedidos SET total_pedido = (SELECT SUM(sub_total) FROM detalle_pedidos WHERE pedido_id = ?) WHERE id = ?",
+                    pedidoId, pedidoId);
+            preciosBase.guardar(preciosDeAntes, OrigenDePrecio.CAMPANA);
+            versionDeListas.subirAlConfirmar("precio de campaña de la prueba 32 en el pedido " + pedidoId);
+        });
+    }
+
+    /** Solo un pedido de prueba: todas sus líneas son de productos de prueba (marca «Prueba QA»), igual que pedidosDeLaPrueba. */
+    private void exigirPedidoDePrueba(int pedidoId, String loQueNoSeHace) {
         Integer lineasQueNoSonDePrueba = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM detalle_pedidos d
                   JOIN variantes v ON v.id = d.variante_id
@@ -386,11 +416,8 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
                 WHERE d.pedido_id = ? AND COALESCE(m.marca, '') <> ?""", Integer.class, pedidoId, ModeloDePrueba.MARCA);
         Integer lineas = jdbc.queryForObject("SELECT COUNT(*) FROM detalle_pedidos WHERE pedido_id = ?", Integer.class, pedidoId);
         if (lineas == null || lineas == 0 || lineasQueNoSonDePrueba == null || lineasQueNoSonDePrueba > 0) {
-            throw new IllegalStateException("El pedido " + pedidoId + " no es de una prueba: no se le cambia la fecha a su venta");
+            throw new IllegalStateException("El pedido " + pedidoId + " no es de una prueba: " + loQueNoSeHace);
         }
-        jdbc.update("UPDATE ventas SET fecha_venta = ? WHERE pedido_id = ?", java.sql.Timestamp.valueOf(dia.atTime(12, 0)), pedidoId);
-        jdbc.update("UPDATE detalle_venta_variantes SET fecha_venta = ? WHERE venta_id IN (SELECT id FROM ventas WHERE pedido_id = ?)",
-                java.sql.Date.valueOf(dia), pedidoId);
     }
 
     @Override

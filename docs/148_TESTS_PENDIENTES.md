@@ -3638,3 +3638,20 @@ Debe comprobar:
 
 Tests existentes que quedaron viejos: ninguno conocido (`VentaDirectaConTarjetaPendienteTest` y `VentaDirectaCampanaTest` arman tarifas
 pero no comparan la ganancia; no se corrieron).
+
+## 2026-12-20 · Prueba 32: un Apartado con precio de campaña para probar el aviso al pasarlo a Ir pagando (R-C1)
+
+**Qué:** botón «Preparar prueba 32» en Caché. Crea un Apartado de 2 piezas por la venta directa y le pone precio de campaña (60 % del
+precio, redondeado) con su marca, sin prender ninguna campaña. El aviso con montos vive en el front (`aviso-ir-pagando-campana.ts`).
+**Dónde:** `PrepararPruebaService.prueba32`; `EscenariosPruebaAdapter.precioDeCampanaEnPedido` y `exigirPedidoDePrueba`
+(ahora también la usa `fecharVentaDelPedido`); `EscenarioDePrueba.P32`.
+
+**Debe comprobar:**
+- Prueba 32 con un artículo de $250 → pedido APARTADO de 2 piezas con líneas a $150, subtotal $300, `total_pedido` $300 y una marca
+  de origen CAMPANA por línea con $250.
+- El detalle del pedido trae `tieneJuguetesConPrecioDeCampana` true y cada línea `precioNormal` 250 y `conPrecioDeCampana` true.
+- `precioDeCampanaEnPedido` sobre un pedido con alguna línea que no es de marca «Prueba QA» → `IllegalStateException` y no cambia nada.
+- `fecharVentaDelPedido` sigue igual: pedido real → `IllegalStateException` «…no se le cambia la fecha a su venta».
+- Cambiar el pedido a Ir pagando (`PUT /v1/pedidos/{id}/tipo` con FIADO) → líneas a $250, total $500, marcas borradas, nota en
+  observaciones; volver a pedir el detalle → ya sin `conPrecioDeCampana`.
+- Reiniciar la prueba 32 → cancela el Apartado anterior y crea uno nuevo.
