@@ -3,6 +3,7 @@ package com.ventas.key.hexagonal.dinerodevuelto.aplicacion.servicio;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.excepcion.DineroDevueltoException;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DuenoDelSaldo;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.MovimientoDeSaldo;
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PagoDeContadoConSaldo;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoACancelar;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.SaldoAFavor;
 import com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.TipoDeMovimiento;
@@ -45,13 +46,27 @@ public class SaldoAFavorService implements SaldoAFavorCasoUso {
 
     @Override
     public void pagarCon(DuenoDelSaldo dueno, BigDecimal monto, int pedidoId, Integer usuarioId) {
+        pagarDelSaldo(dueno, monto, pedidoId, usuarioId, "Abono al pedido #" + pedidoId);
+    }
+
+    @Override
+    public void pagarContadoCon(DuenoDelSaldo dueno, BigDecimal delSaldo, BigDecimal totalDelPedido, boolean restoSinTerminal,
+                                int pedidoId, Integer usuarioId) {
+        if (delSaldo == null || delSaldo.signum() == 0) {
+            return;
+        }
+        PagoDeContadoConSaldo.de(totalDelPedido, delSaldo, restoSinTerminal);
+        pagarDelSaldo(dueno, delSaldo, pedidoId, usuarioId, "Pago de contado del pedido #" + pedidoId);
+    }
+
+    /** Saca {@code monto} del saldo del dueño (R6: nunca más de lo que tiene). */
+    private void pagarDelSaldo(DuenoDelSaldo dueno, BigDecimal monto, int pedidoId, Integer usuarioId, String nota) {
         exigirDisponible();
         if (dueno == null) {
             throw new DineroDevueltoException("El pedido #" + pedidoId + " no tiene datos del cliente, así que no tiene saldo a favor que usar");
         }
         new SaldoAFavor(dueno, saldos.saldoBloqueadoDe(dueno)).exigirQueAlcance(monto);
-        saldos.guardar(new MovimientoDeSaldo(dueno, TipoDeMovimiento.PAGO, monto, pedidoId, LocalDateTime.now(reloj), usuarioId,
-                "Abono al pedido #" + pedidoId));
+        saldos.guardar(new MovimientoDeSaldo(dueno, TipoDeMovimiento.PAGO, monto, pedidoId, LocalDateTime.now(reloj), usuarioId, nota));
     }
 
     @Override

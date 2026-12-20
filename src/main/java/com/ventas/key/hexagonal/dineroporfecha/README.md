@@ -19,6 +19,8 @@ El dinero de los reportes cuenta **el día que entra**, no el día que se liquid
   día que salió. Neto = entradas − salidas. Lo que se deja a favor no es salida: el dinero se queda en la tienda.
 - **D6 — Ganancia y número de ventas no cambian:** siguen saliendo de las ventas por su fecha; la de un Ir pagando cuenta
   completa el día que se liquida (decisión del dueño, 2026-12-18).
+- **D8 — Contado pagado con saldo a favor (R12 de dinerodevuelto, 2026-12-20):** a la venta se le resta lo que salió del saldo
+  (movimientos `PAGO` menos `PAGO_ANULADO` del pedido): ese dinero ya entró el día que se pagó el pedido que se canceló.
 - **D7 — Ambiente sin la migración #29** (`salida_dinero`, `saldo_a_favor_movimiento`): no hay salidas y ningún cancelado cuenta.
 
 ## Quién lo usa

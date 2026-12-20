@@ -594,6 +594,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/v1/dinero-devuelto/pedido/*/dinero-de-mas")
                                 .hasAnyAuthority(acciones("pedidos/mis-pedidos", "cambiar-articulo", "quitar-promocion",
                                         "cancelar-pedido"))
+                        // Venta directa de contado (R12): el saldo a favor del cliente sin registro elegido; mismo nivel que /v1/ventas/**.
+                        .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/cliente-sin-registro/*").hasRole("ADMIN")
                         .requestMatchers("/v1/dinero-devuelto/**").denyAll()
 
                         // ── Devolver artículos de un pedido ya cobrado (R-G2, dominio devolucion, 2026-12-18) ──

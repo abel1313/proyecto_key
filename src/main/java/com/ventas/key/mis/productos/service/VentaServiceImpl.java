@@ -70,6 +70,8 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
     @Autowired(required = false) private com.ventas.key.hexagonal.preciocantidad.dominio.puerto.salida.PreciosBaseDeLineaPort preciosBaseDeLinea;
     /** Guarda a qué tipo de precio se vendió cada línea (venta, rebaja, campaña...). Opcional: sin él la venta sale igual, sin tipo. */
     @Autowired(required = false) private ClasificadorTipoPrecio clasificadorTipoPrecio;
+    /** Pagar con el saldo a favor una venta de contado (R12). Opcional: sin él, una venta que lo pide falla. */
+    @Autowired(required = false) private com.ventas.key.hexagonal.dinerodevuelto.infraestructura.entrada.legado.ContadoConSaldoAFavor contadoConSaldoAFavor;
     /** Liga cada línea al viaje de compra de donde salieron sus piezas (fletes, fase 2). Opcional y nunca tira la venta. */
     @Autowired(required = false) private AsignadorDeViajeEnVenta asignadorDeViaje;
     @Autowired(required = false) private com.ventas.key.hexagonal.campana.dominio.puerto.entrada.ParticiparEnCampanaCasoUso campanas;
@@ -311,6 +313,9 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
 
         double totalPedidoCalc = detallesPedido.stream().mapToDouble(DetallePedido::getSubTotal).sum();
 
+        if (esCredito && request.getMontoConSaldo() != null && request.getMontoConSaldo() > 0) {
+            throw new ExceptionErrorInesperado("El saldo a favor se usa en una venta de contado; en Apartado o Ir pagando se usa al abonar");
+        }
         if (esCredito) {
             Pedido pedido = new Pedido();
             pedido.setTipoPedido(tipoPedido);
@@ -356,7 +361,8 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
             return respCredito;
         }
 
-        if (pagoTarjetaHabilitado && requiereTerminal(pagosYMeses, mesesIntereses)) {
+        boolean usaSaldoAFavor = request.getMontoConSaldo() != null && request.getMontoConSaldo() > 0;
+        if (pagoTarjetaHabilitado && requiereTerminal(pagosYMeses, mesesIntereses) && !usaSaldoAFavor) {
             return crearPedidoPendienteParaCobro(request, cliente, clienteSinRegistro, detallesPedido,
                     totalPedidoCalc, pagosYMeses, mesesIntereses, decisionCampana);
         }
@@ -388,6 +394,7 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
         pedido.setDetalles(detallesPedido);
         iPedidoRepository.save(pedido);
         recordarPreciosAntesDeGrupo(detallesPedido);
+        pagarConSaldoAFavor(pedido, totalVenta, pagosYMeses, request.getMontoConSaldo(), usuario.getId());
         // Cliente sin registro con correo: sale el correo «Agrega tu compra a tu cuenta»; el codigo de la campana va DENTRO de ese mismo correo (un solo correo).
         boolean correoUnico = esSinRegistro && clienteSinRegistro.getCorreoElectronico() != null && !clienteSinRegistro.getCorreoElectronico().isBlank();
 
@@ -467,6 +474,17 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
                 "Comprobante de compra — Novedades Jade", respVenta);
         respVenta.setRenglones(renglonesDelTicket(detallesPedido));
         return respVenta;
+    }
+
+    /** R12 de dinerodevuelto: la parte de la venta de contado que el cliente paga con su saldo a favor. Sin monto no hace nada. */
+    private void pagarConSaldoAFavor(Pedido pedido, double totalDelPedido, PagosYMeses formaDelResto, Double montoConSaldo, Integer usuarioId) {
+        if (montoConSaldo == null || montoConSaldo <= 0) {
+            return;
+        }
+        if (contadoConSaldoAFavor == null) {
+            throw new RuntimeException("El saldo a favor no está disponible");
+        }
+        contadoConSaldoAFavor.pagar(pedido, totalDelPedido, formaDelResto, montoConSaldo, usuarioId);
     }
 
     /**

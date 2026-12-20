@@ -405,7 +405,10 @@ queda con $200 a favor.
   cobra en efectivo o transferencia (dos renglones del mismo pago, se anulan juntos; R8 de `hexagonal/dinerodevuelto`).
 - ✅ **Reportes (2026-12-18, con R-A1):** restan las salidas y no cuentan un abono con saldo como dinero que entra ese día.
 - ✅ **Dinero de más al devolver (R-G2, 2026-12-18):** mismo caso de uso que al editar; en un contado cobrado lo pagado baja al total nuevo.
-- ⏳ **Falta:** usar el saldo en una venta de contado.
+- ✅ **Saldo en una venta de contado (2026-12-20, R12 de `hexagonal/dinerodevuelto`):** en «Cobrar pedido» (Mis pedidos) y en
+  Venta directa de contado con un cliente sin registro sale «Usar el saldo a favor». Sale del saldo lo que alcance, sin pasar del
+  total, y el resto se cobra en efectivo o transferencia (con tarjeta no deja). Los reportes cuentan la venta sin la parte del
+  saldo (D8 de `hexagonal/dineroporfecha`). Prueba 33 🧪. ⏳ Falta probarlo en QA.
 
 **R-G2. Precio por grupo en una devolución parcial (decisión del dueño, 2026-12-17).** Si el cliente regresa parte de
 algo ya entregado o pagado y lo que se queda ya no junta el mínimo del grupo, **se recalcula**: lo que se queda pasa
@@ -442,7 +445,7 @@ R-F1, R-C2 y R-P1. Lo que falta programar, en el orden sugerido:
 | 1 | ✅ Corte de caja con el costo guardado en la línea de la venta (hecho 2026-12-17) | R-G1 | `cortecaja` (R5) |
 | 2 | ✅ Aviso de pedidos atrasados y cancelación automática a un mes (hecho 2026-12-17) | P-A1 | `PedidoCancelacionScheduler`, `shared/aviso-whatsapp`, Pedidos |
 | 3 | ✅ Pedido de la frase del ramo con comprador y lugar de entrega (hecho 2026-12-17) | R-R1 | `RamoPedidoDetalleServiceImpl.crearPedidoAnticipoFrase` |
-| 4 | ✅ Salida de dinero y saldo a favor al cancelar (hecho 2026-12-17; falta usarlo de contado y restarlo en reportes) | R-D1 | `hexagonal/dinerodevuelto`, `AbonoServiceImpl`, `PedidoServiceImpl` |
+| 4 | ✅ Salida de dinero y saldo a favor al cancelar (hecho 2026-12-17); usarlo de contado (2026-12-20) y restarlo en reportes | R-D1 | `hexagonal/dinerodevuelto`, `AbonoServiceImpl`, `PedidoServiceImpl` |
 | 5 | ✅ La venta cambia al editar un pedido a crédito ya pagado, con su fecha, y el dinero de más se regresa o queda a favor (hecho 2026-12-18) | R-E1 | `AbonoServiceImpl`, `hexagonal/dinerodevuelto` |
 | 6 | ✅ Abonos contados el día que entran en reportes; la ganancia de un Ir pagando, al liquidar (hecho 2026-12-18) | R-A1 | `hexagonal/dineroporfecha`, reportes, dashboard, gráficas |
 | 7 | ✅ Devoluciones parciales de un pedido ya cobrado: buenas al stock, dañadas como pérdida a lo que costaron, precio por grupo recalculado y el dinero que sobra se regresa o queda a favor (programado 2026-12-18, probado en QA 2026-12-19) | R-G2 y sección 9 | `hexagonal/devolucion`, `RepreciarPorCantidadAdapter` |

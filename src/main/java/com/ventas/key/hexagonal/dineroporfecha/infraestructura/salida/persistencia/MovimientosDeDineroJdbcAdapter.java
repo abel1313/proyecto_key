@@ -49,6 +49,14 @@ public class MovimientosDeDineroJdbcAdapter implements MovimientosDeDineroPort {
             "COALESCE((SELECT SUM(sd.monto) FROM salida_dinero sd WHERE sd.pedido_id = p.id AND sd.motivo = 'DINERO_DE_MAS'), 0) "
                     + "+ COALESCE((SELECT SUM(sf.monto) FROM saldo_a_favor_movimiento sf WHERE sf.pedido_id = p.id AND sf.tipo = 'DINERO_DE_MAS'), 0)";
 
+    /**
+     * D8 (R12 de dinerodevuelto, 2026-12-20): lo que se pagó del contado con el saldo a favor no es dinero que entra ese día (ya
+     * entró cuando el cliente pagó el pedido que se canceló). Se resta lo usado menos lo que regresó al saldo al anular.
+     */
+    private static final String SALDO_A_FAVOR_USADO_EN_EL_PEDIDO =
+            " - COALESCE((SELECT SUM(-su.monto) FROM saldo_a_favor_movimiento su "
+                    + "WHERE su.pedido_id = p.id AND su.tipo IN ('PAGO', 'PAGO_ANULADO')), 0)";
+
     /** Ambiente sin las tablas de dinerodevuelto: no hay dinero de más anotado. */
     private static final String SIN_DINERO_DE_MAS = "0";
 
@@ -91,7 +99,7 @@ public class MovimientosDeDineroJdbcAdapter implements MovimientosDeDineroPort {
     private static final String FIN = ")) m GROUP BY m.dia, m.forma";
 
     private static final String ENTRADAS =
-            INICIO_HASTA_EL_MONTO + DINERO_DE_MAS_DEL_PEDIDO + INICIO + DINERO_ANOTADO_AL_CANCELAR + ABONOS + DINERO_ANOTADO_AL_CANCELAR + FIN;
+            INICIO_HASTA_EL_MONTO + DINERO_DE_MAS_DEL_PEDIDO + SALDO_A_FAVOR_USADO_EN_EL_PEDIDO + INICIO + DINERO_ANOTADO_AL_CANCELAR + ABONOS + DINERO_ANOTADO_AL_CANCELAR + FIN;
 
     private static final String ENTRADAS_SIN_TABLAS_DE_DINERO_DEVUELTO =
             INICIO_HASTA_EL_MONTO + SIN_DINERO_DE_MAS + INICIO + SIN_DINERO_ANOTADO + ABONOS + SIN_DINERO_ANOTADO + FIN;

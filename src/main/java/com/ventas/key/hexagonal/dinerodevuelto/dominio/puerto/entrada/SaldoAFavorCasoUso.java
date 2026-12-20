@@ -21,6 +21,14 @@ public interface SaldoAFavorCasoUso {
     /** Paga (abona) otro pedido con el saldo. Falla si no alcanza (R6). */
     void pagarCon(DuenoDelSaldo dueno, BigDecimal monto, int pedidoId, Integer usuarioId);
 
+    /**
+     * Paga con el saldo una parte o todo un pedido de contado (R12): {@code delSaldo} no pasa de {@code totalDelPedido} ni de lo
+     * que tiene el cliente, y con saldo el resto solo se cobra en efectivo o transferencia ({@code restoSinTerminal}).
+     * Con {@code delSaldo} en cero no hace nada.
+     */
+    void pagarContadoCon(DuenoDelSaldo dueno, BigDecimal delSaldo, BigDecimal totalDelPedido, boolean restoSinTerminal,
+                         int pedidoId, Integer usuarioId);
+
     /** Se anuló un pago hecho con el saldo: el dinero vuelve al saldo. */
     void regresarPagoAnulado(DuenoDelSaldo dueno, BigDecimal monto, int pedidoId, Integer usuarioId);
 
