@@ -10,6 +10,15 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-20 — Venta directa: buscar a un cliente sin registro que ya compró (endpoint nuevo)
+
+- **Nuevo** `GET /v1/clientes-sin-registro/buscar?texto=…` (misma regla que el resto de GET de `/v1/clientes-sin-registro`: pantalla
+  Venta directa) → `{ data: [ { id, nombrePersona, apeidoPaterno, nombreCompleto, numeroTelefonico, correoElectronico, correoVerificado } ] }`.
+  - Busca en el nombre completo y en el teléfono, solo entre los clientes sin registro con algún pedido, del que compró más reciente al
+    más viejo. Hasta 15. Con menos de 3 letras → `data: []`. `%` y `_` se buscan tal cual.
+  - No trae el saldo a favor: al elegir uno, el front lo pide con `GET /v1/dinero-devuelto/cliente-sin-registro/{id}` y manda ese `id`
+    como `clienteSinRegistroId` en `POST /v1/ventas/save`.
+
 ## 2026-12-20 — Pagar de contado con el saldo a favor (R12 de dinerodevuelto; campo nuevo, opcional, y endpoint nuevo)
 
 - `PUT /v1/pedidos/confirmar/{id}` («Cobrar pedido» de Mis pedidos) y `POST /v1/ventas/save` (Venta directa): campo nuevo en el body,

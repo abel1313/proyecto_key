@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-20 Venta directa: buscar a un cliente sin registro que ya compró
+Dónde vive: `ClienteSinRegistroController.buscar` (`GET /v1/clientes-sin-registro/buscar`); `ClienteSinRegistroImpl.buscarConCompras` y `patronQueContiene`; `IClienteSinRegistroRepository.buscarConCompras`; `ClienteSinRegistroEncontrado`.
+
+Debe comprobar:
+- [ ] `texto` null, vacío o de 2 letras → `data: []` sin consultar la base.
+- [ ] «PRUEBA 33» → trae «Prueba 33 SR» (tiene pedido); un cliente sin registro con ese nombre y sin ningún pedido → no sale.
+- [ ] Busca en el nombre completo: «ANA LOPEZ» encuentra a nombre «Ana», apellido «López Ruiz». Por teléfono: «5512» encuentra a quien tiene «5512345678».
+- [ ] Orden: el que tiene el pedido más nuevo sale primero. Más de 15 coincidencias → solo 15.
+- [ ] `texto` «50%» → busca el texto «50%» literal, no todo lo que empieza con 50; «A_B» no encuentra «AXB».
+- [ ] La respuesta no trae `codigoVerificacion`, `codigoVerificacionExpira` ni `fechaNacimiento`.
+- [ ] Sin permiso de la pantalla Venta directa → 403.
+
 ### 2026-12-20 Los clientes con cuenta de las pruebas tienen su usuario (R24 de datosprueba)
 Dónde vive: `EscenariosPruebaAdapter.clienteConCuenta`, `clienteConCorreo`, `ligarCuentaDePrueba` y `usuarioDePrueba`. Sin esto, Cobrar pedido en Mis pedidos fallaba con «No se encontró el usuario» (prueba 33 en QA).
 
