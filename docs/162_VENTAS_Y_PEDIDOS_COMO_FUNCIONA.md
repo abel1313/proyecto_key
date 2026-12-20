@@ -314,7 +314,12 @@ un aviso de campaña al cambiar (`mis-pedidos.component.ts`, ~línea 1100).
   un poco más bajo que el del aviso, y el aviso lo dice.
 - ✅ **Ticket (revisado en el código 2026-12-20):** `PreciosDeCampanaEnPedidoJpaAdapter.restaurar` borra las marcas de campaña de
   las líneas, así que el detalle ya no trae `conPrecioDeCampana` ni `precioNormal` y el ticket reimpreso sale sin «Precio de
-  campaña» y con el total nuevo. Falta verlo en QA.
+  campaña» y con el total nuevo.
+- ✅ **Probado en QA 2026-12-20 (prueba 32, pedido #269):** el aviso dijo «El total sube $120.00: pasa de $180.00 a $300.00»;
+  al guardar con un cobro de $50 el pedido quedó en Ir pagando, total $300.00, debe $250.00, y el aviso de éxito dijo «pasó
+  de $180.00 a $300.00». El ticket (comprobante de abono) salió a $300.00 sin «Precio de campaña». Un Apartado sin dinero no
+  imprime ticket, así que el ticket «con campaña» de antes del cambio no se pudo ver; la prueba 32 ya lo dice.
+  Detalle menor visto: el comprobante dice «MÉTODO: N/A» aunque el cobro fue en efectivo.
 - ✅ **Políticas:** Términos y condiciones ya lo decía en «Campaña de temporada»; desde el 2026-12-20 también en «Formas de
   pago → Ir pagando».
 
