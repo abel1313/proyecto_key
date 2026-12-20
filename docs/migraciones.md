@@ -110,7 +110,7 @@ a preguntarse si ya se ejecutó ni correrla dos veces por las dudas.
 
 | Script | Qué hace | Prod | QA |
 |---|---|---|---|
-| `hotfix_titular_cancelado_grupo.sql` (vive en `main`, en `src/main/resources/static/`; en `qa` todavía no está) | Arregla los grupos de pedidos **activos** cuyo titular ya está cancelado (caso #139/#138): el pedido vivo más viejo pasa a pagar y recoger; si no queda ninguno vivo, el grupo se deshace. Anota una línea en observaciones de cada pedido del grupo. Solo cambia datos (no columnas). Idempotente; la última consulta tiene que dar 0. Probado dos veces en MySQL 8 desechable (2026-12-17) | ✅ corrida en prod por el dueño (2026-12-20), con respaldo de `grupo_pedido` y `pedidos` antes; la verificación dio 0 | ⏳ correrla en `inventario_key_qa` (puede dar 0 grupos) |
+| `hotfix_titular_cancelado_grupo.sql` (vive en `main`, en `src/main/resources/static/`; en `qa` todavía no está) | Arregla los grupos de pedidos **activos** cuyo titular ya está cancelado (caso #139/#138): el pedido vivo más viejo pasa a pagar y recoger; si no queda ninguno vivo, el grupo se deshace. Anota una línea en observaciones de cada pedido del grupo. Solo cambia datos (no columnas). Idempotente; la última consulta tiene que dar 0. Probado dos veces en MySQL 8 desechable (2026-12-17) | ✅ corrida en prod por el dueño (2026-12-20), con respaldo de `grupo_pedido` y `pedidos` antes; la verificación dio 0 | ✅ corrida en `inventario_key_qa` por el dueño (2026-12-20); la verificación dio 0 |
 
 ### Pendiente para prod — lista de lo que hay que correr cuando `dev`/`qa` suban a `main`
 
