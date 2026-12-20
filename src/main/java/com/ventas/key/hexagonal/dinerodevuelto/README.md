@@ -19,6 +19,7 @@ elige **regresarlo** (queda una salida de dinero ese día) o **dejarlo a favor**
 | R9 | Dinero de más (R-E1 de la doc 162): si al editar un Apartado o Ir pagando su total queda abajo de lo pagado, la diferencia se regresa (salida con motivo `DINERO_DE_MAS`) o se deja a favor (movimiento `DINERO_DE_MAS`). Sin elegir, a favor; sin elegir y sin dueño, error que pide regresarlo. Mismas reglas que R2–R5 | `PedidoConDineroDeMas`, `DineroDeMasService` |
 | R10 | Lo pagado de un pedido = sus abonos menos lo que ya salió como dinero de más. No se anula un pago si el pedido quedaría pagado en negativo | `AbonoServiceImpl.ajustarEstadoALosAbonos`, `revisarQueNoQuedePagadoNegativo` |
 | R11 | «Ya se regresó el dinero de este pedido» (R7) solo cuenta la salida de la cancelación, no la del dinero de más | `SalidasDeDineroJdbcAdapter.hayDelPedido` |
+| R12 | Venta de contado pagada con el saldo (`montoConSaldo` en Cobrar pedido y en Venta directa): una parte o todo sale del saldo (movimiento `PAGO` del pedido), sin pasar del total ni del saldo; lo que falta se cobra en efectivo o transferencia, nunca con tarjeta (no hay forma de cobrar en la terminal solo una parte). Solo en contado: en Apartado o Ir pagando el saldo se usa al abonar (R8). Sin dueño, error. En los reportes la venta cuenta sin lo que salió del saldo (D8 de dineroporfecha) | `PagoDeContadoConSaldo`, `SaldoAFavorService.pagarContadoCon`, `ContadoConSaldoAFavor` |
 
 Se revisa **antes** de tocar el stock (`revisar`) y se guarda dentro de la misma transacción de la cancelación.
 
@@ -29,9 +30,7 @@ antes y el mensaje avisa que no quedó registro.
 
 ## Pendiente
 
-- Usar el saldo en una venta de contado (hoy solo en abonos de Apartado / Ir pagando).
-- Un pedido que se liquida **todo** con saldo crea su venta como efectivo (no hay forma de pago «saldo» en `pagos_y_meses`); los reportes lo
-  cuentan como dinero que entra ese día. Va con R-A1 (punto 6).
-- Que gráficas y reportes resten las salidas y no cuenten como dinero nuevo un abono pagado con saldo (punto 6 de 11.5, R-A1).
+- Cancelar un contado que se pagó en parte con saldo: hoy todo su total cuenta como dinero del cliente (R1); si se elige regresarlo,
+  sale como dinero regresado también la parte que vino del saldo. Falta decidir si esa parte vuelve al saldo.
 - Regresar en efectivo, después, un saldo que se dejó a favor.
 - El dinero de más en una devolución parcial (R-G2). El de editar un pedido pagado (R-E1) ya está (R9).

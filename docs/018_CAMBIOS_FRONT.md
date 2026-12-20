@@ -10,6 +10,22 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-20 — Pagar de contado con el saldo a favor (R12 de dinerodevuelto; campo nuevo, opcional, y endpoint nuevo)
+
+- `PUT /v1/pedidos/confirmar/{id}` («Cobrar pedido» de Mis pedidos) y `POST /v1/ventas/save` (Venta directa): campo nuevo en el body,
+  **`montoConSaldo`** (número, opcional). Es la parte del total que sale del saldo a favor del cliente del pedido; el resto se cobra con la
+  forma de pago elegida (`pagosYMesesId`), que tiene que ser **efectivo o transferencia**.
+  - Con tarjeta (forma que pasa por la terminal) → 400 «Con el saldo a favor, lo que falta se cobra en efectivo o transferencia, no con tarjeta».
+  - `montoConSaldo` mayor que el total → 400 «Del saldo a favor no se pueden usar $X…». Más de lo que tiene a favor → 400 «El cliente solo tiene
+    $X a favor…». Sin datos del cliente → 400. En cualquier error no se guarda nada (ni el pedido ni la venta).
+  - En `POST /v1/ventas/save` solo con `tipoPedido` NORMAL: con APARTADO o FIADO → 400 «El saldo a favor se usa en una venta de contado…» (ahí
+    se usa al abonar). El dueño del saldo es el `clienteSinRegistroId` de la venta.
+  - `montoDado` (efectivo) se compara contra lo que falta, no contra el total: el cambio = `montoDado − (total − montoConSaldo)`.
+- **Nuevo** `GET /v1/dinero-devuelto/cliente-sin-registro/{clienteSinRegistroId}` (ADMIN) →
+  `{ data: { clienteSinRegistroId, nombre, saldoAFavor, disponible } }`. 404 si el cliente no existe. Para ofrecer el saldo en Venta directa
+  antes de que exista el pedido. En «Cobrar pedido» se sigue usando `GET /v1/dinero-devuelto/pedido/{pedidoId}`.
+- Reportes: la venta cuenta como dinero que entra **sin** la parte que salió del saldo (D8 de dineroporfecha). Sin cambio de campos.
+
 ## 2026-12-18 — Reportes: el dinero cuenta el día que entra (R-A1; campos nuevos, sin cambio de rutas)
 
 - `GET` del reporte diario y mensual: **`totalVenta` ahora es el dinero que entró** (ventas de contado + abonos de Apartado / Ir pagando

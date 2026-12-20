@@ -188,6 +188,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P30 -> prueba30(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P31 -> prueba31(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P32 -> prueba32(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P33 -> prueba33(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -616,6 +617,40 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                         + "el aviso antes de guardar. Escribe un cobro (por ejemplo $50) para que se pueda imprimir el ticket: "
                         + "un Apartado sin dinero no lo imprime. Al guardar, el total queda en $"
                         + String.format("%.2f", totalNormal) + " y el ticket ya no dice «Precio de campaña».");
+    }
+
+    /**
+     * R-D1 (R12 de dinerodevuelto): pagar de contado con el saldo a favor. CU es un cliente con cuenta: su primer pedido en línea pasó
+     * a Ir pagando con $80 de adelanto y se canceló, así que tiene $80 a favor; su segundo pedido en línea ($150) se cobra en Mis pedidos
+     * con $80 del saldo y $70 en efectivo. SR es un cliente sin registro con $60 a favor (Ir pagando con $60 abonados y cancelado): en
+     * Venta directa se le vende de contado usando ese saldo.
+     */
+    private EscenarioPreparado prueba33(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P33;
+        int zona = escenarios.zonaDePrueba();
+        double saldoDeLaCuenta = 80.0;
+        double saldoSinRegistro = 60.0;
+        int origenDeLaCuenta = escenarios.pedidoDelCliente(e.prueba(), "CU", List.of(linea), zona);
+        escenarios.pasarAIrPagandoConAdelanto(origenDeLaCuenta, saldoDeLaCuenta, usuarioId);
+        escenarios.cancelar(origenDeLaCuenta);
+        int paraCobrar = escenarios.pedidoDelCliente(e.prueba(), "CU", List.of(linea), zona);
+        int origenSinRegistro = escenarios.ventaDirecta("FIADO", e.prueba(), "SR", usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(origenSinRegistro, saldoSinRegistro, usuarioId);
+        escenarios.cancelar(origenSinRegistro);
+        DatosDelModelo modelo = escenarios.datosDelModelo(linea.articuloId());
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "CU-Saldo", origenDeLaCuenta, String.format("✖ Pedido en línea cancelado con $%.0f de adelanto: quedaron a favor "
+                        + "de la cuenta", saldoDeLaCuenta)),
+                pedido(e, "CU", paraCobrar, String.format("🕓 Pedido en línea de $%.0f de la misma cuenta: cóbralo con $%.0f del saldo y "
+                        + "$%.0f en efectivo", linea.precio(), saldoDeLaCuenta, linea.precio() - saldoDeLaCuenta)),
+                pedido(e, "SR-Saldo", origenSinRegistro, String.format("✖ Ir pagando cancelado con $%.0f abonados: quedaron a favor del "
+                        + "cliente sin registro «%s»", saldoSinRegistro, NombresDePrueba.cliente(e.prueba(), "SR")))),
+                "Antes de tocar nada, abre Reportes de ventas y anota el «Dinero que entró» de hoy. Abre Mis pedidos, escribe \"Prueba 33\" "
+                        + "y en el pedido CU pulsa Cobrar pedido: marca «Usar el saldo a favor» y cobra el resto en efectivo (con tarjeta no "
+                        + "deja). Luego abre Venta directa, agrega el artículo «" + modelo.nombre() + "», elige Contado y el cliente «"
+                        + NombresDePrueba.cliente(e.prueba(), "SR") + "», marca «Usar el saldo a favor» y cobra el resto en efectivo. En "
+                        + "Reportes, hoy solo sube lo cobrado en efectivo: $" + Math.round(linea.precio() - saldoDeLaCuenta) + " y $"
+                        + Math.round(linea.precio() - saldoSinRegistro) + ".");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */

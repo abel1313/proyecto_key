@@ -53,6 +53,12 @@ public interface EscenariosPruebaPort {
      */
     CompraConCodigo compraConCodigo(String prueba, String clave, int usuarioId, List<LineaDePedido> lineas, boolean yaUsado);
 
+    /**
+     * Pasa el pedido en línea del cliente ({@link #pedidoDelCliente}) a Ir pagando con un adelanto en efectivo, como 🔁 Cambiar forma
+     * de cobro. Sirve para que el cliente tenga dinero pagado en un pedido (prueba 33: al cancelarlo queda a su favor).
+     */
+    void pasarAIrPagandoConAdelanto(int pedidoId, double adelanto, int usuarioId);
+
     /** Lo cancela como el boton ✖ Cancelar con el motivo "El cliente aviso" (devuelve el stock). */
     void cancelar(int pedidoId);
 

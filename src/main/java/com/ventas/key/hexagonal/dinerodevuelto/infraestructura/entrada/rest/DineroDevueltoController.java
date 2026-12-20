@@ -28,6 +28,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import com.ventas.key.hexagonal.dinerodevuelto.infraestructura.entrada.rest.dto.SaldoDelClienteResponse;
+import com.ventas.key.mis.productos.entity.ClienteSinRegistro;
+import com.ventas.key.mis.productos.repository.IClienteSinRegistroRepository;
 
 /**
  * [Hexagonal: Driving Adapter] Consultas del dinero que se le regresa al cliente (R-D1) y el dinero de más al editar (R-E1). Sin lógica: traduce HTTP a los
@@ -44,6 +47,7 @@ public class DineroDevueltoController {
     private final SalidasDeDineroPort salidas;
     private final IPedidoRepository pedidos;
     private final IAbonoService abonos;
+    private final IClienteSinRegistroRepository clientesSinRegistro;
 
     /** Para los diálogos de Cancelar y Abonar: cuánto dinero hay en juego, a nombre de quién y cuánto tiene a favor. */
     @GetMapping("/pedido/{pedidoId}")
@@ -66,6 +70,19 @@ public class DineroDevueltoController {
         BigDecimal dineroDeMas = PedidoACancelarDesdeEntidad.conDineroDeMas(pedido).dineroDeMas();
         return ResponseEntity.ok(new ResponseGeneric<>(new DineroDelPedidoResponse(pedidoId, dineroAlCancelar,
                 dueno == null ? null : dueno.nombre(), dueno != null, saldo, saldos.disponible(), movimientos, dineroDeMas)));
+    }
+
+    /** Venta directa de contado (R12): cuánto tiene a favor el cliente sin registro que se eligió. */
+    @GetMapping("/cliente-sin-registro/{clienteSinRegistroId}")
+    @Transactional(readOnly = true)
+    public ResponseEntity<ResponseGeneric<SaldoDelClienteResponse>> delClienteSinRegistro(@PathVariable int clienteSinRegistroId) {
+        Optional<ClienteSinRegistro> encontrado = clientesSinRegistro.findById(clienteSinRegistroId);
+        if (encontrado.isEmpty()) {
+            return error(HttpStatus.NOT_FOUND, "Cliente no encontrado: " + clienteSinRegistroId);
+        }
+        String nombre = encontrado.get().getNombrePersona();
+        BigDecimal saldo = saldos.consultar(DuenoDelSaldo.sinRegistro(clienteSinRegistroId, nombre)).saldo();
+        return ResponseEntity.ok(new ResponseGeneric<>(new SaldoDelClienteResponse(clienteSinRegistroId, nombre, saldo, saldos.disponible())));
     }
 
     /**

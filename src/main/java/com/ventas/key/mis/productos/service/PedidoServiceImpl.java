@@ -116,6 +116,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Autowired(required = false) private com.ventas.key.hexagonal.preciocantidad.dominio.puerto.salida.PreciosBaseDeLineaPort preciosBaseDeLinea;
     /** Guarda a qué tipo de precio se vendió cada línea (venta, rebaja, campaña...). Opcional: sin él la venta sale igual, sin tipo. */
     @Autowired(required = false) private ClasificadorTipoPrecio clasificadorTipoPrecio;
+    /** Pagar con el saldo a favor el contado que se cobra con 💵 Cobrar (R12). Opcional: sin él, un cobro que lo pide falla. */
+    @Autowired(required = false) private com.ventas.key.hexagonal.dinerodevuelto.infraestructura.entrada.legado.ContadoConSaldoAFavor contadoConSaldoAFavor;
     /** Liga cada línea al viaje de compra de donde salieron sus piezas (fletes, fase 2). Opcional y nunca tira la venta. */
     @Autowired(required = false) private AsignadorDeViajeEnVenta asignadorDeViaje;
     @Autowired(required = false) private com.ventas.key.hexagonal.campana.dominio.puerto.salida.PreciosDeCampanaEnPedidoPort preciosDeCampana;
@@ -626,6 +628,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
         pedido.setEstadoPedido("Entregado");
         this.iPedidoRepository.save(pedido);
+        pagarConSaldoAFavor(pedido, totalVenta, pagosYMeses, requestG.getMontoConSaldo());
         notificarSeguimientoPedido(pedido);
         this.vImpl.save(venta);
         if (asignadorDeViaje != null) {
@@ -638,6 +641,18 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
         return new PedidoGenerico();
+    }
+
+    /** R12 de dinerodevuelto: la parte del contado que paga con su saldo a favor. Sin monto no hace nada. */
+    private void pagarConSaldoAFavor(Pedido pedido, double totalDelPedido, PagosYMeses formaDelResto, Double montoConSaldo) {
+        if (montoConSaldo == null || montoConSaldo <= 0) {
+            return;
+        }
+        if (contadoConSaldoAFavor == null) {
+            throw new RuntimeException("El saldo a favor no está disponible");
+        }
+        contadoConSaldoAFavor.pagar(pedido, totalDelPedido, formaDelResto, montoConSaldo,
+                AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null));
     }
 
     @Override

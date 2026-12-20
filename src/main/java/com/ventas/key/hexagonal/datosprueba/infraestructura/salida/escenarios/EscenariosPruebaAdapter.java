@@ -18,6 +18,7 @@ import com.ventas.key.mis.productos.entity.Pedido;
 import com.ventas.key.mis.productos.models.DetalleVentaDto;
 import com.ventas.key.mis.productos.models.VentaDirectaRequest;
 import com.ventas.key.mis.productos.models.VentaDirectaResponse;
+import com.ventas.key.mis.productos.models.pedidos.CambiarTipoPedidoRequest;
 import com.ventas.key.mis.productos.models.pedidos.ClienteDTOPedido;
 import com.ventas.key.mis.productos.models.pedidos.DetallePedidosDTOPedido;
 import com.ventas.key.mis.productos.models.pedidos.PedidosDTOPedido;
@@ -274,6 +275,17 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
             }
         });
         return id;
+    }
+
+    @Override
+    public void pasarAIrPagandoConAdelanto(int pedidoId, double adelanto, int usuarioId) {
+        CambiarTipoPedidoRequest cambio = new CambiarTipoPedidoRequest();
+        cambio.setTipoPedido("FIADO");
+        cambio.setMonto(adelanto);
+        cambio.setMetodoPago("EFECTIVO");
+        cambio.setNota("Preparar prueba: adelanto para dejar dinero a favor del cliente");
+        cambio.setUsuarioId(usuarioId);
+        pedidoService.cambiarTipoPedido(pedidoId, cambio);
     }
 
     @Override

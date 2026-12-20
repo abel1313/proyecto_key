@@ -7,6 +7,20 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-20 Pagar de contado con el saldo a favor (R12 de dinerodevuelto, D8 de dineroporfecha)
+Dónde vive: `dinerodevuelto/dominio/modelo/PagoDeContadoConSaldo`; `SaldoAFavorService.pagarContadoCon`; `ContadoConSaldoAFavor` (llamado desde `PedidoServiceImpl.updatePedido` y `VentaServiceImpl.saveVentaDetalle`); `DineroDevueltoController` (`GET /v1/dinero-devuelto/cliente-sin-registro/{id}`); `MovimientosDeDineroJdbcAdapter.SALDO_A_FAVOR_USADO_EN_EL_PEDIDO`; prueba 33 🧪.
+⚠️ La consulta de reportes no se pudo correr en una base desechable (no había MySQL en la máquina): se revisa en QA con la prueba 33.
+
+Debe comprobar:
+- [ ] `PagoDeContadoConSaldo.de(150, 80, true)` → `aCobrar()` = 70. `de(150, 150, true)` → 0. `de(150, 151, true)` → error «Del saldo a favor no se pueden usar…». `de(150, 0, true)` → error. `de(0, 10, true)` → error. `de(150, 80, false)` → «…no con tarjeta».
+- [ ] `pagarContadoCon` con `delSaldo` null o 0 → no guarda nada. Con saldo $80 y se usan $80 → movimiento `PAGO` de −80 con el pedido y nota «Pago de contado del pedido #N»; el saldo queda en 0. Con saldo $50 y se usan $80 → «El cliente solo tiene $50.00 a favor…» y no se guarda nada.
+- [ ] Cobrar pedido (`PUT /v1/pedidos/confirmar/{id}`) de un pedido en línea de una cuenta con $80 a favor, `montoConSaldo` 80 y efectivo → venta de $150, pedido cobrado, saldo 0. Con tarjeta → 400 y el pedido sigue Pendiente (la transacción se deshace).
+- [ ] Venta directa (`POST /v1/ventas/save`) NORMAL con `clienteSinRegistroId` que tiene $60 a favor, `montoConSaldo` 60 → venta y saldo 0. Sin cliente sin registro (venta de mostrador sin datos) → 400 «…no tiene datos del cliente…» y no queda venta. Con FIADO o APARTADO y `montoConSaldo` → 400.
+- [ ] Sin las tablas del saldo (`migration_dinero_al_cancelar.sql` sin correr) y `montoConSaldo` > 0 → 400 «El saldo a favor no está disponible»; sin `montoConSaldo` todo sigue como antes.
+- [ ] Reporte del día: contado de $150 con $80 del saldo y $70 en efectivo → «Dinero que entró» sube $70, no $150. Si el movimiento `PAGO` tiene su `PAGO_ANULADO` del mismo pedido, cuenta otra vez completo. La ganancia y `cantidadVentas` no cambian.
+- [ ] `GET /v1/dinero-devuelto/cliente-sin-registro/{id}`: con saldo → `saldoAFavor` correcto y `disponible` true; id que no existe → 404; sin ROLE_ADMIN → 403.
+- [ ] Prueba 33: deja la cuenta «Prueba 33 CU» con $80 a favor y un pedido en línea Pendiente, y «Prueba 33 SR» con $60 a favor. Repetirla no falla (los pedidos anteriores se cancelan y el saldo puede subir).
+
 ### 2026-12-17 Pedido de la frase del ramo con el mismo comprador y la misma entrega que el ramo (regla R-R1)
 Dónde vive: `RamoPedidoDetalleServiceImpl.copiarCompradorYEntregaDelPedidoDelRamo`, que llama `crearPedidoAnticipoFrase` al aprobar la frase (`validarFrase`).
 
