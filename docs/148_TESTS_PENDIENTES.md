@@ -7,6 +7,17 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-20 Los clientes con cuenta de las pruebas tienen su usuario (R24 de datosprueba)
+Dónde vive: `EscenariosPruebaAdapter.clienteConCuenta`, `clienteConCorreo`, `ligarCuentaDePrueba` y `usuarioDePrueba`. Sin esto, Cobrar pedido en Mis pedidos fallaba con «No se encontró el usuario» (prueba 33 en QA).
+
+Debe comprobar:
+- [ ] Preparar la prueba 33 en una base sin «Prueba 33 CU» → crea el cliente y un usuario con `username` igual al correo, `enabled` 0 y rol ROLE_USUARIO; `clientes.usuario_id` apunta a él.
+- [ ] Prepararla otra vez → no crea un segundo usuario.
+- [ ] Cliente de prueba que ya existía con `usuario_id` NULL → al preparar su prueba queda ligado a un usuario nuevo. Si ya hay un usuario con ese correo → se liga a ese, no se crea otro.
+- [ ] Sin el rol ROLE_USUARIO → `IllegalStateException` «No existe el rol ROLE_USUARIO» y no se liga nada.
+- [ ] Cobrar en Mis pedidos el pedido CU de la prueba 33 (`PUT /v1/pedidos/confirmar/{id}`) → sin «No se encontró el usuario»; pedido Entregado y venta guardada.
+- [ ] Entrar a la tienda con el usuario de prueba → no deja (está deshabilitado).
+
 ### 2026-12-20 Pagar de contado con el saldo a favor (R12 de dinerodevuelto, D8 de dineroporfecha)
 Dónde vive: `dinerodevuelto/dominio/modelo/PagoDeContadoConSaldo`; `SaldoAFavorService.pagarContadoCon`; `ContadoConSaldoAFavor` (llamado desde `PedidoServiceImpl.updatePedido` y `VentaServiceImpl.saveVentaDetalle`); `DineroDevueltoController` (`GET /v1/dinero-devuelto/cliente-sin-registro/{id}`); `MovimientosDeDineroJdbcAdapter.SALDO_A_FAVOR_USADO_EN_EL_PEDIDO`; prueba 33 🧪.
 ⚠️ La consulta de reportes no se pudo correr en una base desechable (no había MySQL en la máquina): se revisa en QA con la prueba 33.
