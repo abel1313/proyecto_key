@@ -10,6 +10,7 @@ import com.ventas.key.mis.productos.entity.UsuarioSubmenuEscritura;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
 import com.ventas.key.mis.productos.exeption.ExceptionDuplicado;
+import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
 import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.mapper.UserDto;
 import com.ventas.key.mis.productos.mapper.UserUpdate;
@@ -140,6 +141,9 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
                 && usuarioRepository.existsByUsername(usuarioDto.getUsername())) {
             throw new ExceptionDuplicado("Ese nombre de usuario ya está en uso");
         }
+        if (!usuarioDto.isEnabled()) {
+            rechazarSiEsLaCuentaConectada(id, NO_DESACTIVAR_TU_CUENTA);
+        }
         existe.setUsername(usuarioDto.getUsername());
         existe.setEnabled(usuarioDto.isEnabled());
         usuarioRepository.save(existe);
@@ -253,8 +257,23 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
     public void eliminarUsuario(int id) {
         Usuario existe = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ExceptionDataNotFound("El usuario no existe"));
+        rechazarSiEsLaCuentaConectada(id, NO_DESACTIVAR_TU_CUENTA);
         existe.setEnabled(false);
         usuarioRepository.save(existe);
+    }
+
+    // QA 2026-12-21: el admin podia desactivar su propia cuenta (boton Eliminar o el switch de
+    // Habilitado) o quitarse el rol de admin; si era el unico admin, nadie podia volver a
+    // activarlo sin tocar la base. Se compara con el usuario del JWT, nunca con lo que mande el body.
+    private static final String NO_DESACTIVAR_TU_CUENTA =
+            "No puedes desactivar tu propia cuenta. Pídele a otro administrador que lo haga.";
+
+    private void rechazarSiEsLaCuentaConectada(Integer idUsuario, String mensaje) {
+        AuthenticationUtils.currentUsuarioOpt()
+                .filter(usuarioConectado -> usuarioConectado.getId().equals(idUsuario))
+                .ifPresent(usuarioConectado -> {
+                    throw new ExceptionErrorInesperado(mensaje);
+                });
     }
 
     // Contraparte de eliminarUsuario -- reactiva a alguien a quien se le hizo soft-delete
@@ -278,6 +297,10 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
                 .orElseThrow(() -> new ExceptionDataNotFound("Usuario no encontrado"));
         Roles rol = rolRepository.findById(rolId)
                 .orElseThrow(() -> new ExceptionDataNotFound("Rol no encontrado"));
+        boolean cambiaDeRol = usuario.getRoles() == null || !rol.getId().equals(usuario.getRoles().getId());
+        if (cambiaDeRol) {
+            rechazarSiEsLaCuentaConectada(usuarioId, "No puedes cambiar tu propio rol: perderías el acceso a esta pantalla. Pídele a otro administrador que lo haga.");
+        }
         usuario.setRoles(rol);
         return toUserDto(usuarioRepository.save(usuario));
     }
