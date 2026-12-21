@@ -7,6 +7,15 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-21 Flores: el color no guarda existencias negativas
+Dónde vive: `ColorFlorServiceImpl.save` y `rechazarExistenciasNegativas`. Encontrado en QA: un color con existencias −3 se guardó como «-3 disponibles» y ese −3 pasó al stock de su variante sombra. Va en el servicio y no como anotación en `ColorFlor` porque la devolución (`PedidoParaDevolverJpaAdapter`) guarda el color sin pasar por aquí.
+
+Debe comprobar:
+- [ ] `POST /v1/colores-flor/save` con `stock` −3 → 400 «Las existencias del color no pueden ser negativas»; no se crea el color ni su variante sombra.
+- [ ] `PUT …/update/{id}` de un color existente con `stock` −1 → el mismo 400, y el color y su variante sombra siguen con su stock anterior.
+- [ ] `stock` 0 → 200; `stock` null → 200 y se guarda como 0.
+- [ ] Una devolución de un ramo con ese color sigue sumando el stock al color aunque la variante sombra esté en negativo (no truena).
+
 ### 2026-12-21 Flores: el back no guarda precios ni cantidades negativas
 Dónde vive: anotaciones de `jakarta.validation` en `TipoFlor` (`precioPorFlor`, `precioCosto`), `AccesorioRamo` (`precio`, `precioCosto`), `FraseListonPredefinida` (`precio`) y `CantidadFlorValida` (`cantidad`, `manoDeObra`, `precioUrgencia`, `cargoUrgente`); las valida `AbstractController.save` y `update` (`@Validated`). Encontrado en QA: una flor editada a −5 se guardó como «$-5.00 c/u».
 
@@ -17,7 +26,7 @@ Debe comprobar:
 - [ ] Frase de listón con `precio` −1 → 400 «El precio de la frase no puede ser negativo»; con 0 → 200.
 - [ ] Cantidad de flores con `cantidad` 0 o −3 → 400 «La cantidad de flores tiene que ser mayor a 0». `manoDeObra`, `precioUrgencia` o `cargoUrgente` en −1 → 400 con su mensaje; en null → 200.
 - [ ] Dos errores juntos (precio −5 y costo −1) → un solo 400 con los dos mensajes separados por coma.
-- [ ] `ColorFlor.stock` no se validó a propósito: un stock negativo se sigue guardando.
+- [ ] `ColorFlor.stock` no lleva anotación a propósito: lo valida el servicio (ver la entrada «el color no guarda existencias negativas»).
 
 ### 2026-12-20 Venta directa: buscar a un cliente sin registro que ya compró
 Dónde vive: `ClienteSinRegistroController.buscar` (`GET /v1/clientes-sin-registro/buscar`); `ClienteSinRegistroImpl.buscarConCompras` y `patronQueContiene`; `IClienteSinRegistroRepository.buscarConCompras`; `ClienteSinRegistroEncontrado`.
