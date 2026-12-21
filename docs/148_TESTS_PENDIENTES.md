@@ -17,6 +17,18 @@ Debe comprobar:
 - [ ] `PUT /v1/usuarios/{miId}/rol/{otroRol}` → 400 «No puedes cambiar tu propio rol…»; con el mismo rol que ya tengo → 200 (el front lo manda siempre al guardar permisos).
 - [ ] Cambiar el rol o desactivar a otro usuario → 200.
 
+### 2026-12-21 Negocio: los links de contacto solo pueden ser links web
+Dónde vive: `NegocioService.actualizarContactos` y `rechazarLinkDeContactoNoSeguro` (`PUT /v1/negocio/contactos`). Encontrado en QA: los cuatro links (WhatsApp, Facebook, Instagram, TikTok) se guardaban tal cual y `EmailService.agregarRedSocial` los pega en el `href` del pie de cada correo a clientes, así que un link con comillas o uno que empieza con código de javascript metía código en esos correos.
+
+Debe comprobar:
+- [ ] `whatsappUrl` «https://wa.me/5215512345678» → 200 y se guarda.
+- [ ] `facebookUrl` con un link que empieza con código de javascript → 400 «El link de Facebook tiene que empezar con https:// y no llevar espacios ni comillas»; no se guarda ninguno de los cuatro.
+- [ ] `instagramUrl` «https://instagram.com/x" onclick="…» (con comillas) → el mismo 400 con «El link de Instagram…».
+- [ ] `tiktokUrl` «tiktok.com/@x» (sin https://) → 400 con «El link de TikTok…».
+- [ ] Un link con espacios o un salto de línea en medio → 400.
+- [ ] Vacío o null → 200 (vacío lo borra, null no lo toca).
+- [ ] Un link viejo ya guardado sin https:// que se reenvía igual, cambiando solo otro de los cuatro → 200 (no se bloquea por el viejo).
+
 ### 2026-12-21 Promociones: cantidad, precio y descripción se revisan al guardar
 Dónde vive: `PromocionServiceImpl.validarRequest` y `rechazarLineaInvalida`. Encontrado al revisar Gestionar promociones en QA: el back guardaba la cantidad y el precio de cada artículo sin revisar, y la descripción va tal cual en el correo HTML de la promoción. Una cantidad de 0 truena al contar los combos disponibles (división entre 0).
 
