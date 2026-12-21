@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-21 — Negocio: los links de contacto tienen que empezar con https:// (validación nueva)
+
+- `PUT /v1/negocio/contactos` responde **400** con `mensaje` «El link de WhatsApp|Facebook|Instagram|TikTok tiene que empezar con
+  https:// y no llevar espacios ni comillas» cuando uno de los cuatro links trae otra cosa (por ejemplo, empieza con código de
+  javascript, no lleva https:// o lleva comillas). También se acepta http://. Vacío o null pasan, y el mismo link que ya estaba
+  guardado también pasa aunque sea viejo. El body y la respuesta buena no cambian; `config-negocio` ya muestra el `mensaje`.
+
 ## 2026-12-21 — Colores, cantidades y papel de flores: existencias, pliegos, horas y días negativos dan 400 (validación nueva)
 
 - `POST /v1/colores-flor/save` y `PUT …/update/{id}` responden **400** con `mensaje` «Las existencias del color no pueden ser negativas»
