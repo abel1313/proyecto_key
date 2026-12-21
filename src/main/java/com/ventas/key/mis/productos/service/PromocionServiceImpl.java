@@ -1,12 +1,14 @@
 package com.ventas.key.mis.productos.service;
 
 import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 import com.ventas.key.mis.productos.config.RabbitMQConfig;
 import com.ventas.key.mis.productos.entity.Cliente;
 import com.ventas.key.mis.productos.entity.Promocion;
 import com.ventas.key.mis.productos.entity.PromocionDetalle;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.models.promociones.PromocionActivaDto;
 import com.ventas.key.mis.productos.models.promociones.PromocionDetalleActivaDto;
@@ -304,6 +306,21 @@ public class PromocionServiceImpl {
         }
         if (dto.getDetalles() == null || dto.getDetalles().isEmpty()) {
             throw new RuntimeException("La promocion debe incluir al menos un artículo");
+        }
+        TextoSinCodigo.rechazarSiLlevaCodigo(dto.getDescripcion(), "La descripción", "el nombre de la promoción");
+        dto.getDetalles().forEach(this::rechazarLineaInvalida);
+    }
+
+    // QA 2026-12-21: la cantidad y el precio de cada artículo se guardaban sin revisar. Una
+    // cantidad de 0 truena al contar los combos disponibles (se divide entre la cantidad) y
+    // deja sin cargar la lista de promociones; un precio en 0, negativo o vacio deja el combo
+    // gratis o rompe la revision del carrito. La descripcion va tal cual en el correo HTML.
+    private void rechazarLineaInvalida(PromocionDetalleRequestDto linea) {
+        if (linea.getCantidad() != null && linea.getCantidad() < 1) {
+            throw new ExceptionErrorInesperado("La cantidad de cada artículo de la promoción tiene que ser al menos 1");
+        }
+        if (linea.getPrecioEnPromocion() == null || linea.getPrecioEnPromocion() <= 0) {
+            throw new ExceptionErrorInesperado("El precio de promoción de cada artículo tiene que ser mayor a $0");
         }
     }
 
