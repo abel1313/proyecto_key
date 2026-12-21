@@ -112,6 +112,12 @@ a preguntarse si ya se ejecutó ni correrla dos veces por las dudas.
 |---|---|---|---|
 | `hotfix_titular_cancelado_grupo.sql` (vive en `main`, en `src/main/resources/static/`; en `qa` todavía no está) | Arregla los grupos de pedidos **activos** cuyo titular ya está cancelado (caso #139/#138): el pedido vivo más viejo pasa a pagar y recoger; si no queda ninguno vivo, el grupo se deshace. Anota una línea en observaciones de cada pedido del grupo. Solo cambia datos (no columnas). Idempotente; la última consulta tiene que dar 0. Probado dos veces en MySQL 8 desechable (2026-12-17) | ✅ corrida en prod por el dueño (2026-12-20), con respaldo de `grupo_pedido` y `pedidos` antes; la verificación dio 0 | ✅ corrida en `inventario_key_qa` por el dueño (2026-12-20); la verificación dio 0 |
 
+### Hotfix 2026-12-17 — grupos con el titular cancelado (va directo a prod)
+
+| Script | Qué hace | Prod | QA |
+|---|---|---|---|
+| `hotfix_titular_cancelado_grupo.sql` | Arregla los grupos de pedidos **activos** cuyo titular ya está cancelado (caso #139/#138): el pedido vivo más viejo pasa a pagar y recoger; si no queda ninguno vivo, el grupo se deshace. Anota una línea en observaciones de cada pedido del grupo. Solo cambia datos (no columnas). Idempotente; la última consulta tiene que dar 0. Probado dos veces en MySQL 8 desechable (2026-12-17) | ⏳ pendiente: **respaldo de `grupo_pedido` y `pedidos` antes**; se puede correr antes o después del back del hotfix (el back evita que vuelva a pasar, el script arregla lo de antes). Después, Sistema → limpiar cachés o esperar 2 minutos | ⏳ correrlo también en `inventario_key_qa` cuando `main` se una a `qa` |
+
 ### Pendiente para prod — lista de lo que hay que correr cuando `dev`/`qa` suban a `main`
 
 > **✅ Verificado el 2026-11-26: las migraciones 11 a la 22 de esta lista YA ESTÁN en prod (`inventario_key`).**
