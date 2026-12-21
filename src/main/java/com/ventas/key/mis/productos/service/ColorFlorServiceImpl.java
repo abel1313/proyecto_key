@@ -5,6 +5,7 @@ import com.ventas.key.mis.productos.entity.TipoFlor;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.repository.IColorFlorRepository;
 import com.ventas.key.mis.productos.repository.ITipoFlorRepository;
@@ -49,6 +50,7 @@ public class ColorFlorServiceImpl extends CrudAbstractServiceImpl<
         req.setTipoFlor(tipoFlor);
 
         int stock = req.getStock() != null ? req.getStock() : 0;
+        rechazarExistenciasNegativas(stock);
         String nombreVariante = tipoFlor.getNombre() + " - " + req.getNombre();
         if (req.getId() != null) {
             ColorFlor existente = iColorFlorRepository.findById(req.getId())
@@ -61,6 +63,16 @@ public class ColorFlorServiceImpl extends CrudAbstractServiceImpl<
             req.setVariante(variante);
         }
         return super.save(req);
+    }
+
+    // La validacion va aqui y no como @PositiveOrZero en la entidad: la devolucion de pedidos
+    // (PedidoParaDevolverJpaAdapter) copia el stock de la variante sombra al color sin pasar por
+    // este save, y una anotacion en la entidad haria fallar ese guardado si la variante quedo
+    // en negativo. Solo el alta/edicion del admin debe rechazar existencias negativas.
+    private void rechazarExistenciasNegativas(int existencias) {
+        if (existencias < 0) {
+            throw new ExceptionErrorInesperado("Las existencias del color no pueden ser negativas");
+        }
     }
 
     // La implementacion base (CrudAbstractServiceImpl.delete) no hace nada -- hay que
