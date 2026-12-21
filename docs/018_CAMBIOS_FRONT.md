@@ -10,6 +10,12 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-21 — Reconciliación de imágenes: «Limpiar BD» puede responder 400 y el resultado trae `avisoDeLimpieza` (campo nuevo)
+
+- `POST /v1/admin/reconciliacion/imagenes/limpiar-bd` ahora responde **400** con `mensaje` «No encontré archivos en la carpeta de imágenes del servidor, así que no borré nada…» cuando la carpeta de imágenes del servidor no existe o está vacía. El front tiene que mostrar ese `mensaje` (antes solo decía «No se pudo ejecutar la limpieza de BD»).
+- `GET /v1/admin/reconciliacion/imagenes/resultado` trae un campo nuevo, `avisoDeLimpieza` (texto o `null`). Viene lleno cuando la limpieza no borró nada porque a más de la mitad de las imágenes les faltaba el archivo, o cuando falló a medias. El front lo muestra tal cual.
+- Front: el botón «Limpiar BD» y el de «Limpiar disco» piden confirmación antes de llamar al back.
+
 ## 2026-12-21 — WhatsApp: la lista de conversaciones trae primero las que esperan a una persona (cambio de orden)
 
 `GET /v1/whatsapp/conversaciones` ya no viene solo por la actividad más reciente: primero van las conversaciones con `requiereAtencion = true` (la más reciente primero) y después las demás (la más reciente primero). Mismo contrato y mismos campos; solo cambia el orden. El front no tiene que cambiar nada: la pantalla Sistema → WhatsApp ya pinta la lista en el orden que llega.

@@ -5,6 +5,7 @@ import com.ventas.key.mis.productos.entity.Producto;
 import com.ventas.key.mis.productos.entity.ProductoImagen;
 import com.ventas.key.mis.productos.entity.productoVariantes.VarianteImagen;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.hexagonal.dominio.mapper.RequestProductoImagen;
 import com.ventas.key.mis.productos.hexagonal.infraestructura.ImagenProductoClienteVPS;
 import com.ventas.key.mis.productos.models.ReconciliacionResultadoDto;
@@ -237,36 +238,71 @@ public class ReconciliacionImagenService {
         ultimoResultado = resultado;
     }
 
+    /**
+     * «Limpiar BD» borra de verdad (DELETE) las filas de imagen cuyo archivo no esta en
+     * ruta_imagenes. Si la carpeta no existe o esta vacia -- un despliegue sin el volumen montado,
+     * por ejemplo -- TODAS las imagenes parecerian «sin archivo» y el boton dejaria a todo el
+     * catalogo sin fotos. Por eso se revisa antes de arrancar y se responde 400 (hallazgo QA 2026-12-21).
+     */
+    public void rechazarSiLaCarpetaDeImagenesNoTieneArchivos() {
+        File carpetaDeImagenes = new File(rutaImagenes);
+        File[] archivosEnLaCarpeta = carpetaDeImagenes.listFiles();
+        if (archivosEnLaCarpeta == null || archivosEnLaCarpeta.length == 0) {
+            throw new ExceptionErrorInesperado(
+                    "No encontré archivos en la carpeta de imágenes del servidor, así que no borré nada. "
+                    + "Si la carpeta está vacía, limpiar ahora dejaría a todos los productos sin foto.");
+        }
+    }
+
     @Async
     public void limpiarBdHuerfanos() {
         enProceso = true;
         ReconciliacionResultadoDto resultado = new ReconciliacionResultadoDto();
-
-        List<Long> sinArchivo = new ArrayList<>();
-        int page = 0;
-        Page<Imagen> pagina;
-        do {
-            pagina = iImagenRepository.findAll(PageRequest.of(page++, 100));
-            for (Imagen img : pagina.getContent()) {
-                if (img.getBase64() == null) continue;
-                Path ruta = Paths.get(rutaImagenes, img.getBase64());
-                if (!Files.exists(ruta)) {
-                    sinArchivo.add(img.getId());
+        try {
+            List<Long> imagenesSinArchivo = new ArrayList<>();
+            int imagenesRevisadas = 0;
+            int page = 0;
+            Page<Imagen> pagina;
+            do {
+                pagina = iImagenRepository.findAll(PageRequest.of(page++, 100));
+                for (Imagen img : pagina.getContent()) {
+                    if (img.getBase64() == null) continue;
+                    imagenesRevisadas++;
+                    Path ruta = Paths.get(rutaImagenes, img.getBase64());
+                    if (!Files.exists(ruta)) {
+                        imagenesSinArchivo.add(img.getId());
+                    }
                 }
+            } while (!pagina.isLast());
+
+            if (seriaUnBorradoMasivo(imagenesSinArchivo.size(), imagenesRevisadas)) {
+                resultado.setAvisoDeLimpieza("No borré nada: a " + imagenesSinArchivo.size() + " de "
+                        + imagenesRevisadas + " imágenes les falta el archivo. Son demasiadas para ser un "
+                        + "accidente; revisa que la carpeta de imágenes del servidor esté completa.");
+                log.warn("Limpieza BD detenida: {} de {} imagenes sin archivo en {}",
+                        imagenesSinArchivo.size(), imagenesRevisadas, rutaImagenes);
+            } else if (!imagenesSinArchivo.isEmpty()) {
+                iProductoImagenRepository.deleteByImagenIdIn(imagenesSinArchivo);
+                iVarianteImagenRepository.deleteByImagenIdIn(imagenesSinArchivo);
+                iImagenRepository.deleteByIdIn(imagenesSinArchivo);
+                resultado.setImagenesEliminadas(imagenesSinArchivo.size());
+                log.info("Limpieza BD completada: {} registros eliminados sin archivo en disco", imagenesSinArchivo.size());
             }
-        } while (!pagina.isLast());
-
-        if (!sinArchivo.isEmpty()) {
-            iProductoImagenRepository.deleteByImagenIdIn(sinArchivo);
-            iVarianteImagenRepository.deleteByImagenIdIn(sinArchivo);
-            iImagenRepository.deleteByIdIn(sinArchivo);
-            resultado.setImagenesEliminadas(sinArchivo.size());
-            log.info("Limpieza BD completada: {} registros eliminados sin archivo en disco", sinArchivo.size());
+        } catch (Exception e) {
+            log.error("Error durante la limpieza de BD: {}", e.getMessage(), e);
+            resultado.setAvisoDeLimpieza("La limpieza de BD falló a medias; revisa el log del servidor.");
+        } finally {
+            // Antes no habia finally: si algo tronaba, enProceso se quedaba en true y ningun boton
+            // de esta pantalla volvia a funcionar hasta reiniciar el servidor.
+            resultado.setEnProceso(false);
+            ultimoResultado = resultado;
+            enProceso = false;
         }
+    }
 
-        resultado.setEnProceso(false);
-        ultimoResultado = resultado;
-        enProceso = false;
+    /** Mas de la mitad de las imagenes «sin archivo» no es basura: es la carpeta que falta o esta incompleta. */
+    static boolean seriaUnBorradoMasivo(int imagenesSinArchivo, int imagenesRevisadas) {
+        return imagenesRevisadas > 0 && imagenesSinArchivo * 2 > imagenesRevisadas;
     }
 
     public ReconciliacionResultadoDto getUltimoResultado() {
