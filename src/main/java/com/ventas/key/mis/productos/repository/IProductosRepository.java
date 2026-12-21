@@ -43,7 +43,7 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
     // variantes/productos "sombra" de flores eternas, que nunca deben aparecer como si fueran
     // un producto navegable mas (ver ProductoSombraServiceImpl).
     // Ademas de las "sombra", excluye los BORRADORES de la carga rapida de imagenes: mientras el
-    // producto no tenga su codigo de barras real, solo debe verse en la pantalla de Carga rapida
+    // producto no se publique (aunque ya tenga su codigo real, QA 2026-12-17), solo debe verse en la pantalla de Carga rapida
     // (ver findBorradores). Si se filtran aqui, no se propagan a productos/buscar ni a tienda.
     @Query(value = "SELECT p FROM Producto p LEFT JOIN p.codigoBarras cb " +
            "WHERE p.esCatalogoInterno = false " +
@@ -185,10 +185,11 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
 
     @Query("""
         SELECT new com.ventas.key.mis.productos.models.ProductoResumen(
-            p.id, p.nombre, p.descripcion, p.stock, p.precioVenta, cb.codigoBarras, pk.id, pk.nombre
+            p.id, p.nombre, p.descripcion, p.stock, p.precioVenta, cb.codigoBarras,
+            p.marca, p.contenido, p.habilitado, pk.id, pk.nombre
         )
         FROM Producto p
-        JOIN p.codigoBarras cb
+        LEFT JOIN p.codigoBarras cb
         LEFT JOIN p.palabraClave pk
         WHERE p.id = :id
     """)

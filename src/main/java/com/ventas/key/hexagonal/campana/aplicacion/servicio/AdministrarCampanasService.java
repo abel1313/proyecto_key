@@ -32,6 +32,7 @@ public class AdministrarCampanasService implements AdministrarCampanasCasoUso {
 
     @Override
     public Campana crear(Campana c) {
+        c.exigirTextosValidos();
         exigirProductos(c);
         // Una campaña nueva nace apagada: se enciende a propósito con «Activar», que apaga las demás.
         return campanas.guardar(conIdYEstado(c, null, false));
@@ -40,6 +41,7 @@ public class AdministrarCampanasService implements AdministrarCampanasCasoUso {
     @Override
     public Campana actualizar(int id, Campana c) {
         Campana actual = obtener(id);
+        c.exigirTextosValidos();
         exigirProductos(c);
         return campanas.guardar(conIdYEstado(c, id, actual.activa()));
     }

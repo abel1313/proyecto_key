@@ -7,7 +7,10 @@ import com.ventas.key.hexagonal.datosprueba.dominio.modelo.ModeloDePrueba;
 import com.ventas.key.hexagonal.datosprueba.dominio.modelo.NombresDePrueba;
 import com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida.EscenariosPruebaPort;
 import com.ventas.key.hexagonal.precio.dominio.puerto.entrada.CambiarPrecioArticuloCasoUso;
+import com.ventas.key.hexagonal.busquedapedido.infraestructura.cache.VersionDeListasDePedidos;
 import com.ventas.key.hexagonal.precio.dominio.puerto.salida.AvisarCambioCatalogoPort;
+import com.ventas.key.hexagonal.preciocantidad.dominio.modelo.OrigenDePrecio;
+import com.ventas.key.hexagonal.preciocantidad.dominio.puerto.salida.PreciosBaseDeLineaPort;
 import com.ventas.key.mis.productos.entity.Cliente;
 import com.ventas.key.mis.productos.entity.ClienteSinRegistro;
 import com.ventas.key.mis.productos.entity.LugarEntrega;
@@ -15,22 +18,30 @@ import com.ventas.key.mis.productos.entity.Pedido;
 import com.ventas.key.mis.productos.models.DetalleVentaDto;
 import com.ventas.key.mis.productos.models.VentaDirectaRequest;
 import com.ventas.key.mis.productos.models.VentaDirectaResponse;
+import com.ventas.key.mis.productos.models.pedidos.CambiarTipoPedidoRequest;
 import com.ventas.key.mis.productos.models.pedidos.ClienteDTOPedido;
 import com.ventas.key.mis.productos.models.pedidos.DetallePedidosDTOPedido;
 import com.ventas.key.mis.productos.models.pedidos.PedidosDTOPedido;
 import com.ventas.key.mis.productos.repository.IClienteRepository;
 import com.ventas.key.mis.productos.repository.IClienteSinRegistroRepository;
 import com.ventas.key.mis.productos.repository.ILugarEntregaRepository;
+import com.ventas.key.mis.productos.repository.IRolRepository;
+import com.ventas.key.mis.productos.repository.IUsuarioRepository;
+import com.ventas.key.mis.productos.entity.Usuario;
 import com.ventas.key.mis.productos.service.VentaServiceImpl;
 import com.ventas.key.mis.productos.service.api.IPedidoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * [Hexagonal: Driven Adapter] [Clean: Frameworks & Drivers]
@@ -64,6 +75,11 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
     private final AvisarCambioCatalogoPort catalogoCambio;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaccion;
+    private final PreciosBaseDeLineaPort preciosBase;
+    private final VersionDeListasDePedidos versionDeListas;
+    private final IUsuarioRepository usuarios;
+    private final IRolRepository roles;
+    private final PasswordEncoder codificadorDeContrasenas;
 
     @Override
     public int zonaDePrueba() {
@@ -85,20 +101,57 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
      */
     private int clienteConCuenta(String prueba, String clave) {
         String correo = NombresDePrueba.correo(prueba, clave);
+        int clienteId = clienteConCorreo(prueba, clave, correo);
+        ligarCuentaDePrueba(clienteId, correo);
+        return clienteId;
+    }
+
+    /** El cliente con ese correo; si no existe, lo da de alta con datos completos. */
+    private int clienteConCorreo(String prueba, String clave, String correo) {
         List<Integer> ids = jdbc.queryForList(
                 "SELECT id FROM clientes WHERE correo_electronico = ? ORDER BY id LIMIT 1", Integer.class, correo);
         if (!ids.isEmpty()) {
             return ids.get(0);
         }
-        Cliente c = new Cliente();
-        c.setNombrePersona(NombresDePrueba.cliente(prueba, clave));
-        c.setApeidoPaterno("QA");
-        c.setNumeroTelefonico("0000000000");
-        c.setCorreoElectronico(correo);
-        c.setCorreoVerificado(true);
-        c.setRecibirCorreos(false);
-        c.setRecibirPromociones(false);
-        return clientes.save(c).getId();
+        Cliente cliente = new Cliente();
+        cliente.setNombrePersona(NombresDePrueba.cliente(prueba, clave));
+        cliente.setApeidoPaterno("QA");
+        cliente.setNumeroTelefonico("0000000000");
+        cliente.setCorreoElectronico(correo);
+        cliente.setCorreoVerificado(true);
+        cliente.setRecibirCorreos(false);
+        cliente.setRecibirPromociones(false);
+        return clientes.save(cliente).getId();
+    }
+
+    /**
+     * R24: un cliente "con cuenta" tiene su usuario, como el que se registra en la tienda. Sin él, Cobrar pedido en Mis pedidos
+     * falla con "No se encontró el usuario" (PedidoServiceImpl.updatePedido busca el usuario del cliente). El usuario se llama como
+     * el correo .invalid, queda deshabilitado (nadie entra con él) y su contraseña es al azar y no se guarda en ningún lado. A los
+     * clientes de prueba que ya existían sin usuario se les liga uno la siguiente vez que se prepara su prueba.
+     */
+    private void ligarCuentaDePrueba(int clienteId, String correo) {
+        List<Integer> usuarioLigado = jdbc.queryForList(
+                "SELECT usuario_id FROM clientes WHERE id = ? AND usuario_id IS NOT NULL", Integer.class, clienteId);
+        if (!usuarioLigado.isEmpty()) {
+            return;
+        }
+        int usuarioId = usuarios.findByUsername(correo).map(Usuario::getId).orElseGet(() -> usuarioDePrueba(correo));
+        jdbc.update("UPDATE clientes SET usuario_id = ? WHERE id = ? AND usuario_id IS NULL", usuarioId, clienteId);
+    }
+
+    private int usuarioDePrueba(String correo) {
+        Usuario usuario = new Usuario();
+        usuario.setUsername(correo);
+        usuario.setEmail(correo);
+        usuario.setPassword(codificadorDeContrasenas.encode(UUID.randomUUID().toString()));
+        usuario.setEnabled(false);
+        usuario.setRoles(roles.findByNombreRol("ROLE_USUARIO")
+                .orElseThrow(() -> new IllegalStateException("No existe el rol ROLE_USUARIO")));
+        usuario.setAceptoPrivacidad(true);
+        usuario.setAceptoTerminos(true);
+        usuario.setCorreoVerificado(true);
+        return usuarios.save(usuario).getId();
     }
 
     /** Un cliente de venta directa llamado "Prueba 24 K4", sin correo ni teléfono (R10). Lo reusa si ya existe. */
@@ -270,6 +323,17 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
     }
 
     @Override
+    public void pasarAIrPagandoConAdelanto(int pedidoId, double adelanto, int usuarioId) {
+        CambiarTipoPedidoRequest cambio = new CambiarTipoPedidoRequest();
+        cambio.setTipoPedido("FIADO");
+        cambio.setMonto(adelanto);
+        cambio.setMetodoPago("EFECTIVO");
+        cambio.setNota("Preparar prueba: adelanto para dejar dinero a favor del cliente");
+        cambio.setUsuarioId(usuarioId);
+        pedidoService.cambiarTipoPedido(pedidoId, cambio);
+    }
+
+    @Override
     public void cancelar(int pedidoId) {
         pedidoService.deletePedidoById(pedidoId, "CLIENTE_AVISO");
     }
@@ -373,6 +437,43 @@ public class EscenariosPruebaAdapter implements EscenariosPruebaPort {
             return jdbc.update("DELETE FROM campana WHERE activa = 0 AND nombre LIKE ?", NombresDePrueba.prefijoModelos(prueba) + "%");
         } catch (org.springframework.dao.DataAccessException e) {
             return 0;   // sin la tabla de campañas no hay nada que quitar
+        }
+    }
+
+    @Override
+    public void fecharVentaDelPedido(int pedidoId, LocalDate dia) {
+        exigirPedidoDePrueba(pedidoId, "no se le cambia la fecha a su venta");
+        jdbc.update("UPDATE ventas SET fecha_venta = ? WHERE pedido_id = ?", java.sql.Timestamp.valueOf(dia.atTime(12, 0)), pedidoId);
+        jdbc.update("UPDATE detalle_venta_variantes SET fecha_venta = ? WHERE venta_id IN (SELECT id FROM ventas WHERE pedido_id = ?)",
+                java.sql.Date.valueOf(dia), pedidoId);
+    }
+
+    @Override
+    public void precioDeCampanaEnPedido(int pedidoId, double precioCampana) {
+        exigirPedidoDePrueba(pedidoId, "no se le pone precio de campaña");
+        transaccion.executeWithoutResult(estado -> {
+            Map<Integer, BigDecimal> preciosDeAntes = new HashMap<>();
+            jdbc.query("SELECT id, precio_unitario FROM detalle_pedidos WHERE pedido_id = ?",
+                    renglon -> { preciosDeAntes.put(renglon.getInt("id"), renglon.getBigDecimal("precio_unitario")); }, pedidoId);
+            jdbc.update("UPDATE detalle_pedidos SET precio_unitario = ?, sub_total = ? * cantidad WHERE pedido_id = ?",
+                    precioCampana, precioCampana, pedidoId);
+            jdbc.update("UPDATE pedidos SET total_pedido = (SELECT SUM(sub_total) FROM detalle_pedidos WHERE pedido_id = ?) WHERE id = ?",
+                    pedidoId, pedidoId);
+            preciosBase.guardar(preciosDeAntes, OrigenDePrecio.CAMPANA);
+            versionDeListas.subirAlConfirmar("precio de campaña de la prueba 32 en el pedido " + pedidoId);
+        });
+    }
+
+    /** Solo un pedido de prueba: todas sus líneas son de productos de prueba (marca «Prueba QA»), igual que pedidosDeLaPrueba. */
+    private void exigirPedidoDePrueba(int pedidoId, String loQueNoSeHace) {
+        Integer lineasQueNoSonDePrueba = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM detalle_pedidos d
+                  JOIN variantes v ON v.id = d.variante_id
+                  JOIN producto m ON m.id = v.producto_id
+                WHERE d.pedido_id = ? AND COALESCE(m.marca, '') <> ?""", Integer.class, pedidoId, ModeloDePrueba.MARCA);
+        Integer lineas = jdbc.queryForObject("SELECT COUNT(*) FROM detalle_pedidos WHERE pedido_id = ?", Integer.class, pedidoId);
+        if (lineas == null || lineas == 0 || lineasQueNoSonDePrueba == null || lineasQueNoSonDePrueba > 0) {
+            throw new IllegalStateException("El pedido " + pedidoId + " no es de una prueba: " + loQueNoSeHace);
         }
     }
 

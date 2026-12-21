@@ -1,5 +1,6 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.dineroporfecha.dominio.puerto.entrada.ConsultarDineroPorFechaCasoUso;
 import com.ventas.key.mis.productos.entity.HistorialAcceso;
 import com.ventas.key.mis.productos.entity.Usuario;
 import com.ventas.key.mis.productos.models.PginaDto;
@@ -36,13 +37,14 @@ public class DashboardServiceImpl implements IDashboardService {
     private final IGastosRepository iGastosRepository;
     private final IHistorialAccesoRepository iHistorialAccesoRepository;
     private final IUsuarioRepository iUsuarioRepository;
+    /** Ventas de hoy y del mes = dinero que entró (R-A1): ventas de contado y abonos por el día en que entran. */
+    private final ConsultarDineroPorFechaCasoUso dineroPorFecha;
 
     @Override
     public DashboardResumenDto resumen() {
         LocalDate hoy = LocalDate.now();
 
-        Object[] filaHoy = iVentaRepository.sumVentas(hoy.atStartOfDay(), hoy.atTime(23, 59, 59));
-        Double ventasHoy = filaHoy[0] != null ? ((Number) filaHoy[0]).doubleValue() : 0.0;
+        Double ventasHoy = dineroPorFecha.delPeriodo(hoy, hoy).entradas().doubleValue();
 
         LocalDate primerDiaMes = hoy.withDayOfMonth(1);
         LocalDate ultimoDiaMes = hoy.withDayOfMonth(hoy.lengthOfMonth());
@@ -50,7 +52,7 @@ public class DashboardServiceImpl implements IDashboardService {
         LocalDateTime hastaMes = ultimoDiaMes.atTime(23, 59, 59);
 
         Object[] filaMes = iVentaRepository.sumVentas(desdeMes, hastaMes);
-        Double ventasMes = filaMes[0] != null ? ((Number) filaMes[0]).doubleValue() : 0.0;
+        Double ventasMes = dineroPorFecha.delPeriodo(primerDiaMes, ultimoDiaMes).entradas().doubleValue();
         Double gananciaMes = filaMes[1] != null ? ((Number) filaMes[1]).doubleValue() : 0.0;
 
         Double gastosMes = iGastosRepository.sumTotal(primerDiaMes, ultimoDiaMes);

@@ -21,7 +21,8 @@ public enum TipoHallazgo {
             "El total de la venta es distinto a sumar sus artículos: los reportes de ventas y ganancia pueden estar mal."),
     ABONOS_NO_CUADRAN(Gravedad.ALTA,
             "Lo pagado no coincide con los abonos",
-            "En un Apartado o Ir pagando, lo que dice que lleva pagado no es la suma de sus abonos."),
+            "En un Apartado o Ir pagando, lo que dice que lleva pagado no es la suma de sus abonos "
+                    + "(menos lo que le sobró al editarlo y se le regresó o se le dejó a favor)."),
     COBRO_TARJETA_SIN_APLICAR(Gravedad.ALTA,
             "Cobro con tarjeta que no quedó aplicado al pedido",
             "Se cobró con tarjeta pero el pedido no quedó pagado: hay que revisar si se devuelve o se aplica a mano."),

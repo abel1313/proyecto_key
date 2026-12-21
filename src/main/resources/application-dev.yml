@@ -92,9 +92,6 @@ management:
 guardar-imagenes:
   ruta_imagenes: D:\\Imagenes
 
-pedidos:
-  dias-limite-recogida: 2
-
 
 redis:
   dns: 127.0.0.1

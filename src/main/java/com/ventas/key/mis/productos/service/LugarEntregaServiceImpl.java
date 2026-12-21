@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
 import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 
 import lombok.extern.slf4j.Slf4j;
 import com.ventas.key.mis.productos.config.RabbitMQConfig;
@@ -44,6 +45,8 @@ public class LugarEntregaServiceImpl extends CrudAbstractServiceImpl<
     // no hace falta una linea de cobro por envio (ver ProductoSombraServiceImpl y FlorPedido).
     @Override
     public LugarEntrega save(LugarEntrega req) {
+        rechazarNombreNoValido(req.getNombre());
+        rechazarNumerosNoValidos(req);
         if (Boolean.TRUE.equals(req.getEsRecogerEnTienda())) {
             prepararFilaDelLocal(req);
         }
@@ -67,6 +70,51 @@ public class LugarEntregaServiceImpl extends CrudAbstractServiceImpl<
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
         return resultado;
+    }
+
+    static final int LARGO_MAXIMO_DEL_NOMBRE = 80;
+    static final int HORAS_EXTRA_MAXIMAS = 720;
+
+    /**
+     * 2026-12-17 (QA de Envios): el back guardaba cualquier nombre, incluso con una etiqueta de
+     * script, y el aviso de eliminar del front la metia como HTML. El front ya avisa, pero la
+     * regla vive aqui para que nadie la salte llamando al API directo.
+     */
+    private static void rechazarNombreNoValido(String nombreEscrito) {
+        if (nombreEscrito == null || nombreEscrito.isBlank()) {
+            throw new ExceptionErrorInesperado("Escribe el nombre de la zona.");
+        }
+        TextoSinCodigo.rechazarSiLlevaCodigo(nombreEscrito, "El nombre de la zona", "el nombre");
+        if (nombreEscrito.trim().length() > LARGO_MAXIMO_DEL_NOMBRE) {
+            throw new ExceptionErrorInesperado("El nombre de la zona puede tener hasta " + LARGO_MAXIMO_DEL_NOMBRE + " letras.");
+        }
+    }
+
+    /**
+     * Un costo negativo creaba una variante sombra con precio negativo, y un dia fuera de 1..7
+     * tronaba despues en EntregaZonaServiceImpl (DayOfWeek.of) con un error 500.
+     */
+    private static void rechazarNumerosNoValidos(LugarEntrega req) {
+        Double costoEscrito = req.getCostoEnvio();
+        if (costoEscrito != null && (costoEscrito.isNaN() || costoEscrito.isInfinite() || costoEscrito < 0)) {
+            throw new ExceptionErrorInesperado("El costo de envío no puede ser negativo.");
+        }
+        Integer horasEscritas = req.getHorasExtraAnticipacion();
+        if (horasEscritas != null && (horasEscritas < 0 || horasEscritas > HORAS_EXTRA_MAXIMAS)) {
+            throw new ExceptionErrorInesperado("Las horas extra van de 0 a " + HORAS_EXTRA_MAXIMAS + ".");
+        }
+        Integer diaEscrito = req.getDiaEntregaSemanal();
+        if (diaEscrito != null && (diaEscrito < 1 || diaEscrito > 7)) {
+            throw new ExceptionErrorInesperado("El día de entrega va de 1 (lunes) a 7 (domingo).");
+        }
+        rechazarCoordenadaFueraDeRango(req.getLatitud(), 90, "La latitud");
+        rechazarCoordenadaFueraDeRango(req.getLongitud(), 180, "La longitud");
+    }
+
+    private static void rechazarCoordenadaFueraDeRango(Double coordenada, int limite, String queCoordenada) {
+        if (coordenada != null && (coordenada.isNaN() || Math.abs(coordenada) > limite)) {
+            throw new ExceptionErrorInesperado(queCoordenada + " del punto en el mapa no es válida. Vuelve a marcarlo.");
+        }
     }
 
     /**

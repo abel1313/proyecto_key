@@ -430,14 +430,14 @@ public class RamoPedidoDetalleServiceImpl {
                 "Frase personalizada: \"" + nombreFrase + "\"", precioAsignado, 0.0, 1);
 
         Pedido pedidoAnticipo = new Pedido();
-        pedidoAnticipo.setCliente(original.getCliente());
+        copiarCompradorYEntregaDelPedidoDelRamo(detalle, pedidoAnticipo);
         // Un Apartado lleva estado_pedido = tipo_pedido hasta liquidarse (igual que la venta y
         // los ramos urgentes). Con 'Pendiente' la lista lo trataba como contado sin cobrar.
         pedidoAnticipo.setEstadoPedido("APARTADO");
         pedidoAnticipo.setFechaPedido(LocalDateTime.now().toLocalDate());
         pedidoAnticipo.setFechaHoraRegistro(LocalDateTime.now());
-        // fechaRecogida se deja null a proposito: el scheduler de cancelacion automatica
-        // (PedidoCancelacionScheduler) solo actua sobre pedidos con fechaRecogida vencida.
+        // Sin fecha de entrega: el ramo es el que la lleva. Como es Apartado, no entra al aviso de
+        // pedidos atrasados ni a la cancelacion automatica (solo son para Pendiente, P-A1).
         pedidoAnticipo.setObservaciones("Cobro de frase de liston personalizada del pedido #"
                 + original.getId() + ": \"" + nombreFrase + "\"");
         pedidoAnticipo.setTipoPedido("APARTADO");
@@ -457,6 +457,29 @@ public class RamoPedidoDetalleServiceImpl {
         pedidoAnticipo.setTotalPedido(precioAsignado);
 
         return iPedidoRepository.save(pedidoAnticipo);
+    }
+
+    /**
+     * R-R1 (decision del dueno, 2026-12-17): el pedido de la frase lleva el mismo comprador y la misma entrega
+     * que el pedido del ramo, como cualquier pedido. Copia la cuenta y el cliente sin registro (los dos, para que
+     * {@code Utils/CompradorDelPedido} encuentre al mismo comprador), que datos se muestran, quien recibe y donde se
+     * entrega. Si el pedido del ramo no trae lugar de entrega, usa el que se eligio en el ramo.
+     */
+    private void copiarCompradorYEntregaDelPedidoDelRamo(RamoPedidoDetalle detalleDelRamo, Pedido pedidoDeLaFrase) {
+        Pedido pedidoDelRamo = detalleDelRamo.getPedido();
+        pedidoDeLaFrase.setCliente(pedidoDelRamo.getCliente());
+        pedidoDeLaFrase.setClienteSinRegistro(pedidoDelRamo.getClienteSinRegistro());
+        pedidoDeLaFrase.setDatosVisibles(pedidoDelRamo.getDatosVisibles());
+        pedidoDeLaFrase.setNombreReceptor(pedidoDelRamo.getNombreReceptor());
+        pedidoDeLaFrase.setLugarEntrega(pedidoDelRamo.getLugarEntrega() != null
+                ? pedidoDelRamo.getLugarEntrega() : detalleDelRamo.getLugarEntrega());
+        pedidoDeLaFrase.setDireccionEntrega(pedidoDelRamo.getDireccionEntrega());
+        pedidoDeLaFrase.setLatitud(pedidoDelRamo.getLatitud());
+        pedidoDeLaFrase.setLongitud(pedidoDelRamo.getLongitud());
+        pedidoDeLaFrase.setReferencias(pedidoDelRamo.getReferencias());
+        pedidoDeLaFrase.setPuntoEncuentro(pedidoDelRamo.getPuntoEncuentro());
+        pedidoDeLaFrase.setLatitudEncuentro(pedidoDelRamo.getLatitudEncuentro());
+        pedidoDeLaFrase.setLongitudEncuentro(pedidoDelRamo.getLongitudEncuentro());
     }
 
     public List<RamoPedidoDetalleResponseDto> listarPorPedido(Integer pedidoId) {

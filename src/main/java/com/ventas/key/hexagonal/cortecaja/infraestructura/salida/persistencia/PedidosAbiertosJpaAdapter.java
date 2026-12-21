@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.cortecaja.infraestructura.salida.persistencia;
 
 import com.ventas.key.hexagonal.cortecaja.dominio.excepcion.CorteDeCajaException;
 import com.ventas.key.hexagonal.cortecaja.dominio.modelo.FiltroDeCorte;
+import com.ventas.key.hexagonal.cortecaja.dominio.modelo.LoPagadoDelPedido;
 import com.ventas.key.hexagonal.cortecaja.dominio.modelo.MontosDeGanancia;
 import com.ventas.key.hexagonal.cortecaja.dominio.modelo.PedidoPorCobrar;
 import com.ventas.key.hexagonal.cortecaja.dominio.puerto.salida.PedidosAbiertosPort;
@@ -26,8 +27,9 @@ import java.util.Map;
  * <p>Lee los pedidos sin cancelar de la zona, fechas y entrega pedidas, con sus piezas, sus pagos y su costo. Solo {@code SELECT}. Las entidades JPA viven en
  * {@code mis/productos/entity}; el dominio no las ve.
  *
- * <p>El costo es el costo ACTUAL del producto (no se guarda en el pedido): si cambia después, la ganancia de pedidos viejos cambia con él
- * (decisión del dueño, 2026-11-04).
+ * <p>El costo (R5, regla R-G1 del dueño, 2026-12-17): si el pedido ya tiene su venta, se usa el costo que se guardó en cada renglón
+ * de esa venta el día que se vendió, para que la ganancia no cambie cuando el costo del producto sube o baja después. Si todavía
+ * no tiene venta (nadie lo ha vendido), se usa el costo actual del producto, que es el que tendría si se vendiera hoy.
  */
 @Component
 public class PedidosAbiertosJpaAdapter implements PedidosAbiertosPort {
@@ -87,8 +89,10 @@ public class PedidosAbiertosJpaAdapter implements PedidosAbiertosPort {
         List<Integer> ids = pedidos.stream().map(Pedido::getId).toList();
         Map<Integer, List<DetallePedido>> renglones = renglonesPorPedido(ids);
         Map<Integer, Long> pagos = pagosPorPedido(ids);
+        Map<Integer, Map<Integer, BigDecimal>> costosDeLaVenta = costoUnitarioDeLaVentaPorPedido(ids);
         return pedidos.stream()
-                .map(p -> aDominio(p, renglones.getOrDefault(p.getId(), List.of()), pagos.getOrDefault(p.getId(), 0L).intValue()))
+                .map(p -> aDominio(p, renglones.getOrDefault(p.getId(), List.of()), pagos.getOrDefault(p.getId(), 0L).intValue(),
+                        costosDeLaVenta.getOrDefault(p.getId(), Map.of())))
                 .toList();
     }
 
@@ -117,7 +121,35 @@ public class PedidosAbiertosJpaAdapter implements PedidosAbiertosPort {
         return pagos;
     }
 
-    private PedidoPorCobrar aDominio(Pedido p, List<DetallePedido> renglones, int pagos) {
+    /**
+     * Costo por pieza que se guardó en la venta de cada pedido, por artículo: {@code pedidoId → (varianteId → costo)}.
+     * Las ventas devueltas no cuentan. Si el mismo artículo sale en varios renglones con distinto costo, se promedia por piezas.
+     */
+    private Map<Integer, Map<Integer, BigDecimal>> costoUnitarioDeLaVentaPorPedido(List<Integer> ids) {
+        List<Object[]> filas = entityManager.createQuery(
+                        "SELECT d.venta.pedido.id, d.variante.id, SUM(d.precioCosto * d.cantidad), SUM(d.cantidad) "
+                                + "FROM DetalleVentaVariante d WHERE d.venta.pedido.id IN :ids "
+                                + "AND LOWER(COALESCE(d.venta.estadoVenta, '')) <> 'devuelta' "
+                                + "GROUP BY d.venta.pedido.id, d.variante.id", Object[].class)
+                .setParameter("ids", ids)
+                .getResultList();
+        Map<Integer, Map<Integer, BigDecimal>> costosPorPedido = new HashMap<>();
+        for (Object[] fila : filas) {
+            Integer pedidoId = (Integer) fila[0];
+            Integer varianteId = (Integer) fila[1];
+            double costoDeLasPiezas = fila[2] == null ? 0.0 : ((Number) fila[2]).doubleValue();
+            long piezasVendidas = fila[3] == null ? 0L : ((Number) fila[3]).longValue();
+            if (piezasVendidas <= 0) {
+                continue;
+            }
+            BigDecimal costoPorPieza = BigDecimal.valueOf(costoDeLasPiezas)
+                    .divide(BigDecimal.valueOf(piezasVendidas), 4, java.math.RoundingMode.HALF_UP);
+            costosPorPedido.computeIfAbsent(pedidoId, k -> new HashMap<>()).put(varianteId, costoPorPieza);
+        }
+        return costosPorPedido;
+    }
+
+    private PedidoPorCobrar aDominio(Pedido p, List<DetallePedido> renglones, int pagos, Map<Integer, BigDecimal> costosDeLaVenta) {
         var zona = p.getLugarEntrega();
         String cliente = CompradorDelPedido.nombre(p);
         int piezas = renglones.stream().mapToInt(d -> d.getCantidad() == null ? 0 : d.getCantidad()).sum();
@@ -126,7 +158,7 @@ public class PedidosAbiertosJpaAdapter implements PedidosAbiertosPort {
                 cliente == null || cliente.isBlank() ? "Sin nombre" : cliente,
                 piezas,
                 dinero(p.getTotalPedido()),
-                dinero(p.getTotalPagado()),
+                LoPagadoDelPedido.segun(p.getTipoPedido(), p.getEstadoPedido(), dinero(p.getTotalPedido()), dinero(p.getTotalPagado())),
                 pagos,
                 p.getFechaPedido(),
                 p.getFechaRecogida(),
@@ -134,10 +166,10 @@ public class PedidosAbiertosJpaAdapter implements PedidosAbiertosPort {
                 p.isEntregado(),
                 zona == null ? null : zona.getId(),
                 zona == null ? null : zona.getNombre(),
-                montos(renglones));
+                montos(renglones, costosDeLaVenta));
     }
 
-    private static MontosDeGanancia montos(List<DetallePedido> renglones) {
+    private static MontosDeGanancia montos(List<DetallePedido> renglones, Map<Integer, BigDecimal> costosDeLaVenta) {
         BigDecimal costo = BigDecimal.ZERO;
         BigDecimal normal = BigDecimal.ZERO;
         BigDecimal conDescuento = BigDecimal.ZERO;
@@ -146,7 +178,8 @@ public class PedidosAbiertosJpaAdapter implements PedidosAbiertosPort {
             BigDecimal cantidad = BigDecimal.valueOf(d.getCantidad() == null ? 0 : d.getCantidad());
             Variantes v = d.getVariante();
             Producto producto = v.getProducto();
-            costo = costo.add(cantidad.multiply(dinero(producto.getPrecioCosto())));
+            BigDecimal costoPorPieza = costosDeLaVenta.getOrDefault(v.getId(), dinero(producto.getPrecioCosto()));
+            costo = costo.add(cantidad.multiply(costoPorPieza));
             // Si el artículo ya no tiene precio normal (dato viejo), se usa el precio al que se cobró.
             Double precioNormal = v.precioNormal() != null ? v.precioNormal() : d.getPrecioUnitario();
             normal = normal.add(cantidad.multiply(dinero(precioNormal)));

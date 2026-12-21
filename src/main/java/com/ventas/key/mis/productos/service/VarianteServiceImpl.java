@@ -1,5 +1,6 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
 import com.ventas.key.mis.productos.dto.variantes.IndependizarVarianteRequestDto;
 import com.ventas.key.mis.productos.dto.variantes.RequestVarianteDto;
@@ -9,6 +10,7 @@ import com.ventas.key.mis.productos.entity.Favorito;
 import com.ventas.key.mis.productos.entity.Imagen;
 import com.ventas.key.mis.productos.entity.PalabraClave;
 import com.ventas.key.hexagonal.articulo.dominio.modelo.ArticuloDeAlta;
+import com.ventas.key.hexagonal.articulo.dominio.modelo.IdentidadDeArticulo;
 import com.ventas.key.mis.productos.entity.Producto;
 import com.ventas.key.mis.productos.entity.productoVariantes.VarianteImagen;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
@@ -535,7 +537,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
             vacio.setPagina(pagina);
             vacio.setTotalPaginas(0);
             vacio.setTotalRegistros(0);
-            vacio.setT(List.of());
+            vacio.setT(new ArrayList<>());
             return vacio;
         }
 
@@ -563,14 +565,20 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
         List<ImagenUpdateDto> dtos = buildImagenUpdateDtos(conImagen);
         int fromIndex = (pagina - 1) * size;
         int toIndex = Math.min(fromIndex + size, dtos.size());
-        List<ImagenUpdateDto> paginado = fromIndex >= dtos.size() ? List.of() : dtos.subList(fromIndex, toIndex);
+        // Copia en ArrayList a proposito (QA 2026-12-13, M2-7): este metodo es @Cacheable y Redis
+        // guarda el nombre de la clase. subList() es ArrayList$SubList, que Jackson no sabe volver
+        // a armar: la 1a visita traia las fotos y la 2a, leyendo de la cache, fallaba y el detalle
+        // decia "Sin imagenes disponibles".
+        List<ImagenUpdateDto> imagenesDeLaPagina = fromIndex >= dtos.size()
+                ? new ArrayList<>()
+                : new ArrayList<>(dtos.subList(fromIndex, toIndex));
         int totalPaginas = size == 0 ? 0 : (int) Math.ceil((double) dtos.size() / size);
 
         PginaDto<List<ImagenUpdateDto>> resultado = new PginaDto<>();
         resultado.setPagina(pagina);
         resultado.setTotalPaginas(totalPaginas);
         resultado.setTotalRegistros(dtos.size());
-        resultado.setT(paginado);
+        resultado.setT(imagenesDeLaPagina);
         return resultado;
     }
 
@@ -622,6 +630,9 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
                             + "menos la talla, el color u otro dato, o ponerle stock");
         }
 
+        rechazarTextosConCodigo(detalles);
+        rechazarStockNegativo(detalles);
+        rechazarArticulosRepetidos(detalles);
         aplicarAjusteStockModelo(detalles);
         validarStockContraProducto(detalles);
         List<List<Long>> imagenesPorArticulo = repartirImagenes(detalles, subirImagenes(detalles));
@@ -959,6 +970,102 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
         return reales;
     }
 
+    /**
+     * QA 2026-12-16 (segunda vuelta de Agregar artículo): la presentación, la marca, el contenido
+     * y la descripción guardaban {@code <script>} y etiquetas HTML. Misma regla que el producto
+     * ({@link TextoSinCodigo}); cubre el alta y la edición, que entran las dos por aquí.
+     */
+    private void rechazarTextosConCodigo(List<VarianteDetalle> detalles) {
+        for (VarianteDetalle detalle : detalles) {
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getTalla(), "La talla", "la talla");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getColor(), "El color", "el color");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getPresentacion(), "La presentación", "la presentación");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getMarca(), "La marca", "la marca");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getContenidoNeto(), "El contenido neto", "el contenido");
+            TextoSinCodigo.rechazarSiLlevaCodigo(detalle.getDescripcion(), "La descripción", "el texto");
+        }
+    }
+
+    /**
+     * R5 del dominio `articulo`: ningun articulo se guarda con stock menor a cero. Va antes del
+     * reparto de stock, que suma los stocks pedidos y con un negativo aislado no se entera
+     * (prueba 2.3.3 de QA, 2026-12-15: se guardo uno con -1 y el producto quedo con mas libre).
+     */
+    private void rechazarStockNegativo(List<VarianteDetalle> detalles) {
+        boolean algunoConStockNegativo = detalles.stream()
+                .anyMatch(detalle -> aArticuloDeAlta(detalle).pideStockNegativo());
+        if (algunoConStockNegativo) {
+            throw new ExceptionErrorInesperado(
+                    "El stock del artículo no puede ser negativo. Escribe 0 o un número mayor.");
+        }
+    }
+
+    /**
+     * R6 del dominio `articulo`: un producto no tiene dos articulos habilitados iguales, ni en la
+     * base ni dentro del mismo guardado (prueba 2.3.4 de QA, 2026-12-15: «AZUL · M · QA MARCA»
+     * se guardo dos veces). Una edicion solo se revisa si le cambian sus datos propios, para
+     * poder cambiarle el stock a uno que ya estaba repetido antes de esta regla.
+     */
+    private void rechazarArticulosRepetidos(List<VarianteDetalle> detalles) {
+        Map<Integer, List<VarianteDetalle>> detallesPorProducto = detalles.stream()
+                .collect(Collectors.groupingBy(VarianteDetalle::getProductoId));
+
+        for (Map.Entry<Integer, List<VarianteDetalle>> detallesDelProducto : detallesPorProducto.entrySet()) {
+            Integer productoId = detallesDelProducto.getKey();
+            Producto producto = iProductosRepository.findById(productoId)
+                    .orElseThrow(() -> new ExceptionDataNotFound("Producto no encontrado: " + productoId));
+            List<Variantes> articulosHabilitados = iVarianteRepository.findByProductoIdAndHabilitado(productoId, '1');
+            Map<Integer, Variantes> articulosQueSeEditan = articulosQueSeEditan(detallesDelProducto.getValue());
+            Set<IdentidadDeArticulo> identidadesDeEsteGuardado = new HashSet<>();
+
+            for (VarianteDetalle detalle : detallesDelProducto.getValue()) {
+                IdentidadDeArticulo identidadNueva = aArticuloDeAlta(detalle).identidad(
+                        producto.getColor(), producto.getMarca(), producto.getContenido(), producto.getDescripcion());
+
+                Variantes articuloAntesDeEditar = detalle.getId() == null ? null : articulosQueSeEditan.get(detalle.getId());
+                if (articuloAntesDeEditar != null && identidadDe(articuloAntesDeEditar).equals(identidadNueva)) {
+                    continue;   // la edicion no cambia sus datos propios (p. ej. solo el stock)
+                }
+
+                boolean repetidoEnEsteGuardado = !identidadesDeEsteGuardado.add(identidadNueva);
+                boolean yaExisteEnElProducto = articulosHabilitados.stream()
+                        .filter(articulo -> !articulo.getId().equals(detalle.getId()))
+                        .anyMatch(articulo -> identidadDe(articulo).equals(identidadNueva));
+                if (repetidoEnEsteGuardado || yaExisteEnElProducto) {
+                    throw new ExceptionDuplicado(mensajeArticuloRepetido(identidadNueva, producto.getNombre(), repetidoEnEsteGuardado));
+                }
+            }
+        }
+    }
+
+    private Map<Integer, Variantes> articulosQueSeEditan(List<VarianteDetalle> detalles) {
+        Set<Integer> idsQueSeEditan = detalles.stream()
+                .map(VarianteDetalle::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (idsQueSeEditan.isEmpty()) {
+            return Map.of();
+        }
+        return iVarianteRepository.findAllById(idsQueSeEditan).stream()
+                .collect(Collectors.toMap(Variantes::getId, articulo -> articulo));
+    }
+
+    private static IdentidadDeArticulo identidadDe(Variantes articuloGuardado) {
+        return new IdentidadDeArticulo(
+                articuloGuardado.getTalla(), articuloGuardado.getColor(), articuloGuardado.getMarca(),
+                articuloGuardado.getPresentacion(), articuloGuardado.getContenidoNeto(), articuloGuardado.getDescripcion());
+    }
+
+    private static String mensajeArticuloRepetido(IdentidadDeArticulo identidad, String nombreDelProducto,
+                                                  boolean repetidoEnEsteGuardado) {
+        if (repetidoEnEsteGuardado) {
+            return String.format("Vienen dos artículos «%s» iguales para «%s». "
+                    + "Cambia la talla, el color o la marca de uno de ellos.", identidad.paraMostrar(), nombreDelProducto);
+        }
+        return String.format("Ya existe el artículo «%s» en «%s». Para cambiarle el stock usa 🧩 Artículos "
+                + "en Productos, o cambia la talla, el color o la marca del nuevo.", identidad.paraMostrar(), nombreDelProducto);
+    }
+
     private static ArticuloDeAlta aArticuloDeAlta(VarianteDetalle d) {
         boolean traeImagenes = d.getListImagenes() != null && !d.getListImagenes().isEmpty();
         return new ArticuloDeAlta(
@@ -967,9 +1074,27 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
                 d.getPalabraClaveId());
     }
 
+    /**
+     * Editar un articulo (stock, talla, color...) arma la fila de nuevo con lo que manda el
+     * formulario, y el formulario no trae el precio propio, el descuento ni la fecha de alta.
+     * Sin esto, cambiar el stock borraba el descuento guardado con el boton de precio y el
+     * articulo volvia al precio del producto (encontrado en QA el 2026-12-16).
+     */
+    private void conservarLoQueLaEdicionNoTrae(Variantes articuloEditado, Integer articuloId) {
+        iVarianteRepository.findById(articuloId).ifPresent(articuloGuardado -> {
+            articuloEditado.setPrecioVenta(articuloGuardado.getPrecioVenta());
+            articuloEditado.setPrecioRebaja(articuloGuardado.getPrecioRebaja());
+            articuloEditado.setUsarDescuento(articuloGuardado.isUsarDescuento());
+            articuloEditado.setFechaCreacion(articuloGuardado.getFechaCreacion());
+        });
+    }
+
     private Variantes buildVariante(VarianteDetalle detalle) {
         Variantes v = new Variantes();
-        if (detalle.getId() != null) v.setId(detalle.getId());
+        if (detalle.getId() != null) {
+            v.setId(detalle.getId());
+            conservarLoQueLaEdicionNoTrae(v, detalle.getId());
+        }
         v.setProducto(iProductosRepository.getReferenceById(detalle.getProductoId()));
         // Categoria y datos basicos se heredan del modelo cuando el articulo nuevo no trae los suyos
         // (R2 y R3 del dominio `articulo`). Lo que si trae se conserva.

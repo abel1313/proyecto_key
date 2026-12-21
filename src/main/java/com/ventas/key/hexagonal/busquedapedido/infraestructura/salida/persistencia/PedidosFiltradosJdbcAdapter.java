@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.busquedapedido.infraestructura.salida.persisten
 
 import com.ventas.key.hexagonal.busquedapedido.dominio.modelo.EstadoBuscado;
 import com.ventas.key.hexagonal.busquedapedido.dominio.modelo.CuandoSeEntrega;
+import com.ventas.key.hexagonal.pedidoatrasado.dominio.modelo.PlazosDePedidoPendiente;
 import com.ventas.key.hexagonal.busquedapedido.dominio.modelo.FiltroPedidos;
 import com.ventas.key.hexagonal.busquedapedido.dominio.modelo.FormaDeCobro;
 import com.ventas.key.hexagonal.busquedapedido.dominio.modelo.PaginaDePedidos;
@@ -430,6 +431,9 @@ public class PedidosFiltradosJdbcAdapter implements PedidosFiltradosPort {
 
     /** R7. */
     private static String entrega(CuandoSeEntrega cuando, LocalDate hoy, MapSqlParameterSource params) {
+        if (cuando == CuandoSeEntrega.PENDIENTES_ATRASADOS) {
+            return pendientesAtrasados(hoy, params);
+        }
         RangoDeFechas rango = cuando.rango(hoy);
         List<String> y = new ArrayList<>(List.of(ESPERA_ENTREGA, "p.fecha_recogida IS NOT NULL"));
         if (rango.desde() != null) {
@@ -439,6 +443,18 @@ public class PedidosFiltradosJdbcAdapter implements PedidosFiltradosPort {
         params.addValue("entregaHasta", rango.hasta());
         y.add("p.fecha_recogida <= :entregaHasta");
         return "(" + String.join(" AND ", y) + ")";
+    }
+
+    /**
+     * R20 (aviso de atrasados, reglas A1 y A2 de {@code hexagonal/pedidoatrasado}): Pendiente que espera entrega, con la fecha
+     * de recogida ya pasada o, sin fecha, hecho hace 2 dias o mas.
+     */
+    private static String pendientesAtrasados(LocalDate hoy, MapSqlParameterSource params) {
+        params.addValue("atrasadoRecogidaHasta", PlazosDePedidoPendiente.ultimaRecogidaAtrasada(hoy));
+        params.addValue("atrasadoRegistroHasta", PlazosDePedidoPendiente.ultimoRegistroAtrasadoSinFecha(hoy));
+        return "(" + ESTADO_P + " = 'PENDIENTE' AND " + ESPERA_ENTREGA + " AND ("
+                + "(p.fecha_recogida IS NOT NULL AND p.fecha_recogida <= :atrasadoRecogidaHasta)"
+                + " OR (p.fecha_recogida IS NULL AND DATE(COALESCE(p.fecha_hora_registro, p.fecha_pedido)) <= :atrasadoRegistroHasta)))";
     }
 
     /** R11: siempre con el numero de pedido al final para que el orden no cambie entre paginas. */

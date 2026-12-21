@@ -3,12 +3,13 @@ package com.ventas.key.mis.productos.scheduler;
 import com.ventas.key.mis.productos.entity.Pedido;
 import com.ventas.key.mis.productos.repository.IPedidoRepository;
 import com.ventas.key.mis.productos.service.api.IPedidoService;
+import com.ventas.key.hexagonal.pedidoatrasado.dominio.modelo.PlazosDePedidoPendiente;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @Component
@@ -18,8 +19,7 @@ public class PedidoCancelacionScheduler {
     private final IPedidoRepository iPedidoRepository;
     private final IPedidoService pedidoService;
 
-    @Value("${pedidos.dias-limite-recogida:2}")
-    private int diasLimite;
+    private static final ZoneId MEXICO = ZoneId.of("America/Mexico_City");
 
     public PedidoCancelacionScheduler(IPedidoRepository iPedidoRepository, IPedidoService pedidoService) {
         this.iPedidoRepository = iPedidoRepository;
@@ -35,18 +35,22 @@ public class PedidoCancelacionScheduler {
     // avisos de seguimiento). Motivo "TIMEOUT" a proposito -- IPedidoRepository.calcularScore ya
     // cuenta TIMEOUT/NO_SE_PRESENTO en contra del cliente para el score de rifa: si apartó algo y
     // no lo recogió en el plazo, cuenta como incumplimiento (decision del dueño, 2026-09-04).
-    @Scheduled(cron = "0 0 8 * * *")
+    //
+    // 2026-12-17 (decisión del dueño, regla A4 de hexagonal/pedidoatrasado): ya no se cancela a los 2 días. Un pedido
+    // atrasado solo sale en el aviso de atrasados para que el dueño lo revise; este respaldo lo cancela hasta UN MES después
+    // de su fecha de recogida, o de la fecha en que se hizo si no tiene (antes los que no tenían fecha nunca se cancelaban).
+    @Scheduled(cron = "0 0 8 * * *", zone = "America/Mexico_City")
     public void cancelarPedidosVencidos() {
-        LocalDate fechaLimite = LocalDate.now().minusDays(diasLimite);
-        List<Pedido> vencidos = iPedidoRepository
-                .findByEstadoPedidoAndFechaRecogidaIsNotNullAndFechaRecogidaLessThanEqual("Pendiente", fechaLimite);
+        LocalDate fechaBaseLimite = PlazosDePedidoPendiente.ultimaFechaQueSeCancela(LocalDate.now(MEXICO));
+        List<Pedido> vencidos = iPedidoRepository.pendientesQuePasaronElMes(fechaBaseLimite);
 
         int cancelados = 0;
         for (Pedido pedido : vencidos) {
             try {
                 pedidoService.deletePedidoById(pedido.getId(), "TIMEOUT");
                 cancelados++;
-                log.info("Pedido {} cancelado automáticamente. Fecha recogida: {}", pedido.getId(), pedido.getFechaRecogida());
+                log.info("Pedido {} cancelado automáticamente al mes. Fecha recogida: {}, hecho: {}",
+                        pedido.getId(), pedido.getFechaRecogida(), pedido.getFechaPedido());
             } catch (Exception e) {
                 log.warn("No se pudo cancelar automáticamente el pedido {}: {}", pedido.getId(), e.getMessage(), e);
             }

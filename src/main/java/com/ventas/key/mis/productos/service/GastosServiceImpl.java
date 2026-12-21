@@ -17,6 +17,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
+import com.ventas.key.hexagonal.dineroporfecha.dominio.puerto.entrada.ConsultarDineroPorFechaCasoUso;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.Map;
 import java.util.Optional;
 
@@ -34,6 +36,14 @@ public class GastosServiceImpl extends CrudAbstractServiceImpl<
         super(iRepository, error);
         this.iRepository = iRepository;
         this.iVentaRepository = iVentaRepository;
+    }
+
+    /** Ventas del reporte = dinero que entró (R-A1). Sin él, cuenta las ventas por su fecha, como antes. */
+    private ConsultarDineroPorFechaCasoUso dineroPorFecha;
+
+    @Autowired(required = false)
+    public void setDineroPorFecha(ConsultarDineroPorFechaCasoUso dineroPorFecha) {
+        this.dineroPorFecha = dineroPorFecha;
     }
 
     @Override
@@ -104,7 +114,9 @@ public class GastosServiceImpl extends CrudAbstractServiceImpl<
         LocalDateTime hastaTs = hastaFecha.atTime(LocalTime.MAX);
         Object[] ventasTotales = iVentaRepository.sumVentas(desdeTs, hastaTs);
 
-        Double totalVentas = ventasTotales[0] != null ? ((Number) ventasTotales[0]).doubleValue() : 0.0;
+        Double totalVentas = dineroPorFecha != null && !desdeFecha.isAfter(hastaFecha)
+                ? dineroPorFecha.delPeriodo(desdeFecha, hastaFecha).entradas().doubleValue()
+                : (ventasTotales[0] != null ? ((Number) ventasTotales[0]).doubleValue() : 0.0);
         Double totalGanancia = ventasTotales[1] != null ? ((Number) ventasTotales[1]).doubleValue() : 0.0;
         Long totalTx = ventasTotales[2] != null ? ((Number) ventasTotales[2]).longValue() : 0L;
 

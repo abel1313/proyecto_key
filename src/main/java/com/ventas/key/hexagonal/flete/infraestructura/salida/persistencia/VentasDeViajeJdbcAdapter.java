@@ -11,7 +11,11 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
 
-/** [Hexagonal: Driven Adapter] Lee las piezas vendidas de un viaje. El total y la ganancia de la línea se reparten por piezas (una línea puede salir de dos viajes). */
+/**
+ * [Hexagonal: Driven Adapter] Lee las piezas vendidas de un viaje. El total y la ganancia de la línea se reparten por piezas (una línea puede salir de dos viajes).
+ * El flete por pieza se toma del VIAJE como está hoy ({@code compra_lote_producto.flete_por_pieza}), no del copiado al vender
+ * (pedido del dueño, 2026-12-16): así un viaje que se guardó en $0 y se llenó después cuenta también lo que ya se vendió.
+ */
 @Component
 public class VentasDeViajeJdbcAdapter implements VentasDeViajePort {
 
@@ -31,7 +35,7 @@ public class VentasDeViajeJdbcAdapter implements VentasDeViajePort {
         }
         return jdbc.query("""
                 SELECT ve.id AS venta_id, d.id AS detalle_id, ve.fecha_venta AS fecha, clp.producto_id AS producto_id,
-                       vdl.cantidad AS cantidad, vdl.flete_por_pieza AS flete,
+                       vdl.cantidad AS cantidad, clp.flete_por_pieza AS flete,
                        d.sub_total * vdl.cantidad / d.cantidad AS total,
                        COALESCE(d.precio_costo, 0) * vdl.cantidad AS costo,
                        COALESCE(d.ganancia, 0) * vdl.cantidad / d.cantidad AS ganancia

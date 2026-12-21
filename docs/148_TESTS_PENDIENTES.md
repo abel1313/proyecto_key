@@ -7,6 +7,454 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+## 2026-12-21 — Sonar en la subida a prod: regex sin rangos repetidos y conversión explícita
+
+- `NotaDeDevolucion.ETIQUETA_O_SCRIPT` y `ReglasDeLaCinta.ETIQUETA_O_SCRIPT`: `[a-zA-Z!/?]` pasa a `[a-z!/?]` (el patrón ya es CASE_INSENSITIVE, así que es lo mismo).
+- `PrepararPruebaService` (prueba 32): `(double) Math.round(...)` en el precio de campaña.
+- Lo mismo en `TextoSinCodigo`, `GrupoPrecioCantidad`, `Campana` y `TextoDeBusqueda` (regex) y en `CatalogoAleatorio` (conversión).
+- `PalabraClaveServiceImpl.delete`: `@Transactional(rollbackFor = Exception.class)`, para que si algo falla a la mitad no queden productos sin categoría y la categoría viva.
+
+Debe comprobar:
+- Nota de devolución con `<B>`, `<script`, `</`, `<!` o `JavaScript:` → 400, igual que antes; texto normal con acentos → se acepta.
+- Explicación de la cinta con `<b>` o `<B>` → 400; sin etiquetas → se guarda.
+- Botón 🧪 de la prueba 32 → el pedido queda con precio de campaña igual al 60 % redondeado del precio.
+- Buscadores, campañas y grupos de precio con `<B>` o `JavaScript:` → 400, igual que antes.
+- Borrar una categoría con productos → los productos quedan sin categoría y la categoría se borra; si el borrado falla, nada cambia.
+
+### 2026-12-21 Reconciliación de imágenes: «Limpiar BD» ya no borra si la carpeta de imágenes está vacía o incompleta
+Dónde vive: `ReconciliacionImagenService.rechazarSiLaCarpetaDeImagenesNoTieneArchivos` (la llama `AdminReconciliacionController.limpiarBd` antes de arrancar), `ReconciliacionImagenService.limpiarBdHuerfanos` y `seriaUnBorradoMasivo`. Encontrado en QA leyendo Sistema → Reconciliación de imágenes: el botón borraba (DELETE) las filas de imagen cuyo archivo no está en `ruta_imagenes`; si la carpeta faltaba o venía vacía, todas parecían «sin archivo» y el catálogo entero se quedaba sin fotos. Además, si algo tronaba, `enProceso` se quedaba en true y ningún botón de la pantalla volvía a funcionar.
+
+Debe comprobar:
+- [ ] `ruta_imagenes` apunta a una carpeta que no existe → `POST /v1/admin/reconciliacion/imagenes/limpiar-bd` da 400 «No encontré archivos en la carpeta de imágenes del servidor, así que no borré nada…»; no se borra ninguna fila de `imagen`, `producto_imagen` ni `variante_imagen`.
+- [ ] Carpeta que existe pero está vacía → el mismo 400, nada borrado.
+- [ ] 10 imágenes en BD, 6 sin archivo → no borra nada; `GET /resultado` trae `imagenesEliminadas` 0 y `avisoDeLimpieza` «No borré nada: a 6 de 10 imágenes les falta el archivo…».
+- [ ] 10 imágenes, 5 sin archivo (justo la mitad) → sí borra las 5 y sus relaciones; `avisoDeLimpieza` null.
+- [ ] 10 imágenes, 2 sin archivo → borra las 2 (fila de `imagen` y sus filas de `producto_imagen` / `variante_imagen`); las otras 8 siguen.
+- [ ] `seriaUnBorradoMasivo(0, 0)` → false; `(1, 1)` → true; `(1, 2)` → false; `(2, 3)` → true.
+- [ ] Un error a la mitad (por ejemplo, la BD se cae) → `enProceso` vuelve a false, `GET /resultado` trae `avisoDeLimpieza` «La limpieza de BD falló a medias…» y el siguiente botón sí arranca.
+
+### 2026-12-21 WhatsApp: en la lista salen primero las conversaciones que esperan a una persona
+Dónde vive: `IWhatsappClienteRepository.findAllByOrderByRequiereAtencionDescUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Encontrado en QA: el sobre ✉️ decía 52 conversaciones esperando a una persona, pero la lista (50 por página, la más reciente primero, sin «ver más») solo mostraba 8 marcadas; las demás no se podían abrir desde la pantalla.
+
+Debe comprobar:
+- [ ] Con 60 conversaciones, de las que 5 marcadas «requiere atención» son las más viejas → `GET /v1/whatsapp/conversaciones?pagina=0&size=50` trae esas 5 en los primeros lugares.
+- [ ] Entre las marcadas, la de actividad más reciente va primero; lo mismo entre las no marcadas.
+- [ ] Dos conversaciones con la misma `ultima_actividad_at` (mismo segundo) → va primero la de id mayor.
+- [ ] Al quitar la marca de una conversación, en la siguiente consulta baja a su lugar por fecha.
+- [ ] `GET /v1/whatsapp/pendientes` sigue contando todas las marcadas (no cambia).
+
+### 2026-12-21 Usuarios: el admin no puede desactivar su propia cuenta ni cambiarse el rol
+Dónde vive: `UsuarioServiceImpl.rechazarSiEsLaCuentaConectada`, llamado en `eliminarUsuario`, `updateUserDto` (cuando `enabled` llega en false) y `cambiarRol` (solo si el rol cambia). Encontrado en QA leyendo Sistema → Usuarios: cada admin ve «Eliminar» en su propia fila y el switch de Habilitado; si el único admin se desactivaba o se quitaba el rol, nadie podía volver a activarlo sin tocar la base.
+
+Debe comprobar:
+- [ ] `DELETE /v1/usuarios/eliminarUsuarioDto/{id}` con el id del usuario del JWT → 400 «No puedes desactivar tu propia cuenta. Pídele a otro administrador que lo haga.»; la cuenta sigue activa.
+- [ ] El mismo `DELETE` con el id de otro usuario → 204 y queda desactivado (como antes).
+- [ ] `PUT /v1/usuarios/updateUsuario/{miId}` con `enabled` false → el mismo 400; con `enabled` true y otro username → 200.
+- [ ] `PUT /v1/usuarios/{miId}/rol/{otroRol}` → 400 «No puedes cambiar tu propio rol…»; con el mismo rol que ya tengo → 200 (el front lo manda siempre al guardar permisos).
+- [ ] Cambiar el rol o desactivar a otro usuario → 200.
+
+### 2026-12-21 Negocio: los links de contacto solo pueden ser links web
+Dónde vive: `NegocioService.actualizarContactos` y `rechazarLinkDeContactoNoSeguro` (`PUT /v1/negocio/contactos`). Encontrado en QA: los cuatro links (WhatsApp, Facebook, Instagram, TikTok) se guardaban tal cual y `EmailService.agregarRedSocial` los pega en el `href` del pie de cada correo a clientes, así que un link con comillas o uno que empieza con código de javascript metía código en esos correos.
+
+Debe comprobar:
+- [ ] `whatsappUrl` «https://wa.me/5215512345678» → 200 y se guarda.
+- [ ] `facebookUrl` con un link que empieza con código de javascript → 400 «El link de Facebook tiene que empezar con https:// y no llevar espacios ni comillas»; no se guarda ninguno de los cuatro.
+- [ ] `instagramUrl` «https://instagram.com/x" onclick="…» (con comillas) → el mismo 400 con «El link de Instagram…».
+- [ ] `tiktokUrl` «tiktok.com/@x» (sin https://) → 400 con «El link de TikTok…».
+- [ ] Un link con espacios o un salto de línea en medio → 400.
+- [ ] Vacío o null → 200 (vacío lo borra, null no lo toca).
+- [ ] Un link viejo ya guardado sin https:// que se reenvía igual, cambiando solo otro de los cuatro → 200 (no se bloquea por el viejo).
+
+### 2026-12-21 Promociones: cantidad, precio y descripción se revisan al guardar
+Dónde vive: `PromocionServiceImpl.validarRequest` y `rechazarLineaInvalida`. Encontrado al revisar Gestionar promociones en QA: el back guardaba la cantidad y el precio de cada artículo sin revisar, y la descripción va tal cual en el correo HTML de la promoción. Una cantidad de 0 truena al contar los combos disponibles (división entre 0).
+
+Debe comprobar:
+- [ ] Crear o editar una promoción con un artículo de cantidad 0 o −1 → 400 «La cantidad de cada artículo de la promoción tiene que ser al menos 1»; no se guarda y la lista de promociones sigue cargando.
+- [ ] Cantidad null → se guarda como 1 (como antes).
+- [ ] Precio de promoción 0, −5 o null → 400 «El precio de promoción de cada artículo tiene que ser mayor a $0».
+- [ ] Descripción con una etiqueta HTML o un enlace que empieza con «javascript:» → 400 «La descripción no puede llevar código. Escribe solo el nombre de la promoción.»; «2x1 <3» sí pasa.
+- [ ] Una promoción buena (cantidad 2, precio 149, descripción normal) → 200 y sale en la lista con sus combos disponibles.
+
+### 2026-12-21 Ramos armados: el link de la imagen solo puede ser un link web
+Dónde vive: `RamoArmadoServiceImpl.aplicarDatos` y `rechazarLinkDeImagenNoSeguro`. Encontrado en QA: un ramo se guardó con un link de imagen que empezaba con «javascript:». El front lo pone en un `<img>` (Angular lo limpia), pero el back lo guardaba sin revisar.
+
+Debe comprobar:
+- [ ] Crear o editar un ramo armado con `imagenUrl` «javascript:alert(1)» → 400 «El link de la imagen tiene que empezar con https://»; no se guarda.
+- [ ] `imagenUrl` «data:image/png;base64,…» o «ftp://…» → el mismo 400.
+- [ ] `imagenUrl` «https://…» y «http://…» (links viejos pegados a mano) → 200; mayúsculas («HTTPS://») y espacios alrededor también pasan.
+- [ ] `imagenUrl` vacío, solo espacios o null → 200.
+- [ ] Editar un ramo viejo que ya tiene un link https y no tocar la imagen → 200.
+
+### 2026-12-21 Flores: el color no guarda existencias negativas, ni pliegos, horas o días negativos
+Dónde vive: `ColorFlorServiceImpl.save` y `rechazarExistenciasNegativas`; `@PositiveOrZero` en `CantidadFlorValida` (`pliegos`, `horasMinimasAnticipacion`, `diasNormal`, `diasUrgente`) y en `AccesorioRamo.umbralActivacion`. Encontrado en QA: un color con existencias −3 se guardó como «-3 disponibles» y ese −3 pasó al stock de su variante sombra. Va en el servicio y no como anotación en `ColorFlor` porque la devolución (`PedidoParaDevolverJpaAdapter`) guarda el color sin pasar por aquí.
+
+Debe comprobar:
+- [ ] `POST /v1/colores-flor/save` con `stock` −3 → 400 «Las existencias del color no pueden ser negativas»; no se crea el color ni su variante sombra.
+- [ ] `PUT …/update/{id}` de un color existente con `stock` −1 → el mismo 400, y el color y su variante sombra siguen con su stock anterior.
+- [ ] `stock` 0 → 200; `stock` null → 200 y se guarda como 0.
+- [ ] Una devolución de un ramo con ese color sigue sumando el stock al color aunque la variante sombra esté en negativo (no truena).
+- [ ] Cantidades de flores (`/v1/cantidades-flor`): `pliegos` −2 → 400 «Los pliegos de papel no pueden ser negativos» (antes el papel salía con precio negativo y bajaba el total del ramo); `horasMinimasAnticipacion` −1 → 400 «El mínimo de horas no puede ser negativo»; `diasNormal` o `diasUrgente` −1 → 400 con su mensaje (antes daban una fecha de entrega en el pasado). En 0 o null → 200.
+- [ ] Accesorio papel (`/v1/accesorios-ramo`) con `umbralActivacion` −1 → 400 «El «se cobra solo desde» del papel no puede ser negativo»; en 0 o null → 200.
+
+### 2026-12-21 Flores: el back no guarda precios ni cantidades negativas
+Dónde vive: anotaciones de `jakarta.validation` en `TipoFlor` (`precioPorFlor`, `precioCosto`), `AccesorioRamo` (`precio`, `precioCosto`), `FraseListonPredefinida` (`precio`) y `CantidadFlorValida` (`cantidad`, `manoDeObra`, `precioUrgencia`, `cargoUrgente`); las valida `AbstractController.save` y `update` (`@Validated`). Encontrado en QA: una flor editada a −5 se guardó como «$-5.00 c/u».
+
+Debe comprobar:
+- [ ] `PUT /v1/tipos-flor/update/{id}` con `precioPorFlor` −5 → 400 «El precio por flor tiene que ser mayor a $0» y la flor sigue con su precio. Con 0 → el mismo 400. Con 10 → 200.
+- [ ] `POST /v1/tipos-flor/save` con `precioCosto` −1 → 400 «El costo del material no puede ser negativo». Con `precioCosto` null o 0 → 200.
+- [ ] Accesorio con `precio` −1 → 400 «El precio del accesorio no puede ser negativo»; con 0 → 200 (accesorio gratis). `precioCosto` −1 → 400 «El costo del accesorio no puede ser negativo».
+- [ ] Frase de listón con `precio` −1 → 400 «El precio de la frase no puede ser negativo»; con 0 → 200.
+- [ ] Cantidad de flores con `cantidad` 0 o −3 → 400 «La cantidad de flores tiene que ser mayor a 0». `manoDeObra`, `precioUrgencia` o `cargoUrgente` en −1 → 400 con su mensaje; en null → 200.
+- [ ] Dos errores juntos (precio −5 y costo −1) → un solo 400 con los dos mensajes separados por coma.
+- [ ] `ColorFlor.stock` no lleva anotación a propósito: lo valida el servicio (ver la entrada «el color no guarda existencias negativas»).
+
+### 2026-12-20 Venta directa: buscar a un cliente sin registro que ya compró
+Dónde vive: `ClienteSinRegistroController.buscar` (`GET /v1/clientes-sin-registro/buscar`); `ClienteSinRegistroImpl.buscarConCompras` y `patronQueContiene`; `IClienteSinRegistroRepository.buscarConCompras`; `ClienteSinRegistroEncontrado`.
+
+Debe comprobar:
+- [ ] `texto` null, vacío o de 2 letras → `data: []` sin consultar la base.
+- [ ] «PRUEBA 33» → trae «Prueba 33 SR» (tiene pedido); un cliente sin registro con ese nombre y sin ningún pedido → no sale.
+- [ ] Busca en el nombre completo: «ANA LOPEZ» encuentra a nombre «Ana», apellido «López Ruiz». Por teléfono: «5512» encuentra a quien tiene «5512345678».
+- [ ] Orden: el que tiene el pedido más nuevo sale primero. Más de 15 coincidencias → solo 15.
+- [ ] `texto` «50%» → busca el texto «50%» literal, no todo lo que empieza con 50; «A_B» no encuentra «AXB».
+- [ ] La respuesta no trae `codigoVerificacion`, `codigoVerificacionExpira` ni `fechaNacimiento`.
+- [ ] Sin permiso de la pantalla Venta directa → 403.
+
+### 2026-12-20 Los clientes con cuenta de las pruebas tienen su usuario (R24 de datosprueba)
+Dónde vive: `EscenariosPruebaAdapter.clienteConCuenta`, `clienteConCorreo`, `ligarCuentaDePrueba` y `usuarioDePrueba`. Sin esto, Cobrar pedido en Mis pedidos fallaba con «No se encontró el usuario» (prueba 33 en QA).
+
+Debe comprobar:
+- [ ] Preparar la prueba 33 en una base sin «Prueba 33 CU» → crea el cliente y un usuario con `username` igual al correo, `enabled` 0 y rol ROLE_USUARIO; `clientes.usuario_id` apunta a él.
+- [ ] Prepararla otra vez → no crea un segundo usuario.
+- [ ] Cliente de prueba que ya existía con `usuario_id` NULL → al preparar su prueba queda ligado a un usuario nuevo. Si ya hay un usuario con ese correo → se liga a ese, no se crea otro.
+- [ ] Sin el rol ROLE_USUARIO → `IllegalStateException` «No existe el rol ROLE_USUARIO» y no se liga nada.
+- [ ] Cobrar en Mis pedidos el pedido CU de la prueba 33 (`PUT /v1/pedidos/confirmar/{id}`) → sin «No se encontró el usuario»; pedido Entregado y venta guardada.
+- [ ] Entrar a la tienda con el usuario de prueba → no deja (está deshabilitado).
+
+### 2026-12-20 Pagar de contado con el saldo a favor (R12 de dinerodevuelto, D8 de dineroporfecha)
+Dónde vive: `dinerodevuelto/dominio/modelo/PagoDeContadoConSaldo`; `SaldoAFavorService.pagarContadoCon`; `ContadoConSaldoAFavor` (llamado desde `PedidoServiceImpl.updatePedido` y `VentaServiceImpl.saveVentaDetalle`); `DineroDevueltoController` (`GET /v1/dinero-devuelto/cliente-sin-registro/{id}`); `MovimientosDeDineroJdbcAdapter.SALDO_A_FAVOR_USADO_EN_EL_PEDIDO`; prueba 33 🧪.
+⚠️ La consulta de reportes no se pudo correr en una base desechable (no había MySQL en la máquina): se revisa en QA con la prueba 33.
+
+Debe comprobar:
+- [ ] `PagoDeContadoConSaldo.de(150, 80, true)` → `aCobrar()` = 70. `de(150, 150, true)` → 0. `de(150, 151, true)` → error «Del saldo a favor no se pueden usar…». `de(150, 0, true)` → error. `de(0, 10, true)` → error. `de(150, 80, false)` → «…no con tarjeta».
+- [ ] `pagarContadoCon` con `delSaldo` null o 0 → no guarda nada. Con saldo $80 y se usan $80 → movimiento `PAGO` de −80 con el pedido y nota «Pago de contado del pedido #N»; el saldo queda en 0. Con saldo $50 y se usan $80 → «El cliente solo tiene $50.00 a favor…» y no se guarda nada.
+- [ ] Cobrar pedido (`PUT /v1/pedidos/confirmar/{id}`) de un pedido en línea de una cuenta con $80 a favor, `montoConSaldo` 80 y efectivo → venta de $150, pedido cobrado, saldo 0. Con tarjeta → 400 y el pedido sigue Pendiente (la transacción se deshace).
+- [ ] Venta directa (`POST /v1/ventas/save`) NORMAL con `clienteSinRegistroId` que tiene $60 a favor, `montoConSaldo` 60 → venta y saldo 0. Sin cliente sin registro (venta de mostrador sin datos) → 400 «…no tiene datos del cliente…» y no queda venta. Con FIADO o APARTADO y `montoConSaldo` → 400.
+- [ ] Sin las tablas del saldo (`migration_dinero_al_cancelar.sql` sin correr) y `montoConSaldo` > 0 → 400 «El saldo a favor no está disponible»; sin `montoConSaldo` todo sigue como antes.
+- [ ] Reporte del día: contado de $150 con $80 del saldo y $70 en efectivo → «Dinero que entró» sube $70, no $150. Si el movimiento `PAGO` tiene su `PAGO_ANULADO` del mismo pedido, cuenta otra vez completo. La ganancia y `cantidadVentas` no cambian.
+- [ ] `GET /v1/dinero-devuelto/cliente-sin-registro/{id}`: con saldo → `saldoAFavor` correcto y `disponible` true; id que no existe → 404; sin ROLE_ADMIN → 403.
+- [ ] Prueba 33: deja la cuenta «Prueba 33 CU» con $80 a favor y un pedido en línea Pendiente, y «Prueba 33 SR» con $60 a favor. Repetirla no falla (los pedidos anteriores se cancelan y el saldo puede subir).
+
+### 2026-12-17 Pedido de la frase del ramo con el mismo comprador y la misma entrega que el ramo (regla R-R1)
+Dónde vive: `RamoPedidoDetalleServiceImpl.copiarCompradorYEntregaDelPedidoDelRamo`, que llama `crearPedidoAnticipoFrase` al aprobar la frase (`validarFrase`).
+
+Debe comprobar:
+- [ ] Ramo de un cliente con cuenta, sin cliente sin registro → al aprobar la frase, el pedido nuevo trae la misma cuenta y `cliente_sin_registro_id` nulo.
+- [ ] Ramo vendido en mostrador (cuenta del admin + cliente sin registro «Ana») → el pedido de la frase trae los dos; `CompradorDelPedido.nombre` da «Ana», no el admin, y el correo de aviso va al de Ana.
+- [ ] `nombre_receptor` y `datos_visibles` del ramo pasan iguales; con `datos_visibles = 'CLIENTE'` el nombre que se muestra es el del titular.
+- [ ] Ramo con lugar de entrega «Tejupilco» → el de la frase trae «Tejupilco», más dirección, latitud, longitud, referencias y punto de encuentro iguales.
+- [ ] Pedido del ramo sin lugar de entrega pero el ramo eligió uno → el de la frase trae el del ramo. Ninguno de los dos → nulo, sin error.
+- [ ] El pedido de la frase sigue siendo tipo y estado APARTADO, `total_pagado` 0, una línea con el precio asignado y sin fecha de entrega; el pedido del ramo no cambia.
+- [ ] No sale en `GET /v1/pedidos/buscar?entrega=PENDIENTES_ATRASADOS` ni lo cancela `PedidoCancelacionScheduler` (es Apartado).
+- [ ] Rechazar la frase no crea pedido.
+
+### 2026-12-17 Pedidos atrasados: aviso ⏰ con su conteo y cancelación automática al mes (P-A1, reglas A1–A4)
+Dónde vive: `hexagonal/pedidoatrasado/dominio/modelo/PlazosDePedidoPendiente`; `CuandoSeEntrega.PENDIENTES_ATRASADOS` y `PedidosFiltradosJdbcAdapter.pendientesAtrasados` (busquedapedido R20); `BuscarPedidosController.contarAtrasados` (`GET /v1/pedidos/atrasados/conteo`); `IPedidoRepository.pendientesQuePasaronElMes`; `PedidoCancelacionScheduler.cancelarPedidosVencidos`; `SecurityConfig` (acción `aviso-atrasados`).
+Comprobado a mano el 2026-12-17 en un MySQL desechable con «hoy» = 17/12/2026: salieron los 7 esperados en la lista y los 2 esperados para cancelar.
+
+Debe comprobar (con «hoy» = 17/12/2026):
+- [ ] `PlazosDePedidoPendiente`: `estaAtrasado(16/12, -, hoy)` → true; `estaAtrasado(17/12, -, hoy)` → false; sin recogida y registro 15/12 → true; registro 16/12 → false.
+- [ ] `debeCancelarse`: recogida 17/11 → true; 18/11 → false; sin recogida y pedido del 17/11 → true; del 18/11 → false.
+- [ ] Lista con `entrega=PENDIENTES_ATRASADOS`: Pendiente con recogida ayer → sale; recogida hoy → no; sin recogida hecho el 15/12 a las 23:00 → sale; hecho el 16/12 → no.
+- [ ] No salen: Apartado, Ir pagando, Pendiente ya entregado, cancelado. Tampoco el pedido de la frase del ramo (tipo y estado APARTADO, regla R-R1).
+- [ ] Un pedido sin artículos no sale (igual que la lista normal).
+- [ ] `GET /v1/pedidos/atrasados/conteo` → `{"data":{"cantidad":N}}` con N igual al `totalRegistros` de `GET /v1/pedidos/buscar?entrega=PENDIENTES_ATRASADOS`.
+- [ ] El conteo usa el caché de la lista (R18): un abono o entregar un pedido sube la versión y el número cambia en la siguiente consulta.
+- [ ] Sin la acción `aviso-atrasados` → 403; con ella (o ROLE_ADMIN) → 200. Sin sesión → 401.
+- [ ] Scheduler (cron 8:00 hora de México): cancela con motivo `TIMEOUT` solo los Pendiente no entregados con recogida ≤ hoy − 1 mes, o sin recogida con `fecha_pedido` ≤ hoy − 1 mes; regresa el stock y cuenta en contra en la rifa. Un Pendiente con recogida hace 2 días **ya no** se cancela.
+- [ ] El arranque no falla sin la propiedad `pedidos.dias-limite-recogida` (ya no existe).
+- [ ] `migration_accion_aviso_pedidos_atrasados.sql` dos veces seguidas → 1 sola acción y 1 sola fila en `rol_accion` para ROLE_ADMIN.
+
+### 2026-12-17 Corte de caja: la ganancia usa el costo del día de la venta (regla R-G1)
+Dónde vive: `PedidosAbiertosJpaAdapter.costoUnitarioDeLaVentaPorPedido` y `montos` (hexagonal `cortecaja`, regla R5 del README).
+
+Debe comprobar:
+- [ ] Pedido con venta: artículo con costo de hoy $120, vendido en su venta con `precio_costo` $100, 2 piezas → `costo` = $200 (no $240).
+- [ ] Pedido sin venta (nadie lo ha vendido): mismo artículo, 1 pieza → `costo` = $120 (costo actual del producto).
+- [ ] Pedido cuya única venta está «Devuelta» → no cuenta esa venta: `costo` = costo actual del producto.
+- [ ] El mismo artículo en dos renglones de la venta (1 pieza a $90 y 3 a $110) → costo por pieza $105 (promedio por piezas).
+- [ ] Un artículo del pedido que no salió en su venta → usa el costo actual del producto; los demás, el de la venta.
+- [ ] Subir después el costo del producto no cambia `costo` ni la ganancia de un pedido que ya tiene venta.
+- [ ] `GET /v1/reportes/corte-caja` sigue siendo solo `ROLE_ADMIN` y el JSON no cambia de forma.
+
+### 2026-12-17 Entregas por zona: el punto de encuentro no lleva código y el correo escapa lo que escribe el admin
+Dónde vive: `EntregaZonaServiceImpl.programarEntrega` → `rechazarViajeNoValido` (usa `TextoSinCodigo`); `EmailService.enviarProgramacionEntregaZona` y `enviarConfirmacionRamo` (escapan zona, hora, punto y lugar).
+
+Debe comprobar:
+- [ ] `POST /v1/entregas-zona/{id}/programar` con `puntoEncuentro` con etiqueta de script → 400 «El punto de encuentro no puede llevar código…», no se cambia ningún pedido y no sale ningún correo.
+- [ ] Punto de 256 letras → 400 «…puede tener hasta 255 letras.»; de 255 → pasa.
+- [ ] `hora: "mañana temprano"`, `"25:00"` o `"10:30:00 pm"` → 400 «Escribe la hora como 10:30…»; `"10:30"` y `" 09:05 "` → pasan (se guarda sin espacios).
+- [ ] `fecha` de ayer (hora de México) → 400 «La fecha de entrega ya pasó…»; hoy → pasa.
+- [ ] `latitud: 95` → 400; un punto real → pasa y se copia a cada pedido.
+- [ ] Correo de entrega con zona `A&B` y punto `Frente a "La Iglesia"` → el HTML lleva `A&amp;B` y `&quot;La Iglesia&quot;` (se ve bien en el correo, no se rompe).
+- [ ] Correo de confirmación de ramo con lugar que trae `<b>` → sale escapado.
+- [ ] Faltan fecha, hora o punto → 400 como antes («Fecha, hora y punto de encuentro son obligatorios»).
+
+### 2026-12-17 Zonas de entrega: el nombre no lleva código y los números no van negativos
+Dónde vive: `LugarEntregaServiceImpl.save` → `rechazarNombreNoValido` (usa `TextoSinCodigo`) y `rechazarNumerosNoValidos`. Alta y edición pasan por `save`.
+
+Debe comprobar:
+- [ ] `POST /v1/lugares-entrega/save` con nombre `Qa zona <script>alert(1)</script>` → 400 «El nombre de la zona no puede llevar código. Escribe solo el nombre.» y no se guarda ni se crea variante sombra.
+- [ ] Nombre vacío o solo espacios → 400 «Escribe el nombre de la zona.».
+- [ ] Nombre de 81 letras → 400 «…puede tener hasta 80 letras.»; de 80 → se guarda.
+- [ ] `costoEnvio: -50` → 400 «El costo de envío no puede ser negativo.» y no se crea variante sombra; `costoEnvio: 0` → se guarda.
+- [ ] `horasExtraAnticipacion: -3` → 400 «Las horas extra van de 0 a 720.»; 721 → 400; 24 → se guarda.
+- [ ] `diaEntregaSemanal: 8` o `0` → 400 «El día de entrega va de 1 (lunes) a 7 (domingo).»; 3 → se guarda.
+- [ ] `latitud: 95` o `longitud: -200` → 400 «… del punto en el mapa no es válida…»; un punto real de Tejupilco → se guarda.
+- [ ] Editar Tejupilco con nombre con etiqueta de script → 400 y Tejupilco queda igual (nombre, costo y su variante sombra).
+- [ ] La fila «recoger en tienda» con costo negativo → 400 (se valida antes de limpiar el costo).
+
+### 2026-12-17 Categorías: el nombre no lleva código ni pasa de 80 letras
+Dónde vive: `PalabraClaveServiceImpl.save` → `rechazarNombreNoValido` (usa `TextoSinCodigo`). Alta y edición pasan por `save`.
+
+Debe comprobar:
+- [ ] `POST /v1/palabras-clave/save` con nombre `<script>alert(1)</script>` → 400 «El nombre de la categoría no puede llevar código. Escribe solo el nombre.» y no se guarda.
+- [ ] Mismo caso con una imagen con `onerror` y con `javascript:alert(1)` → 400 igual.
+- [ ] Editar ACCESORIO a un nombre con etiqueta de script → 400 y ACCESORIO queda igual.
+- [ ] Nombre de 81 letras → 400 «…puede tener hasta 80 letras.»; de 80 → se guarda (en mayúsculas).
+- [ ] `TALLA <3` o `2 < 3` → se guarda (no es etiqueta).
+- [ ] Nombre vacío o solo espacios → 400 como antes («Escribe el nombre de la categoría…»).
+
+### 2026-12-16 Editar un artículo ya no borra su precio propio ni su descuento
+Dónde vive: `VarianteServiceImpl.conservarLoQueLaEdicionNoTrae`, que llama `buildVariante` cuando el artículo ya existe (edición desde «Editar artículo», alta y restock por `guardarConImagenes`).
+
+Debe comprobar:
+- [ ] Artículo con descuento guardado por 💲 (normal 150, descuento 130, `usarDescuento: false`); editarlo bajando el stock de 2 a 1 → `GET /v1/precios/articulo/{id}/descuento` sigue dando 130 y `tieneDescuento: true`.
+- [ ] Artículo con precio propio (`precio_venta` 180 distinto al del producto) y stock 3; editar solo el stock a 5 → sigue vendiéndose a 180, no al precio del producto.
+- [ ] Artículo con «Precio descuento» activo (`usar_descuento = 1`); editar la talla → `usar_descuento` sigue en 1 y la tienda lo sigue mostrando con descuento.
+- [ ] Editar un artículo conserva su `fecha_creacion` (antes quedaba en null).
+- [ ] Un artículo nuevo (sin id) nace con `precio_venta` y `precio_rebaja` en null y `usar_descuento = 0`, como antes.
+- [ ] Una petición con un id que no existe no truena al conservar: se guarda como antes.
+
+### 2026-12-16 Precio de un artículo (💲): descuento válido y sin cambiar el normal (hotfix descuento por pieza)
+Dónde vive: `ReglasDePrecio.descuentoValido` / `masDeDosDecimales`, `PreciosDeArticulo.conPrecios`, `CambiarPrecioArticuloService.rechazarSiCambiaElNormal` y los mensajes nuevos de `PrecioInvalidoException`.
+
+Debe comprobar:
+- [ ] `PUT /v1/precios/articulo/{id}` con normal 350 (el actual), descuento 320 y `usarDescuento: false` → 200; el artículo sigue vendiéndose a 350 (`precioACobrar`) y `GET …/descuento` da 320.
+- [ ] Mismo PUT con `precioVenta: 380` (el actual es 350) → 400 «Aquí no se cambia el precio normal ($350.00)…» y no se guarda nada.
+- [ ] Descuento 350 o 400 con normal 350 → 400 «…tiene que ser menor al normal ($350.00)…».
+- [ ] Descuento 320.555 → 400 «…solo puede llevar hasta dos decimales (centavos)»; 320.5 → se guarda.
+- [ ] Descuento `NaN`/`Infinity` (JSON que llega así) → 400 «…tiene que ser un número».
+- [ ] Descuento 0 con `usarDescuento: false` → se guarda sin descuento; con `usarDescuento: true` → 400 como antes.
+- [ ] Un artículo cuyo normal viene del producto (sin precio propio) acepta como `precioVenta` el del producto.
+- [ ] Pedido (`/v1/pedidos/savePedido`) y venta (`/v1/ventas/save`) con dos detalles del mismo artículo, 1 × 320 y 1 × 350, stock 2 → se guardan, total 670 y el stock queda en 0; con stock 1 → 409 de stock en la segunda línea.
+- [ ] Ese mismo pedido hecho por un cliente (no admin) → la línea de 320 se rechaza (el descuento sin R8 es solo para el admin).
+
+**Tests existentes que quedaron viejos:** ninguno. `CambiarPrecioArticuloServiceTest` se arregló a pedido del dueño (2026-12-16): `guardaPropio` ahora guarda el descuento sin activarlo (R10), `noCambiaElNormal` es nuevo (R11) e `invalidoNoGuarda` prueba un descuento igual al normal. Los 28 tests de `hexagonal/precio` pasan.
+
+### 2026-12-16 Agregar y actualizar artículo: talla, color, presentación, marca, contenido y descripción sin código (QA 2.3, segunda vuelta)
+Dónde vive: `Utils/TextoSinCodigo.rechazarSiLlevaCodigo` (regla compartida con el producto) y `VarianteServiceImpl.rechazarTextosConCodigo`, que llama `guardarConImagenes` antes de revisar el stock (alta y edición).
+
+Debe comprobar:
+- [ ] Presentación `<i>QA</i>` → 400 «La presentación no puede llevar código. Escribe solo la presentación.» y no se guarda ningún artículo ni se sube ninguna imagen.
+- [ ] Descripción `<script>alert(1)</script>` → 400 «La descripción no puede llevar código. Escribe solo el texto.»
+- [ ] Marca `<B>QA</B>`, talla `<b>M</b>`, color `</x>` y contenido `javascript:alert(1)` → 400 con el campo correcto en el mensaje.
+- [ ] Un lote de 3 artículos donde solo el tercero trae código → 400 y no se guarda ninguno de los 3.
+- [ ] Talla `M`, color `AZUL`, descripción `2 < 3 piezas` → se guarda.
+- [ ] Editar un artículo viejo que ya tenía código, sin quitarlo → 400.
+- [ ] `TextoSinCodigo` con null o vacío no lanza nada; con el carácter 0x07 → «… tiene caracteres no permitidos.»
+- [ ] El alta de producto sigue igual que antes (ahora llama a `TextoSinCodigo`).
+
+### 2026-12-16 Agregar y actualizar producto: el precio de venta tiene que ser mayor a $0 (QA 2.1, segunda vuelta)
+Dónde vive: `ProductosServiceImpl.validarDatosDelProducto` → `rechazarSiNoEsMayorACero` (alta y edición del formulario, por `guardarProducto`).
+
+Debe comprobar:
+- [ ] Alta con precio de venta `0` → 400 «El precio de venta tiene que ser mayor a $0.» y no se guarda nada (ni código de barras ni imágenes).
+- [ ] Alta con precio de venta `null` (sin el campo) → el mismo 400.
+- [ ] Precio de venta `-5` → el mismo 400 (antes decía «no puede ser negativo»).
+- [ ] Precio de venta `0.01` → se guarda.
+- [ ] Editar un producto viejo que ya estaba en $0 sin cambiar el precio → 400 (hay que ponerle precio para guardar).
+- [ ] Precio de compra `0` y precio con descuento vacío → siguen guardándose como antes.
+
+### 2026-12-16 Agregar y actualizar producto: nombre, marca, descripción, color y contenido sin código (QA 2.1, segunda vuelta)
+Dónde vive: `ProductosServiceImpl.validarDatosDelProducto` → `rechazarSiLlevaCodigo` (lo llama `guardarProducto`, que usan el alta y la edición del formulario).
+
+Debe comprobar:
+- [ ] Nombre `QA <b>PRODUCTO</b>` → 400 «El nombre no puede llevar código. Escribe solo el nombre.» y no se guarda nada (ni código de barras ni imágenes).
+- [ ] Descripción `hola <script>alert(1)</script>` → 400 «La descripción no puede llevar código. Escribe solo el texto.»
+- [ ] Marca `<img src=x>` → 400 «La marca no puede llevar código…»; color `</x>` → 400 «El color…»; contenido `javascript:alert(1)` → 400 «El contenido neto…».
+- [ ] `JavaScript :x` (mayúsculas y espacio) → 400.
+- [ ] Nombre `Te quiero <3` y descripción `2 < 3 piezas` → se guardan.
+- [ ] Descripción con salto de línea o tabulador → se guarda; nombre con el carácter 0x07 → 400 «El nombre tiene caracteres no permitidos.»
+- [ ] Editar un producto viejo que ya tenía `<b>` en el nombre sin quitarlo → 400 (hay que quitarlo para guardar).
+- [ ] Marca, color o contenido en `null` o vacíos → se guarda como antes.
+- [ ] Pendiente aparte: la carga rápida de imágenes y Cargar Excel crean productos por otro camino (`CargaImagenesServiceImpl`, `SubirDocumentosServiceImpl`) que todavía no pasa por esta regla.
+
+### 2026-12-16 Fletes: lo ya vendido toma el flete por pieza que tiene hoy el viaje
+Dónde vive: `VentasDeViajeJdbcAdapter.deViaje`, `LigasManualesJdbcAdapter.ligasManualesDe` y `LectorVentasJpaAdapter.fletesReales` (reporte por categoría). Leen `compra_lote_producto.flete_por_pieza` en vez de `venta_detalle_lote.flete_por_pieza`.
+
+Debe comprobar:
+- [ ] Viaje con producto P en $0 por pieza, se venden 2 piezas → reporte del viaje: recuperado $0. Se edita P a $25 por pieza → recuperado $50, sin volver a vender.
+- [ ] Viaje con costo a cubrir $40, P a $25 con 2 vendidas → recuperado $40 y «ya es ganancia» $10.
+- [ ] Bajar P de $25 a $10 con 2 vendidas → recuperado $20.
+- [ ] La venta no cambia: total, ganancia y stock de la venta son los mismos antes y después de editar el viaje.
+- [ ] Liga manual de 1 pieza de P: en «ligas manuales» del viaje sale con el flete por pieza actual de P.
+- [ ] Reporte por categoría del periodo: el flete real de P = piezas ligadas × flete por pieza actual del viaje; si P salió de dos viajes, cada parte con el flete de su viaje.
+- [ ] Venta devuelta: sigue sin contar.
+
+### 2026-12-16 Cinta de anuncios: frases ligadas a la campaña o a un descuento por cantidad
+Dónde vive: `hexagonal/cinta` (`ReglasDeLaCinta.exigirFraseValida` / `visibles` / `diceGrupo`, `ConsultarCintaVisibleService`, `AdministrarFrasesDeCintaService`, `PromocionesAdapter`, `CintaVisibleController`) y `CintaPromocionServiceImpl.save`.
+
+Debe comprobar:
+- [ ] Frase sin liga y encendida → sale en `GET /v1/cinta/activos` con `promocion: null`; apagada → no sale.
+- [ ] Frase ligada a la campaña 5, con la 5 encendida y hoy dentro de sus fechas → sale con `promocion.tipo = CAMPANA` y `hasta` = su fecha de fin. Con la 5 apagada, vencida, aún no empezada o borrada → no sale.
+- [ ] Frase ligada a la campaña 5 cuando la vigente es la 7 → no sale.
+- [ ] Frase ligada al descuento 3 (activo, en fechas, mínimo 3, productos B $80 y A $99) → sale con `piezasMinimas = 3` y `articulos` ordenados por nombre (A, B). Descuento apagado o fuera de fechas → no sale.
+- [ ] Descuento con 15 productos → `articulos` trae 12 y `articulosDeMas = 3`.
+- [ ] Sin frases ligadas, el servicio no llama a `campanaVigente()` ni a `descuentosVigentes()`.
+- [ ] Si leer campañas o descuentos lanza error → la cinta sale con las frases sueltas (200), no con 500.
+- [ ] Guardar texto `<b>Hola</b>`, `<script>`, `</x>` o `javascript:x` → 400 «El texto no puede llevar código. Escribe solo la frase.»; lo mismo en la explicación → «La explicación no puede llevar código…».
+- [ ] Texto con salto de línea → 400; explicación con salto de línea → se guarda; explicación con tabulador → 400; explicación de 301 caracteres → 400.
+- [ ] Frase ligada a un descuento con «Grupo», «GRUPOS» o «grupo» en el texto o la explicación → 400 «En la tienda no se usa la palabra «grupo»…»; «agrupado» → se guarda; frase de campaña o sin liga con «grupo» → se guarda.
+- [ ] `campanaId` de una campaña que no existe → 400 «La campaña elegida ya no existe…»; `descuentoPorCantidadId` que no existe → 400 «El descuento por cantidad elegido ya no existe…»; los dos a la vez → 400 «…no a los dos.»
+- [ ] Espacios al inicio o al final del texto y la explicación se quitan al guardar; explicación solo con espacios → se guarda `null`.
+- [ ] `GET /v1/cinta/promociones-para-ligar` sin la pantalla `admin/cinta` → 403; con ella → lista de campañas y descuentos con `activaHoy` correcto.
+
+### 2026-12-15 Campañas: nombre y descripción sin código, precio de campaña no mayor que el de venta y permisos por pantalla (QA 2.7)
+Dónde vive: `Campana.exigirTextosValidos`, `AdministrarCampanasService.crear` / `actualizar`, `CampanasJpaAdapter.guardar` (con `exigirPrecioNoMayorQueElDeVenta`) y `SecurityConfig` (bloque de `/v1/campanas/**`).
+
+Debe comprobar:
+- [ ] `POST /v1/campanas` con nombre `QA <b>X</b>`, `<script>…`, `</x>`, `<!-- -->` o `javascript:alert(1)` → 400 «El nombre de la campaña no puede llevar código. Escribe solo el nombre.»; nada se guarda.
+- [ ] Nombre con salto de línea o tabulador → 400 «…caracteres no permitidos (saltos de línea o tabuladores).»; `Reyes 2027 "2x1"` o `Juguetes < 100` → se guarda.
+- [ ] Descripción con `<script>…` o `javascript:` → 400 «La descripción de la campaña no puede llevar código. Escribe solo el texto.»; descripción con saltos de línea → se guarda (son párrafos).
+- [ ] Descripción con un carácter de control (por ejemplo `\u0007`) → 400 «La descripción de la campaña tiene caracteres no permitidos.».
+- [ ] `PUT /{id}` con esos mismos textos → los mismos 400. Una campaña vieja que ya tenga `<b>` en el nombre **se sigue listando** (`GET` 200).
+- [ ] Juguete con precio de venta $100 y precio de campaña $150 → 400 «El precio de campaña de «…» ($150.00) no puede ser mayor que su precio de venta ($100.00).»; con $100 o $99.99 → se guarda.
+- [ ] Juguete sin precio de venta (null o 0) → no se compara; se guarda.
+- [ ] `PUT` de una campaña vieja que ya traía un precio mayor al de venta → 400 con ese juguete en el mensaje (hay que bajarlo para guardar); `duplicar` de esa campaña → el mismo 400.
+- [ ] Permisos: `GET /v1/campanas` y `GET /v1/campanas/{id}` con un perfil que tiene la pantalla `productos/campanas` → 200; sin ella → 403.
+- [ ] `POST`, `PUT /{id}`, `PUT /{id}/activar`, `PUT /{id}/apagar`, `POST /{id}/duplicar` y `DELETE /{id}` con la pantalla pero **sin** ✏️ Editar → 403; con Editar (perfil o excepción de la persona) → pasa.
+- [ ] `GET /v1/campanas/activa`, `/v1/campanas/personas/**`, `/v1/campanas/pedidos/**` y `GET /v1/campanas/{id}/reporte` → solo `ROLE_ADMIN` (un perfil con la pantalla y Editar → 403).
+- [ ] `ROLE_ADMIN` pasa en todo aunque no tenga ✏️ Editar marcado; `ROLE_USUARIO` (cliente) → 403 en todo, como antes.
+
+**Tests existentes que quedaron viejos:** si algún test de `CampanasJpaAdapter` o de `AdministrarCampanasService` guarda un precio de campaña mayor al precio de venta del producto de prueba, ahora recibirá 400. No se revisó ni se arregló (regla del dueño).
+
+### 2026-12-15 Grupos de precio por cantidad: nombre con código, mínimo con decimales, producto que no existe y permisos por pantalla (QA 2.6)
+Dónde vive: `GrupoPrecioCantidad.exigirNombreValido`, `AdministrarGruposService.crear` / `actualizar` (con `exigirProductosDelCatalogoConPromocionValida`), `GrupoPrecioCantidadRequest.minimoPiezasEntero` y `SecurityConfig` (bloque de `/v1/grupos-precio-cantidad/**`).
+
+Debe comprobar:
+- [ ] `POST /v1/grupos-precio-cantidad` con nombre `<b>Navidad</b>`, `<script>…`, `</x>`, `<!-- -->` o `javascript:alert(1)` → 400 «El nombre del grupo no puede llevar código. Escribe solo el nombre.»; nada se guarda.
+- [ ] Nombre `D'ANGELO "2x"` o `Bolsas < $100` (un `<` seguido de espacio y número) → se guarda.
+- [ ] Nombre de 101 caracteres → 400 «El nombre del grupo no puede pasar de 100 caracteres.» (antes: 409 «Uno de los productos ya está en otro grupo.»); de 100 → se guarda.
+- [ ] Nombre con salto de línea o tabulador en medio → 400 «…caracteres no permitidos…».
+- [ ] `PUT /{id}` con esos mismos nombres → los mismos 400; un grupo viejo que ya tenga `<b>` en el nombre **se sigue listando** (`GET` 200) y se puede corregir.
+- [ ] `minimoPiezas: 2.5` → 400 «El mínimo de piezas debe ser un número entero (sin decimales).» (antes se guardaba como 2); `2.0` → se guarda como 2; `99999999999` → el mismo 400; `1` → 400 «…debe ser 2 o más.».
+- [ ] Un `productoId` que no existe (o `null`, que llega como 0) → 400 «El producto N no existe en el catálogo…» (antes: 409 «ya está en otro grupo»).
+- [ ] Promoción mayor que el precio normal → 400 como antes (PR #34).
+- [ ] Permisos: `GET /v1/grupos-precio-cantidad` con un perfil que tiene la pantalla `productos/grupos-precio` → 200; sin ella → 403.
+- [ ] `POST`, `PUT`, `PUT /{id}/activo` y `DELETE` con la pantalla pero **sin** ✏️ Editar → 403; con Editar (en el perfil o por excepción de la persona) → pasa.
+- [ ] `ROLE_ADMIN` pasa en todo aunque no tenga ✏️ Editar marcado en la pantalla.
+- [ ] `ROLE_USUARIO` (cliente) → 403 en todo, como antes (`AutorizacionPorEndpointTest.soloPanel`).
+
+**Tests existentes que quedaron viejos:** `AdministrarGruposServiceTest` usa un `GruposDePrecioPort` en memoria que no implementa `productoDelCatalogo` (responde vacío): ahora `crear` y `actualizar` toman eso como «el producto no existe» y contestan 400, así que sus casos de guardar fallarán al correrse. No se arregló (regla del dueño).
+
+### 2026-12-15 Agregar producto: código de barras repetido y datos vacíos (fallas 2.1.2 y 2.1.4 de QA)
+Dónde vive: `ProductosServiceImpl.guardarProducto` (alta sin id: `mensajeCodigoDeBarrasYaUsado`) y `ProductosServiceImpl.validarDatosDelProducto` / `rechazarSiEsNegativo`.
+
+Debe comprobar:
+- [ ] `save` sin `id` con un código que ya tiene otro producto (también con otras mayúsculas: `qa01` contra `QA01`) → 409 «El código de barras … ya es del producto «…»…» y ese producto **no cambia** (nombre, precios ni stock).
+- [ ] Si el producto que ya lo tiene no tiene nombre → el mensaje dice «sin nombre (id N)».
+- [ ] `save` **con** `id` de un producto y su mismo código → actualiza (no 409).
+- [ ] `save` con `id` y un código que es de otro producto → 409 «ya esta en uso por otro producto» (como antes).
+- [ ] Nombre `null`, `""` o `"   "` → 400 «El nombre del producto es requerido (no puede ser solo espacios)»; nada se guarda.
+- [ ] Nombre `"  BOLSA  "` → se guarda como `"BOLSA"`.
+- [ ] Código de barras `"   "` → 400 «El código de barras no puede ser solo espacios».
+- [ ] `precioCosto`, `precioVenta` o `precioRebaja` negativos → 400 «El precio de … no puede ser negativo»; `null` o `0` pasan como antes.
+- [ ] `stock` -1 → 400 «El stock no puede ser negativo»; alta con stock 0 → 400 «El stock no debe de ser 0» (como antes).
+
+### 2026-12-14 Perfiles y menús: renombrar sin borrar permisos, nombre repetido y ✏️ Editar por persona (fallas 1.2.3, 1.2.6 y 1.3.4 de QA)
+Dónde vive: `RolesServiceImpl.save` (con `revisarQueElNombreNoEsteOcupado` y `revisarQueSePuedeRenombrar`) y `UsuarioServiceImpl.agregarEditarUsuario` / `quitarEditarUsuario` / `listarExcepcionesEditar` / `pantallasQuePuedeEditar` (lo usan `submenusEscritura` y `permisosEfectivos`, o sea el JWT). Tabla nueva `usuario_submenu_escritura`.
+
+Debe comprobar:
+- [ ] Renombrar un perfil que tiene Ver, Editar y acciones (`PUT` con solo `{id, nombreRol}`) → cambia el nombre y **conserva** sus pantallas de Ver, de Editar y sus acciones (antes se borraban todas).
+- [ ] Crear un perfil con un nombre que ya existe (`ROLE_CAJERO` dos veces, o `role_cajero` contra `ROLE_CAJERO`) → 409 «Ya existe un perfil llamado "…"» y no se crea.
+- [ ] Renombrar un perfil al nombre de otro → 409 «Ya existe un perfil llamado "…"»; guardarlo con su mismo nombre → pasa.
+- [ ] Nombre vacío o solo espacios → 409 «El nombre del perfil no puede ir vacío.»; con espacios alrededor se guarda sin ellos.
+- [ ] Renombrar `ROLE_ADMIN` o `ROLE_USUARIO` → 409 «El perfil … no se puede renombrar: el sistema lo busca por ese nombre.»
+- [ ] Persona sin Editar de una pantalla en su perfil + excepción `concedido = true` → el JWT trae la pantalla en `pantallasEscritura` y el back deja guardar.
+- [ ] Persona con Editar en su perfil + excepción `concedido = false` → la pantalla ya no está en `pantallasEscritura` (403 al guardar), pero la sigue viendo.
+- [ ] Excepción de Editar en una pantalla que la persona **no ve** → no le da Editar (Editar siempre va dentro de Ver).
+- [ ] Guardar dos veces la excepción de la misma pantalla → la segunda actualiza `concedido`, no duplica.
+- [ ] `DELETE /v1/usuarios/{id}/submenus/{submenuId}/escritura` → la persona vuelve a lo que diga su perfil.
+- [ ] `GET /v1/usuarios/mi-menu` (`UsuarioController.miMenu` → `UsuarioServiceImpl.pantallasDelMenu`, falla 1.1.3) con un perfil sin la pantalla `usuarios/buscar` → 200 con solo sus pantallas (las mismas del JWT, con Ver por persona sumado y quitado), cada una con su grupo; ordenadas por orden del grupo y luego de la pantalla, las sin grupo al final.
+- [ ] `GET /v1/usuarios/mi-menu` sin sesión → 401.
+- [ ] Sin la tabla `usuario_submenu_escritura` (migración sin correr) → el login sigue funcionando con lo del perfil y queda un aviso en el log.
+
+**Tests existentes que quedaron viejos:** `UsuarioServiceImplTest` crea el servicio con `new UsuarioServiceImpl(...)`; ahora el constructor pide además `IUsuarioSubmenuEscrituraRepository` (después de `usuarioSubmenuRepository`), y el build de QA falló porque `-DskipTests` sí compilaba los tests. Con el sí del dueño (2026-12-14) se le agregó el mock del repositorio nuevo solo para que compile, y el Dockerfile pasó a `-Dmaven.test.skip=true`; sus casos no se revisaron.
+
+### 2026-12-14 Pagos anulados de un pedido: solo el dueño, el administrador o quien puede anular
+Dónde vive: `AbonoServiceImpl.obtenerAbonosAnulados` → `revisarQuePuedeVerLosPagosDelPedido` (lanza `ExceptionSinPermiso`, sale 403).
+
+Debe comprobar:
+- [ ] Cliente A (sin ser admin, con la pantalla `pedidos/mis-pedidos`) pide `GET /v1/abonos/{pedidoId}/anulados` de SU pedido → 200 con la lista (vacía si no tiene).
+- [ ] Cliente A pide el de un pedido del cliente B → 403 «No puedes ver los pagos de un pedido que no es tuyo» (antes 200 con los pagos anulados de B, el monto y quién los anuló).
+- [ ] Cuenta sin cliente ligado → 403 en cualquier pedido.
+- [ ] ROLE_ADMIN, o un perfil con la acción `anular-abono` de Mis pedidos → 200 en cualquier pedido.
+- [ ] Pedido que no existe → error «Pedido no encontrado: N», como antes.
+
+### 2026-12-13 Re-prueba QA del menú del cliente: plural en el aviso de tamaños de ramo
+Dónde vive: `FlorPedidoServiceImpl` (aviso «No tenemos configurado ningún tamaño de ramo…», ahora con `textoDeFlores`).
+
+Debe comprobar:
+- [ ] Sin tamaños de ramo configurados para la especie, pedir fechas con cantidad 1 → el mensaje dice «… igual o mayor a 1 flor para esta especie…» (antes «1 flores»); con 5 → «5 flores».
+
+### 2026-12-13 Correcciones de las pruebas QA menú por menú del cliente: M2-7, M11-4, acentos en mensajes
+Dónde vive: `VarianteServiceImpl.getImagenesPorVariantePaginado` (la página va en `new ArrayList<>(…)`, no en `subList` ni `List.of()`); `PasswordResetService.cambiarPassword` (rechaza la misma contraseña); textos de `CambiarPasswordRequest`, `RestablecerPasswordRequest`, `RegistroRequest`, `AuthRequest`, `AuthController.cambiarPassword`/`restablecer`, `JwtAuthenticationFilter`, `ClienteServiceImpl`, `UsuarioVerificacionService`, `ResenaServiceImpl`, `FlorPedidoServiceImpl.calcularPrecio`.
+
+Debe comprobar:
+- [ ] M2-7: con Redis prendido, `GET /v1/variantes/imagenes/{id}/paginado?pagina=1&size=5` de un artículo con 4 fotos dos veces seguidas → las dos responden las 4 fotos (antes la 2.ª, leída de la caché, fallaba con «Cannot construct instance of java.util.ArrayList$SubList»). Con `pagina=9` (fuera de rango) dos veces → `t: []` las dos. Un artículo sin fotos dos veces → `totalPaginas 0`, `t: []`.
+- [ ] M11-4: `PUT /v1/auth/cambiar-password` con la actual correcta y la nueva igual a la actual → 400 «La contraseña nueva tiene que ser distinta de la actual» y no cierra las sesiones; con una nueva distinta → 200 y cierra las sesiones (como antes); con la actual mal → 400 «La contraseña actual es incorrecta».
+- [ ] Acentos: los mensajes salen con acento y ñ, sin caracteres raros (revisar que la respuesta venga en UTF-8): «La contraseña actual es obligatoria», «No se pudo enviar el correo de verificación…», «Solo puedes reseñar productos que hayas comprado», «No tenemos configurado ningún tamaño de ramo…», «Este tamaño de ramo (N flores) no se puede entregar de un día para otro.», «…todavía no tiene un plazo de entrega configurado. Comunícate…».
+**Tests existentes que quedaron viejos:** cualquier prueba que compare alguno de esos mensajes con el texto sin acento (no se revisó si existen).
+
+### 2026-12-12 Correcciones de las pruebas QA de registro y ronda exploratoria: R-01, R-02, R-03, R-09, R-10, B2.4, X3, X4, X11
+Dónde vive: `UsuarioVerificacionService` (`verificarCorreo`, `enviarCodigoVerificacion`, `codigoRecienEnviado`, `registrarIntentoFallido` ahora devuelve si se agotaron los intentos, `confirmarCambioCorreo`); `VerificarCorreoUsuarioRequest.codigo`; `RegistroRequest.email`; `ExceptionGlobal` (`validacionFallida` → `mensajeDeCampoParaUsuario`, nuevo `recursoNoEncontrado`); `ProductosControllerImpl.buscarNombreOrCodigoBarra`; `ProductosServiceImpl.findNombreOrCodigoBarra` + `escaparComodinesDeLike`.
+
+Debe comprobar:
+- [ ] R-03: `POST /v1/auth/verificar-correo` con una cuenta **ya verificada** y código `000000` → 400 «Codigo de verificacion invalido» (antes 200 «Correo verificado correctamente»). Lo mismo escribiendo el correo en `userName`. Con una cuenta que no existe → 400 con el mismo texto. La cuenta verificada sigue verificada.
+- [ ] R-02: `codigo` = `abcdef`, `12345`, `1234567` o `12 345` → 400 «Datos invalidos: El codigo debe tener 6 digitos» y el contador `intentos_codigo_verificacion` **no sube**. `codigo` vacío → «El codigo es obligatorio».
+- [ ] R-10: 4 códigos equivocados → cada uno «Codigo de verificacion invalido»; el 5.º → «Codigo de verificacion invalido. Ya no quedan intentos, solicita un codigo nuevo»; después el código bueno → «El codigo ya no es valido, solicita uno nuevo» (antes «expiro»). Con un código de verdad vencido (más de 15 min) → «El codigo de verificacion expiro, solicita uno nuevo». Igual en `confirmarCambioCorreo` al 5.º fallo.
+- [ ] R-01: con el límite por IP apagado, dos `POST /v1/auth/enviar-codigo-verificacion` con `forzarNuevo=true` a la misma cuenta con menos de 60 s → los dos responden 200, pero solo llega **un** correo y el código no cambia (el 1.º sigue sirviendo); en el log WARN «Reenvio de codigo ignorado». Pasados 60 s → llega un código nuevo y el anterior deja de servir.
+- [ ] R-09: registro con usuario `<b>x</b>` → 400 «Datos invalidos: El nombre de usuario no puede llevar los signos …» (sin `userName:` delante). Un campo con mensaje por defecto de Bean Validation (sin `message`) sigue saliendo con el nombre del campo delante. Varios errores juntos salen separados por coma.
+- [ ] B2.4: registro con `abc@dominio` → 400 «Datos invalidos: El email debe tener un formato valido»; `abc@dominio.com` → pasa. Correos que ya existen en la base sin punto no se tocan (solo se valida al registrar).
+- [ ] X11: `GET /v1/productos/noExiste` o `/cualquier/cosa` → 404 «Recurso no encontrado» (antes 500 «Error interno del servidor») y el log ya no deja un ERROR con traza por cada ruta inexistente.
+- [ ] X4: `buscarNombreOrCodigoBarra?nombre=` con 101 caracteres → 400 «La busqueda no puede pasar de 100 caracteres»; con 100 → responde normal (200 o 404 «No se encontraron…»).
+- [ ] X3 (**probar en QA contra MySQL**, depende de que `sql_mode` no tenga `NO_BACKSLASH_ESCAPES`): `nombre=%` → 404 «No se encontraron productos…» (antes devolvía todo el catálogo); `nombre=_` igual; un producto con `%` o `_` de verdad en el nombre se encuentra al buscarlo con ese signo; `nombre=bolsa` sigue dando lo mismo que antes; el código de barras y la palabra clave se buscan igual que antes.
+**Tests existentes que quedaron viejos:** cualquier prueba de `UsuarioVerificacionService.verificarCorreo` que espere que una cuenta ya verificada pase sin error, o que espere «expiro» con el código en `null` (no se revisó si existen).
+
+### 2026-12-12 Recomendaciones de la re-prueba de `a40b915`: correo en segundo plano (H-10), Javadoc de `SecurityConfig` y espera del despliegue en QA
+Dónde vive: `UsuarioVerificacionService.enviarCodigoVerificacion` → `EmailService.enviarCodigoVerificacionEnSegundoPlano` (`@Async("correoCodigosExecutor")`); `AsyncConfig.correoCodigosExecutor`; `SecurityConfig.respuestaConCodigo` (solo cambió de lugar); `.github/workflows/producto-actions-qa.yml` (paso «Deploy to QA»).
+
+Debe comprobar:
+- [ ] `POST /v1/auth/enviar-codigo-verificacion` con una cuenta que sí falta verificar → 200 casi al instante (no espera al servidor de correo) y el correo llega con el código; con una cuenta inventada → 200 en un tiempo parecido (medir varias veces con `curl -w '%{time_total}'`; ya no debe haber diferencia de segundos).
+- [ ] Con el servidor de correo caído → sigue respondiendo 200 y en el log sale WARN «El correo con el codigo de verificacion no salio hacia …»; el código queda guardado y se puede pedir otro.
+- [ ] El hilo del envío se llama `correo-codigos-N` en el log. Con más de 54 envíos a la vez (4 hilos + cola de 50) los sobrantes se descartan con error en el log y la petición sigue dando 200.
+- [ ] El código recibido por correo sirve en `POST /v1/auth/verificar-correo` (el guardado en base ya está hecho cuando llega el correo).
+- [ ] Workflow QA: después del push a `qa`, el paso «Deploy to QA» no termina hasta que el pod nuevo queda listo; si el pod no arranca en 10 minutos, el workflow queda en rojo.
+**Pendiente conocido:** `PasswordResetService.solicitarReset` («Olvidé mi contraseña») manda el correo dentro de la petición, con la misma pista de tiempo; no se tocó.
+
+### 2026-12-12 Hallazgos de QA del login anónimo en el back: H-10, H-13, H-12, H-15
+Dónde vive: `AuthController.enviarCodigoVerificacionUsuario` y `validarToken`; `ExceptionGlobal.encabezadoFaltante` y `parametroConTipoInvalido`; `SecurityConfig.respuestaConCodigo` (`authenticationEntryPoint` y `accessDeniedHandler`); `ProductosControllerImpl.obtenerProductos` y `buscarNombreOrCodigoBarra`.
+
+Debe comprobar:
+- [ ] H-10: `POST /v1/auth/enviar-codigo-verificacion` con usuario inexistente, con usuario ya verificado y con usuario sin correo → los tres responden 200 con el mismo texto («Si la cuenta existe y falta verificarla…»). En el log queda el motivo real. Con usuario que sí falta verificar → 200, mismo texto y llega el correo. El 429 por límite de intentos sigue igual.
+- [ ] H-13: `GET /v1/auth/validar` sin encabezado → 401 «Token inválido» (ya no 500); con `Bearer basura` → 401; con token de acceso bueno → 200; con refresh token → 401.
+- [ ] H-13 (general): cualquier endpoint con `@RequestHeader` obligatorio sin el encabezado → 400 «Falta el encabezado requerido: X» (no 500).
+- [ ] H-12: sin token → HTTP 401 y `"code":401` en el cuerpo; con token sin permiso → HTTP 403 y `"code":403`.
+- [ ] H-15: `obtenerProductos?page=abc` → 400 «El parámetro page tiene un valor inválido» (ya no «No se pudo guardar el cambio»); lo mismo con `size=abc` y en `buscarNombreOrCodigoBarra`.
+- [ ] Página mínima: `obtenerProductos?page=0` y `?page=-1` → 200 con la página 1; `buscarNombreOrCodigoBarra` igual.
+**Tests existentes que quedaron viejos:** cualquier prueba de `AuthController.enviarCodigoVerificacionUsuario` que espere 400 con «Usuario no encontrado» / «El correo ya esta verificado» (no se tocó ninguno; no se revisó si existen).
+
 ### 2026-12-17 Hotfix — al cancelar el pedido que paga y recoge un grupo, el grupo no se queda con un titular cancelado (R21)
 
 Dónde vive: `GrupoPedidos.titularQueSigueSin` y `esTitular`; `TitularAlCancelarService.alCancelarPedido`; las llamadas
@@ -1727,6 +2175,8 @@ pausa vencida y contesta el último mensaje del cliente sin responder.
 
 ## Tests existentes que quedaron viejos
 
+- **2026-12-14** `UsuarioServiceImplTest`: el constructor de `UsuarioServiceImpl` ahora pide `IUsuarioSubmenuEscrituraRepository`; se le agregó el mock solo para que compile, con el sí del dueño, porque tumbó el build de QA; sus casos no se revisaron (✏️ Editar por persona, falla 1.3.4). Desde ese día el Dockerfile usa `-Dmaven.test.skip=true` y ya no compila los tests.
+
 **Revisión 2026-11-26:** el commit `75ccd8cc` (2026-11-02) ya actualizó `RolesControllerTest`, `CambiarTipoPedidoTest.pedidoEnGrupoNoCambia`, `VarianteStockDevolucionTest`, `VarianteStockValidacionTest` y `ChatbotComentariosTest` (se verificó leyendo el diff del commit: pasaron a 409 `ExceptionGlobal`, 422 `ExceptionStockInsuficiente`, «se cambia para todo el grupo», «Artículos habilitados correctamente.» y «Disponibilidad: sí hay»). Se marcan abajo con ✅; no se corrieron los tests en esta revisión (solo lectura).
 
 - **2026-11-08 — Campañas:** los tests de campañas escritos el 2026-11-07 (`ParticiparEnCampanaTest`, `CampanaDominioYServiciosTest`, `MigracionCampanaTest`, `MigracionCampanaPersonasTest`, `CampanasJpaTest`, `PersonasCampanaJpaTest`, `PreciosDeCampanaEnPedidoJpaTest`, `VentaDirectaCampanaTest`) se escribieron antes de que el dueño recordara la regla de no escribir tests; se dejan (no se borran) y NO se mantienen. Siguen pasando hoy, pero ya no reflejan la regla nueva de la meta (todo suma, por fechas): `ParticiparEnCampanaTest.porMeta` (usa el acumulado fijo del puerto en memoria, no el cálculo por fechas) y `PersonasCampanaJpaTest` (prueba `acumulado(int,int)` por pedidos ligados, que ya no es el que usa la meta).
@@ -2930,6 +3380,190 @@ Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) 
   - Sin nada en el carrito: no hace nada (sigue lo de siempre).
   - Probado en local (javac, prueba desechable de la lectura: 15 frases que sí y 16 que no, 0 fallos). La compuerta del servicio no se probó sin QA; falta subir.
 
+
+## 2026-12-12 · Correcciones de seguridad y de cliente tras las pruebas de sesión de cliente
+
+**Qué se hizo y dónde:**
+- `ClienteControllerImpl.save` (y `update`, que lo usa): si quien guarda no es administrador y su cuenta todavía no tiene cliente, el `id` del cuerpo se ignora (antes podía pisar el cliente de otra persona). Nuevo `avisoSiHayTextoMuyLargo`: nombres y partes de la dirección hasta 100 letras, referencias hasta 255.
+- `MensajesParaUsuario.legible`: el aviso de «texto demasiado largo» dice el nombre que ve el cliente («Nombre», «Apellido paterno»…).
+- `ChatAdminController.historialUsuario` (`GET /v1/chat/historial/{sesionId}`): una conversación de alguien con cuenta solo la lee esa cuenta o el administrador.
+- `PedidoServiceImpl.savePedido`: pedido sin cliente (`cliente.id` 0) → aviso de completar datos.
+- `SecurityConfig`: `/v1/escaner/canal/**` pide la pantalla `escaner-celular` (migración `migration_pantalla_escaner_celular.sql`).
+
+**Debe comprobar:**
+- Cliente sin cliente propio manda `POST /v1/clientes/save` con su `usuario.id` y el `id` de otro cliente → se crea un cliente NUEVO para él; el otro cliente queda igual.
+- Cliente con cliente propio manda el `id` de otro → se guarda en el suyo (como ya pasaba).
+- Cliente manda `usuario.id` de otra cuenta → 403 «No puedes modificar datos de otro usuario» (ya pasaba).
+- Administrador manda el `id` de cualquier cliente → lo edita (no cambia).
+- Nombre de 101 letras → 400 «El campo «Nombre» admite hasta 100 letras.»; 100 letras → se guarda. Igual con segundo nombre, apellidos, calle, colonia y municipio; referencias de 256 → 400 «…«Referencias» admite hasta 255 letras.»
+- Error de columna demasiado larga que llegue a la base (otro campo) con columna `apeido_paterno` → «…(Apellido paterno)…»; columna sin nombre conocido → se ve con espacios como antes.
+- `GET /v1/chat/historial/{sesionId}` de una sesión con `usuario_id` = A: sin sesión → 403; con la cuenta B → 403 «No autorizado»; con la cuenta A → 200; con admin → 200. Sesión anónima (sin `usuario_id`) → 200 para quien tenga el id; sesión que no existe → 403.
+- `POST /v1/pedidos/savePedido` con `cliente.id` 0 o sin cliente → 400 «Debes completar tus datos…» (no un error técnico).
+- `/v1/escaner/canal/**` con un cliente sin la pantalla → 403; con admin → 200; con un rol al que se le marque «Escáner del celular» en Gestión de roles (y vuelva a entrar) → 200. `/v1/escaner/**` fuera de `canal` sigue público. `POST /v1/escaner/canal/fotos` sigue solo admin.
+
+**Front (`producto_venta_online`, rama `correcciones-clientes-2026-12-12`), debe comprobar:**
+- Sin sesión, abrir el carrito con artículos → se queda en el carrito (antes mandaba al login); «Generar pedido» → aviso «Para poder generar un pedido es necesario registrarse».
+- Armar el carrito sin sesión y entrar → el carrito sigue. Armar con la cuenta A, que la sesión muera sin cerrar, entrar con B → el carrito se vacía.
+- Con sesión, el carrito pide los precios de grupo (al recargar la página, en cuanto vuelve la sesión).
+- `/escaner-celular` y `/escaner-qr` con un cliente → lo manda a la tienda; con admin → abre.
+- `/clientes/agregar` con un cliente → a la tienda; con admin → abre. `/clientes` → «Mis datos». `/usuarios` sin sesión → registro; con sesión → tienda (antes en blanco).
+- «Mis datos»: no deja escribir más de 100 letras en nombres, calle, colonia y municipio, ni más de 255 en referencias.
+- Armador de ramos: −5, 0 o 2.5 → «Escribe una cantidad de flores mayor a 0, sin decimales.»; más que el total de los colores → «Por ahora solo hay N flores de esta especie…»; al editar un ramo vendido no se revisa el total.
+- «Mis pedidos» de un cliente: mientras carga dice «Cargando tus pedidos…»; buscar un número que no es suyo → «No encontramos ese pedido entre los tuyos»; la ayuda de «Pendiente» dice el texto para cliente; el admin sigue viendo el suyo.
+
+## 2026-12-15 · Agregar artículo: stock negativo y artículo repetido (pruebas 2.3.3 y 2.3.4 de QA)
+
+**Qué se hizo y dónde:**
+- Dominio `articulo`: R5 (`ArticuloDeAlta.pideStockNegativo`) y R6 (`IdentidadDeArticulo`, `ArticuloDeAlta.identidad`). Reglas en `hexagonal/articulo/README.md`.
+- `VarianteServiceImpl.guardarConImagenes`: nuevos `rechazarStockNegativo` y `rechazarArticulosRepetidos`, antes del reparto de stock.
+- `ProductosServiceImpl`: al editar un producto con el código de barras de otro, el mensaje dice de cuál (`mensajeCodigoDeBarrasDeOtroProducto`).
+
+**Debe comprobar (dominio, sin Spring):**
+- `ArticuloDeAlta` con stock −1 → `pideStockNegativo()` true; con 0 y con 5 → false.
+- `new IdentidadDeArticulo("M","Azul ","QA  MARCA",null,"","")` es igual a `new IdentidadDeArticulo("m","AZUL","qa marca","",null,null)`.
+- Distinta en un solo dato (talla, color, marca, presentación, contenido o descripción) → no son iguales.
+- `identidad(...)` de un artículo nuevo con marca vacía toma la marca del producto; uno que ya existe (con `id`) no la toma.
+- `paraMostrar()` con color AZUL, talla M y marca QA MARCA → «AZUL · M · QA MARCA»; sin ningún dato → «sin talla ni color».
+
+**Debe comprobar (servicio):**
+- Alta con stock −1 → 400 «El stock del artículo no puede ser negativo. Escribe 0 o un número mayor.» y no se guarda nada (ni el ajuste de stock del producto).
+- Lote de 3 donde solo uno trae −1 → 400 y no se guarda ninguno.
+- Edición de un artículo a stock −1 → el mismo 400.
+- Alta con stock 0 → se guarda (artículo agotado).
+- Producto con «AZUL · M · QA MARCA» habilitado; alta de otro igual (aunque venga en minúsculas o con espacios de más) → 409 «Ya existe el artículo «AZUL · M · QA MARCA» en «NOMBRE»…».
+- Alta igual pero con marca vacía, y el producto tiene marca QA MARCA → 409 (hereda la marca y queda igual).
+- El mismo artículo existe pero deshabilitado → el alta se guarda.
+- Mismo color y talla pero otra descripción → se guarda.
+- Dos tallas iguales en el mismo guardado → 409 «Vienen dos artículos … iguales…» y no se guarda ninguno.
+- Editar solo el stock de un artículo que ya estaba repetido de antes → se guarda.
+- Editar un artículo y cambiarle el color al de otro hermano habilitado con los demás datos iguales → 409.
+- Otro producto que ya tiene ese mismo artículo → no cuenta (la regla es por producto).
+- Editar un producto y ponerle el código de barras de otro → 409 «El código de barras X ya es del producto «NOMBRE». Escribe otro código o deja el que tenía.»
+
+## 2026-12-15 · Grupos de precio: la promoción no puede ser más cara que el precio normal
+
+Se encontró en QA (prueba 2.6.2 del menú admin): se guardó un grupo con promoción de $100 sobre un producto de $95.
+Vive en `AdministrarGruposService.exigirPromocionesNoMasCarasQueElPrecioNormal` (crear y actualizar),
+`MiembroDeGrupo.promocionMayorQueSuPrecioNormal()` y `GruposDePrecioJpaAdapter.productoDelCatalogo`.
+
+Debe comprobar:
+- Crear grupo con un producto de $95 y promoción $100 → 400 «El precio de promoción de «…» ($100.00) no puede ser mayor que su precio normal ($95.00).»; no se guarda nada.
+- Lo mismo al **actualizar** un grupo que ya existe → 400 con el mismo mensaje; el grupo queda como estaba.
+- Promoción **igual** al precio normal ($95 y $95) → se guarda (el producto suma piezas sin rebaja).
+- Promoción menor ($80 sobre $95) → se guarda.
+- Producto sin precio de venta capturado → no se revisa y se guarda.
+- `GET /v1/grupos-precio-cantidad` trae `precioNormal` en cada producto (o `null` si no tiene).
+- Un grupo viejo con promoción mayor que el precio normal (se bajó el precio después) **se sigue listando** sin error.
+- Front: con la promoción arriba del precio normal, «Guardar grupo» queda apagado y sale el aviso junto al producto.
+## 2026-12-15 · Categorías: nombre vacío y texto de dato repetido (pruebas 2.5 de QA)
+
+**Qué se hizo y dónde:**
+- `PalabraClaveServiceImpl.save` llama a `rechazarCategoriaSinNombre` antes de guardar (alta y edición, porque el update genérico pasa por `save`).
+- `MensajesParaUsuario.traducir`: el aviso genérico de dato repetido pasa de «… ya está registrado. Escribe uno diferente.» a «… ya existe. Escribe un valor diferente.» (quedaba «Esa categoría … ya está registrado»).
+
+**Debe comprobar:**
+- Alta de categoría con nombre `""`, `"   "` o `null` → 400 «Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.» y no se guarda nada.
+- Editar una categoría y dejarle el nombre en `"   "` → el mismo 400, y conserva su nombre.
+- Alta con «  qa categoria  » → se guarda como «QA CATEGORIA».
+- Alta de «bolsa» cuando ya existe BOLSA → 409 «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.»
+- `traducir` con una tabla que no está en `TABLAS` → «Ese dato … ya existe. Escribe un valor diferente.»
+- **Quitar categoría (`PalabraClaveServiceImpl.delete`, antes no borraba nada):** categoría sin uso → desaparece de `/v1/palabras-clave/getAll` y de `buscar`.
+- Categoría puesta en 2 productos y 3 artículos → se borra, y esos productos y artículos quedan con `palabraClave = null` (no se borran ni se deshabilitan).
+- Borrar un id que no existe → `ExceptionDataNotFound` «Esa categoría ya no existe.» (el controlador responde 500 «Error al eliminar el registro»).
+- Después de borrar, el filtro de categorías de la tienda (`filtrosDisponiblesPublico`) ya no la trae (se limpia la caché).
+
+## 2026-12-15 · Buscadores: validar en el back lo que se escribe (pruebas 2.2 de QA)
+
+**Qué se hizo y dónde:**
+- Dominio nuevo `hexagonal/busqueda`: `TextoDeBusqueda.de(texto)` (reglas en su `README.md`) y `BusquedaNoValidaException` (responde 400 con el mensaje).
+- `ProductosControllerImpl.buscarNombreOrCodigoBarra` y `filtrarProductosAdmin` revisan el texto con `TextoDeBusqueda`. `filtrarProductosAdmin` además limita `size` a 1..200 y `page` a 1 o más.
+- `ProductosServiceImpl.filtrarProductosAdmin` escapa `%` y `_` con `escaparComodinesDeLike` (antes solo lo hacía la búsqueda pública).
+
+**Debe comprobar:**
+- `TextoDeBusqueda.de(null)`, `de("")` y `de("   ")` → `estaVacio()` true, `valorONulo()` null.
+- `de("  bolsa  ")` → `valor()` = «bolsa».
+- 100 caracteres → pasa; 101 → `BusquedaNoValidaException` «La búsqueda no puede pasar de 100 caracteres.»
+- `"bol\tsa"` o un salto de línea en medio → «La búsqueda tiene caracteres no permitidos. Escribe solo el nombre o el código.»
+- Texto con una etiqueta de imagen o de código, `</b`, `<!--` o `javascript:` (mayúsculas o minúsculas) → «La búsqueda no puede llevar código. Escribe solo el nombre o el código.»
+- `"D'ANGELO"`, `"5 < 6"` y `"50%"` → pasan (comillas y un `<` suelto no son código).
+- `paraLike()` de `"50%_x"` → `50\%\_x`.
+- `GET /v1/productos/buscarNombreOrCodigoBarra?nombre=<101 letras>` → 400 con el mensaje; con una etiqueta → 400.
+- `GET /v1/productos/admin/filtrar?nombreOCodigo=%` → solo productos que tienen `%` en el nombre o código (antes traía todos).
+- `GET /v1/productos/admin/filtrar?size=5000&page=0` → responde con 200 renglones como máximo y la página 1.
+
+## 2026-12-15 · Detalle de producto: precio, marca y permisos propios (pruebas 2.2 de QA)
+
+**Qué se hizo y dónde:**
+- `ProductoResumen` (respuesta de `GET /v1/productos/findById/{id}`): el campo `getPrecioVenta` pasa a `precioVenta` (el JSON salía como «getPrecioVenta» y el Detalle mostraba el precio vacío). Campos nuevos: `marca`, `contenido`, `habilitado`.
+- `IProductosRepository.findProductoConImagenes`: `LEFT JOIN` al código de barras (antes un producto sin código no se encontraba) y trae los campos nuevos.
+- `ProductosServiceImpl.getResumen`: id que no existe → `ExceptionDataNotFound` «Ese producto no existe.» (404). Antes `Optional.of(null)` daba 500.
+- `SecurityConfig`: `POST /v1/productos/compartir-imagenes-variantes` y `-articulos` piden la acción `productos/buscar:compartir-imagenes-articulos`; `DELETE /v1/imagenes/{productoId}/imagenes` (y `/v3/...`) pide `productos/buscar:quitar-imagenes`. Lo demás de `/v1/imagenes/**` sigue siendo solo ADMIN.
+- `migration_accion_productos_detalle.sql`: acciones `ver-detalle`, `quitar-imagenes`, `compartir-imagenes-articulos`.
+
+**Debe comprobar:**
+- `findById` de un producto con precio 95, marca «NIKE» y contenido «500 ml» → JSON con `precioVenta: 95`, `marca: "NIKE"`, `contenido: "500 ml"`, `habilitado: true`, y **sin** la llave `getPrecioVenta`.
+- Producto con `habilitado = '0'` → `habilitado: false`.
+- Producto sin código de barras → 200 con `codigoBarras: null` (antes no se encontraba).
+- Id que no existe → 404 «Ese producto no existe.»
+- Perfil con `quitar-imagenes` y sin ROLE_ADMIN → `DELETE /v1/imagenes/{id}/imagenes` responde 200; sin la acción → 403.
+- Perfil sin `quitar-imagenes` → `DELETE /v1/imagenes/{idImagen}` (una sola) sigue en 403 (solo ADMIN).
+- Perfil con `compartir-imagenes-articulos` → `POST /v1/productos/compartir-imagenes-articulos` 200; sin ella → 403.
+- La migración, corrida dos veces: 3 acciones; `ver-detalle` en ROLE_ADMIN y en todo perfil con la pantalla `productos/buscar`; un perfil que solo tiene `productos/agregar` no la recibe; las otras dos solo en ROLE_ADMIN.
+
+## 2026-12-17 · Carga rápida: completar borrador con reglas del producto (pruebas de QA, Catálogo > Carga rápida)
+
+**Qué se hizo y dónde:**
+- `CargaImagenesServiceImpl.completarProducto` llama a `rechazarSiNoEsBorradorDeCargaRapida`, `rechazarDatosNoValidos` y, al publicar, `rechazarSiFaltaParaPublicar`. El nombre se guarda sin espacios a los lados.
+
+**Debe comprobar:**
+- Producto dado de alta por Productos (sin estado de imagen) → `completar` responde 409 «… no es un borrador de la carga rápida pendiente de publicar…» y no cambia nada.
+- Borrador de la carga rápida ya publicado (`habilitado = '1'`) → 409 igual.
+- Borrador con nombre `QA <script>…` → 400 «El nombre no puede llevar código. Escribe solo el nombre.»; lo mismo con la marca `<b>QA</b>`, el color `javascript:alert(1)`, el contenido y la descripción con una imagen con `onerror`.
+- Código de barras con una etiqueta → 400 «El código de barras no puede llevar código…».
+- Precio de compra -50, de venta -10, de descuento -1 o piezas -3 → 400 «… no puede ser negativo».
+- «Guardar avance» con nombre vacío y precio 0 → 200 (se guarda a medias).
+- Publicar con nombre vacío o solo espacios → 400 «Para publicar, escribe el nombre del producto.»
+- Publicar con precio de venta 0 o sin precio → 400 «Para publicar, el precio de venta tiene que ser mayor a $0.»
+- Publicar con venta 100 y descuento 100 o 999 → 400 «El precio con descuento tiene que ser menor al de venta ($100.00)…»; con descuento 0 o 80 → se publica.
+- Publicar con nombre «Bolsa roja», venta 250, código real e imagen lista → 200 y `habilitado = '1'`.
+- Un texto normal «Rojo y negro», «Niño 3-4 años» o «2 < 3» → se guarda.
+
+
+## 2026-12-17 · Cargar Excel: cada fila se valida y se guarda sola (pruebas de QA, Catálogo > Cargar Excel)
+
+**Qué se hizo y dónde:**
+- `SubirDocumentosServiceImpl.procesarExcelProductos` ya no es una sola transacción: cada fila se guarda con `TransactionTemplate` (`sumarStockAlProductoExistente` o `guardarProductoNuevo`). Antes una fila mala tiraba todo el archivo con «Transaction silently rolled back because it has been marked as rollback-only».
+- Antes de guardar: `stockDeLaFila` (tope `STOCK_MAXIMO_POR_FILA` = 500, sin negativos) y, para código nuevo, `rechazarFilaNuevaNoValida` (nombre obligatorio, `TextoSinCodigo` en nombre, descripción, color, marca y contenido, sin negativos, venta > 0 y descuento < venta). El código de barras pasa por `TextoSinCodigo` siempre.
+- `abrirLibro`: un archivo que no es Excel responde 400 en español. Más de `FILAS_MAXIMAS_POR_ARCHIVO` (2000) filas → 400.
+
+**Debe comprobar:**
+- Excel con 3 filas: una con `<script>` en el nombre, una sin nombre y una buena («QA EXCEL VALIDO», venta 100, stock 2) → 200 con `insertados: 1`, `omitidos: 2` y dos errores «Fila 2: El nombre no puede llevar código…» y «Fila 3: falta el nombre del producto.»; la buena queda creada con 2 artículos.
+- Fila nueva con color `javascript:alert(1)`, marca `<b>QA</b>` o descripción con una imagen con `onerror` → se omite con «Fila N: El color/La marca/La descripción no puede llevar código…».
+- Fila nueva con precio de compra -5, piezas -1 o descuento -1 → «Fila N: … no puede ser negativo.»
+- Fila nueva con venta vacía, 0 o -10 → «Fila N: el precio de venta tiene que ser mayor a $0.»
+- Fila nueva con venta 100 y descuento 100 o 999 → «Fila N: el precio de descuento tiene que ser menor al de venta…»; con descuento 0 o 80 → se crea.
+- Stock vacío o 0 → 1 artículo; stock -3 → «Fila N: el stock no puede ser negativo.»; stock 501 → «Fila N: el stock no puede pasar de 500…» y no crea nada; stock 500 → 500 artículos.
+- Código de barras con una etiqueta → «Fila N: El código de barras no puede llevar código…».
+- Código que ya existe → suma el stock al producto y crea los artículos (como antes), aunque la fila traiga el nombre vacío.
+- Una fila que truena al guardar (ej. texto más largo que la columna) → «Fila N: no se pudo guardar…» y las demás filas sí se guardan.
+- Archivo de texto renombrado a .xlsx → 400 «El archivo no es un Excel válido. Ábrelo en Excel y guárdalo de nuevo como .xlsx.»; archivo .pdf → 400 «Solo se aceptan archivos .xls o .xlsx.»
+- Hoja con 2001 filas → 400 «El archivo tiene más de 2000 filas…» y no guarda nada.
+
+## 2026-12-17 · Carga rápida: el borrador con código real sigue en Carga rápida
+
+Dónde: `CargaImagenesServiceImpl.completarProducto`, `asignarCodigoBarrasDelBorrador`, `eliminarBorrador`.
+
+Debe comprobar:
+- «Guardar avance» con código real `QA123` (sin publicar) → el producto sigue en `GET /v1/carga-imagenes/borradores` con `codigoBarras = "QA123"`, y **no** sale en `productos/buscar` ni en la tienda.
+- Guardar otra vez con `QA123` → 200, no cambia nada (no da «ya está en uso»).
+- Guardar con `QA124` → el código cambia a `QA124` y el `QA123` se borra de `codigo_barras`.
+- Guardar con un código que ya tiene otro producto → 409 «…ya lo tiene otro producto…» y el borrador conserva su código.
+- Publicar (`habilitar: true`) con código real, imagen EXITOSO, nombre y precio > 0 → `habilitado = '1'`, `codigoBarrasGenerado = false`, sale de `/borradores` y entra a Productos.
+- Publicar con el código todavía `BRD-…` → 409 «…todavia tiene un codigo de barras autogenerado…».
+- Descartar un borrador con código real sin publicar → se borra; descartar un producto ya publicado → 409 «…ya se publicó…».
+- Habilitar desde Productos un borrador con código real → sigue rechazado («es un borrador de Carga rapida…»).
+
+
 ## 2026-12-17 · Verificar el correo del cliente: el código sí se guarda y se manda
 
 Dónde: `ClienteServiceImpl.enviarCodigoVerificacionCorreo` y `verificarCorreo` (ahora con `@Transactional`).
@@ -2942,3 +3576,268 @@ Debe comprobar:
 - Con un correo pendiente que ya tiene otra cuenta → 409 «Ese correo ya está en uso…» y el `correo_pendiente` sí queda limpio (no se revierte).
 - Con correo pendiente libre → `correo_electronico` toma el nuevo y `usuario.email` también.
 - Confirmar un ramo o un pedido con el correo sin verificar → sale la ventana del código, el código llega y después de verificar el pedido se crea.
+
+## 2026-12-17 · Dinero al cancelar: regresarlo o dejarlo a favor (R-D1)
+
+**Qué se hizo:** al cancelar un pedido con dinero, quien cancela elige regresarlo (renglón en `salida_dinero`) o dejarlo a
+favor del cliente (renglón + en `saldo_a_favor_movimiento`). El saldo se usa como forma de pago `SALDO_A_FAVOR` en los
+abonos, y la transferencia del Apartado cancelado sale del saldo.
+
+**Dónde vive:** `hexagonal/dinerodevuelto` (`DecisionDelDinero.decidir`, `PedidoACancelar.dineroDelCliente`,
+`SaldoAFavor.exigirQueAlcance`, `RegistrarDineroDeCancelacionService`, `SaldoAFavorService`,
+`PedidoACancelarDesdeEntidad.duenoDelSaldo`, `DineroDevueltoController`); `AbonoServiceImpl.cancelarPedido`,
+`registrarAbono`, `anularAbono`, `transferirAbono`; `PedidoServiceImpl.deletePedidoById(id, motivo, destinoDinero)`.
+
+**Debe comprobar:**
+- Dominio (Java puro):
+  - Apartado con $200 pagados → `dineroDelCliente` = 200. Ir pagando con $150 que **ya se llevó** la mercancía y no está pagado → 0.
+  - Ir pagando PAGADO entregado → lo pagado. Contado `Entregado` de $300 → 300. Contado `Pendiente` → 0.
+  - Sin dinero (0) y destino REGRESARLO → no guarda nada (`hayDinero() = false`).
+  - $200, destino nulo, con dueño → DEJARLO_A_FAVOR. Destino nulo **sin** dueño → **no se anota nada** (`hayDinero() = false`, monto 200) y
+    `enPalabras()` = «Los $200.00 que pagó el cliente no se anotaron…» (R4b, corregido el 2026-12-17). DEJARLO_A_FAVOR **elegido** sin dueño → excepción «…no se pueden dejar a su favor…».
+  - REGRESARLO sin dueño → se permite.
+  - `desdeTexto("regresarlo")` → REGRESARLO; `""` → null; `"OTRO"` → excepción «No se entiende qué hacer con el dinero…».
+  - `SaldoAFavor(150).exigirQueAlcance(200)` → excepción «solo tiene $150.00 a favor»; `exigirQueAlcance(0)` → excepción.
+  - `DuenoDelSaldo` con los dos ids o con ninguno → IllegalArgumentException.
+- Dueño del saldo (`PedidoACancelarDesdeEntidad`): pedido con cliente sin registro → ese; sin él y cuenta `ROLE_USUARIO` → la cuenta;
+  sin él y cuenta de un admin (venta de mostrador) → null.
+- Cancelar Apartado de $200 con `REGRESARLO` → 1 fila en `salida_dinero` de 200 con la fecha de hoy (hora de México) y el usuario; mensaje «Se le regresaron $200.00…».
+- Cancelar Apartado de $200 sin destino → +200 en `saldo_a_favor_movimiento` del cliente; respuesta `destinoDinero=DEJARLO_A_FAVOR`, `saldoAFavor=200`.
+- Cancelar contado entregado de mostrador (cuenta de admin, sin datos del cliente) con `DEJARLO_A_FAVOR` → 400 y **el stock no cambia** (se revisa antes).
+  Sin destino → se cancela, ninguna fila nueva, y el mensaje dice «…no se anotaron…» (R4b).
+- R4b: el cancelador automático (`deletePedidoById(id, "TIMEOUT")`), el ramo del cliente y el reinicio de una prueba 🧪 (Prueba 21 P2: Ir pagando pagado
+  vendido sin registrar al cliente) **se cancelan** sin error y sin filas nuevas.
+- 🧪 Preparar prueba 27, dos veces: la segunda cancela FA, RE y SD de la primera (RE sin error, R4b) y deja 3 pedidos abiertos nuevos:
+  FA y RE Ir pagando con $50 abonados (FA con cliente sin registro, RE con la cuenta del admin y nombre escrito), SD Apartado sin abonos.
+- `DELETE /v1/pedidos/delete/{id}?destinoDinero=REGRESARLO` de un contado entregado de $300 → salida de 300 y la venta queda `Devuelta`.
+- Abono con `SALDO_A_FAVOR` de $50 a otro pedido del mismo cliente con saldo 200 → renglón −50, saldo 150. De $250 → 400 «solo tiene $200.00 a favor» y no se guarda el abono.
+- Anular ese abono de $50 → renglón +50 (`PAGO_ANULADO`), saldo de vuelta a 200.
+- Transferir desde el Apartado cancelado con saldo → renglón −monto (`TRANSFERENCIA`, pedido de origen). Transferir otra vez → 400 «No hay saldo a favor para transferir… (se le regresó al cliente o ya se usó)».
+- Transferir desde un Apartado cuyo dinero se regresó → 400.
+- Apartado cancelado **antes** de esta versión (sin renglones) → al transferir se anota primero +lo pagado y luego −lo transferido; una segunda transferencia → 400.
+- Sin las tablas (migración sin correr): cancelar funciona como antes y el mensaje termina con «No quedó registrado…»; pagar con saldo → 400.
+- `GET /v1/dinero-devuelto/pedido/{id}`: pedido cancelado → `dineroAlCancelar = 0`; mostrador sin datos → `puedeDejarseAFavor = false`.
+- `GET /v1/dinero-devuelto/salidas` con `hasta` antes de `desde` → 400; rango de más de un año → 400; sin ADMIN → 403.
+
+## 2026-12-18 · Pagar con el saldo a favor: todo o una parte (R8 de dinerodevuelto)
+
+**Qué se hizo:** un abono puede salir del saldo a favor completo o una parte, y el resto en efectivo o transferencia. El pago mixto son dos
+renglones de `abono_pedido` con el mismo `pago_ref`.
+
+**Dónde vive:** `hexagonal/dinerodevuelto/dominio/modelo/AbonoConSaldo` (`de`, `aCobrar`, `esMixto`); `AbonoServiceImpl.registrarAbono` y
+`guardarParteDelAbono`; `AbonoRequest.montoConSaldo`, `AbonoResponse.montoConSaldo`; 🧪 prueba 28 (`PrepararPruebaService.prueba28`).
+
+**Debe comprobar:**
+- Dominio: `AbonoConSaldo.de(100, "EFECTIVO", 30)` → `delSaldo` 30, `aCobrar` 70, `esMixto` true. `de(100, "SALDO_A_FAVOR", null)` → todo del saldo,
+  `hayQueCobrar` false. `de(100, "EFECTIVO", null)` → `usaSaldo` false. `de(100, "EFECTIVO", 120)` → excepción «no se pueden usar $120.00 en un abono
+  de $100.00». `de(100, "EFECTIVO", -5)` → excepción. `de(0, …)` → excepción.
+- Ir pagando de $150, cliente con $80 a favor, `monto 30, montoConSaldo 30` → 1 renglón `SALDO_A_FAVOR` de 30, saldo 50, pagado 30, respuesta
+  `metodoPago SALDO_A_FAVOR`, `montoConSaldo 30`.
+- Apartado de $150, cliente con $50 a favor, `monto 150, montoConSaldo 50, metodoPago EFECTIVO, montoDado 200` → 2 renglones con el mismo
+  `pago_ref` (50 `SALDO_A_FAVOR` sin `monto_dado`, 100 `EFECTIVO` con `monto_dado` 200), saldo 0, pedido PAGADO, venta creada como efectivo,
+  respuesta `monto 150`, `montoConSaldo 50`, `cambio 100`.
+- El mismo con `montoDado 90` → 400 «El monto entregado $90.00 es menor a lo que se cobra $100.00» y no se guarda nada (ni el saldo).
+- Apartado de $150 con `monto 50, montoConSaldo 50` → 400 «Un Apartado se paga completo…» y el saldo no cambia.
+- `montoConSaldo` mayor que el saldo del cliente → 400 «El cliente solo tiene $X a favor…».
+- Pedido sin datos del cliente (cuenta del admin) con `montoConSaldo > 0` → 400 «…no tiene datos del cliente…».
+- Anular uno de los dos renglones del pago mixto → se anulan los dos, renglón `PAGO_ANULADO` de 50 en el saldo, el Apartado vuelve a «Falta pagar».
+- Abono al grupo (trae `pagoRef`) sin `montoConSaldo` → igual que antes, un renglón por pedido con ese `pagoRef`.
+- 🧪 Preparar prueba 28: queda el pedido «Saldo» cancelado, el cliente «Prueba 28 SF» con $80 a favor (o más si se repite), IP Ir pagando de $150
+  y AP Apartado de $150 del mismo cliente.
+
+## 2026-12-18 · Cancelar sin elegir qué pasa con el dinero se quedaba sin transacción
+
+Dónde vive: `PedidoServiceImpl.deletePedidoById(int, String)` (antes era un `default` en `IPedidoService`). Lo usan el
+cancelador automático (`PedidoCancelacionScheduler`, motivo TIMEOUT), la cancelación del ramo por el cliente
+(`RamoPedidoDetalleServiceImpl`) y el reinicio de las 🧪 pruebas (`EscenariosPruebaAdapter.cancelar`).
+
+Qué pasaba: el `default` llamaba al de 3 parámetros dentro del mismo objeto, Spring no abría la transacción y
+`findByIdWithLock` fallaba con «No se pudo guardar el cambio». Se encontró al preparar la 🧪 prueba 28 en QA.
+
+Debe comprobar:
+- Llamar `deletePedidoById(id, "TIMEOUT")` desde fuera de una transacción → el pedido queda `cancelado` (no lanza `TransactionRequiredException`).
+- Ir pagando con $80 de un cliente sin registro, cancelado con el de 2 parámetros → `saldo_a_favor_movimiento` con +80 de tipo CANCELACION (R4).
+- Venta sin datos del cliente con $50, cancelada con el de 2 parámetros → cancelado, sin salida ni saldo (R4b).
+- 🧪 Preparar prueba 28 dos veces seguidas → las dos terminan bien y la segunda cancela los pedidos de la primera.
+
+## 2026-12-18 · El detalle del pedido dice qué renglones son el mismo pago (`pagoRef`)
+
+Dónde vive: `AbonoDetalleItem.pagoRef` y el armado de `abonos` en `PedidoServiceImpl` (detalle del pedido).
+
+Debe comprobar:
+- Pago mixto (Apartado de $150 con $130 del saldo y $20 en efectivo) → el detalle trae 2 renglones con el mismo `pagoRef`, no nulo.
+- Abono normal en efectivo → `pagoRef` null.
+- Abono con todo del saldo (un solo renglón `SALDO_A_FAVOR`) → `pagoRef` null.
+- Abono al grupo → los renglones de este pedido traen el `pagoRef` del pago al grupo.
+
+## 2026-12-18 · Editar un pedido de crédito ya pagado: misma venta y dinero de más (R-E1)
+
+Dónde vive: `AbonoServiceImpl.ajustarTrasEditarArticulos`, `rehacerLineasDeLaVenta`, `ajustarEstadoALosAbonos` (lo pagado = abonos − dinero de
+más sacado), `resolverDineroDeMas` y `revisarQueNoQuedePagadoNegativo`; dominio `hexagonal/dinerodevuelto` (`PedidoConDineroDeMas`,
+`DineroDeMasService`, `DecisionDelDinero.decidir(pedidoId, monto, dueno, elegido)`); `POST /v1/dinero-devuelto/pedido/{id}/dinero-de-mas`.
+
+Debe comprobar:
+- Ir pagando de $500 pagado el 2026-12-10 (venta id V, fecha 10), se le quita un artículo de $100 → la venta sigue siendo V, con fecha 10, total 400,
+  ganancia recalculada y sus líneas con `fecha_venta` 10; el pedido sigue PAGADO con `totalPagado` 500.
+- Mismo pedido, `GET /v1/dinero-devuelto/pedido/{id}` → `dineroDeMas` 100.
+- `POST …/dinero-de-mas?destinoDinero=REGRESARLO` → `salida_dinero` de 100 con motivo `DINERO_DE_MAS` y fecha de hoy; `totalPagado` 400; sigue PAGADO;
+  `dineroDeMas` 0; el mensaje dice «Se le regresaron $100.00…».
+- Lo mismo sin `destinoDinero` (cliente sin registro con dueño) → movimiento `DINERO_DE_MAS` +100 en `saldo_a_favor_movimiento`; `saldoAFavor` sube 100.
+- Pedido sin datos del cliente, sin `destinoDinero` → 400 «…solo se le pueden regresar» y no se guarda nada; con `DEJARLO_A_FAVOR` → 400 «…no se pueden
+  dejar a su favor».
+- Pedido sin dinero de más → 400 «…no le sobra dinero». Pedido de contado o cancelado → 400 igual.
+- Llamarlo dos veces seguidas → la segunda da 400 (ya no sobra), no se anota dos veces.
+- Pagado con $500 en abonos y $100 ya regresados (total 400): se le cambia un artículo por uno $50 más caro (total 450) → lo pagado es 400, así que
+  vuelve a Ir pagando, se borra la venta y debe $50.
+- Pagado que se cambia por algo más caro (sin dinero de más antes) → vuelve a Apartado / Ir pagando y se borra la venta (como antes).
+- Apartado sin pagar al que se le baja el total por debajo de lo abonado → queda PAGADO con venta de hoy y `dineroDeMas` > 0.
+- Anular un abono de $300 de un pedido con abonos 300 + 200 y $250 ya sacados como dinero de más → 400 «…quedaría pagado en menos de cero»; anular el de 200 → pasa.
+- Cancelar el pedido después de regresar $100 de dinero de más → `dineroAlCancelar` = 400 (lo pagado neto), no 500.
+- Transferir desde un Apartado cancelado al que antes se le regresó dinero de más (salida `DINERO_DE_MAS`) → sí deja transferir (`hayDelPedido` solo
+  cuenta las salidas `CANCELACION`).
+- Las líneas viejas de la venta ya no existen y su liga a un viaje (`venta_detalle_lote`) se fue con ellas; las nuevas quedan ligadas otra vez.
+- Permisos: `POST …/dinero-de-mas` con solo `cambiar-articulo` → 200; con solo `abonar` → 403.
+
+- 🧪 Preparar prueba 29 → dos Ir pagando de 2 piezas pagados (FA con cliente sin registro, RE con nombre escrito), con su venta y sus líneas con fecha de hace
+  3 días. `fecharVentaDelPedido` con un pedido que tiene un producto que no es de prueba → error y no cambia nada.
+
+
+## 2026-12-18 — Revisión de ventas: «Lo pagado no coincide con los abonos» resta el dinero de más (R-E1)
+
+Dónde: `HallazgosJdbcAdapter` (consulta `ABONOS_NO_CUADRAN`, su respaldo en `consultasSinTablasNuevas`, `buscar`, `correr`, `abonosQueNoCuadran`).
+
+Debe comprobar:
+- Ir pagando con abonos $300, editado a $150 y los $150 dejados a favor (`saldo_a_favor_movimiento` tipo `DINERO_DE_MAS`) y `total_pagado` 150 → no sale en la revisión.
+- Lo mismo con los $150 regresados (`salida_dinero` motivo `DINERO_DE_MAS`) → no sale.
+- Abonos $300, $150 regresados y `total_pagado` 300 → sale con la frase «…sus abonos suman $300.00 y se le quitaron $150.00 que le sobraron al editarlo (deberían quedar $150.00).»
+- Una `salida_dinero` con motivo `CANCELACION` del mismo pedido no se resta.
+- Sin las tablas `salida_dinero` y `saldo_a_favor_movimiento` (base sin la migración #29) → usa la consulta de respaldo y sigue avisando como antes, sin «No se pudo revisar».
+- Un tipo sin respaldo al que le falta una tabla sigue dando `RevisionNoDisponible`.
+
+
+## 2026-12-18 — Reportes: el dinero cuenta el día que entra (R-A1)
+
+Dónde: `hexagonal/dineroporfecha` (`ConsultarDineroPorFechaService.delPeriodo`, `MovimientosDeDineroJdbcAdapter.entradas` y `salidas`);
+`ReporteVentasServiceImpl.reporteDiario`, `reporteMensual` y `diasDelMes`; `DashboardServiceImpl.resumen`; `GastosServiceImpl.reporte`;
+`GraficasJdbcAdapter.ventasPorFormaDePago`, `entradasPorFormaDePago`, `ventasPorMes` y `conElDineroQueEntro`.
+
+Debe comprobar:
+- Ir pagando de $500 (ganancia $200) con abonos $300 el 10/11 y $200 el 05/12 (se liquida el 05/12) → reporte del 10/11: `totalVenta` 300,
+  ganancia 0, ventas 0; del 05/12: `totalVenta` 200, ganancia 200, ventas 1. Mensual de noviembre: 300 y el día 10 aparece en `porDia`.
+- Venta directa de contado de $100 con tarjeta → cuenta $100 el día de la venta, con su comisión en «por forma de pago».
+- Abono de $50 pagado con saldo a favor → no suma; pago mixto $30 saldo + $20 efectivo → suma solo $20 en Efectivo.
+- Ir pagando cancelado con $300 en abonos y «Regresarlo» el 12/12 → los $300 cuentan en sus días y el 12/12 `salidasDeDinero` 300,
+  `dineroNeto` = entradas − 300. Con «Dejarlo a favor» → los $300 cuentan y no hay salida.
+- Ir pagando cancelado antes de R-D1 (sin `salida_dinero` ni `saldo_a_favor_movimiento` de `CANCELACION`) → sus abonos no cuentan.
+- Venta de contado «Devuelta» cuyo pedido tiene salida `CANCELACION` → la venta cuenta el día que se vendió y la salida resta el día que se
+  regresó; sin ese registro → no cuenta (como antes).
+- Ir pagando viejo con venta y sin ningún abono en `abono_pedido` → su venta cuenta el día de la venta.
+- Dinero de más regresado al editar (salida `DINERO_DE_MAS`) → resta el día que salió.
+- Dashboard: `ventasHoy` = entradas de hoy; `gananciaMes` sigue saliendo de las ventas.
+- Gráfica por mes: un mes con solo abonos sale con `ventas` > 0 y `numeroVentas` 0.
+- Base sin las tablas `salida_dinero` y `saldo_a_favor_movimiento` → sin error: salidas vacías y los cancelados no cuentan.
+- `delPeriodo` con desde después de hasta → `DineroPorFechaException`; el reporte de gastos con fechas al revés no truena (usa el criterio viejo).
+- Tests viejos: `GraficasJdbcAdapterTest` y los otros H2 construyen `new GraficasJdbcAdapter(jdbc)` → siguen con el criterio viejo (sin el puerto).
+
+- Prueba 30 (`PrepararPruebaService.prueba30`, `PedidosPruebaVentaAdapter.abonarEnElDia`): crea el IP con $50 abonados hace 2 días y $50
+  ayer, y el RG con $60 ayer; los abonos quedan con esas `fecha_pago` y el total pagado del IP es $100 de $150.
+- Abono con «Fecha de pago» de otro día en 💳 Dar abono → el dinero cuenta en ese día, no en el día en que se capturó.
+- Tests viejos: el doble de `PedidosPruebaPort` en `GenerarDatosPruebaServiceTest` no tiene `abonarEnElDia` → ese test ya no compila.
+
+## 2026-12-18 · Devolver artículos de un pedido ya cobrado (R-G2, dominio `hexagonal/devolucion`)
+
+Dónde: `PedidoADevolver.revisar`, `NotaDeDevolucion.de`, `DevolverArticulosService.devolver`, `PedidoParaDevolverJpaAdapter`,
+`DineroSobranteEnDevolucionAdapter`, `PiezasDanadasJdbcAdapter`, `DevolucionController`; `PedidoConDineroDeMas.dineroDeMas` (contado
+«Entregado»); `DineroDeMasService.resolver(…, porQue)`; `AbonoServiceImpl.rehacerVentaDelPedido`, `rehacerLineasDeLaVenta` (conserva el
+costo) y `lineasDeVentaDe` (copia la promoción); `MovimientosDeDineroJdbcAdapter`
+(regla D6); `ReporteVentasServiceImpl` (`perdidaPorDanados`); `PrepararPruebaService.prueba31`.
+
+Debe comprobar:
+- Contado «Entregado» de 3 piezas a $150 (costo $60), cliente sin registro: devolver 1 buena y 1 dañada sin elegir → total $150, stock del
+  artículo y del producto +1, `pieza_danada` con cantidad 1, costo 60, pérdida 60 y la fecha de hoy; sobran $300 a favor del cliente,
+  `totalPagado` del pedido queda en $150 (si era 0, como en un contado confirmado o cobrado con tarjeta, se queda en 0); la venta conserva su id y su fecha con 1 pieza, total $150 y costo 60.
+- El mismo con «REGRESARLO» → `salida_dinero` de $300 motivo `DINERO_DE_MAS` con fecha de hoy.
+- Contado vendido sin registrar al cliente y sin elegir → 400 «…solo se le pueden regresar…» y nada cambia (ni stock ni pedido).
+- Ir pagando «PAGADO» de 2 piezas ($300): devolver 1 buena con «REGRESARLO» → sigue «PAGADO», total $150, `totalPagado` 150, misma venta.
+- Grupo de precio 3 × $100 (normal $120), contado de 3 ($300): devolver 1 → las 2 que se quedan pasan a $120, total $240, sobran $60.
+- Línea de promoción sola o una promoción a medias → 400 «…la promoción se devuelve completa…»; la promoción completa → se acepta.
+- Devolver todas las piezas → 400 «…para eso cancélalo»; 0 piezas → 400; 4 de una línea de 3 → 400 «De «X» solo hay 3…»; negativas → 400.
+- Pedido «Pendiente», Apartado sin liquidar o cancelado → 400; pedido que no existe → 400 «Pedido no encontrado».
+- Nota con `<script>` o de 201 letras → 400; nota vacía → se guarda null.
+- Sin la tabla `pieza_danada`: con dañadas → 400 «Falta correr la migración…»; solo buenas → se hace.
+- Reporte diario de hoy → `perdidaPorDanados` 60; mensual → suma del mes y el día en `porDia` aunque no haya ventas ese día.
+- R-A1: contado de $300 vendido el día 10, devuelto el 18 con $100 regresados → el día 10 sigue en $300 de entrada, el 18 sale $100 en
+  salidas; con «a favor» → el 10 sigue en $300 y no hay salida. Sin las tablas de dinero devuelto, el 10 cuenta el total de la venta.
+- Editar (R-E1) un crédito pagado cuyo producto cambió de costo después de la venta → la venta conserva el costo de cuando se vendió.
+- Permiso: sin la acción `devolver-articulos` → 403; `/v1/devoluciones/otra-cosa` → 403.
+- Prueba 31: crea CO (contado de 3, cobrado y entregado, cliente sin registro) e IP (Ir pagando de 2 liquidado, nombre escrito).
+- Tests viejos: los dobles de `DineroDeMasCasoUso` e `IAbonoService` en los tests no implementan los métodos nuevos → ya no compilan;
+  `MovimientosDeDineroJdbcAdapterTest` (si existe con H2) puede necesitar las tablas `salida_dinero` y `saldo_a_favor_movimiento`.
+
+
+## 2026-12-19 · Comisión de terminal: efectivo y transferencia no restan, tarjeta resta tarifa más el IVA de la tarifa
+
+Pedido del dueño («Sí, arréglalo»): en QA una venta de $450 en efectivo restaba $87.75 de ganancia (19.5 %), porque la fila de
+efectivo del catálogo tenía tarifa de terminal y la comisión se calculaba como precio × (tarifa + IVA).
+
+Dónde: `hexagonal/comisionterminal/dominio/modelo/ComisionDeTerminal` (`formaDePagoSinTerminal`, `porcentajeDelPrecio`, `pesosDe`);
+`ComisionDelCatalogoDePagos.porcentajeDe` y `PESOS_DE_LA_VENTA_SQL`; `VentaServiceImpl.saveVentaDetalle`;
+`PedidoServiceImpl` (confirmar contado); `PedidoCobroAdapter.crearVenta` (cobro con Mercado Pago);
+`AbonoServiceImpl.rehacerLineasDeLaVenta` (editar R-E1 y devolver R-G2), `crearVentaDesdePedido`, `lineasDeVentaDe`;
+`GraficasJdbcAdapter.ventasPorFormaDePago` y `MovimientosDeDineroJdbcAdapter` (columna `comision`); calculadora:
+`ComisionTerminal.totalPct` y `ComisionesTerminalJpaAdapter.listar`.
+
+Debe comprobar:
+- `porcentajeDelPrecio("Efectivo", 3.5, 16)` → 0; `" EFECTIVO "` → 0; `"Transferencia"` y `"Trasferencia"` → 0; `null` como forma → se
+  trata como tarjeta.
+- `porcentajeDelPrecio("Tarjeta credito", 3.5, 16)` → 4.06; tarifa 3.5 con IVA `null` → 3.5; tarifa `null` o 0 → 0.
+- `pesosDe(450, 4.06)` → 18.27.
+- Venta directa en efectivo de $450 con costo $180 y fila de efectivo con tarifa → ganancia 270 (antes 182.25).
+- Venta directa con tarjeta a 1 pago (3.5 % + 16 % de IVA) de $450 con costo $180 → comisión 18.27, ganancia 251.73 (antes 182.25).
+- Confirmar un pedido de contado (`PedidoServiceImpl`) por transferencia → ganancia sin comisión; con tarjeta → la misma de arriba.
+- Cobro con Mercado Pago de un contado (`PedidoCobroAdapter`) → ganancia con 4.06 % de comisión, no 19.5 %.
+- Ir pagando o Apartado liquidado, aunque el último abono sea con tarjeta → la venta nace sin comisión.
+- Devolver 1 de 3 piezas de un contado cobrado con tarjeta → la venta rehecha sigue restando la comisión (4.06 % de lo que queda); de un
+  contado en efectivo → sin comisión, aunque la venta vieja la tuviera (se corrige al rehacerla).
+- Editar (R-E1) un crédito pagado → sigue sin comisión.
+- Reporte de formas de pago y de dinero por fecha: efectivo y transferencia con `comision` 0; tarjeta de $1000 a 3.5 % + 16 % → 40.60.
+- Calculadora `GET /mis-productos/v1/calculos-precio/comisiones` → ya no trae filas de efectivo ni transferencia; `totalPct` de
+  3.5 + 16 → 4.06.
+- Ventas ya guardadas no cambian su `ganancia_total` (no hay migración); solo las nuevas y las que se rehacen.
+
+Tests existentes que quedaron viejos: ninguno conocido (`VentaDirectaConTarjetaPendienteTest` y `VentaDirectaCampanaTest` arman tarifas
+pero no comparan la ganancia; no se corrieron).
+
+## 2026-12-20 · Prueba 32: un Apartado con precio de campaña para probar el aviso al pasarlo a Ir pagando (R-C1)
+
+**Qué:** botón «Preparar prueba 32» en Caché. Crea un Apartado de 2 piezas por la venta directa y le pone precio de campaña (60 % del
+precio, redondeado) con su marca, sin prender ninguna campaña. El aviso con montos vive en el front (`aviso-ir-pagando-campana.ts`).
+**Dónde:** `PrepararPruebaService.prueba32`; `EscenariosPruebaAdapter.precioDeCampanaEnPedido` y `exigirPedidoDePrueba`
+(ahora también la usa `fecharVentaDelPedido`); `EscenarioDePrueba.P32`.
+
+**Debe comprobar:**
+- Prueba 32 con un artículo de $250 → pedido APARTADO de 2 piezas con líneas a $150, subtotal $300, `total_pedido` $300 y una marca
+  de origen CAMPANA por línea con $250.
+- El detalle del pedido trae `tieneJuguetesConPrecioDeCampana` true y cada línea `precioNormal` 250 y `conPrecioDeCampana` true.
+- `precioDeCampanaEnPedido` sobre un pedido con alguna línea que no es de marca «Prueba QA» → `IllegalStateException` y no cambia nada.
+- `fecharVentaDelPedido` sigue igual: pedido real → `IllegalStateException` «…no se le cambia la fecha a su venta».
+- Cambiar el pedido a Ir pagando (`PUT /v1/pedidos/{id}/tipo` con FIADO) → líneas a $250, total $500, marcas borradas, nota en
+  observaciones; volver a pedir el detalle → ya sin `conPrecioDeCampana`.
+- Reiniciar la prueba 32 → cancela el Apartado anterior y crea uno nuevo.
+
+## 2026-12-20 · Corte de caja: un contado ya cobrado no sale «por cobrar» (R7)
+
+**Qué:** el cobro de un pedido desde Mis pedidos (💵 Cobrar) y el de tarjeta crean la venta pero dejan `total_pagado` en 0; el corte
+restaba `total − total_pagado` y ese pedido salía debiendo todo (visto en QA: #278, Entregado, «$150 de $150»). Ahora, en el corte, un
+pedido que no es Apartado ni Ir pagando y está en estado `Entregado` cuenta como pagado completo. No cambia datos ni el JSON.
+**Dónde:** `cortecaja/dominio/modelo/LoPagadoDelPedido.segun`; lo usa `PedidosAbiertosJpaAdapter.aDominio`.
+
+**Debe comprobar:**
+- `segun(null, "Entregado", 150, 0)` → 150; `segun("CONTADO", "entregado", 150, 0)` → 150 (sin importar mayúsculas).
+- `segun(null, "Entregado", 230, 230)` → 230 (el de venta directa ya traía lo cobrado).
+- `segun("FIADO", "Entregado", 300, 50)` → 50 y `segun("APARTADO", "Entregado", 300, 0)` → 0 (créditos: cuentan sus abonos).
+- `segun(null, "Pendiente", 150, 0)` → 0 (contado sin cobrar debe todo); `segun(null, null, 150, null)` → 0.
+- `segun(null, "Entregado", 150, 200)` → 200 (no baja lo guardado si es mayor).
+- Corte de caja con un pedido cobrado desde 💵 Cobrar → «Por cobrar» $0 y su zona suma el total en «Cobrado»; con el filtro
+  «por cobrar» ya no aparece.
+

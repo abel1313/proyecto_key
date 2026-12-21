@@ -3,6 +3,7 @@ package com.ventas.key.mis.productos.service;
 import com.ventas.key.mis.productos.models.PalabraClaveResumenDto;
 
 import com.ventas.key.mis.productos.Utils.NombreArchivoImagen;
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 import com.ventas.key.mis.productos.entity.*;
 import com.ventas.key.mis.productos.entity.productoVariantes.VarianteImagen;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
@@ -254,9 +255,12 @@ public class ProductosServiceImpl extends
         // matcheado por código. Reusa buscarProductosAdmin (mismo patrón OR ya probado en el
         // filtro de admin): el público fija stock>0 + con imagen + habilitado (tri-state en TRUE
         // en vez de null).
+        // X3 (QA 2026-12-12): "%" o "_" sueltos eran comodines del LIKE y "%" devolvia todo el
+        // catalogo. Se escapan para que se busquen como texto.
+        String textoBuscadoSinComodines = escaparComodinesDeLike(nombre);
         Page<Producto> resultado = verTodos
-                ? iProductosRepository.buscarProductosAdmin(nombre, null, null, null, null, null, null, null, null, pageable)
-                : iProductosRepository.buscarProductosAdmin(nombre, true, true, true, null, null, null, null, null, pageable);
+                ? iProductosRepository.buscarProductosAdmin(textoBuscadoSinComodines, null, null, null, null, null, null, null, null, pageable)
+                : iProductosRepository.buscarProductosAdmin(textoBuscadoSinComodines, true, true, true, null, null, null, null, null, pageable);
 
         if (resultado.isEmpty()) {
             throw new ExceptionDataNotFound("No se encontraron productos con la búsqueda: \"" + nombre + "\"");
@@ -276,6 +280,18 @@ public class ProductosServiceImpl extends
             });
         }
         return pagina;
+    }
+
+    /**
+     * Antepone la diagonal invertida a "\\", "%" y "_" para que el LIKE los tome como texto. Se
+     * apoya en que MySQL usa "\\" como caracter de escape del LIKE cuando la consulta no dice
+     * ESCAPE (es el valor por defecto, salvo con sql_mode NO_BACKSLASH_ESCAPES).
+     */
+    static String escaparComodinesDeLike(String textoBuscado) {
+        if (textoBuscado == null) {
+            return null;
+        }
+        return textoBuscado.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private PginaDto<List<ProductoDTO>> buildPagina(Page<Producto> pagina, int page, boolean isAdmin) {
@@ -424,6 +440,7 @@ public class ProductosServiceImpl extends
         if (productoDetalle.getCodigoBarras() == null) {
             throw new ExceptionErrorInesperado("El codigo de barras es requerido");
         }
+        validarDatosDelProducto(productoDetalle);
         try {
             Producto producto = llenarProductoDTO(productoDetalle);
 
@@ -451,6 +468,13 @@ public class ProductosServiceImpl extends
                         .findByCodigoBarras_CodigoBarrasIgnoreCase(nuevoCodigoBarrasStr)
                         .orElse(null);
                 log.info("Se busco el codigo de barras {}", prodExistenteNoOpt);
+                // Alta sin id con un codigo que ya es de otro producto: antes se iba al FLUJO 2B y
+                // le cambiaba nombre, precios y stock a ese producto sin avisar (QA 2026-12-15,
+                // prueba 2.1.4). Un error al teclear el codigo podia pisar un producto real.
+                // Editar un producto manda su id, asi que ese camino no pasa por aqui.
+                if (prodExistenteNoOpt != null) {
+                    throw new ExceptionDuplicado(mensajeCodigoDeBarrasYaUsado(nuevoCodigoBarrasStr, prodExistenteNoOpt));
+                }
             }
 
             // Stock 0 solo se rechaza al dar de alta un modelo nuevo. Antes se rechazaba siempre, y un
@@ -478,7 +502,7 @@ public class ProductosServiceImpl extends
                     Optional<Producto> enUsoPorOtro = this.iProductosRepository
                             .findByCodigoBarras_CodigoBarrasIgnoreCase(nuevoCodigoBarrasStr);
                     if (enUsoPorOtro.isPresent() && !enUsoPorOtro.get().getId().equals(prodExistenteNoOpt.getId())) {
-                        throw new ExceptionDuplicado("El codigo de barras " + nuevoCodigoBarrasStr + " ya esta en uso por otro producto");
+                        throw new ExceptionDuplicado(mensajeCodigoDeBarrasDeOtroProducto(nuevoCodigoBarrasStr, enUsoPorOtro.get()));
                     }
                     CodigoBarra anterior = prodExistenteNoOpt.getCodigoBarras();
                     CodigoBarra nuevo = new CodigoBarra();
@@ -601,7 +625,12 @@ public class ProductosServiceImpl extends
     // {"empty":true,"present":false} -- sin type id y sin el contenido -- y truena al leerlo de
     // vuelta, o sea que la 2a llamada al detalle reventaba. Ver RedisSerializacionImagenTest.
     public Optional<ProductoResumen> getResumen(int id){
-        return Optional.of(this.iProductosRepository.findProductoConImagenes(id));
+        // Antes era Optional.of(...): con un id que no existe tronaba con NullPointerException (500).
+        ProductoResumen resumen = this.iProductosRepository.findProductoConImagenes(id);
+        if (resumen == null) {
+            throw new ExceptionDataNotFound("Ese producto no existe.");
+        }
+        return Optional.of(resumen);
     }
     // Sube al micro de imagenes los bytes que vinieron en la peticion y devuelve las imagenes
     // con el id que ESE micro les asigno -- el unico id real. El caller lo usa para guardar la
@@ -668,6 +697,72 @@ public class ProductosServiceImpl extends
     private void aplicarPrincipalProducto(Integer productoId, Long imagenId) {
         iProductoImagenRepository.desmarcarTodosPrincipal(productoId);
         iProductoImagenRepository.marcarComoPrincipal(imagenId, productoId);
+    }
+
+    private String mensajeCodigoDeBarrasYaUsado(String codigoDeBarras, Producto productoQueYaLoTiene) {
+        return "El código de barras " + codigoDeBarras + " ya es del producto " + nombreParaMostrar(productoQueYaLoTiene)
+                + ". Para cambiar ese producto usa ✏️ Actualizar en Productos, o escribe otro código.";
+    }
+
+    /** Al editar un producto y ponerle el código de otro: decía «ya esta en uso por otro producto» sin decir cuál. */
+    private String mensajeCodigoDeBarrasDeOtroProducto(String codigoDeBarras, Producto productoQueYaLoTiene) {
+        return "El código de barras " + codigoDeBarras + " ya es del producto " + nombreParaMostrar(productoQueYaLoTiene)
+                + ". Escribe otro código o deja el que tenía.";
+    }
+
+    private static String nombreParaMostrar(Producto producto) {
+        return producto.getNombre() == null || producto.getNombre().isBlank()
+                ? "sin nombre (id " + producto.getId() + ")"
+                : "«" + producto.getNombre().trim() + "»";
+    }
+
+    /**
+     * Reglas minimas antes de guardar (QA 2026-12-15, pruebas 2.1.2 y 2.1.3): el front ya las
+     * pide, pero la API las aceptaba si alguien la llamaba directo o si el nombre traia solo
+     * espacios. Deja el nombre sin espacios a los lados.
+     */
+    private void validarDatosDelProducto(ProductoDetalle productoDetalle) {
+        String nombreSinEspacios = productoDetalle.getNombre() == null ? "" : productoDetalle.getNombre().trim();
+        if (nombreSinEspacios.isEmpty()) {
+            throw new ExceptionErrorInesperado("El nombre del producto es requerido (no puede ser solo espacios)");
+        }
+        productoDetalle.setNombre(nombreSinEspacios);
+        String codigoDeBarras = productoDetalle.getCodigoBarras().getCodigoBarras();
+        if (codigoDeBarras != null && !codigoDeBarras.isEmpty() && codigoDeBarras.isBlank()) {
+            throw new ExceptionErrorInesperado("El código de barras no puede ser solo espacios");
+        }
+        rechazarSiLlevaCodigo(nombreSinEspacios, "El nombre", "el nombre");
+        rechazarSiLlevaCodigo(productoDetalle.getMarca(), "La marca", "la marca");
+        rechazarSiLlevaCodigo(productoDetalle.getDescripcion(), "La descripción", "el texto");
+        rechazarSiLlevaCodigo(productoDetalle.getColor(), "El color", "el color");
+        rechazarSiLlevaCodigo(productoDetalle.getContenido(), "El contenido neto", "el contenido");
+        rechazarSiEsNegativo(productoDetalle.getPrecioCosto(), "El precio de compra");
+        rechazarSiNoEsMayorACero(productoDetalle.getPrecioVenta());
+        rechazarSiEsNegativo(productoDetalle.getPrecioRebaja(), "El precio con descuento");
+        if (productoDetalle.getStock() != null && productoDetalle.getStock() < 0) {
+            throw new ExceptionErrorInesperado("El stock no puede ser negativo");
+        }
+    }
+
+    /** La regla vive en {@link TextoSinCodigo} desde el 2026-12-16, porque el artículo la necesita igual. */
+    private void rechazarSiLlevaCodigo(String texto, String queCampo, String queEscribir) {
+        TextoSinCodigo.rechazarSiLlevaCodigo(texto, queCampo, queEscribir);
+    }
+
+    /**
+     * QA 2026-12-16 (segunda vuelta de Agregar producto): se guardaba un producto con precio de venta en $0 sin ningún aviso. Decisión del
+     * dueño: el producto tiene que tener valor, así que vacío o $0 no se guarda (alta y edición, que entran por aquí las dos).
+     */
+    private void rechazarSiNoEsMayorACero(Double precioDeVenta) {
+        if (precioDeVenta == null || precioDeVenta <= 0) {
+            throw new ExceptionErrorInesperado("El precio de venta tiene que ser mayor a $0.");
+        }
+    }
+
+    private void rechazarSiEsNegativo(Double precio, String queCampo) {
+        if (precio != null && precio < 0) {
+            throw new ExceptionErrorInesperado(queCampo + " no puede ser negativo");
+        }
     }
 
     private Producto llenarProductoDTO(ProductoDetalle productoDetalle) {
@@ -745,7 +840,8 @@ public class ProductosServiceImpl extends
         Pageable pageable = PageRequest.of(page - 1, size);
         // "Otros" (sinCategoria=true) y una categoria concreta son excluyentes: gana "Otros".
         String cat = (categoria != null && !categoria.isBlank() && !Boolean.TRUE.equals(sinCategoria)) ? categoria.trim() : null;
-        String texto = (nombreOCodigo != null && !nombreOCodigo.isBlank()) ? nombreOCodigo : null;
+        // 2026-12-15: "%" y "_" se buscan como texto, igual que en el buscador publico (X3).
+        String texto = (nombreOCodigo != null && !nombreOCodigo.isBlank()) ? escaparComodinesDeLike(nombreOCodigo) : null;
         // fechaDesde/fechaHasta llegan como dia calendario (sin hora) -- se expanden al rango
         // completo de ese dia para que "buscar el 22/08" incluya todo desde las 00:00:00 hasta
         // las 23:59:59.999999999, no solo el instante exacto de medianoche.

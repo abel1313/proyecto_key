@@ -1,6 +1,7 @@
 package com.ventas.key.hexagonal.preciocantidad.dominio.puerto.salida;
 
 import com.ventas.key.hexagonal.preciocantidad.dominio.modelo.GrupoPrecioCantidad;
+import com.ventas.key.hexagonal.preciocantidad.dominio.modelo.ProductoDelCatalogo;
 
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,14 @@ public interface GruposDePrecioPort {
 
     /** Crea (id {@code null}) o actualiza. Rechaza con {@code GrupoDePrecioInvalidoException} un producto que ya está en otro grupo o que no existe. */
     GrupoPrecioCantidad guardar(GrupoPrecioCantidad grupo);
+
+    /**
+     * El nombre y el precio normal del producto en el catálogo, para revisar que su precio de promoción no sea más caro. Vacío = el
+     * producto no existe, y el grupo no se guarda (QA 2026-12-15). Los dobles de prueba que no lo implementan responden vacío.
+     */
+    default Optional<ProductoDelCatalogo> productoDelCatalogo(int productoId) {
+        return Optional.empty();
+    }
 
     void eliminar(int id);
 

@@ -554,3 +554,131 @@ ninguno requiere nada del front:
    ni una recién reseteada por admin. Quitado el mínimo de longitud en el login (igual que ya
    tenía la contraseña, por el mismo motivo: exigir un mínimo ahí no aporta seguridad, solo
    rompe cuentas viejas).
+
+---
+
+## ✅ BACK — respuestas más claras en login y catálogo (2026-12-12, rama `qa`)
+
+Salió de las pruebas de QA del login anónimo (`docs/RESULTADOS_PRUEBAS_QA_LOGIN_USUARIO_ANONIMO_2026-12-12.md`).
+
+1. **`POST /v1/auth/enviar-codigo-verificacion` ya no dice si el usuario existe (H-10).** Antes devolvía `400` con «Usuario no encontrado», «El correo ya esta verificado» o «El usuario no tiene correo registrado». Ahora responde **siempre `200`** con el texto «Si la cuenta existe y falta verificarla, enviamos un codigo al correo registrado». El `429` por exceso de intentos no cambia.
+   - **El front:** debe mostrar ese mismo texto y no armar uno propio. Si dependía del `400` «ya esta verificado» para mandar al login, ya no le llega: que ofrezca siempre la liga **Iniciar sesión** en la pantalla de verificar el correo.
+2. **`GET /v1/auth/validar` sin encabezado `Authorization` responde `401` «Token inválido»** (antes `500`).
+3. **Cualquier endpoint con un encabezado obligatorio que falte responde `400` «Falta el encabezado requerido: X»** (antes `500`).
+4. **El cuerpo de los `401` y `403` de seguridad trae `code` 401 y 403** (antes decía `404`). Si el front leía `code` del cuerpo, ahora coincide con el estado HTTP; el interceptor que usa el estado HTTP no se afecta.
+5. **`obtenerProductos` y `buscarNombreOrCodigoBarra`:** `page=abc` responde `400` «El parámetro page tiene un valor inválido» (antes «No se pudo guardar el cambio…»); `page=0` o `page=-1` devuelven la página 1 (antes error en inglés).
+
+---
+
+## ✅ BACK — correcciones de las pruebas QA de registro y ronda exploratoria (2026-12-12, rama `qa-correcciones-qa-2026-12-12` → `qa`)
+
+Salió de `docs/RESULTADOS_PRUEBAS_QA_REGISTRO_2026-12-12.md` y de la ronda exploratoria (X1–X17). No cambia ninguna URL ni la forma de las respuestas; cambian códigos de estado y textos.
+
+1. **`POST /v1/auth/verificar-correo` con una cuenta ya verificada responde `400` «Codigo de verificacion invalido» (R-03).** Antes respondía `200` con cualquier código, y eso dejaba saber qué cuentas y correos existen.
+   - **El front:** si alguien con la cuenta ya verificada cae en esa pantalla, verá «código inválido». Conviene que la pantalla siempre ofrezca la liga **Iniciar sesión** (ya se pidió en el punto 1 de la entrada anterior).
+2. **El código de verificación tiene que ser de 6 dígitos (R-02).** Con letras o con otro largo responde `400` «Datos invalidos: El codigo debe tener 6 digitos» y **ya no gasta intento**.
+   - **El front (pendiente, no se tocó):** `inputmode="numeric"`, `maxlength="6"` y quitar lo que no sea dígito al escribir o pegar.
+3. **Mensajes nuevos al verificar (R-10):**
+   - Al 5.º código equivocado: «Codigo de verificacion invalido. Ya no quedan intentos, solicita un codigo nuevo».
+   - Con el código ya anulado (por intentos o porque nunca se mandó): «El codigo ya no es valido, solicita uno nuevo». «El codigo de verificacion expiro…» queda solo para el código vencido de verdad.
+   - **No se dice cuántos intentos quedan**, a propósito: el número confirmaría que la cuenta existe.
+   - **El front (pendiente):** al tocar **Reenviar código**, mostrar «Te enviamos un código nuevo».
+4. **Reenviar el código a la misma cuenta tiene una espera de 60 s en el back (R-01)**, aunque el límite por IP esté apagado. Dentro de esos 60 s responde el mismo `200` de siempre pero no manda otro correo; el código anterior sigue sirviendo. El contador «Reenviar en 60s» del front ya coincide.
+   - **El front (pendiente):** mandar el código automático al abrir la pantalla solo si viene del registro, no al abrir la liga en cualquier pestaña.
+5. **Los errores de validación ya no llevan el nombre interno del campo cuando el mensaje es propio (R-09).** Antes «Datos invalidos: userName: El nombre de usuario no puede llevar…»; ahora «Datos invalidos: El nombre de usuario no puede llevar…». Si el front recortaba el `campo:` del texto, ya no hace falta.
+6. **Registro: el correo necesita un punto en el dominio (B2.4).** `abc@dominio` → `400` «Datos invalidos: El email debe tener un formato valido».
+7. **Ruta que no existe → `404` «Recurso no encontrado» (X11)**, antes `500` «Error interno del servidor».
+8. **`buscarNombreOrCodigoBarra`:**
+   - Más de 100 caracteres en `nombre` → `400` «La busqueda no puede pasar de 100 caracteres» (X4). **El front:** `maxlength="100"` en el buscador.
+   - `%` y `_` se buscan como texto (X3). Antes `%` devolvía todo el catálogo.
+
+**Queda para el final, sin código todavía (decisión del dueño, 2026-12-12): correo único por cuenta (R-08).** Hoy dos cuentas pueden registrarse con el mismo correo y verificar u «Olvidé mi contraseña» por correo toman la primera. Se va a bloquear el correo repetido al registrar, pero no en QA por ahora. Anotado en `docs/074_PENDIENTES_2026-11-27.md` §1.2.
+
+
+---
+
+## ✅ BACK — correcciones de seguridad para clientes (2026-12-12, rama `correcciones-seguridad-clientes-2026-12-12` → `qa`)
+
+Salió de `docs/RESULTADOS_PRUEBAS_QA_SESION_CLIENTE_RUTAS_2026-12-12.md`. No cambia ninguna URL ni la forma de las respuestas.
+
+1. **`POST /v1/clientes/save` y `PUT /v1/clientes/update`:** si quien guarda no es administrador y su cuenta aún no tiene cliente, se ignora el `id` que venga en el cuerpo (se crea uno nuevo para su cuenta). Textos largos → `400` «El campo «Nombre» admite hasta 100 letras.» (nombres, calle, colonia y municipio: 100; referencias: 255). **El front:** `maxlength` igual en «Mis datos» (ya se puso).
+2. **`GET /v1/chat/historial/{sesionId}`:** si la conversación es de alguien con cuenta, solo la lee esa cuenta o el administrador (`403` «No autorizado»). El front no usa esta ruta hoy (usa `/historial/usuario/{id}` y la de admin).
+3. **`POST /v1/pedidos/savePedido` sin cliente (`cliente.id` 0):** `400` «Debes completar tus datos…» en vez de un error técnico.
+4. **`/v1/escaner/canal/**` pide la pantalla `escaner-celular`** (antes bastaba la sesión). Hay que correr `migration_pantalla_escaner_celular.sql`; **el front** pone `PantallaGuard` en `/escaner-celular` y `/escaner-qr` (ya se puso). A otro rol se le da en Gestión de roles.
+5. **`POST /v1/precio-cantidad/calcular` sigue pidiendo sesión.** **El front** ya no lo llama sin sesión: antes el `401` hacía que el carrito anónimo mandara al login.
+
+---
+
+## ✅ BACK — los pagos anulados de un pedido solo los ve su dueño (2026-12-14, rama `fix/abonos-anulados-solo-del-dueno` → `qa`)
+
+1. **`GET /v1/abonos/{pedidoId}/anulados`:** ahora responde `403` «No puedes ver los pagos de un pedido que no es tuyo» si quien pregunta no es el dueño del pedido, ni administrador, ni tiene la acción `anular-abono` de Mis pedidos. Antes bastaba la pantalla de Mis pedidos para ver los de cualquier pedido cambiando el número. **El front:** no cambia nada; Mis pedidos ya solo lo pide para los pedidos que muestra.
+
+## ✅ BACK — Perfiles y menús: renombrar sin perder permisos, nombre repetido y ✏️ Editar por persona (2026-12-14, rama `fix/perfiles-y-menus-4-fallas` → `qa`)
+
+1. **Guardar un perfil (`POST`/`PUT` de Gestión de perfiles):** renombrar ya **no borra** sus pantallas ni acciones (el back solo cambia el nombre). Responde `409` con `mensaje` si el nombre va vacío, si ya lo tiene otro perfil (sin importar mayúsculas) o si se intenta renombrar `ROLE_ADMIN` o `ROLE_USUARIO`. **El front:** muestra ese `mensaje` como ya lo hace, y deshabilita el ✏️ de esos dos perfiles.
+2. **✏️ Editar por persona (nuevo, mismo esquema que las excepciones de Ver):**
+   - `GET /v1/usuarios/{usuarioId}/submenus/escritura/excepciones` → lista de `{id, submenu, concedido}`.
+   - `POST /v1/usuarios/{usuarioId}/submenus/{submenuId}/escritura?concedido=true|false` → crea o actualiza la excepción.
+   - `DELETE /v1/usuarios/{usuarioId}/submenus/{submenuId}/escritura` → la quita (vuelve a lo del perfil); `204`.
+   - Editar siempre queda dentro de Ver: dar Editar de una pantalla que la persona no ve no le da nada. Las acciones siguen siendo solo por perfil.
+   - Requiere `migration_usuario_submenu_escritura.sql`. La persona tiene que volver a entrar para que cambie su JWT.
+3. **Menú izquierdo de quien tiene sesión (nuevo):** `GET /v1/usuarios/mi-menu` → lista de `{nombre, ruta, icono, orden, grupoId, grupo, grupoIcono, grupoOrden}` con las pantallas que esa persona ve (lo mismo que su JWT). Cualquier cuenta con sesión; sin sesión, `401`. **El front:** pinta en «Otros menús» las que el menú fijo no conoce y que existen en la app (falla 1.1.3).
+
+## ✅ BACK — Agregar producto: código de barras repetido y datos vacíos (2026-12-15, rama `fix/catalogo-agregar-producto-validaciones` → `qa`)
+
+Fallas 2.1.2 y 2.1.4 de las pruebas de QA del menú de admin.
+
+1. **`POST /v1/productos/save` sin `id` con un código de barras que ya existe → `409`** con `mensaje`:
+   «El código de barras X ya es del producto «NOMBRE». Para cambiar ese producto usa ✏️ Actualizar en Productos, o escribe otro código.»
+   Antes no avisaba: actualizaba ese producto (nombre, precios y stock). **Editar sigue igual:** el front manda el `id` y ese camino no cambia.
+2. **`save` y `update` rechazan con `400`** (`mensaje` en español):
+   - nombre vacío o solo espacios («El nombre del producto es requerido (no puede ser solo espacios)»); con espacios a los lados se guarda sin ellos;
+   - código de barras de solo espacios;
+   - precio de compra, de venta o con descuento negativo, y stock negativo.
+3. **El front:** el aviso «Error al guardar» ya no se cierra solo a los 2 segundos (se queda con «Entendido»), y nombre, marca, descripción y código no aceptan solo espacios.
+
+## ✅ BACK — Agregar artículo: stock negativo y artículo repetido (2026-12-15, rama `fix/qa-articulo-stock-negativo-y-repetido` → `qa`)
+
+Fallas 2.3.3 y 2.3.4 de las pruebas de QA del menú de admin. Endpoint del alta de artículos (`guardarConImagenes`).
+
+1. **Stock negativo → `400`** con `mensaje` «El stock del artículo no puede ser negativo. Escribe 0 o un número mayor.». Antes se guardaba y el producto mostraba más stock libre del que tenía. Stock 0 sigue valiendo.
+2. **Artículo repetido → `409`** con `mensaje` «Ya existe el artículo «AZUL · M · QA MARCA» en «NOMBRE». Para cambiarle el stock usa 🧩 Artículos en Productos, o cambia la talla, el color o la marca del nuevo.». Iguales = mismos talla, color, marca, presentación, contenido neto y descripción (con lo que heredan del producto, sin importar mayúsculas ni espacios), entre los artículos **habilitados** del producto. Dos iguales en el mismo guardado → `409` «Vienen dos artículos … iguales…». Editar solo el stock de uno no se revisa.
+3. **Editar un producto con el código de barras de otro → `409`** que ya dice de qué producto es (antes «ya esta en uso por otro producto»).
+4. **El front:** ya muestra `err.error.mensaje` en «Error al guardar». Además avisa antes de mandar un stock negativo.
+
+
+
+
+## ✅ BACK — Grupos de precio: la promoción no puede ser más cara que el precio normal (2026-12-15)
+
+1. `POST` y `PUT /v1/grupos-precio-cantidad` responden **400** si un producto trae `precioPromocion` mayor que su precio de venta del catálogo:
+   `{"mensaje": "El precio de promoción de «Nombre» ($100.00) no puede ser mayor que su precio normal ($95.00)."}`. Igual al precio normal sí se permite.
+2. Las respuestas de grupos traen un campo nuevo en cada producto: `precioNormal` (número o `null`). Es solo para mostrar.
+3. Front (`grupos-precio.component`): muestra el precio normal junto a la promoción y no deja guardar si la promoción es mayor.
+
+## ✅ BACK — Categorías: nombre vacío y texto de dato repetido (2026-12-15, rama `fix/qa-categoria-vacia` → `qa`)
+
+Fallas de la prueba 2.5 de QA del menú de admin (Categorías).
+
+1. **Guardar o editar una categoría con nombre vacío o de solo espacios → `400`** con `mensaje` «Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.». Antes se guardaba una categoría en blanco.
+2. **Texto genérico de dato repetido (`409`):** ahora termina en «… ya existe. Escribe un valor diferente.» en vez de «… ya está registrado. Escribe uno diferente.». Ejemplo: «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.». Aplica a todas las tablas que usan ese aviso; el front no compara este texto, solo lo muestra.
+3. **`DELETE /v1/palabras-clave/delete` ya borra.** Antes respondía `200` sin borrar nada (el servicio no tenía su propio borrado) y la pantalla decía «Eliminada». Ahora borra la categoría y antes se la quita a los productos y artículos que la usan (quedan sin categoría). Mismo contrato: body = id.
+4. **El front:** el campo de Categorías ya no acepta solo espacios («El nombre es obligatorio»).
+
+
+## ✅ BACK — Productos: Detalle y buscadores (2026-12-15, rama `fix/productos-detalle-buscadores` → `qa`)
+
+Fallas de la prueba 2.2 de QA del menú de admin (Catálogo > Productos).
+
+1. **`GET /v1/productos/findById/{id}` cambia el nombre de un campo:** `getPrecioVenta` → **`precioVenta`**. Campos nuevos: `marca`, `contenido` (texto o `null`) y `habilitado` (booleano). Quien leía `getPrecioVenta` tiene que leer `precioVenta` (en el front nadie lo leía: por eso el Detalle salía sin precio).
+2. **`findById` con un id que no existe → `404`** `{"mensaje": "Ese producto no existe."}` (antes 500). Un producto sin código de barras ahora sí se encuentra (`codigoBarras: null`).
+3. **Buscadores de Productos (`/v1/productos/buscarNombreOrCodigoBarra` y `/v1/productos/admin/filtrar`) → `400`** con `mensaje` cuando el texto:
+   - pasa de 100 caracteres: «La búsqueda no puede pasar de 100 caracteres.»
+   - trae tabulador, salto de línea u otro carácter de control: «La búsqueda tiene caracteres no permitidos. Escribe solo el nombre o el código.»
+   - trae una etiqueta o `javascript:`: «La búsqueda no puede llevar código. Escribe solo el nombre o el código.»
+   Comillas (`D'ANGELO`), `%` y `_` sí se aceptan y se buscan tal cual.
+4. **Permisos nuevos (acciones de `productos/buscar`, script `migration_accion_productos_detalle.sql`):**
+   - `ver-detalle`: botón «Detalle», foto de la tarjeta y la ruta `productos/detalle-producto/:id`.
+   - `quitar-imagenes`: ✕ y «Eliminar seleccionadas» en el Detalle. Back: `DELETE /v1/imagenes/{productoId}/imagenes`.
+   - `compartir-imagenes-articulos`: «Compartir imágenes con sus artículos» en el Detalle. Back: `POST /v1/productos/compartir-imagenes-articulos`.
+   Antes el Detalle usaba `roles.includes('ROLE_ADMIN')` para los dos botones de fotos.

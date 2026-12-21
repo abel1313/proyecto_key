@@ -33,18 +33,32 @@ class CambiarPrecioArticuloServiceTest {
     }
 
     @Test
-    @DisplayName("guarda un precio propio para ese articulo y avisa al catalogo")
+    @DisplayName("R10: guarda el descuento sin activarlo y el articulo se sigue vendiendo al normal")
     void guardaPropio() {
-        when(precios.buscar(7)).thenReturn(Optional.of(new PreciosDeArticulo(7, "Blusa M", 200, 400, 0, false, false)));
+        when(precios.buscar(7)).thenReturn(Optional.of(new PreciosDeArticulo(7, "Termo", 200, 350, 0, false, false)));
 
-        PreciosDeArticulo r = service.cambiar(7, 380.0, 350.0, false);
+        PreciosDeArticulo r = service.cambiar(7, 350.0, 320.0, false);
 
         ArgumentCaptor<PreciosDeArticulo> guardado = ArgumentCaptor.forClass(PreciosDeArticulo.class);
         verify(precios).guardar(guardado.capture());
         assertThat(guardado.getValue().propio()).isTrue();
-        assertThat(guardado.getValue().precioVenta()).isEqualTo(380);
-        assertThat(r.precioRebaja()).isEqualTo(350);
+        assertThat(guardado.getValue().precioVenta()).isEqualTo(350);
+        assertThat(guardado.getValue().usarDescuento()).isFalse();
+        assertThat(r.precioRebaja()).isEqualTo(320);
+        assertThat(r.precioACobrar()).isEqualTo(350);
         verify(catalogo).catalogoCambio();
+    }
+
+    @Test
+    @DisplayName("R11: el 💲 no cambia el precio normal y no guarda nada")
+    void noCambiaElNormal() {
+        when(precios.buscar(7)).thenReturn(Optional.of(new PreciosDeArticulo(7, "Blusa M", 200, 400, 0, false, false)));
+
+        assertThatThrownBy(() -> service.cambiar(7, 380.0, 350.0, false))
+                .isInstanceOf(PrecioInvalidoException.class)
+                .hasMessageContaining("Aquí no se cambia el precio normal");
+        verify(precios, never()).guardar(any());
+        verify(catalogo, never()).catalogoCambio();
     }
 
     @Test
@@ -65,7 +79,9 @@ class CambiarPrecioArticuloServiceTest {
     void invalidoNoGuarda() {
         when(precios.buscar(7)).thenReturn(Optional.of(new PreciosDeArticulo(7, "Blusa M", 200, 400, 0, false, false)));
 
-        assertThatThrownBy(() -> service.cambiar(7, 380.0, 400.0, false)).isInstanceOf(PrecioInvalidoException.class);
+        assertThatThrownBy(() -> service.cambiar(7, 400.0, 400.0, false))
+                .isInstanceOf(PrecioInvalidoException.class)
+                .hasMessageContaining("tiene que ser menor al normal");
         verify(precios, never()).guardar(any());
         verify(catalogo, never()).catalogoCambio();
     }

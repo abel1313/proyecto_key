@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.graficasventas.infraestructura.salida.persistencia;
 
+import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.hexagonal.graficasventas.dominio.modelo.ArticuloParado;
 import com.ventas.key.hexagonal.graficasventas.dominio.modelo.CategoriaPedido;
 import com.ventas.key.hexagonal.graficasventas.dominio.modelo.ClienteVentas;
@@ -11,6 +12,9 @@ import com.ventas.key.hexagonal.graficasventas.dominio.modelo.FormaDePagoVentas;
 import com.ventas.key.hexagonal.graficasventas.dominio.modelo.SaldoPendiente;
 import com.ventas.key.hexagonal.graficasventas.dominio.modelo.VentasDelMes;
 import com.ventas.key.hexagonal.graficasventas.dominio.puerto.salida.GraficasPort;
+import com.ventas.key.hexagonal.dineroporfecha.dominio.modelo.EntradaDeDinero;
+import com.ventas.key.hexagonal.dineroporfecha.dominio.puerto.salida.MovimientosDeDineroPort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,17 +43,32 @@ public class GraficasJdbcAdapter implements GraficasPort {
 
     private final JdbcTemplate jdbc;
 
+    /**
+     * El dinero por el día en que entra (R-A1): por forma de pago y por mes, los abonos de Apartado e Ir pagando cuentan
+     * el día de cada abono, no el día que se liquida. Sin él (pruebas viejas), cuenta las ventas como antes.
+     */
+    private final MovimientosDeDineroPort movimientosDeDinero;
+
     public GraficasJdbcAdapter(JdbcTemplate jdbc) {
+        this(jdbc, null);
+    }
+
+    @Autowired
+    public GraficasJdbcAdapter(JdbcTemplate jdbc, MovimientosDeDineroPort movimientosDeDinero) {
         this.jdbc = jdbc;
+        this.movimientosDeDinero = movimientosDeDinero;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<FormaDePagoVentas> ventasPorFormaDePago(LocalDate desde, LocalDate hasta) {
+        if (movimientosDeDinero != null) {
+            return entradasPorFormaDePago(desde, hasta);
+        }
         return jdbc.query(
                 "SELECT COALESCE(tp.forma_pago, '" + SIN_FORMA + "') AS forma, COUNT(*) AS ventas, "
                         + "COALESCE(SUM(v.total_venta), 0) AS total, "
-                        + "COALESCE(SUM(v.total_venta * (COALESCE(tt.tarifa, 0) + COALESCE(it.iva, 0)) / 100.0), 0) AS comision "
+                        + "COALESCE(SUM(" + ComisionDelCatalogoDePagos.PESOS_DE_LA_VENTA_SQL + "), 0) AS comision "
                         + "FROM ventas v "
                         + "LEFT JOIN pagos_y_meses pm ON pm.id = v.pagos_y_meses_id "
                         + "LEFT JOIN tipo_pago tp ON tp.id = pm.tipo_pago_id "
@@ -76,6 +95,42 @@ public class GraficasJdbcAdapter implements GraficasPort {
                             new VentasDelMes(rs.getInt("ventas"), rs.getDouble("total"), rs.getDouble("ganancia")));
                 },
                 inicio(desde), finExclusivo(hasta));
+        if (movimientosDeDinero != null) {
+            return conElDineroQueEntro(resultado, desde, hasta);
+        }
+        return resultado;
+    }
+
+    /** Lo que entró con cada forma de pago: ventas de contado y abonos, cada uno con su forma (regla D2 de dineroporfecha). */
+    private List<FormaDePagoVentas> entradasPorFormaDePago(LocalDate desde, LocalDate hasta) {
+        Map<String, double[]> porForma = new HashMap<>();               // forma → {movimientos, total, comision}
+        for (EntradaDeDinero entrada : movimientosDeDinero.entradas(desde, hasta)) {
+            double[] suma = porForma.computeIfAbsent(entrada.forma(), forma -> new double[3]);
+            suma[0] += entrada.movimientos();
+            suma[1] += entrada.monto().doubleValue();
+            suma[2] += entrada.comision().doubleValue();
+        }
+        return porForma.entrySet().stream()
+                .map(forma -> new FormaDePagoVentas(forma.getKey(), (int) forma.getValue()[0], forma.getValue()[1], forma.getValue()[2]))
+                .toList();
+    }
+
+    /**
+     * Cambia lo vendido de cada mes por el dinero que entró ese mes; el número de ventas y la ganancia se quedan con la
+     * fecha de la venta (la ganancia de un Ir pagando cuenta el día que se liquida, decisión del dueño 2026-12-18).
+     */
+    private Map<YearMonth, VentasDelMes> conElDineroQueEntro(Map<YearMonth, VentasDelMes> ventasPorMes, LocalDate desde, LocalDate hasta) {
+        Map<YearMonth, Double> entradasPorMes = new HashMap<>();
+        for (EntradaDeDinero entrada : movimientosDeDinero.entradas(desde, hasta)) {
+            entradasPorMes.merge(YearMonth.from(entrada.dia()), entrada.monto().doubleValue(), Double::sum);
+        }
+        Map<YearMonth, VentasDelMes> resultado = new HashMap<>();
+        java.util.Set<YearMonth> meses = new java.util.HashSet<>(ventasPorMes.keySet());
+        meses.addAll(entradasPorMes.keySet());
+        for (YearMonth mes : meses) {
+            VentasDelMes ventas = ventasPorMes.getOrDefault(mes, new VentasDelMes(0, 0.0, 0.0));
+            resultado.put(mes, new VentasDelMes(ventas.numeroVentas(), entradasPorMes.getOrDefault(mes, 0.0), ventas.ganancia()));
+        }
         return resultado;
     }
 

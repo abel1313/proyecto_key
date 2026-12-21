@@ -37,9 +37,25 @@ public interface IAbonoService {
     void ajustarEstadoALosAbonos(int pedidoId, Integer usuarioId);
 
     /**
-     * Despues de editar los articulos de un pedido a credito: si ya estaba PAGADO su venta se
-     * rehace con los articulos nuevos, y el estado queda como corresponde a los abonos. La cuenta
-     * es solo de ese pedido; lo que sobre es saldo a favor de su cliente.
+     * Despues de editar los articulos de un pedido a credito (R-E1): si estaba PAGADO y lo pagado
+     * sigue cubriendo el total, su MISMA venta se queda con su fecha de pago y solo cambian sus
+     * lineas, total y ganancia. Si ya no cubre, la venta se borra y vuelve a Apartado / Ir pagando.
+     * Si el total quedo abajo de lo pagado, la diferencia queda pendiente hasta que se elija con
+     * {@link #resolverDineroDeMas}.
      */
     void ajustarTrasEditarArticulos(int pedidoId, Integer usuarioId);
+
+    /**
+     * El dinero de mas de un pedido a credito al que se le bajo el total despues de pagarlo (R-E1):
+     * se le regresa al cliente (salida de dinero de hoy) o se le deja a favor. Sin elegir = a favor.
+     *
+     * @param destinoTexto REGRESARLO, DEJARLO_A_FAVOR o vacio
+     */
+    DineroDeMasResponse resolverDineroDeMas(int pedidoId, String destinoTexto);
+
+    /**
+     * R-G2: la venta del pedido (contado o crédito) se queda con su id y su fecha; sus líneas pasan a ser las del pedido de ahora,
+     * con el costo con el que se vendió cada artículo. Si el pedido no tiene venta, no hace nada.
+     */
+    void rehacerVentaDelPedido(int pedidoId);
 }

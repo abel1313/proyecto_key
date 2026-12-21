@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -181,6 +182,13 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P22 -> prueba22(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P24 -> prueba24(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P26 -> prueba26(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P27 -> prueba27(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P28 -> prueba28(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P29 -> prueba29(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P30 -> prueba30(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P31 -> prueba31(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P32 -> prueba32(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P33 -> prueba33(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -458,6 +466,191 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                 pedido(e, "PF", pf, "✅ Pagado de contado, falta entregar"),
                 pedido(e, "AP", ap, "📦 Apartado que debe $150")),
                 "Abre Mis pedidos y escribe \"Prueba 26\": salen las 4 tarjetas. Sigue la 26.1.");
+    }
+
+    /**
+     * 27 (dinero al cancelar, R-D1 de la doc 162): FA es un Ir pagando con $50 de un cliente sin registro (al cancelar
+     * se ofrecen las dos opciones); RE es otro Ir pagando con $50, vendido sin registrar al cliente (cuenta del
+     * administrador + nombre escrito), así que solo se puede regresar; SD es un Apartado sin dinero (no se pregunta nada).
+     */
+    private EscenarioPreparado prueba27(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P27;
+        int zona = escenarios.zonaDePrueba();
+        int aFavor = escenarios.ventaDirecta("FIADO", e.prueba(), "FA", usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(aFavor, 50.0, usuarioId);
+        int soloRegresar = escenarios.ventaDirectaConNombreEscrito("FIADO", e.prueba(), "RE", usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(soloRegresar, 50.0, usuarioId);
+        int sinDinero = escenarios.ventaDirecta("APARTADO", e.prueba(), "SD", usuarioId, List.of(linea), zona, false);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "FA", aFavor, "💳 Ir pagando con $50 de un cliente sin registro: ofrece dejarlo a favor o regresarlo"),
+                pedido(e, "RE", soloRegresar, "💳 Ir pagando con $50, venta sin registrar al cliente: solo se puede regresar"),
+                pedido(e, "SD", sinDinero, "📦 Apartado sin dinero: no pregunta nada")),
+                "Abre Mis pedidos, escribe \"Prueba 27\" y cancela cada tarjeta con ✖ Cancelar.");
+    }
+
+    /**
+     * Saldo a favor (R8 de dinerodevuelto): el mismo cliente sin registro «Prueba 28 SF» en los tres pedidos. El primero se
+     * cancela con $80 pagados y sin elegir, así que quedan a su favor (R4). Con eso se abona el Ir pagando (todo del saldo)
+     * y se liquida el Apartado (una parte del saldo y el resto en efectivo).
+     */
+    private EscenarioPreparado prueba28(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P28;
+        int zona = escenarios.zonaDePrueba();
+        String mismoCliente = "SF";
+        int origenDelSaldo = escenarios.ventaDirecta("FIADO", e.prueba(), mismoCliente, usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(origenDelSaldo, 80.0, usuarioId);
+        escenarios.cancelar(origenDelSaldo);
+        int irPagando = escenarios.ventaDirecta("FIADO", e.prueba(), mismoCliente, usuarioId, List.of(linea), zona, false);
+        int apartado = escenarios.ventaDirecta("APARTADO", e.prueba(), mismoCliente, usuarioId, List.of(linea), zona, false);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "Saldo", origenDelSaldo, "✖ Ir pagando cancelado con $80 pagados: esos $80 quedaron a favor del cliente"),
+                pedido(e, "IP", irPagando, "💳 Ir pagando de $150 del mismo cliente: abonar $30 todo con el saldo a favor"),
+                pedido(e, "AP", apartado, "📦 Apartado de $150 del mismo cliente: liquidar con $50 del saldo y $100 en efectivo")),
+                "Abre Mis pedidos y escribe \"Prueba 28\". En el Ir pagando pulsa 💳 Dar abono, escribe 30 y marca «Usar el saldo a favor»: "
+                        + "no se cobra nada y el saldo baja a $50. En el Apartado pulsa 💵 Liquidar, marca «Usar el saldo a favor»: salen $50 del "
+                        + "saldo y se cobran $100 en efectivo. Si repites la prueba el saldo puede ser mayor: al reiniciar, los pedidos anteriores "
+                        + "se cancelan y lo que tenían pagado queda a favor.");
+    }
+
+    /**
+     * 29 (R-E1 de la doc 162): dos Ir pagando de 2 piezas ($300) ya pagados, con su venta fechada hace 3 días. FA es de un
+     * cliente sin registro (al bajar el total se ofrece regresar o dejar a favor el dinero de más); RE es una venta sin
+     * registrar al cliente, así que el dinero de más solo se puede regresar.
+     */
+    private EscenarioPreparado prueba29(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P29;
+        int zona = escenarios.zonaDePrueba();
+        LineaDePedido dosPiezas = new LineaDePedido(linea.articuloId(), 2, linea.precio());
+        double total = dosPiezas.cantidad() * dosPiezas.precio();
+        LocalDate haceTresDias = LocalDate.now().minusDays(3);
+        int aFavor = escenarios.ventaDirecta("FIADO", e.prueba(), "FA", usuarioId, List.of(dosPiezas), zona, false);
+        pedidos.abonar(aFavor, total, usuarioId);
+        escenarios.fecharVentaDelPedido(aFavor, haceTresDias);
+        int soloRegresar = escenarios.ventaDirectaConNombreEscrito("FIADO", e.prueba(), "RE", usuarioId, List.of(dosPiezas), zona, false);
+        pedidos.abonar(soloRegresar, total, usuarioId);
+        escenarios.fecharVentaDelPedido(soloRegresar, haceTresDias);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "FA", aFavor, String.format("✅ Ir pagando de 2 piezas ($%.0f) ya pagado, venta del %s: al quitar una pieza "
+                        + "sobran $%.0f y se elige regresarlos o dejarlos a favor", total, haceTresDias, linea.precio())),
+                pedido(e, "RE", soloRegresar, String.format("✅ Ir pagando de 2 piezas ($%.0f) ya pagado, venta sin registrar al cliente: "
+                        + "los $%.0f de más solo se pueden regresar", total, linea.precio()))),
+                "Abre Mis pedidos, escribe \"Prueba 29\" y abre el detalle de cada pedido. Baja la cantidad de la línea de 2 a 1 con el "
+                        + "botón −: el pedido queda en la mitad, sigue pagado y sale la pregunta de qué hacer con lo que sobra. La venta "
+                        + "sigue con la fecha de hace 3 días.");
+    }
+
+    /**
+     * 30 (R-A1 de la doc 162): en los reportes el dinero cuenta el día que entra. IP es un Ir pagando de una pieza con un abono
+     * de $50 de hace 2 días y otro de $50 de ayer; se liquida hoy con el resto, y la ganancia cuenta completa hoy («Al
+     * liquidar», decisión del dueño). RG es un Ir pagando con $60 abonados ayer: al cancelarlo y regresar el dinero, ayer sigue
+     * con su entrada y hoy sale «Dinero regresado» de $60.
+     */
+    private EscenarioPreparado prueba30(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P30;
+        int zona = escenarios.zonaDePrueba();
+        LocalDate haceDosDias = LocalDate.now().minusDays(2);
+        LocalDate ayer = LocalDate.now().minusDays(1);
+        double abono = 50.0;
+        double paraRegresar = 60.0;
+        int irPagando = escenarios.ventaDirecta("FIADO", e.prueba(), "IP", usuarioId, List.of(linea), zona, false);
+        pedidos.abonarEnElDia(irPagando, abono, usuarioId, haceDosDias);
+        pedidos.abonarEnElDia(irPagando, abono, usuarioId, ayer);
+        int paraCancelar = escenarios.ventaDirecta("FIADO", e.prueba(), "RG", usuarioId, List.of(linea), zona, false);
+        pedidos.abonarEnElDia(paraCancelar, paraRegresar, usuarioId, ayer);
+        double resto = linea.precio() - 2 * abono;
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "IP", irPagando, String.format("💳 Ir pagando de $%.0f con $%.0f abonados el %s y $%.0f el %s: liquídalo hoy "
+                        + "con $%.0f", linea.precio(), abono, haceDosDias, abono, ayer, resto)),
+                pedido(e, "RG", paraCancelar, String.format("💳 Ir pagando con $%.0f abonados el %s: cancélalo y elige regresar el "
+                        + "dinero", paraRegresar, ayer))),
+                "Antes de tocar nada, abre Reportes de ventas y anota el «Dinero que entró» de hoy, de ayer y de hace 2 días. Luego abre "
+                        + "Mis pedidos, escribe \"Prueba 30\", liquida el IP y cancela el RG regresando el dinero. Vuelve a Reportes: "
+                        + "hace 2 días subió $" + Math.round(abono) + ", ayer subió $" + Math.round(abono + paraRegresar)
+                        + ", y hoy entra el resto del IP, la ganancia del IP cuenta completa hoy y sale «Dinero regresado» de $"
+                        + Math.round(paraRegresar) + ".");
+    }
+
+    /**
+     * 31 (R-G2 de la doc 162): devolver piezas de un pedido ya cobrado. CO es un contado de 3 piezas ($450) ya cobrado, de un
+     * cliente sin registro: se devuelven una buena y una dañada (la dañada cuenta como pérdida a lo que costó, $60) y sobran $300.
+     * IP es un Ir pagando de 2 piezas ($300) ya liquidado, vendido sin registrar al cliente: al devolver una buena, los $150 que
+     * sobran solo se pueden regresar.
+     */
+    private EscenarioPreparado prueba31(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P31;
+        int zona = escenarios.zonaDePrueba();
+        LineaDePedido tresPiezas = new LineaDePedido(linea.articuloId(), 3, linea.precio());
+        LineaDePedido dosPiezas = new LineaDePedido(linea.articuloId(), 2, linea.precio());
+        int contado = escenarios.ventaDirecta("NORMAL", e.prueba(), "CO", usuarioId, List.of(tresPiezas), zona, true);
+        int irPagando = escenarios.ventaDirectaConNombreEscrito("FIADO", e.prueba(), "IP", usuarioId, List.of(dosPiezas), zona, true);
+        pedidos.abonar(irPagando, dosPiezas.cantidad() * dosPiezas.precio(), usuarioId);
+        long costo = Math.round(linea.precio() * 0.4);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "CO", contado, String.format("✅ Contado de 3 piezas ($%.0f) ya cobrado y entregado: devuelve 1 buena y 1 dañada; "
+                        + "queda en $%.0f, la dañada es pérdida de $%d y sobran $%.0f para regresar o dejar a favor",
+                        3 * linea.precio(), linea.precio(), costo, 2 * linea.precio())),
+                pedido(e, "IP", irPagando, String.format("✅ Ir pagando de 2 piezas ($%.0f) ya liquidado, venta sin registrar al cliente: "
+                        + "devuelve 1 buena; los $%.0f que sobran solo se pueden regresar", 2 * linea.precio(), linea.precio()))),
+                "Antes de tocar nada, abre Reportes de ventas y anota el día de hoy. Abre Mis pedidos, escribe \"Prueba 31\", abre cada "
+                        + "detalle y toca ↩ Devolver artículos. Después, en Reportes hoy sale «Pérdida por dañados» de $" + costo
+                        + " y «Dinero regresado» con lo que regresaste; el stock del artículo sube con las piezas buenas.");
+    }
+
+    /**
+     * R-C1: un Apartado de 2 piezas apartado con precio de campaña (60 % del precio) sin prender ninguna campaña. Al pasarlo a Ir pagando
+     * el aviso dice cuánto sube; después el total queda al precio normal y el ticket ya no dice «Precio de campaña».
+     */
+    private EscenarioPreparado prueba32(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P32;
+        int zona = escenarios.zonaDePrueba();
+        LineaDePedido dosPiezas = new LineaDePedido(linea.articuloId(), 2, linea.precio());
+        int apartado = escenarios.ventaDirecta("APARTADO", e.prueba(), "AP", usuarioId, List.of(dosPiezas), zona, false);
+        double precioCampana = (double) Math.round(linea.precio() * 0.6);
+        escenarios.precioDeCampanaEnPedido(apartado, precioCampana);
+        double totalCampana = dosPiezas.cantidad() * precioCampana;
+        double totalNormal = dosPiezas.cantidad() * linea.precio();
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "AP", apartado, String.format("✅ Apartado de 2 piezas con precio de campaña ($%.0f cada una, normal $%.0f): "
+                        + "al pasarlo a Ir pagando el aviso dice «El total sube $%.2f: pasa de $%.2f a $%.2f»",
+                        precioCampana, linea.precio(), totalNormal - totalCampana, totalCampana, totalNormal))),
+                "Abre Mis pedidos, escribe \"Prueba 32\" y abre el detalle. Toca 🔁 Cambiar forma de cobro, elige Ir pagando y lee "
+                        + "el aviso antes de guardar. Escribe un cobro (por ejemplo $50) para que se pueda imprimir el ticket: "
+                        + "un Apartado sin dinero no lo imprime. Al guardar, el total queda en $"
+                        + String.format("%.2f", totalNormal) + " y el ticket ya no dice «Precio de campaña».");
+    }
+
+    /**
+     * R-D1 (R12 de dinerodevuelto): pagar de contado con el saldo a favor. CU es un cliente con cuenta: su primer pedido en línea pasó
+     * a Ir pagando con $80 de adelanto y se canceló, así que tiene $80 a favor; su segundo pedido en línea ($150) se cobra en Mis pedidos
+     * con $80 del saldo y $70 en efectivo. SR es un cliente sin registro con $60 a favor (Ir pagando con $60 abonados y cancelado): en
+     * Venta directa se le vende de contado usando ese saldo.
+     */
+    private EscenarioPreparado prueba33(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P33;
+        int zona = escenarios.zonaDePrueba();
+        double saldoDeLaCuenta = 80.0;
+        double saldoSinRegistro = 60.0;
+        int origenDeLaCuenta = escenarios.pedidoDelCliente(e.prueba(), "CU", List.of(linea), zona);
+        escenarios.pasarAIrPagandoConAdelanto(origenDeLaCuenta, saldoDeLaCuenta, usuarioId);
+        escenarios.cancelar(origenDeLaCuenta);
+        int paraCobrar = escenarios.pedidoDelCliente(e.prueba(), "CU", List.of(linea), zona);
+        int origenSinRegistro = escenarios.ventaDirecta("FIADO", e.prueba(), "SR", usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(origenSinRegistro, saldoSinRegistro, usuarioId);
+        escenarios.cancelar(origenSinRegistro);
+        DatosDelModelo modelo = escenarios.datosDelModelo(linea.articuloId());
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "CU-Saldo", origenDeLaCuenta, String.format("✖ Pedido en línea cancelado con $%.0f de adelanto: quedaron a favor "
+                        + "de la cuenta", saldoDeLaCuenta)),
+                pedido(e, "CU", paraCobrar, String.format("🕓 Pedido en línea de $%.0f de la misma cuenta: cóbralo con $%.0f del saldo y "
+                        + "$%.0f en efectivo", linea.precio(), saldoDeLaCuenta, linea.precio() - saldoDeLaCuenta)),
+                pedido(e, "SR-Saldo", origenSinRegistro, String.format("✖ Ir pagando cancelado con $%.0f abonados: quedaron a favor del "
+                        + "cliente sin registro «%s»", saldoSinRegistro, NombresDePrueba.cliente(e.prueba(), "SR")))),
+                "Antes de tocar nada, abre Reportes de ventas y anota el «Dinero que entró» de hoy. Abre Mis pedidos, escribe \"Prueba 33\" "
+                        + "y en el pedido CU pulsa Cobrar pedido: marca «Usar el saldo a favor» y cobra el resto en efectivo (con tarjeta no "
+                        + "deja). Luego abre Venta directa, agrega el artículo «" + modelo.nombre() + "», elige Contado y el cliente «"
+                        + NombresDePrueba.cliente(e.prueba(), "SR") + "», marca «Usar el saldo a favor» y cobra el resto en efectivo. En "
+                        + "Reportes, hoy solo sube lo cobrado en efectivo: $" + Math.round(linea.precio() - saldoDeLaCuenta) + " y $"
+                        + Math.round(linea.precio() - saldoSinRegistro) + ".");
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */

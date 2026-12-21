@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
 import com.ventas.key.mis.productos.dto.ClienteSinRegistroDto;
+import com.ventas.key.mis.productos.dto.ClienteSinRegistroEncontrado;
 import com.ventas.key.mis.productos.entity.ClienteSinRegistro;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
 import com.ventas.key.mis.productos.models.PginaDto;
@@ -21,6 +22,8 @@ public class ClienteSinRegistroImpl extends CrudAbstractServiceImpl<ClienteSinRe
         implements IClienteSinRegistro {
 
     private static final int CODIGO_EXPIRA_MINUTOS = 15;
+    private static final int LETRAS_MINIMAS_PARA_BUSCAR = 3;
+    private static final int MAXIMO_DE_ENCONTRADOS = 15;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final IClienteSinRegistroRepository iClienteSinRegistroRepository;
@@ -42,6 +45,26 @@ public class ClienteSinRegistroImpl extends CrudAbstractServiceImpl<ClienteSinRe
     /** Guarda los cambios de un cliente sin registro que ya existe (por ejemplo, al completarle el correo y el telefono desde un pedido). */
     public ClienteSinRegistro guardarExistente(ClienteSinRegistro c) {
         return iClienteSinRegistroRepository.save(c);
+    }
+
+    /**
+     * Venta directa (R12 de dinerodevuelto): elegir a un cliente sin registro que ya compró, para usar su saldo a favor sin darlo de
+     * alta otra vez. Busca en el nombre completo y en el teléfono; con menos de 3 letras no busca.
+     */
+    public List<ClienteSinRegistroEncontrado> buscarConCompras(String texto) {
+        String textoLimpio = texto == null ? "" : texto.trim();
+        if (textoLimpio.length() < LETRAS_MINIMAS_PARA_BUSCAR) {
+            return List.of();
+        }
+        return iClienteSinRegistroRepository.buscarConCompras(patronQueContiene(textoLimpio), MAXIMO_DE_ENCONTRADOS).stream()
+                .map(ClienteSinRegistroEncontrado::de)
+                .toList();
+    }
+
+    /** "ANA_1%" → "%ANA\\_1\\%%": lo que escribe la cajera se busca tal cual, sin que % o _ funcionen como comodines. */
+    private static String patronQueContiene(String texto) {
+        String escapado = texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return "%" + escapado + "%";
     }
 
     public ClienteSinRegistro crear(ClienteSinRegistroDto dto) {

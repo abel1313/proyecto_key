@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.controller;
 
 import com.ventas.key.mis.productos.dto.ClienteSinRegistroDto;
+import com.ventas.key.mis.productos.dto.ClienteSinRegistroEncontrado;
 import com.ventas.key.mis.productos.entity.ClienteSinRegistro;
 import com.ventas.key.mis.productos.models.ResponseGeneric;
 import com.ventas.key.mis.productos.models.VerificarCorreoRequest;
@@ -16,6 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @Tag(name = "Cliente sin registro", description = "Alta y verificacion de correo de cliente sin registro, previo a generar la venta")
 @RestController
 @RequestMapping("/v1/clientes-sin-registro")
@@ -29,6 +32,14 @@ public class ClienteSinRegistroController {
     @PostMapping
     public ResponseEntity<ResponseGeneric<ClienteSinRegistro>> crear(@RequestBody ClienteSinRegistroDto dto) {
         return ResponseEntity.ok(new ResponseGeneric<>(service.crear(dto)));
+    }
+
+    @Operation(summary = "Buscar cliente sin registro que ya compró",
+            description = "Venta directa: busca por nombre completo o teléfono (3 letras o más) entre los clientes sin registro con algún pedido, del que compró más reciente al más viejo. Hasta 15.")
+    @GetMapping("/buscar")
+    public ResponseEntity<ResponseGeneric<List<ClienteSinRegistroEncontrado>>> buscar(@RequestParam(required = false) String texto) {
+        List<ClienteSinRegistroEncontrado> encontrados = service.buscarConCompras(texto);
+        return ResponseEntity.ok(new ResponseGeneric<List<ClienteSinRegistroEncontrado>>(encontrados));
     }
 
     @Operation(summary = "Enviar codigo de verificacion", description = "Genera un codigo de 6 digitos y lo envia al correo del registro. Falla si el registro no tiene correo.")

@@ -167,7 +167,7 @@ implements IClienteService {
         iClienteRepository.actualizarCorreoPendienteConCodigo(cliente.getId(), correoNuevo, codigo, expira);
         boolean correoEnviado = emailService.enviarCodigoVerificacion(correoNuevo, codigo);
         if (!correoEnviado) {
-            throw new RuntimeException("No se pudo enviar el correo de verificacion, intenta de nuevo en unos minutos");
+            throw new RuntimeException("No se pudo enviar el correo de verificación, intenta de nuevo en unos minutos");
         }
         return true;
     }

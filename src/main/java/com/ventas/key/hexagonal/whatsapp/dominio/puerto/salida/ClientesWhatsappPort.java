@@ -60,5 +60,6 @@ public interface ClientesWhatsappPort {
     /** Cuántas conversaciones están marcadas «requiere atención» (para el icono de la aplicación). */
     long contarQueRequierenAtencion();
 
+    /** Conversaciones para la pantalla: primero las marcadas «requiere atención», después la de actividad más reciente. */
     Pagina<ClienteWhatsapp> listar(int pagina, int size);
 }

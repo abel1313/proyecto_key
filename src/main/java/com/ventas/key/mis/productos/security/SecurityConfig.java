@@ -73,6 +73,15 @@ public class SecurityConfig {
         return authorities;
     }
 
+    // H-12 (QA 2026-12-12): el constructor de ResponseGeneric pone code=404 cuando data es null,
+    // asi que un 401/403 HTTP llevaba "code":404 en el cuerpo. Aqui el code coincide con el HTTP.
+    private static ResponseGeneric<Void> respuestaConCodigo(int codigo, String mensaje) {
+        ResponseGeneric<Void> respuesta = new ResponseGeneric<>();
+        respuesta.setCode(codigo);
+        respuesta.setMensaje(mensaje);
+        return respuesta;
+    }
+
     /**
      * Fase 2 de permisos de accion (2026-08-27): igual que {@link #pantalla}, pero para las
      * operaciones de ESCRITURA (crear/editar/borrar) de una pantalla -- exige la authority
@@ -146,14 +155,14 @@ public class SecurityConfig {
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.getWriter().write(objectMapper.writeValueAsString(
-                                    new ResponseGeneric<>(null, "Token inválido o expirado")));
+                                    respuestaConCodigo(401, "Token inválido o expirado")));
                         })
                         // Autenticado pero sin el rol/permiso requerido -> 403
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.getWriter().write(objectMapper.writeValueAsString(
-                                    new ResponseGeneric<>(null, "No tiene permisos para acceder a este recurso")));
+                                    respuestaConCodigo(403, "No tiene permisos para acceder a este recurso")));
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
@@ -189,7 +198,9 @@ public class SecurityConfig {
                         // El canal de la CUENTA (PC y celular de la misma persona, sin QR) exige sesion iniciada; el resto del escaner es publico.
                         // Las FOTOS pesan (hasta ~500 KB cada una): solo el administrador (quien da de alta productos) puede mandarlas.
                         .requestMatchers(HttpMethod.POST, "/v1/escaner/canal/fotos").hasRole("ADMIN")
-                        .requestMatchers("/v1/escaner/canal/**").authenticated()
+                        // Desde 2026-12-12 el canal pide la pantalla 'escaner-celular' (solo ROLE_ADMIN de entrada; se da a otro
+                        // rol en Gestion de roles). Antes bastaba la sesion y un cliente podia usarlo. Ver migration_pantalla_escaner_celular.sql.
+                        .requestMatchers("/v1/escaner/canal/**").hasAnyAuthority(pantalla("escaner-celular"))
                         .requestMatchers("/v1/escaner/**").permitAll()
 
                         // ── Destinos del generador de QR ──────────────────────────────────
@@ -302,6 +313,12 @@ public class SecurityConfig {
                                 .hasAnyAuthority(accion("productos/buscar", "eliminar"))
                         .requestMatchers(HttpMethod.PUT, "/v1/productos/*/habilitar", "/v1/productos/admin/habilitar-lote")
                                 .hasAnyAuthority(accion("productos/buscar", "habilitar"))
+                        // QA 2026-12-15 (Detalle de producto): "Compartir imágenes" del Detalle
+                        // copia las fotos del producto a sus articulos. Antes solo lo veia
+                        // ROLE_ADMIN en pantalla; ahora es una accion que se da desde Gestion de
+                        // roles (migration_accion_productos_detalle.sql).
+                        .requestMatchers(HttpMethod.POST, "/v1/productos/compartir-imagenes-variantes", "/v1/productos/compartir-imagenes-articulos")
+                                .hasAnyAuthority(accion("productos/buscar", "compartir-imagenes-articulos"))
                         .requestMatchers(HttpMethod.GET, "/v1/productos/admin/sin-variantes/reporte", "/v1/productos/admin/sin-articulos/reporte")
                                 .hasAnyAuthority(accion("productos/buscar", "descargar-excel"))
                         .requestMatchers(HttpMethod.GET, "/v1/productos/admin/**")
@@ -433,12 +450,19 @@ public class SecurityConfig {
                         // HEAD solo del archivo y la miniatura (nunca de /cache/**): Meta puede revisar la liga de una foto de WhatsApp con HEAD antes de bajarla.
                         .requestMatchers(HttpMethod.HEAD, "/v1/imagenes/file/*", "/v1/imagenes/thumbnail/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/imagenes/**").permitAll()
+                        // QA 2026-12-15: quitar varias fotos desde el Detalle de producto (✕ y
+                        // "Eliminar"). Es una accion de productos/buscar que se da desde Gestion
+                        // de roles; lo demas de imagenes sigue siendo solo ADMIN.
+                        .requestMatchers(HttpMethod.DELETE, "/v1/imagenes/*/imagenes", "/v1/imagenes/v3/*/imagenes")
+                                .hasAnyAuthority(accion("productos/buscar", "quitar-imagenes"))
                         .requestMatchers("/v1/imagenes/**").hasRole("ADMIN")
 
                         // ── Usuarios (gestion de cuentas/roles/permisos: solo ADMIN) ──────
                         // Antes publico: devolvia el id de cliente de CUALQUIER usuario. El front solo lo llama con sesion y con el id propio; el controlador
                         // ademas exige que sea el mismo usuario o un administrador (revision de seguridad 2026-11-05).
                         .requestMatchers(HttpMethod.GET, "/v1/usuarios/buscarClientePorIdUsuario/**").authenticated()
+                        // Menú izquierdo de quien tiene sesión: cada quien recibe solo sus pantallas (2026-12-14, falla 1.1.3).
+                        .requestMatchers(HttpMethod.GET, "/v1/usuarios/mi-menu").authenticated()
                         .requestMatchers(HttpMethod.GET, "/v1/usuarios/**").hasAnyAuthority(pantalla("usuarios/buscar"))
                         .requestMatchers("/v1/usuarios/**").hasAnyAuthority(pantallaEscribir("usuarios/buscar"))
 
@@ -470,6 +494,10 @@ public class SecurityConfig {
                         // La lista con todos los filtros (dominio busquedapedido, 2026-10-06): misma
                         // busqueda global que buscarClientePedido, mismo permiso.
                         .requestMatchers(HttpMethod.GET, "/v1/pedidos/buscar").hasRole("ADMIN")
+                        // Cuantos pedidos Pendiente van atrasados, para el aviso junto al sobre (hexagonal/pedidoatrasado,
+                        // 2026-12-17). Se abre a otros roles con la accion "aviso-atrasados" de Mis pedidos.
+                        .requestMatchers(HttpMethod.GET, "/v1/pedidos/atrasados/conteo")
+                                .hasAnyAuthority(accion("pedidos/mis-pedidos", "aviso-atrasados"))
                         // CRUD heredado de AbstractController (PedidoController): getAll/getOne devolvian TODOS los pedidos (direccion, lat/long,
                         // receptor, totales) a cualquier usuario con sesion, y save/update/delete guardaban un Pedido crudo SIN pasar por
                         // savePedido (que es lo que valida precios y estados): un cliente podia marcar su pedido como pagado o con total 1.
@@ -552,6 +580,29 @@ public class SecurityConfig {
                         // migration_submenu_entregas_zona.sql.
                         .requestMatchers(HttpMethod.GET, "/v1/entregas-zona/**").hasAnyAuthority(pantalla("entregas-zona"))
                         .requestMatchers("/v1/entregas-zona/**").hasAnyAuthority(pantallaEscribir("entregas-zona"))
+
+                        // ── Dinero al cancelar (R-D1, dominio dinerodevuelto, 2026-12-17) ──
+                        // Lo consultan los diálogos de Cancelar y de Abonar de Mis pedidos; las salidas de dinero, solo ADMIN.
+                        .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/salidas").hasRole("ADMIN")
+                        // El detalle del pedido también lo consulta después de editar artículos, para ver si sobró dinero (R-E1).
+                        .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/pedido/*")
+                                .hasAnyAuthority(acciones("pedidos/mis-pedidos", "cancelar-pedido", "abonar",
+                                        "cambiar-articulo", "quitar-promocion", "devolver-articulos"))
+                        // Regresar o dejar a favor el dinero de más (R-E1): quien puede bajar el total de un pedido
+                        // (cambiar un artículo, quitar una promoción) o decidir el dinero al cancelarlo. El − y Pasar a
+                        // cliente son solo de ADMIN, que ya entra con cualquiera de estas.
+                        .requestMatchers(HttpMethod.POST, "/v1/dinero-devuelto/pedido/*/dinero-de-mas")
+                                .hasAnyAuthority(acciones("pedidos/mis-pedidos", "cambiar-articulo", "quitar-promocion",
+                                        "cancelar-pedido"))
+                        // Venta directa de contado (R12): el saldo a favor del cliente sin registro elegido; mismo nivel que /v1/ventas/**.
+                        .requestMatchers(HttpMethod.GET, "/v1/dinero-devuelto/cliente-sin-registro/*").hasRole("ADMIN")
+                        .requestMatchers("/v1/dinero-devuelto/**").denyAll()
+
+                        // ── Devolver artículos de un pedido ya cobrado (R-G2, dominio devolucion, 2026-12-18) ──
+                        // Acción propia de Mis pedidos: mueve stock, la venta y dinero (migración #30).
+                        .requestMatchers(HttpMethod.POST, "/v1/devoluciones/pedido/*")
+                                .hasAnyAuthority(accion("pedidos/mis-pedidos", "devolver-articulos"))
+                        .requestMatchers("/v1/devoluciones/**").denyAll()
 
                         // ── Abonos (apartado / fiado) ────────────────────────────────────
                         // Anular un pago (2026-12-11): acción propia de Mis pedidos, con motivo obligatorio.
@@ -674,10 +725,18 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/v1/reportes/revision-ventas", "/v1/reportes/corte-caja").hasRole("ADMIN")
                         // Reporte por categoría / por productos elegidos (2026-11-10): trae costo y ganancia; HECHO EN DURO solo para administrador (pendiente: acción del menú).
                         .requestMatchers("/v1/reportes/ventas/por-categoria/**").hasRole("ADMIN")
-                        // Grupos de precio por cantidad (2026-11-07): la configuración solo la hace el administrador.
-                        .requestMatchers("/v1/grupos-precio-cantidad/**").hasRole("ADMIN")
-                        // Campañas (2026-11-07): configuración, activar, duplicar y consulta de la vigente; solo administrador.
-                        .requestMatchers("/v1/campanas/**").hasRole("ADMIN")
+                        // Grupos de precio por cantidad: desde QA 2026-12-15 cuelga de la pantalla 'productos/grupos-precio' (antes era
+                        // solo ROLE_ADMIN fijo). Verla pide la pantalla; crear, cambiar, apagar y eliminar piden además ✏️ Editar en
+                        // Gestión de roles. ROLE_ADMIN sigue pasando siempre.
+                        .requestMatchers(HttpMethod.GET, "/v1/grupos-precio-cantidad/**").hasAnyAuthority(pantalla("productos/grupos-precio"))
+                        .requestMatchers("/v1/grupos-precio-cantidad/**").hasAnyAuthority(pantallaEscribir("productos/grupos-precio"))
+                        // Campañas: desde QA 2026-12-15 la CONFIGURACIÓN cuelga de la pantalla 'productos/campanas' (antes solo ROLE_ADMIN fijo).
+                        // Siguen solo para administrador: la vigente y las personas con código (Venta directa, Detalle del pedido, calculadora),
+                        // el reporte (trae datos de contacto de las personas) y reenviar el código de un pedido. Van primero para que no los tape
+                        // la regla general. Ver la lista pide la pantalla; crear, cambiar, activar, apagar, duplicar y eliminar piden ✏️ Editar.
+                        .requestMatchers("/v1/campanas/activa", "/v1/campanas/personas/**", "/v1/campanas/pedidos/**", "/v1/campanas/*/reporte").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/v1/campanas", "/v1/campanas/**").hasAnyAuthority(pantalla("productos/campanas"))
+                        .requestMatchers("/v1/campanas", "/v1/campanas/**").hasAnyAuthority(pantallaEscribir("productos/campanas"))
                         .requestMatchers("/v1/fletes/**").hasRole("ADMIN")
                         // Cálculos de precio de un producto (2026-11-09): guardar y consultar lo que se calculó; solo administrador.
                         .requestMatchers("/v1/calculos-precio/**").hasRole("ADMIN")

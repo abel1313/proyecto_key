@@ -1,6 +1,9 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.comisionterminal.dominio.modelo.ComisionDeTerminal;
+import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.exeption.ExceptionOperacionNoPermitida;
 import com.ventas.key.hexagonal.grupopedido.dominio.modelo.GrupoPedidos;
 import com.ventas.key.hexagonal.grupopedido.dominio.puerto.entrada.ConsultarGruposCasoUso;
@@ -84,6 +87,9 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         Integer,
         PginaDto<List<Pedido>>> implements IPedidoService {
 
+    private static final String DEBES_COMPLETAR_TUS_DATOS =
+            "Debes completar tus datos (nombre, apellido paterno, telefono) antes de generar un pedido";
+
     private final ObjectMapper objectMapper;
     private final IClienteRepository iClienteRepository;
     private final IProductosRepository iProductoRepository;
@@ -111,6 +117,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Autowired(required = false) private com.ventas.key.hexagonal.preciocantidad.dominio.puerto.salida.PreciosBaseDeLineaPort preciosBaseDeLinea;
     /** Guarda a qué tipo de precio se vendió cada línea (venta, rebaja, campaña...). Opcional: sin él la venta sale igual, sin tipo. */
     @Autowired(required = false) private ClasificadorTipoPrecio clasificadorTipoPrecio;
+    /** Pagar con el saldo a favor el contado que se cobra con 💵 Cobrar (R12). Opcional: sin él, un cobro que lo pide falla. */
+    @Autowired(required = false) private com.ventas.key.hexagonal.dinerodevuelto.infraestructura.entrada.legado.ContadoConSaldoAFavor contadoConSaldoAFavor;
     /** Liga cada línea al viaje de compra de donde salieron sus piezas (fletes, fase 2). Opcional y nunca tira la venta. */
     @Autowired(required = false) private AsignadorDeViajeEnVenta asignadorDeViaje;
     @Autowired(required = false) private com.ventas.key.hexagonal.campana.dominio.puerto.salida.PreciosDeCampanaEnPedidoPort preciosDeCampana;
@@ -131,6 +139,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Autowired private IVentaRepository iVentaRepository;
     // Cobros con tarjeta (dominio pagotarjeta). Puede faltar en pruebas unitarias: entonces no se revisa.
     @Autowired(required = false) private IPagoTarjetaIntentoRepository iPagoTarjetaIntentoRepository;
+    /** Qué pasa con el dinero al cancelar (R-D1). Opcional: sin él se cancela como antes, sin registro del dinero. */
+    @Autowired(required = false) private com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.RegistrarDineroDeCancelacionCasoUso registrarDineroDeCancelacion;
     // Sin la propiedad (produccion sin la migracion corrida) NO se consulta la tabla de cobros: la revision no existe.
     @org.springframework.beans.factory.annotation.Value("${pagos.tarjeta.habilitado:false}")
     private boolean pagoTarjetaHabilitado;
@@ -232,13 +242,18 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Transactional
     public Pedido savePedido(@RequestBody PedidosDTOPedido requestG, BindingResult result) throws Exception {
 
+        // QA 2026-12-12: una cuenta sin cliente manda el pedido sin id de cliente; antes eso
+        // tronaba con un error técnico. Ahora dice qué falta.
+        if (requestG.getCliente() == null || requestG.getCliente().getId() <= 0) {
+            throw new ExceptionErrorInesperado(DEBES_COMPLETAR_TUS_DATOS);
+        }
         Cliente cliente = this.iClienteRepository.findById(requestG.getCliente().getId())
                 .orElseThrow(() -> new ExceptionDataNotFound("No se encontró el cliente del pedido"));
         if (!Boolean.TRUE.equals(cliente.getCorreoVerificado())) {
             throw new RuntimeException("Debes verificar tu correo antes de generar un pedido");
         }
         if (!Boolean.TRUE.equals(cliente.getDatosCompletos())) {
-            throw new RuntimeException("Debes completar tus datos (nombre, apellido paterno, telefono) antes de generar un pedido");
+            throw new RuntimeException(DEBES_COMPLETAR_TUS_DATOS);
         }
         // El cliente, el estado y el tipo del pedido los manda el front, y el front no es de confiar: quien no es administrador solo puede pedir A SU
         // NOMBRE, y solo en los estados/tipos que usa el cliente (Pendiente; APARTADO con anticipo en flores). Antes un usuario comun podia crear
@@ -557,11 +572,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
         MesesIntereses mesesIntereses = pagosYMeses.getMesesIntereses();
 
-        // tarifa e IVA son null cuando es efectivo/transferencia → se tratan como 0
-        double tasaTarifa = mesesIntereses.getTarifaTerminal() != null
-                ? mesesIntereses.getTarifaTerminal().getTarifa() / 100.0 : 0.0;
-        double tasaIva = mesesIntereses.getIvaTerminal() != null
-                ? mesesIntereses.getIvaTerminal().getIva() / 100.0 : 0.0;
+        // Lo que se queda la terminal, en % del precio: 0 en efectivo y transferencia; con tarjeta, la tarifa más su IVA.
+        double porcentajeDeComision = ComisionDelCatalogoDePagos.porcentajeDe(pagosYMeses);
 
         // detallePago solo aplica cuando hay tarifa/IVA (para tarjetas)
         DetallePago detallePago = null;
@@ -594,7 +606,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             double precioCosto  = dp.getVariante().getProducto().getPrecioCosto();
             double subTotal     = dp.getSubTotal();
             double costoTotal   = precioCosto * dp.getCantidad();
-            double comision     = subTotal * (tasaTarifa + tasaIva);
+            double comision     = ComisionDeTerminal.pesosDe(subTotal, porcentajeDeComision);
             double ganancia     = subTotal - costoTotal - comision;
 
             DetalleVentaVariante dvv = new DetalleVentaVariante();
@@ -619,6 +631,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
         pedido.setEstadoPedido("Entregado");
         this.iPedidoRepository.save(pedido);
+        pagarConSaldoAFavor(pedido, totalVenta, pagosYMeses, requestG.getMontoConSaldo());
         notificarSeguimientoPedido(pedido);
         this.vImpl.save(venta);
         if (asignadorDeViaje != null) {
@@ -631,6 +644,18 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
         return new PedidoGenerico();
+    }
+
+    /** R12 de dinerodevuelto: la parte del contado que paga con su saldo a favor. Sin monto no hace nada. */
+    private void pagarConSaldoAFavor(Pedido pedido, double totalDelPedido, PagosYMeses formaDelResto, Double montoConSaldo) {
+        if (montoConSaldo == null || montoConSaldo <= 0) {
+            return;
+        }
+        if (contadoConSaldoAFavor == null) {
+            throw new RuntimeException("El saldo a favor no está disponible");
+        }
+        contadoConSaldoAFavor.pagar(pedido, totalDelPedido, formaDelResto, montoConSaldo,
+                AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null));
     }
 
     @Override
@@ -732,9 +757,16 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         }
     }
 
+    /** Con su propia transacción: llamar al de abajo desde aquí la reusa (sin ella, el bloqueo del pedido falla). */
     @Transactional
     @Override
     public void deletePedidoById(int id, String motivo) {
+        deletePedidoById(id, motivo, null);
+    }
+
+    @Transactional
+    @Override
+    public String deletePedidoById(int id, String motivo, String destinoDinero) {
         // Con bloqueo: una segunda cancelacion simultanea espera aqui y luego ve "cancelado".
         Pedido pedido = iPedidoRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));
@@ -765,6 +797,15 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         // mercancia en la tienda, asi que al cancelarlo si regresa stock.
         boolean esFiadoActivo = "FIADO".equals(pedido.getTipoPedido()) && !esDevolucion
                 && pedido.isEntregado();
+
+        // R-D1: se revisa qué pasa con el dinero ANTES de tocar el stock, así un rechazo no deja nada a medias.
+        com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoACancelar pedidoACancelar =
+                com.ventas.key.hexagonal.dinerodevuelto.infraestructura.salida.persistencia.PedidoACancelarDesdeEntidad.de(pedido);
+        com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero destinoElegido =
+                com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero.desdeTexto(destinoDinero);
+        if (registrarDineroDeCancelacion != null) {
+            registrarDineroDeCancelacion.revisar(pedidoACancelar, destinoElegido);
+        }
 
         if (!esFiadoActivo) {
             pedido.getDetalles().forEach(detalle -> {
@@ -801,12 +842,24 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             });
         }
 
+        String fraseDelDinero = "";
+        if (registrarDineroDeCancelacion != null) {
+            Integer quienCancela = AuthenticationUtils.currentUsuarioOpt().map(u -> u.getId()).orElse(null);
+            com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DineroDeCancelacion dinero =
+                    registrarDineroDeCancelacion.registrar(pedidoACancelar, destinoElegido, quienCancela);
+            fraseDelDinero = dinero.decision().enPalabras();
+            if (dinero.decision().hayDinero() && !dinero.guardado()) {
+                fraseDelDinero += " (No quedó registrado: falta correr la migración del dinero al cancelar.)";
+            }
+        }
+
         cacheService.evictAll();
         try {
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_IMAGENES, RabbitMQConfig.ROUTING_KEY_CACHE_EVICT_ALL, "evict");
         } catch (Exception e) {
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
+        return fraseDelDinero;
     }
 
     @Transactional
@@ -1017,7 +1070,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
         resp.setAbonos(iAbonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedido.getId()).stream()
                 .map(a -> new AbonoDetalleItem(
-                        a.getId(), a.getMonto(), a.getFechaPago(), a.getMetodoPago(), a.getNota(), a.getMontoDado()))
+                        a.getId(), a.getMonto(), a.getFechaPago(), a.getMetodoPago(), a.getNota(), a.getMontoDado(),
+                        a.getPagoRef()))
                 .toList());
 
         // esRamoFlores / esLineaInterna: para que el front pueda distinguir el pedido de flores y

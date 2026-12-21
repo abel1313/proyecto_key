@@ -1,5 +1,6 @@
 package com.ventas.key.mis.productos.controller;
 
+import com.ventas.key.hexagonal.busqueda.dominio.modelo.TextoDeBusqueda;
 import com.ventas.key.mis.productos.entity.Producto;
 import com.ventas.key.mis.productos.models.*;
 import com.ventas.key.mis.productos.service.ProductosServiceImpl;
@@ -31,7 +32,7 @@ public class ProductosControllerImpl {
     public ResponseEntity<PginaDto<List<ProductoDTO>>> obtenerProductos(
             @RequestParam(defaultValue = "10") int size, @RequestParam(defaultValue = "1") int page) {
         log.info("obtener productos cahce size {} page {}", size, page);
-        return ResponseEntity.status(HttpStatus.OK).body(this.pServiceImpl.getAll(Math.min(Math.max(size, 1), 200), page) );
+        return ResponseEntity.status(HttpStatus.OK).body(this.pServiceImpl.getAll(Math.min(Math.max(size, 1), 200), Math.max(page, 1)) );
     }
 
     @GetMapping("buscarNombreOrCodigoBarra")
@@ -42,8 +43,11 @@ public class ProductosControllerImpl {
             // Agregar articulo: tambien sin stock, deshabilitados y dados de baja (permiso
             // "ver-todos-los-modelos" en tienda/venta, o admin). Sin el permiso no cambia nada.
             @RequestParam(defaultValue = "false") boolean todos) {
-        log.info("buscarNombreOrCodigoBarras {} page {} nombre {} todos {}", size, page, nombre, todos);
-        return ResponseEntity.status(HttpStatus.OK).body(this.pServiceImpl.findNombreOrCodigoBarra(Math.min(Math.max(size, 1), 200), page, nombre, todos) );
+        // X4 (QA 2026-12-12) y 2026-12-15: largo maximo, caracteres de control y codigo (etiquetas,
+        // javascript:) se rechazan con 400 antes de llegar a la consulta. Reglas en hexagonal/busqueda.
+        TextoDeBusqueda textoBuscado = TextoDeBusqueda.de(nombre);
+        log.info("buscarNombreOrCodigoBarras {} page {} nombre {} todos {}", size, page, textoBuscado.valor(), todos);
+        return ResponseEntity.status(HttpStatus.OK).body(this.pServiceImpl.findNombreOrCodigoBarra(Math.min(Math.max(size, 1), 200), Math.max(page, 1), textoBuscado.valor(), todos) );
     }
 
     @PostMapping("save")
@@ -120,10 +124,14 @@ public class ProductosControllerImpl {
             @RequestParam(required = false) Boolean stockPrimero,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "1") int page) {
+        // 2026-12-15: el buscador de Productos (admin) pasa por las mismas reglas que el publico.
+        String nombreOCodigoRevisado = TextoDeBusqueda.de(nombreOCodigo).valorONulo();
+        String categoriaRevisada = TextoDeBusqueda.de(categoria).valorONulo();
         log.info("Admin: filtrar productos nombreOCodigo={} conStock={} conImagenes={} habilitado={} codigoGenerado={} fechaDesde={} fechaHasta={} page={} size={}",
-                nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, page, size);
+                nombreOCodigoRevisado, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, page, size);
         return ResponseEntity.ok(this.pServiceImpl.filtrarProductosAdmin(
-                nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, categoria, sinCategoria, stockPrimero, size, page));
+                nombreOCodigoRevisado, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, categoriaRevisada, sinCategoria, stockPrimero,
+                Math.min(Math.max(size, 1), 200), Math.max(page, 1)));
     }
 
     @PutMapping("{id}/habilitar")

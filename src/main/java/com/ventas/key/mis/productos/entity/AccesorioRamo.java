@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.entity;
 
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
@@ -22,9 +23,11 @@ public class AccesorioRamo extends BaseId {
     @Column(nullable = false, length = 100)
     private String nombre;
 
+    @PositiveOrZero(message = "El precio del accesorio no puede ser negativo")
     @Column(nullable = false)
     private Double precio;
 
+    @PositiveOrZero(message = "El costo del accesorio no puede ser negativo")
     @Column(name = "precio_costo")
     private Double precioCosto;
 
@@ -37,6 +40,7 @@ public class AccesorioRamo extends BaseId {
     @Column(name = "es_papel", nullable = false)
     private Boolean esPapel = false;
 
+    @PositiveOrZero(message = "El «se cobra solo desde» del papel no puede ser negativo")
     @Column(name = "umbral_activacion")
     private Integer umbralActivacion;
 

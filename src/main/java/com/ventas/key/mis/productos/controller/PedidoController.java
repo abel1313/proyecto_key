@@ -141,9 +141,13 @@ public class PedidoController extends AbstractController<
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<ResponseGeneric<String>> deleteById(
             @PathVariable int id,
-            @RequestParam(defaultValue = "NO_SE_PRESENTO") String motivo) {
-        this.iPedidoService.deletePedidoById(id, motivo);
-        return ResponseEntity.status(HttpStatus.OK).body(new ResponseGeneric<>("Pedido cancelado correctamente"));
+            @RequestParam(defaultValue = "NO_SE_PRESENTO") String motivo,
+            @RequestParam(required = false) String destinoDinero) {
+        // destinoDinero (R-D1): REGRESARLO o DEJARLO_A_FAVOR; sin él, lo pagado queda a favor del cliente.
+        String fraseDelDinero = this.iPedidoService.deletePedidoById(id, motivo, destinoDinero);
+        String mensaje = fraseDelDinero == null || fraseDelDinero.isBlank()
+                ? "Pedido cancelado correctamente" : "Pedido cancelado correctamente. " + fraseDelDinero;
+        return ResponseEntity.status(HttpStatus.OK).body(new ResponseGeneric<>(mensaje));
     }
 
     @DeleteMapping("/{pedidoId}/detalle/{productoId}")

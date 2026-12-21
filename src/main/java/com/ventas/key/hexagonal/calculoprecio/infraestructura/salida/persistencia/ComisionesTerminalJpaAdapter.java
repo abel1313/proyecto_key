@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.calculoprecio.infraestructura.salida.persistencia;
 
+import com.ventas.key.hexagonal.comisionterminal.dominio.modelo.ComisionDeTerminal;
 import com.ventas.key.hexagonal.calculoprecio.dominio.modelo.ComisionTerminal;
 import com.ventas.key.hexagonal.calculoprecio.dominio.puerto.salida.ComisionesTerminalPort;
 import com.ventas.key.mis.productos.entity.MesesIntereses;
@@ -26,6 +27,8 @@ public class ComisionesTerminalJpaAdapter implements ComisionesTerminalPort {
     public List<ComisionTerminal> listar() {
         return pagosYMeses.findAll().stream()
                 .filter(p -> p.getMesesIntereses() != null && p.getMesesIntereses().getTarifaTerminal() != null)
+                // Efectivo y transferencia no pasan por la terminal aunque su fila tenga tarifa (2026-12-19): no se ofrecen como comisión.
+                .filter(p -> p.getTipoPago() == null || !ComisionDeTerminal.formaDePagoSinTerminal(p.getTipoPago().getFormaPago()))
                 .map(this::aDominio)
                 .toList();
     }

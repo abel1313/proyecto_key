@@ -16,7 +16,14 @@ public enum CuandoSeEntrega {
     /** Hoy y los 6 dias siguientes. */
     ESTA_SEMANA,
     /** La fecha ya paso y no se ha entregado. */
-    ATRASADOS;
+    ATRASADOS,
+    /**
+     * Los del aviso de atrasados (2026-12-17, {@code hexagonal/pedidoatrasado}): solo Pendiente sin entregar, con la fecha de
+     * recogida ya pasada (A1) o, si no tiene fecha, hechos hace 2 dias o mas (A2). No es una opcion del panel: lo manda el
+     * aviso y la pantalla no lo guarda. El SQL lo arma {@code PedidosFiltradosJdbcAdapter}; aqui {@link #rango} solo da la
+     * parte con fecha.
+     */
+    PENDIENTES_ATRASADOS;
 
     /** Los dias que abarca, contados desde {@code hoy}. Atrasados = todo lo anterior a hoy. */
     public RangoDeFechas rango(LocalDate hoy) {
@@ -24,7 +31,7 @@ public enum CuandoSeEntrega {
             case HOY -> new RangoDeFechas(hoy, hoy);
             case MANANA -> new RangoDeFechas(hoy.plusDays(1), hoy.plusDays(1));
             case ESTA_SEMANA -> new RangoDeFechas(hoy, hoy.plusDays(6));
-            case ATRASADOS -> new RangoDeFechas(null, hoy.minusDays(1));
+            case ATRASADOS, PENDIENTES_ATRASADOS -> new RangoDeFechas(null, hoy.minusDays(1));
         };
     }
 }

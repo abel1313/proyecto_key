@@ -26,6 +26,13 @@ public enum EscenarioDePrueba {
     P22("22", "🕓 Pendiente en Pago y Mis pedidos sin cancelados al abrir"),
     P24("24", "Unir un Ir pagando que ya tiene dinero"),
     P26("26", "Mis pedidos con caché: rápido y sin datos viejos"),
+    P27("27", "Cancelar con dinero: dejarlo a favor o regresarlo"),
+    P28("28", "Pagar con el saldo a favor: todo del saldo o una parte y el resto en efectivo"),
+    P29("29", "Editar un pedido ya pagado: la venta sigue con su fecha y el dinero de más se regresa o queda a favor"),
+    P30("30", "Reportes: cada abono cuenta el día que entra y lo regresado se resta el día que sale"),
+    P31("31", "Devolver artículos de un pedido ya cobrado: buenas al stock, dañadas como pérdida y el dinero que sobra"),
+    P32("32", "Pasar un Apartado con precio de campaña a Ir pagando: el aviso dice cuánto sube el total"),
+    P33("33", "Pagar de contado con el saldo a favor: Cobrar pedido en línea y Venta directa"),
     FL("F", "Fletes: productos con y sin flete guardado, una campaña que los trae y ventas anteriores para ligar");
 
     private final String prueba;

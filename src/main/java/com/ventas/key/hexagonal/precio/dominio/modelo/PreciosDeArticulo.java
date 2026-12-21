@@ -33,6 +33,10 @@ public record PreciosDeArticulo(
      */
     public PreciosDeArticulo conPrecios(Double nuevoVenta, Double nuevoRebaja, boolean usar) {
         double rebaja = ReglasDePrecio.descuentoValido(nuevoVenta, nuevoRebaja);
+        // Hotfix 2026-12-16: un descuento igual al normal no es descuento. El 💲 ya lo rechaza; el back tambien.
+        if (rebaja > 0 && rebaja >= nuevoVenta) {
+            throw PrecioInvalidoException.descuentoNoMenorAlNormal(nuevoVenta);
+        }
         if (usar && !(rebaja > 0 && rebaja < nuevoVenta)) {
             throw PrecioInvalidoException.descuentoParaUsar(nuevoVenta);
         }
