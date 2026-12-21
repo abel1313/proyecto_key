@@ -10,6 +10,15 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-21 — Catálogos de flores: precios y cantidades negativas dan 400 (validación nueva)
+
+- `POST …/save` y `PUT …/update/{id}` de `/v1/tipos-flor`, `/v1/accesorios-ramo`, `/v1/frases-liston` y `/v1/cantidades-flor`
+  ahora responden **400** con `mensaje` (los errores separados por coma) y `data` null cuando:
+  - `precioPorFlor` de una flor es 0 o negativo → «El precio por flor tiene que ser mayor a $0».
+  - Algún costo o precio es negativo (`precioCosto`, `precio`, `manoDeObra`, `precioUrgencia`, `cargoUrgente`) → «… no puede ser negativo/a». El 0 sí se acepta.
+  - `cantidad` de flores es 0 o negativa → «La cantidad de flores tiene que ser mayor a 0».
+- El body y la respuesta buena no cambian. El front solo tiene que mostrar el `mensaje` del 400 (y, si quiere, poner `min` en los campos).
+
 ## 2026-12-20 — Venta directa: buscar a un cliente sin registro que ya compró (endpoint nuevo)
 
 - **Nuevo** `GET /v1/clientes-sin-registro/buscar?texto=…` (misma regla que el resto de GET de `/v1/clientes-sin-registro`: pantalla

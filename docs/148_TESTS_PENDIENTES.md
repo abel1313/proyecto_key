@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-21 Flores: el back no guarda precios ni cantidades negativas
+Dónde vive: anotaciones de `jakarta.validation` en `TipoFlor` (`precioPorFlor`, `precioCosto`), `AccesorioRamo` (`precio`, `precioCosto`), `FraseListonPredefinida` (`precio`) y `CantidadFlorValida` (`cantidad`, `manoDeObra`, `precioUrgencia`, `cargoUrgente`); las valida `AbstractController.save` y `update` (`@Validated`). Encontrado en QA: una flor editada a −5 se guardó como «$-5.00 c/u».
+
+Debe comprobar:
+- [ ] `PUT /v1/tipos-flor/update/{id}` con `precioPorFlor` −5 → 400 «El precio por flor tiene que ser mayor a $0» y la flor sigue con su precio. Con 0 → el mismo 400. Con 10 → 200.
+- [ ] `POST /v1/tipos-flor/save` con `precioCosto` −1 → 400 «El costo del material no puede ser negativo». Con `precioCosto` null o 0 → 200.
+- [ ] Accesorio con `precio` −1 → 400 «El precio del accesorio no puede ser negativo»; con 0 → 200 (accesorio gratis). `precioCosto` −1 → 400 «El costo del accesorio no puede ser negativo».
+- [ ] Frase de listón con `precio` −1 → 400 «El precio de la frase no puede ser negativo»; con 0 → 200.
+- [ ] Cantidad de flores con `cantidad` 0 o −3 → 400 «La cantidad de flores tiene que ser mayor a 0». `manoDeObra`, `precioUrgencia` o `cargoUrgente` en −1 → 400 con su mensaje; en null → 200.
+- [ ] Dos errores juntos (precio −5 y costo −1) → un solo 400 con los dos mensajes separados por coma.
+- [ ] `ColorFlor.stock` no se validó a propósito: un stock negativo se sigue guardando.
+
 ### 2026-12-20 Venta directa: buscar a un cliente sin registro que ya compró
 Dónde vive: `ClienteSinRegistroController.buscar` (`GET /v1/clientes-sin-registro/buscar`); `ClienteSinRegistroImpl.buscarConCompras` y `patronQueContiene`; `IClienteSinRegistroRepository.buscarConCompras`; `ClienteSinRegistroEncontrado`.
 

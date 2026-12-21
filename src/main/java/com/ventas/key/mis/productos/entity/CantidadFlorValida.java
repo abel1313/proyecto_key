@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.entity;
 
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
@@ -24,6 +26,7 @@ public class CantidadFlorValida extends BaseId {
     @JoinColumn(name = "tipo_flor_id", nullable = false)
     private TipoFlor tipoFlor;
 
+    @Positive(message = "La cantidad de flores tiene que ser mayor a 0")
     @Column(nullable = false)
     private Integer cantidad;
 
@@ -39,6 +42,7 @@ public class CantidadFlorValida extends BaseId {
     // de 62 lleva mas trabajo que uno de 20). Se suma directo a precioTotal sin aparecer como
     // accesorio -- el cliente ve un solo precio de ramo, no un desglose de material vs trabajo
     // (decision del dueno). Null = sin costo de mano de obra para esta cantidad.
+    @PositiveOrZero(message = "La mano de obra no puede ser negativa")
     @Column(name = "mano_de_obra")
     private Double manoDeObra;
 
@@ -54,6 +58,7 @@ public class CantidadFlorValida extends BaseId {
     // (justo al limite de horasMinimasAnticipacion, no con mucha anticipacion) -- se suma directo
     // al total, mismo criterio que manoDeObra: sin aparecer como accesorio. Null = sin cargo de
     // urgencia para esta cantidad.
+    @PositiveOrZero(message = "El precio de urgencia no puede ser negativo")
     @Column(name = "precio_urgencia")
     private Double precioUrgencia;
 
@@ -91,6 +96,7 @@ public class CantidadFlorValida extends BaseId {
 
     // Cargo extra que se cobra cuando aplica el plazo urgente -- se suma directo al total, sin
     // aparecer como accesorio (mismo criterio que manoDeObra).
+    @PositiveOrZero(message = "El cargo urgente no puede ser negativo")
     @Column(name = "cargo_urgente")
     private Double cargoUrgente;
 
