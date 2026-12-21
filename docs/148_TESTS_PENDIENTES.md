@@ -7,6 +7,16 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-21 WhatsApp: en la lista salen primero las conversaciones que esperan a una persona
+Dónde vive: `IWhatsappClienteRepository.findAllByOrderByRequiereAtencionDescUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Encontrado en QA: el sobre ✉️ decía 52 conversaciones esperando a una persona, pero la lista (50 por página, la más reciente primero, sin «ver más») solo mostraba 8 marcadas; las demás no se podían abrir desde la pantalla.
+
+Debe comprobar:
+- [ ] Con 60 conversaciones, de las que 5 marcadas «requiere atención» son las más viejas → `GET /v1/whatsapp/conversaciones?pagina=0&size=50` trae esas 5 en los primeros lugares.
+- [ ] Entre las marcadas, la de actividad más reciente va primero; lo mismo entre las no marcadas.
+- [ ] Dos conversaciones con la misma `ultima_actividad_at` (mismo segundo) → va primero la de id mayor.
+- [ ] Al quitar la marca de una conversación, en la siguiente consulta baja a su lugar por fecha.
+- [ ] `GET /v1/whatsapp/pendientes` sigue contando todas las marcadas (no cambia).
+
 ### 2026-12-21 Usuarios: el admin no puede desactivar su propia cuenta ni cambiarse el rol
 Dónde vive: `UsuarioServiceImpl.rechazarSiEsLaCuentaConectada`, llamado en `eliminarUsuario`, `updateUserDto` (cuando `enabled` llega en false) y `cambiarRol` (solo si el rol cambia). Encontrado en QA leyendo Sistema → Usuarios: cada admin ve «Eliminar» en su propia fila y el switch de Habilitado; si el único admin se desactivaba o se quitaba el rol, nadie podía volver a activarlo sin tocar la base.
 

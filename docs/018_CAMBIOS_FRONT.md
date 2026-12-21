@@ -10,6 +10,12 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-21 — WhatsApp: la lista de conversaciones trae primero las que esperan a una persona (cambio de orden)
+
+`GET /v1/whatsapp/conversaciones` ya no viene solo por la actividad más reciente: primero van las conversaciones con `requiereAtencion = true` (la más reciente primero) y después las demás (la más reciente primero). Mismo contrato y mismos campos; solo cambia el orden. El front no tiene que cambiar nada: la pantalla Sistema → WhatsApp ya pinta la lista en el orden que llega.
+
+Por qué: con muchas conversaciones, las marcadas más viejas quedaban fuera de las 50 que carga la pantalla y el sobre ✉️ contaba conversaciones que no se veían.
+
 ## 2026-12-21 — Usuarios: nadie puede desactivar su propia cuenta ni cambiarse el rol (validación nueva)
 
 - `DELETE /v1/usuarios/eliminarUsuarioDto/{id}` y `PUT /v1/usuarios/updateUsuario/{id}` con `enabled` false responden **400**
