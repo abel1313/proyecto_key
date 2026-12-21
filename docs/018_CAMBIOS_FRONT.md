@@ -10,6 +10,12 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-21 — Reconciliación de imágenes: «Limpiar BD» puede responder 400 y el resultado trae `avisoDeLimpieza` (campo nuevo)
+
+- `POST /v1/admin/reconciliacion/imagenes/limpiar-bd` ahora responde **400** con `mensaje` «No encontré archivos en la carpeta de imágenes del servidor, así que no borré nada…» cuando la carpeta de imágenes del servidor no existe o está vacía. El front tiene que mostrar ese `mensaje` (antes solo decía «No se pudo ejecutar la limpieza de BD»).
+- `GET /v1/admin/reconciliacion/imagenes/resultado` trae un campo nuevo, `avisoDeLimpieza` (texto o `null`). Viene lleno cuando la limpieza no borró nada porque a más de la mitad de las imágenes les faltaba el archivo, o cuando falló a medias. El front lo muestra tal cual.
+- Front: el botón «Limpiar BD» y el de «Limpiar disco» piden confirmación antes de llamar al back.
+
 ## 2026-12-21 — Usuarios: nadie puede desactivar su propia cuenta ni cambiarse el rol (validación nueva)
 
 - `DELETE /v1/usuarios/eliminarUsuarioDto/{id}` y `PUT /v1/usuarios/updateUsuario/{id}` con `enabled` false responden **400**

@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-21 Reconciliación de imágenes: «Limpiar BD» ya no borra si la carpeta de imágenes está vacía o incompleta
+Dónde vive: `ReconciliacionImagenService.rechazarSiLaCarpetaDeImagenesNoTieneArchivos` (la llama `AdminReconciliacionController.limpiarBd` antes de arrancar), `ReconciliacionImagenService.limpiarBdHuerfanos` y `seriaUnBorradoMasivo`. Encontrado en QA leyendo Sistema → Reconciliación de imágenes: el botón borraba (DELETE) las filas de imagen cuyo archivo no está en `ruta_imagenes`; si la carpeta faltaba o venía vacía, todas parecían «sin archivo» y el catálogo entero se quedaba sin fotos. Además, si algo tronaba, `enProceso` se quedaba en true y ningún botón de la pantalla volvía a funcionar.
+
+Debe comprobar:
+- [ ] `ruta_imagenes` apunta a una carpeta que no existe → `POST /v1/admin/reconciliacion/imagenes/limpiar-bd` da 400 «No encontré archivos en la carpeta de imágenes del servidor, así que no borré nada…»; no se borra ninguna fila de `imagen`, `producto_imagen` ni `variante_imagen`.
+- [ ] Carpeta que existe pero está vacía → el mismo 400, nada borrado.
+- [ ] 10 imágenes en BD, 6 sin archivo → no borra nada; `GET /resultado` trae `imagenesEliminadas` 0 y `avisoDeLimpieza` «No borré nada: a 6 de 10 imágenes les falta el archivo…».
+- [ ] 10 imágenes, 5 sin archivo (justo la mitad) → sí borra las 5 y sus relaciones; `avisoDeLimpieza` null.
+- [ ] 10 imágenes, 2 sin archivo → borra las 2 (fila de `imagen` y sus filas de `producto_imagen` / `variante_imagen`); las otras 8 siguen.
+- [ ] `seriaUnBorradoMasivo(0, 0)` → false; `(1, 1)` → true; `(1, 2)` → false; `(2, 3)` → true.
+- [ ] Un error a la mitad (por ejemplo, la BD se cae) → `enProceso` vuelve a false, `GET /resultado` trae `avisoDeLimpieza` «La limpieza de BD falló a medias…» y el siguiente botón sí arranca.
+
 ### 2026-12-21 Usuarios: el admin no puede desactivar su propia cuenta ni cambiarse el rol
 Dónde vive: `UsuarioServiceImpl.rechazarSiEsLaCuentaConectada`, llamado en `eliminarUsuario`, `updateUserDto` (cuando `enabled` llega en false) y `cambiarRol` (solo si el rol cambia). Encontrado en QA leyendo Sistema → Usuarios: cada admin ve «Eliminar» en su propia fila y el switch de Habilitado; si el único admin se desactivaba o se quitaba el rol, nadie podía volver a activarlo sin tocar la base.
 
