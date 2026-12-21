@@ -10,6 +10,14 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-21 — Usuarios: nadie puede desactivar su propia cuenta ni cambiarse el rol (validación nueva)
+
+- `DELETE /v1/usuarios/eliminarUsuarioDto/{id}` y `PUT /v1/usuarios/updateUsuario/{id}` con `enabled` false responden **400**
+  «No puedes desactivar tu propia cuenta. Pídele a otro administrador que lo haga.» cuando `id` es el de quien está conectado.
+- `PUT /v1/usuarios/{usuarioId}/rol/{rolId}` responde **400** «No puedes cambiar tu propio rol: perderías el acceso a esta pantalla…»
+  cuando es tu propia cuenta y el rol cambia; con el mismo rol sigue en 200. Para otros usuarios nada cambia. El front ya muestra el `mensaje`
+  (en «Guardar permisos», si el rol falla sale «Se guardó el estado, pero no el rol»).
+
 ## 2026-12-21 — Colores, cantidades y papel de flores: existencias, pliegos, horas y días negativos dan 400 (validación nueva)
 
 - `POST /v1/colores-flor/save` y `PUT …/update/{id}` responden **400** con `mensaje` «Las existencias del color no pueden ser negativas»

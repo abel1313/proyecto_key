@@ -7,6 +7,16 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-21 Usuarios: el admin no puede desactivar su propia cuenta ni cambiarse el rol
+Dónde vive: `UsuarioServiceImpl.rechazarSiEsLaCuentaConectada`, llamado en `eliminarUsuario`, `updateUserDto` (cuando `enabled` llega en false) y `cambiarRol` (solo si el rol cambia). Encontrado en QA leyendo Sistema → Usuarios: cada admin ve «Eliminar» en su propia fila y el switch de Habilitado; si el único admin se desactivaba o se quitaba el rol, nadie podía volver a activarlo sin tocar la base.
+
+Debe comprobar:
+- [ ] `DELETE /v1/usuarios/eliminarUsuarioDto/{id}` con el id del usuario del JWT → 400 «No puedes desactivar tu propia cuenta. Pídele a otro administrador que lo haga.»; la cuenta sigue activa.
+- [ ] El mismo `DELETE` con el id de otro usuario → 204 y queda desactivado (como antes).
+- [ ] `PUT /v1/usuarios/updateUsuario/{miId}` con `enabled` false → el mismo 400; con `enabled` true y otro username → 200.
+- [ ] `PUT /v1/usuarios/{miId}/rol/{otroRol}` → 400 «No puedes cambiar tu propio rol…»; con el mismo rol que ya tengo → 200 (el front lo manda siempre al guardar permisos).
+- [ ] Cambiar el rol o desactivar a otro usuario → 200.
+
 ### 2026-12-21 Flores: el color no guarda existencias negativas, ni pliegos, horas o días negativos
 Dónde vive: `ColorFlorServiceImpl.save` y `rechazarExistenciasNegativas`; `@PositiveOrZero` en `CantidadFlorValida` (`pliegos`, `horasMinimasAnticipacion`, `diasNormal`, `diasUrgente`) y en `AccesorioRamo.umbralActivacion`. Encontrado en QA: un color con existencias −3 se guardó como «-3 disponibles» y ese −3 pasó al stock de su variante sombra. Va en el servicio y no como anotación en `ColorFlor` porque la devolución (`PedidoParaDevolverJpaAdapter`) guarda el color sin pasar por aquí.
 
