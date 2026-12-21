@@ -246,12 +246,34 @@ public class NegocioService {
     @Transactional
     public ConfiguracionNegocio actualizarContactos(ContactosUpdateDto dto) {
         ConfiguracionNegocio config = obtenerConfig();
+        rechazarLinkDeContactoNoSeguro(dto.getWhatsappUrl(), config.getWhatsappUrl(), "El link de WhatsApp");
+        rechazarLinkDeContactoNoSeguro(dto.getFacebookUrl(), config.getFacebookUrl(), "El link de Facebook");
+        rechazarLinkDeContactoNoSeguro(dto.getInstagramUrl(), config.getInstagramUrl(), "El link de Instagram");
+        rechazarLinkDeContactoNoSeguro(dto.getTiktokUrl(), config.getTiktokUrl(), "El link de TikTok");
         if (dto.getWhatsappUrl() != null) config.setWhatsappUrl(dto.getWhatsappUrl());
         if (dto.getFacebookUrl() != null) config.setFacebookUrl(dto.getFacebookUrl());
         if (dto.getInstagramUrl() != null) config.setInstagramUrl(dto.getInstagramUrl());
         if (dto.getTiktokUrl() != null) config.setTiktokUrl(dto.getTiktokUrl());
         config.setActualizadoEn(LocalDateTime.now());
         return repo.save(config);
+    }
+
+    // QA 2026-12-21: los links de contacto se guardaban tal cual y se pegan en el href de cada
+    // correo que se manda a los clientes (EmailService.agregarRedSocial). Uno con comillas o
+    // que no empieza con https:// podia meter codigo en esos correos. Vacio pasa (lo borra), y
+    // el mismo link que ya estaba guardado tambien: el front manda los 4 juntos y un link viejo
+    // escrito sin https:// no debe impedir cambiar los otros.
+    private void rechazarLinkDeContactoNoSeguro(String link, String linkGuardado, String queLink) {
+        if (link == null || link.isBlank() || link.equals(linkGuardado)) {
+            return;
+        }
+        String linkSinEspacios = link.trim();
+        boolean esLinkWeb = linkSinEspacios.toLowerCase().startsWith("https://")
+                || linkSinEspacios.toLowerCase().startsWith("http://");
+        boolean llevaCaracteresDeCodigo = linkSinEspacios.matches("(?s).*[\\s\"'<>`].*");
+        if (!esLinkWeb || llevaCaracteresDeCodigo) {
+            throw new ExceptionErrorInesperado(queLink + " tiene que empezar con https:// y no llevar espacios ni comillas");
+        }
     }
 
     // Las 3 se guardan juntas y se permite limpiarlas (mandar null en las tres borra la ubicacion

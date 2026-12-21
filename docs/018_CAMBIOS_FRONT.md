@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-21 — Negocio: los links de contacto tienen que empezar con https:// (validación nueva)
+
+- `PUT /v1/negocio/contactos` responde **400** con `mensaje` «El link de WhatsApp|Facebook|Instagram|TikTok tiene que empezar con
+  https:// y no llevar espacios ni comillas» cuando uno de los cuatro links trae otra cosa (por ejemplo, empieza con código de
+  javascript, no lleva https:// o lleva comillas). También se acepta http://. Vacío o null pasan, y el mismo link que ya estaba
+  guardado también pasa aunque sea viejo. El body y la respuesta buena no cambian; `config-negocio` ya muestra el `mensaje`.
+
 ## 2026-12-21 — Promociones: cantidad, precio y descripción con código dan 400 (validación nueva)
 
 - Crear y editar promoción responden **400** con `mensaje` cuando un artículo trae `cantidad` menor a 1 («La cantidad de cada
