@@ -75,7 +75,7 @@ public class PalabraClaveServiceImpl extends CrudAbstractServiceImpl<
      * borra de verdad; antes se les quita a los productos y artículos que la usan, como avisa la pantalla.
      */
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PalabraClave delete(Integer idCategoria) throws Exception {
         PalabraClave categoria = iPalabraClaveRepository.findById(idCategoria)
                 .orElseThrow(() -> new ExceptionDataNotFound("Esa categoría ya no existe."));

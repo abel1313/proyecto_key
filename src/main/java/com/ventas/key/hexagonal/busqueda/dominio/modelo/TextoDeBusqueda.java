@@ -17,7 +17,7 @@ public final class TextoDeBusqueda {
     static final String MENSAJE_CON_CODIGO = "La búsqueda no puede llevar código. Escribe solo el nombre o el código.";
 
     private static final Pattern CARACTER_DE_CONTROL = Pattern.compile("\\p{Cntrl}");
-    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
 
     private final String textoSinEspaciosEnLosExtremos;
 
