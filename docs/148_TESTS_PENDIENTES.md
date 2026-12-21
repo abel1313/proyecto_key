@@ -7,6 +7,16 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+## 2026-12-21 — Sonar en la subida a prod: regex sin rangos repetidos y conversión explícita
+
+- `NotaDeDevolucion.ETIQUETA_O_SCRIPT` y `ReglasDeLaCinta.ETIQUETA_O_SCRIPT`: `[a-zA-Z!/?]` pasa a `[a-z!/?]` (el patrón ya es CASE_INSENSITIVE, así que es lo mismo).
+- `PrepararPruebaService` (prueba 32): `(double) Math.round(...)` en el precio de campaña.
+
+Debe comprobar:
+- Nota de devolución con `<B>`, `<script`, `</`, `<!` o `JavaScript:` → 400, igual que antes; texto normal con acentos → se acepta.
+- Explicación de la cinta con `<b>` o `<B>` → 400; sin etiquetas → se guarda.
+- Botón 🧪 de la prueba 32 → el pedido queda con precio de campaña igual al 60 % redondeado del precio.
+
 ### 2026-12-21 Reconciliación de imágenes: «Limpiar BD» ya no borra si la carpeta de imágenes está vacía o incompleta
 Dónde vive: `ReconciliacionImagenService.rechazarSiLaCarpetaDeImagenesNoTieneArchivos` (la llama `AdminReconciliacionController.limpiarBd` antes de arrancar), `ReconciliacionImagenService.limpiarBdHuerfanos` y `seriaUnBorradoMasivo`. Encontrado en QA leyendo Sistema → Reconciliación de imágenes: el botón borraba (DELETE) las filas de imagen cuyo archivo no está en `ruta_imagenes`; si la carpeta faltaba o venía vacía, todas parecían «sin archivo» y el catálogo entero se quedaba sin fotos. Además, si algo tronaba, `enProceso` se quedaba en true y ningún botón de la pantalla volvía a funcionar.
 

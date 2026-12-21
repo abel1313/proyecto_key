@@ -605,7 +605,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
         int zona = escenarios.zonaDePrueba();
         LineaDePedido dosPiezas = new LineaDePedido(linea.articuloId(), 2, linea.precio());
         int apartado = escenarios.ventaDirecta("APARTADO", e.prueba(), "AP", usuarioId, List.of(dosPiezas), zona, false);
-        double precioCampana = Math.round(linea.precio() * 0.6);
+        double precioCampana = (double) Math.round(linea.precio() * 0.6);
         escenarios.precioDeCampanaEnPedido(apartado, precioCampana);
         double totalCampana = dosPiezas.cantidad() * precioCampana;
         double totalNormal = dosPiezas.cantidad() * linea.precio();

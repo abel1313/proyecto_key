@@ -10,7 +10,7 @@ public record NotaDeDevolucion(String texto) {
     public static final int MAXIMO = 200;
 
     /** Una etiqueta HTML o un enlace {@code javascript:}: la misma regla que el resto del back. */
-    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
     /** Caracteres de control, menos salto de línea y tabulador. */
     private static final Pattern CARACTER_DE_CONTROL = Pattern.compile("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]");
 
