@@ -10,11 +10,14 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
-## 2026-12-21 — Colores de flor: existencias negativas dan 400 (validación nueva)
+## 2026-12-21 — Colores, cantidades y papel de flores: existencias, pliegos, horas y días negativos dan 400 (validación nueva)
 
 - `POST /v1/colores-flor/save` y `PUT …/update/{id}` responden **400** con `mensaje` «Las existencias del color no pueden ser negativas»
   cuando `stock` es negativo. El 0 y el null (se guarda como 0) se aceptan. El body y la respuesta buena no cambian; al front le
   basta con mostrar el `mensaje` (y, si quiere, `min="0"` en «Existencias»).
+- `/v1/cantidades-flor` (`save` y `update`): `pliegos`, `horasMinimasAnticipacion`, `diasNormal` y `diasUrgente` negativos → **400**
+  con su mensaje («Los pliegos de papel no pueden ser negativos», «El mínimo de horas no puede ser negativo», «Los días de entrega
+  normal/urgente no pueden ser negativos»). `/v1/accesorios-ramo`: `umbralActivacion` negativo → 400. El 0 y el null se aceptan.
 
 ## 2026-12-21 — Catálogos de flores: precios y cantidades negativas dan 400 (validación nueva)
 

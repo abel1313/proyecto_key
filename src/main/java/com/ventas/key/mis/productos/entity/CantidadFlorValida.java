@@ -35,6 +35,7 @@ public class CantidadFlorValida extends BaseId {
     // deriva de una formula. Null = todavia no lo configuro; en ese caso se usa como respaldo
     // AccesorioRamo.floresPorPliego (formula) y, si tampoco esta, el precio fijo unico de siempre
     // (ver AccesorioRamoServiceImpl.calcularPliegosPapel).
+    @PositiveOrZero(message = "Los pliegos de papel no pueden ser negativos")
     @Column(name = "pliegos")
     private Integer pliegos;
 
@@ -51,6 +52,7 @@ public class CantidadFlorValida extends BaseId {
     // ramo -- lo sabe por experiencia, no es una formula. Si la fecha/hora de entrega pedida no
     // da ese margen, el pedido se rechaza (ver FlorPedidoServiceImpl.validarAnticipacionYUrgencia).
     // Null = sin validar anticipacion para esta cantidad (comportamiento de siempre).
+    @PositiveOrZero(message = "El mínimo de horas no puede ser negativo")
     @Column(name = "horas_minimas_anticipacion")
     private Integer horasMinimasAnticipacion;
 
@@ -71,6 +73,7 @@ public class CantidadFlorValida extends BaseId {
 
     // Plazo normal: cuantos dias tarda armar/entregar este tamano, sin nada de urgencia. Null =
     // este tamano todavia no tiene plazo normal configurado.
+    @PositiveOrZero(message = "Los días de entrega normal no pueden ser negativos")
     @Column(name = "dias_normal")
     private Integer diasNormal;
 
@@ -81,6 +84,7 @@ public class CantidadFlorValida extends BaseId {
     // Plazo urgente: cuantos dias tarda si el cliente paga antes de horaLimitePedido. Null = este
     // tamano NO se puede apurar por ningun motivo (ej. un ramo de 100 flores para el dia
     // siguiente) -- el cliente ni siquiera ve la opcion de urgente.
+    @PositiveOrZero(message = "Los días de entrega urgente no pueden ser negativos")
     @Column(name = "dias_urgente")
     private Integer diasUrgente;
 

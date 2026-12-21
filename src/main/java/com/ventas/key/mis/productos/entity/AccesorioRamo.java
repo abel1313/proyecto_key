@@ -40,6 +40,7 @@ public class AccesorioRamo extends BaseId {
     @Column(name = "es_papel", nullable = false)
     private Boolean esPapel = false;
 
+    @PositiveOrZero(message = "El «se cobra solo desde» del papel no puede ser negativo")
     @Column(name = "umbral_activacion")
     private Integer umbralActivacion;
 
