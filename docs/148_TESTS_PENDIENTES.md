@@ -19,6 +19,26 @@ Debe comprobar:
 - [ ] Vacío o null → 200 (vacío lo borra, null no lo toca).
 - [ ] Un link viejo ya guardado sin https:// que se reenvía igual, cambiando solo otro de los cuatro → 200 (no se bloquea por el viejo).
 
+### 2026-12-21 Promociones: cantidad, precio y descripción se revisan al guardar
+Dónde vive: `PromocionServiceImpl.validarRequest` y `rechazarLineaInvalida`. Encontrado al revisar Gestionar promociones en QA: el back guardaba la cantidad y el precio de cada artículo sin revisar, y la descripción va tal cual en el correo HTML de la promoción. Una cantidad de 0 truena al contar los combos disponibles (división entre 0).
+
+Debe comprobar:
+- [ ] Crear o editar una promoción con un artículo de cantidad 0 o −1 → 400 «La cantidad de cada artículo de la promoción tiene que ser al menos 1»; no se guarda y la lista de promociones sigue cargando.
+- [ ] Cantidad null → se guarda como 1 (como antes).
+- [ ] Precio de promoción 0, −5 o null → 400 «El precio de promoción de cada artículo tiene que ser mayor a $0».
+- [ ] Descripción con una etiqueta HTML o un enlace que empieza con «javascript:» → 400 «La descripción no puede llevar código. Escribe solo el nombre de la promoción.»; «2x1 <3» sí pasa.
+- [ ] Una promoción buena (cantidad 2, precio 149, descripción normal) → 200 y sale en la lista con sus combos disponibles.
+
+### 2026-12-21 Ramos armados: el link de la imagen solo puede ser un link web
+Dónde vive: `RamoArmadoServiceImpl.aplicarDatos` y `rechazarLinkDeImagenNoSeguro`. Encontrado en QA: un ramo se guardó con un link de imagen que empezaba con «javascript:». El front lo pone en un `<img>` (Angular lo limpia), pero el back lo guardaba sin revisar.
+
+Debe comprobar:
+- [ ] Crear o editar un ramo armado con `imagenUrl` «javascript:alert(1)» → 400 «El link de la imagen tiene que empezar con https://»; no se guarda.
+- [ ] `imagenUrl` «data:image/png;base64,…» o «ftp://…» → el mismo 400.
+- [ ] `imagenUrl` «https://…» y «http://…» (links viejos pegados a mano) → 200; mayúsculas («HTTPS://») y espacios alrededor también pasan.
+- [ ] `imagenUrl` vacío, solo espacios o null → 200.
+- [ ] Editar un ramo viejo que ya tiene un link https y no tocar la imagen → 200.
+
 ### 2026-12-21 Flores: el color no guarda existencias negativas, ni pliegos, horas o días negativos
 Dónde vive: `ColorFlorServiceImpl.save` y `rechazarExistenciasNegativas`; `@PositiveOrZero` en `CantidadFlorValida` (`pliegos`, `horasMinimasAnticipacion`, `diasNormal`, `diasUrgente`) y en `AccesorioRamo.umbralActivacion`. Encontrado en QA: un color con existencias −3 se guardó como «-3 disponibles» y ese −3 pasó al stock de su variante sombra. Va en el servicio y no como anotación en `ColorFlor` porque la devolución (`PedidoParaDevolverJpaAdapter`) guarda el color sin pasar por aquí.
 

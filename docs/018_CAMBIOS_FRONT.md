@@ -17,6 +17,19 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
   javascript, no lleva https:// o lleva comillas). También se acepta http://. Vacío o null pasan, y el mismo link que ya estaba
   guardado también pasa aunque sea viejo. El body y la respuesta buena no cambian; `config-negocio` ya muestra el `mensaje`.
 
+## 2026-12-21 — Promociones: cantidad, precio y descripción con código dan 400 (validación nueva)
+
+- Crear y editar promoción responden **400** con `mensaje` cuando un artículo trae `cantidad` menor a 1 («La cantidad de cada
+  artículo de la promoción tiene que ser al menos 1»), cuando `precioEnPromocion` es 0, negativo o null («El precio de promoción
+  de cada artículo tiene que ser mayor a $0»), o cuando la `descripcion` lleva código («La descripción no puede llevar código…»).
+  Una `cantidad` null se sigue guardando como 1. El body y la respuesta buena no cambian; Gestionar promociones ya muestra el `mensaje`.
+
+## 2026-12-21 — Ramos armados: el link de la imagen tiene que empezar con https:// o http:// (validación nueva)
+
+- Crear y editar en `/v1/ramos-armados` responden **400** con `mensaje` «El link de la imagen tiene que empezar con https://»
+  cuando `imagenUrl` trae algo que no es un link web (por ejemplo, uno que empieza con «javascript:» o «data:»). Vacío o null se
+  acepta, y también `http://` por los links viejos. El body y la respuesta buena no cambian; al front le basta con mostrar el `mensaje`.
+
 ## 2026-12-21 — Colores, cantidades y papel de flores: existencias, pliegos, horas y días negativos dan 400 (validación nueva)
 
 - `POST /v1/colores-flor/save` y `PUT …/update/{id}` responden **400** con `mensaje` «Las existencias del color no pueden ser negativas»
