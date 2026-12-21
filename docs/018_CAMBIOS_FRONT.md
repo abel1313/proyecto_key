@@ -10,6 +10,12 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-21 — Ramos armados: el link de la imagen tiene que empezar con https:// o http:// (validación nueva)
+
+- Crear y editar en `/v1/ramos-armados` responden **400** con `mensaje` «El link de la imagen tiene que empezar con https://»
+  cuando `imagenUrl` trae algo que no es un link web (por ejemplo, uno que empieza con «javascript:» o «data:»). Vacío o null se
+  acepta, y también `http://` por los links viejos. El body y la respuesta buena no cambian; al front le basta con mostrar el `mensaje`.
+
 ## 2026-12-21 — Colores, cantidades y papel de flores: existencias, pliegos, horas y días negativos dan 400 (validación nueva)
 
 - `POST /v1/colores-flor/save` y `PUT …/update/{id}` responden **400** con `mensaje` «Las existencias del color no pueden ser negativas»
