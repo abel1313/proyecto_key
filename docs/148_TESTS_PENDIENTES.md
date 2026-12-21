@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-21 Negocio: los links de contacto solo pueden ser links web
+Dónde vive: `NegocioService.actualizarContactos` y `rechazarLinkDeContactoNoSeguro` (`PUT /v1/negocio/contactos`). Encontrado en QA: los cuatro links (WhatsApp, Facebook, Instagram, TikTok) se guardaban tal cual y `EmailService.agregarRedSocial` los pega en el `href` del pie de cada correo a clientes, así que un link con comillas o uno que empieza con código de javascript metía código en esos correos.
+
+Debe comprobar:
+- [ ] `whatsappUrl` «https://wa.me/5215512345678» → 200 y se guarda.
+- [ ] `facebookUrl` con un link que empieza con código de javascript → 400 «El link de Facebook tiene que empezar con https:// y no llevar espacios ni comillas»; no se guarda ninguno de los cuatro.
+- [ ] `instagramUrl` «https://instagram.com/x" onclick="…» (con comillas) → el mismo 400 con «El link de Instagram…».
+- [ ] `tiktokUrl` «tiktok.com/@x» (sin https://) → 400 con «El link de TikTok…».
+- [ ] Un link con espacios o un salto de línea en medio → 400.
+- [ ] Vacío o null → 200 (vacío lo borra, null no lo toca).
+- [ ] Un link viejo ya guardado sin https:// que se reenvía igual, cambiando solo otro de los cuatro → 200 (no se bloquea por el viejo).
+
 ### 2026-12-21 Flores: el color no guarda existencias negativas, ni pliegos, horas o días negativos
 Dónde vive: `ColorFlorServiceImpl.save` y `rechazarExistenciasNegativas`; `@PositiveOrZero` en `CantidadFlorValida` (`pliegos`, `horasMinimasAnticipacion`, `diasNormal`, `diasUrgente`) y en `AccesorioRamo.umbralActivacion`. Encontrado en QA: un color con existencias −3 se guardó como «-3 disponibles» y ese −3 pasó al stock de su variante sombra. Va en el servicio y no como anotación en `ColorFlor` porque la devolución (`PedidoParaDevolverJpaAdapter`) guarda el color sin pasar por aquí.
 
@@ -544,18 +556,6 @@ Debe comprobar:
 ```
 
 ---
-
-### 2026-12-21 Negocio: los links de contacto solo pueden ser links web
-Dónde vive: `NegocioService.actualizarContactos` y `rechazarLinkDeContactoNoSeguro` (`PUT /v1/negocio/contactos`). Encontrado en QA: los cuatro links (WhatsApp, Facebook, Instagram, TikTok) se guardaban tal cual y `EmailService.agregarRedSocial` los pega en el `href` del pie de cada correo a clientes, así que un link con comillas o uno que empieza con código de javascript metía código en esos correos.
-
-Debe comprobar:
-- [ ] `whatsappUrl` «https://wa.me/5215512345678» → 200 y se guarda.
-- [ ] `facebookUrl` con un link que empieza con código de javascript → 400 «El link de Facebook tiene que empezar con https:// y no llevar espacios ni comillas»; no se guarda ninguno de los cuatro.
-- [ ] `instagramUrl` «https://instagram.com/x" onclick="…» (con comillas) → el mismo 400 con «El link de Instagram…».
-- [ ] `tiktokUrl` «tiktok.com/@x» (sin https://) → 400 con «El link de TikTok…».
-- [ ] Un link con espacios o un salto de línea en medio → 400.
-- [ ] Vacío o null → 200 (vacío lo borra, null no lo toca).
-- [ ] Un link viejo ya guardado sin https:// que se reenvía igual, cambiando solo otro de los cuatro → 200 (no se bloquea por el viejo).
 
 ### 2026-12-15 — Rifa ya sorteada en real: no se puede reiniciar, regresar a prueba ni volver a activar (hotfix, pedido del dueño)
 **Dónde:** `CandadoRifaSorteadaEnReal.noBorrarSiYaSeSorteoEnReal` (nuevo), llamado desde `ConfiguracionRifaServiceImpl.toggleEsPrueba` (real → prueba), `BoletoRifaServiceImpl.reiniciar` (`POST /v1/boletoRifa/reiniciar/{id}`) y `GanadorRifaServiceImpl.reiniciar` (`POST /v1/ganadorRifa/reiniciar/{id}`, usado por «Reiniciar» y «Recuperar»); `IGanadorRifaRepository.countGirosByRifaId`; `PUT /v1/configurarRifa/{id}/esPrueba`
