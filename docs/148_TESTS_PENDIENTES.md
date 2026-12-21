@@ -7,6 +7,16 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-21 Promociones: cantidad, precio y descripción se revisan al guardar
+Dónde vive: `PromocionServiceImpl.validarRequest` y `rechazarLineaInvalida`. Encontrado al revisar Gestionar promociones en QA: el back guardaba la cantidad y el precio de cada artículo sin revisar, y la descripción va tal cual en el correo HTML de la promoción. Una cantidad de 0 truena al contar los combos disponibles (división entre 0).
+
+Debe comprobar:
+- [ ] Crear o editar una promoción con un artículo de cantidad 0 o −1 → 400 «La cantidad de cada artículo de la promoción tiene que ser al menos 1»; no se guarda y la lista de promociones sigue cargando.
+- [ ] Cantidad null → se guarda como 1 (como antes).
+- [ ] Precio de promoción 0, −5 o null → 400 «El precio de promoción de cada artículo tiene que ser mayor a $0».
+- [ ] Descripción con una etiqueta HTML o un enlace que empieza con «javascript:» → 400 «La descripción no puede llevar código. Escribe solo el nombre de la promoción.»; «2x1 <3» sí pasa.
+- [ ] Una promoción buena (cantidad 2, precio 149, descripción normal) → 200 y sale en la lista con sus combos disponibles.
+
 ### 2026-12-21 Ramos armados: el link de la imagen solo puede ser un link web
 Dónde vive: `RamoArmadoServiceImpl.aplicarDatos` y `rechazarLinkDeImagenNoSeguro`. Encontrado en QA: un ramo se guardó con un link de imagen que empezaba con «javascript:». El front lo pone en un `<img>` (Angular lo limpia), pero el back lo guardaba sin revisar.
 
