@@ -144,6 +144,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @org.springframework.beans.factory.annotation.Value("${pagos.tarjeta.habilitado:false}")
     private boolean pagoTarjetaHabilitado;
     @Autowired private IAbonoRepository iAbonoRepository;
+    @Autowired(required = false) private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     @Autowired private IGrupoPedidoMiembroRepository iGrupoPedidoMiembroRepository;
     @Autowired private ConsultarGruposCasoUso consultarGrupos;
     @Autowired private com.ventas.key.mis.productos.service.api.IAbonoService iAbonoService;
@@ -1364,6 +1365,97 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         pedido.setObservaciones(previas == null || previas.isBlank() ? registro : previas + "\n" + registro);
 
         iPedidoRepository.saveAndFlush(pedido);
+    }
+
+    /** Largo maximo del motivo, igual que al anular un pago. */
+    private static final int LARGO_MAXIMO_MOTIVO = 200;
+
+    /**
+     * Un pedido de contado se marco cobrado por error (2026-12-22, pedido del dueño): regresa a «Falta pagar» y «Falta entregar» y queda
+     * igual que un pedido de contado que nadie ha cobrado (Pendiente), con las mismas opciones: cambiar articulos, bajar el precio,
+     * cobrarlo con 💵 Cobrar o pasarlo a Apartado / Ir pagando.
+     *
+     * <p>La Venta se BORRA, como en {@link #reabrirContadoComoCredito}: el dinero nunca entro, y al cobrarlo de nuevo se crea la venta
+     * real. El stock no se toca: las piezas siguen apartadas en el pedido.
+     *
+     * <p>No se deja si ya se movio dinero ligado al pedido (dinero regresado, saldo a favor, piezas devueltas): esas cuentas quedarian
+     * colgando de una venta que ya no existe. Tampoco con cobro de tarjeta ni dentro de un grupo de pedidos.
+     */
+    @Override
+    @Transactional
+    public PedidoDetalleResponse regresarContadoAFaltaPagar(int pedidoId, String motivo) {
+        if (!AuthenticationUtils.isAdminContext()) {
+            throw new ExceptionOperacionNoPermitida("Solo el administrador puede regresar un pedido a «Falta pagar»");
+        }
+        String motivoLimpio = motivo == null ? "" : motivo.trim();
+        if (motivoLimpio.isEmpty()) {
+            throw new RuntimeException("Escribe por qué se regresa a «Falta pagar»: sin el motivo no se puede");
+        }
+        if (motivoLimpio.length() > LARGO_MAXIMO_MOTIVO) {
+            throw new RuntimeException("El motivo es muy largo: máximo " + LARGO_MAXIMO_MOTIVO + " letras");
+        }
+        Pedido pedido = iPedidoRepository.findByIdWithLock(pedidoId)
+                .orElseThrow(() -> new ExceptionDataNotFound("Pedido no encontrado: " + pedidoId));
+        boolean esContado = pedido.getTipoPedido() == null || "NORMAL".equals(pedido.getTipoPedido());
+        if (!esContado || !"Entregado".equals(pedido.getEstadoPedido())) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedidoId + " no está cobrado de contado: solo un pedido de contado ya "
+                    + "pagado se regresa así. En Apartado o Ir pagando se anula el pago");
+        }
+        exigirSinCobroConTarjeta(pedidoId, "regresar a «Falta pagar»");
+        if (iGrupoPedidoMiembroRepository.estaEnGrupoActivo(pedidoId)) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedidoId + " está unido con otros pedidos: sepáralo primero");
+        }
+        String dineroYaMovido = dineroYaMovidoDelPedido(pedidoId);
+        if (dineroYaMovido != null) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedidoId + " ya tiene " + dineroYaMovido
+                    + ", así que no se puede regresar a «Falta pagar». Si no se cobró, cancélalo y hazlo de nuevo");
+        }
+
+        iVentaRepository.findByPedidoId(pedidoId).ifPresent(venta -> {
+            log.info("Pedido {}: se borra la venta de contado {} (total {}) al regresarlo a Falta pagar",
+                    pedidoId, venta.getId(), venta.getTotalVenta());
+            iVentaRepository.delete(venta);
+        });
+        pedido.setTipoPedido("NORMAL");
+        pedido.setEstadoPedido("Pendiente");
+        pedido.setTotalPagado(0.0);
+        pedido.marcarEntregado(false);
+        String registro = String.format("[%s] Se regresó a Falta pagar y Falta entregar: %s", LocalDate.now(), motivoLimpio);
+        String previas = pedido.getObservaciones();
+        pedido.setObservaciones(previas == null || previas.isBlank() ? registro : previas + "\n" + registro);
+        iPedidoRepository.saveAndFlush(pedido);
+        log.info("Pedido {} regresado de contado cobrado a Falta pagar", pedidoId);
+
+        cacheService.evictAll();
+        return getDetallePedido(pedidoId);
+    }
+
+    /** Qué dinero ya se movió ligado al pedido, para decírselo a quien lo intenta; {@code null} si ninguno. */
+    private String dineroYaMovidoDelPedido(int pedidoId) {
+        if (contarFilasDelPedido("salida_dinero", pedidoId) > 0) {
+            return "dinero regresado al cliente";
+        }
+        if (contarFilasDelPedido("saldo_a_favor_movimiento", pedidoId) > 0) {
+            return "movimientos de saldo a favor";
+        }
+        if (contarFilasDelPedido("pieza_danada", pedidoId) > 0) {
+            return "piezas devueltas dañadas";
+        }
+        return null;
+    }
+
+    /** Cuenta las filas de una tabla de dinero que apuntan al pedido. Si la tabla no existe (falta su migracion), cuenta 0. */
+    private long contarFilasDelPedido(String tabla, int pedidoId) {
+        if (jdbcTemplate == null) {
+            return 0;
+        }
+        try {
+            Long filas = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + tabla + " WHERE pedido_id = ?", Long.class, pedidoId);
+            return filas == null ? 0 : filas;
+        } catch (org.springframework.dao.DataAccessException tablaQueNoExiste) {
+            log.warn("No se pudo revisar {} del pedido {}: {}", tabla, pedidoId, tablaQueNoExiste.getMessage());
+            return 0;
+        }
     }
 
     /**
