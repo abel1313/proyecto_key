@@ -1,6 +1,8 @@
 package com.ventas.key.hexagonal.devolucion.infraestructura.config;
 
+import com.ventas.key.hexagonal.devolucion.aplicacion.servicio.CorregirPrecioService;
 import com.ventas.key.hexagonal.devolucion.aplicacion.servicio.DevolverArticulosService;
+import com.ventas.key.hexagonal.devolucion.dominio.puerto.entrada.CorregirPrecioCasoUso;
 import com.ventas.key.hexagonal.devolucion.dominio.puerto.entrada.DevolverArticulosCasoUso;
 import com.ventas.key.hexagonal.devolucion.dominio.puerto.salida.DineroSobranteEnDevolucionPort;
 import com.ventas.key.hexagonal.devolucion.dominio.puerto.salida.PedidoParaDevolverPort;
@@ -21,5 +23,10 @@ public class DevolucionBeans {
     public DevolverArticulosCasoUso devolverArticulosCasoUso(PedidoParaDevolverPort pedidos, PiezasDanadasPort piezasDanadas,
                                                              DineroSobranteEnDevolucionPort dinero) {
         return new DevolverArticulosService(pedidos, piezasDanadas, dinero, RELOJ_DE_LA_TIENDA);
+    }
+
+    @Bean
+    public CorregirPrecioCasoUso corregirPrecioCasoUso(PedidoParaDevolverPort pedidos, DineroSobranteEnDevolucionPort dinero) {
+        return new CorregirPrecioService(pedidos, dinero, RELOJ_DE_LA_TIENDA);
     }
 }

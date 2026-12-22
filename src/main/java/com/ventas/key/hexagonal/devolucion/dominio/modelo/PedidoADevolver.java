@@ -29,6 +29,50 @@ public record PedidoADevolver(int pedidoId, String tipoPedido, String estadoPedi
         return esDeCredito() ? "PAGADO".equals(estadoPedido) : "Entregado".equals(estadoPedido);
     }
 
+    /** Techo de cordura para un precio escrito a mano (evita un cero de más). */
+    private static final BigDecimal PRECIO_MAXIMO = new BigDecimal("1000000");
+
+    /**
+     * Revisa la corrección del precio de una línea de un pedido ya cobrado (pedido del dueño, 2026-12-22: cobró $275 y eran $270) y regresa
+     * esa línea. Reglas: el pedido ya está cobrado; la línea existe y no es de una promoción; el precio nuevo es mayor a 0, no pasa del techo
+     * y es menor que el de ahora (solo se baja: subirlo dejaría al pedido cobrado con saldo por pagar).
+     */
+    public LineaDevolvible lineaParaCorregirPrecio(int detalleId, BigDecimal precioNuevo) {
+        if (!yaEstaCobrado()) {
+            throw new DevolucionException(esDeCredito()
+                    ? "El pedido #" + pedidoId + " todavía no está liquidado: su precio se cambia con «Cambiar precio» del detalle"
+                    : "El pedido #" + pedidoId + " todavía no está cobrado: el precio se corrige al cobrarlo");
+        }
+        LineaDevolvible linea = lineas.stream().filter(candidata -> candidata.detalleId() == detalleId).findFirst()
+                .orElseThrow(() -> new DevolucionException("La línea " + detalleId + " no es del pedido #" + pedidoId));
+        if (linea.esDePromocion()) {
+            throw new DevolucionException("«" + linea.nombre() + "» es de una promoción: su precio lo da el combo");
+        }
+        if (precioNuevo == null || precioNuevo.signum() <= 0) {
+            throw new DevolucionException("El precio tiene que ser mayor a 0");
+        }
+        if (precioNuevo.compareTo(PRECIO_MAXIMO) > 0) {
+            throw new DevolucionException("Ese precio es demasiado grande: revisa que no tenga un cero de más");
+        }
+        BigDecimal precioRedondeado = precioNuevo.setScale(2, java.math.RoundingMode.HALF_UP);
+        if (precioRedondeado.compareTo(linea.precioUnitario()) == 0) {
+            throw new DevolucionException("«" + linea.nombre() + "» ya tiene ese precio");
+        }
+        if (precioRedondeado.compareTo(linea.precioUnitario()) > 0) {
+            throw new DevolucionException(String.format("En un pedido ya cobrado el precio solo se puede bajar: «%s» está en $%.2f",
+                    linea.nombre(), linea.precioUnitario()));
+        }
+        return linea;
+    }
+
+    /** «No se cobró» la diferencia solo cabe en un contado: en un Apartado / Ir pagando lo cobrado son sus pagos registrados. */
+    public void exigirQueLaDiferenciaPuedaQuedarSinCobrar() {
+        if (esDeCredito()) {
+            throw new DevolucionException("En un Apartado o Ir pagando lo cobrado son sus pagos: si un pago se registró de más, "
+                    + "anúlalo en «Pagos registrados» y registra el correcto. Aquí elige regresar la diferencia o dejarla a favor");
+        }
+    }
+
     /**
      * Revisa lo que se quiere devolver contra las reglas y lo regresa listo para aplicar, una entrada por línea tocada.
      * Reglas: el pedido ya está cobrado; cada línea existe y sale una sola vez; buenas y dañadas no son negativas y suman al menos 1;
