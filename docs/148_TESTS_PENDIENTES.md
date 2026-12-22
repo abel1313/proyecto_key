@@ -7,6 +7,22 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-22 El menú lateral sale de la base: quién ve cada pantalla y cuáles van en el menú
+Dónde vive: `QuienVeLaPantalla` (enum), `Submenu.quienLaVe` y `Submenu.enMenu`, `MenuLateralService` (`menuSinSesion`, `menuConSesion`), `UsuarioServiceImpl.pantallasDelMenu`, `MenuLateralController` en `/v1/menu-lateral/sin-sesion`, regla del canal del escáner en `SecurityConfig`, script `migration_menu_desde_la_base.sql`.
+
+Debe comprobar:
+- [ ] `GET /v1/menu-lateral/sin-sesion` sin token → 200 con Inicio, Código QR de la tienda y Login (TODOS y SIN_SESION); nada de Tienda, Favoritos ni pantallas del personal.
+- [ ] `GET /v1/usuarios/mi-menu` de un cliente (ROLE_USER) → trae Inicio, Tienda, Mis pedidos, Ramos, Arma tu ramo, Promociones activas, Favoritos, Chat y QR; no trae Login ni nada CON_PERMISO que su perfil no tenga.
+- [ ] El mismo `mi-menu` del administrador → trae todo lo que tiene en `rol_submenu` más lo público, pero no Chat (SOLO_CLIENTES) ni Login (SIN_SESION) ni Ayuda contextual (`en_menu` = 0).
+- [ ] Orden: la lista sale por `grupoOrden` y luego `orden`, con las sueltas (sin grupo) usando su propio `orden`; Inicio 1 antes que el grupo Tienda 2, Favoritos 30 después de Sistema 20.
+- [ ] Una pantalla con `quien_la_ve` = CON_PERMISO dada a una sola persona en `usuario_submenu` (concedido 1) sale en su menú; quitada (concedido 0) a alguien cuyo rol la tiene, no sale.
+- [ ] Cambiar en la base `en_menu` = 0 → la pantalla ya no sale en `mi-menu` pero el permiso sigue igual (la ruta abre si la tiene).
+- [ ] `/v1/escaner/canal/**` con un usuario que solo tiene `escaner-qr` → 200; con uno que solo tiene `escaner-celular` → 200; sin ninguna → 403.
+- [ ] `PUT /v1/submenu/update/{id}` con `quienLaVe` "SOLO_CLIENTES" y `enMenu` false → se guardan; con un valor que no existe en el enum → 400.
+- [ ] Script: después de `migration_menu_desde_la_base.sql`, los 12 grupos en el orden 2, 10 a 20; `escaner-qr` con los mismos roles y excepciones que `escaner-celular`; correrlo dos veces no cambia nada.
+
+**Tests existentes que quedaron viejos:** `UsuarioServiceImplTest` ya no compila (el constructor de `UsuarioServiceImpl` pide ahora `MenuLateralService`). No se arregló (regla del dueño); el deploy no compila tests.
+
 ### 2026-12-22 Carritos guardados: guardar sin cliente apartando el stock, retomar y descartar
 Dónde vive: dominio `hexagonal/carritoguardado` (`CarritoGuardado`, `LineaGuardada`, `CarritosGuardadosService`, `ApartarStockJpaAdapter`, `CarritosGuardadosJpaAdapter`, `CarritoGuardadoController` en `/v1/carritos-guardados`), regla en `SecurityConfig`, tablas de `migration_carrito_guardado.sql`.
 
