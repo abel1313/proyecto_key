@@ -7,6 +7,20 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-22 Carritos guardados: guardar sin cliente apartando el stock, retomar y descartar
+Dónde vive: dominio `hexagonal/carritoguardado` (`CarritoGuardado`, `LineaGuardada`, `CarritosGuardadosService`, `ApartarStockJpaAdapter`, `CarritosGuardadosJpaAdapter`, `CarritoGuardadoController` en `/v1/carritos-guardados`), regla en `SecurityConfig`, tablas de `migration_carrito_guardado.sql`.
+
+Debe comprobar:
+- [ ] Guardar 1 pieza de un artículo con stock 1 (producto con stock 1) → 201; `variantes.stock` 0 y `producto.stock` 0; fila `GUARDADO` con su línea; sin nombre queda «Carrito sin nombre».
+- [ ] Con ese carrito guardado, guardar otro con el mismo artículo → 400 «No hay suficiente stock de '…'. Disponible: 0, solicitado: 1» y no se crea nada; vender ese artículo en Venta directa → el mismo 400.
+- [ ] Carrito de 3 líneas donde a la tercera no le alcanza → 400 y las dos primeras no pierden stock (rollback); artículo o producto deshabilitado → 400 «ya no está a la venta».
+- [ ] Carrito vacío, artículo repetido, cantidad 0, nombre de 81 letras, nota de 256, detalle de más de 4000 caracteres o que no es objeto → 400 con su mensaje.
+- [ ] Retomar → 200 con las líneas y `detalle` igual a lo que se mandó, `stockLibre` con el stock ya devuelto; `variantes.stock` y `producto.stock` suben las piezas; la fila queda `RETOMADO` con `cerrado`; ya no sale en el GET.
+- [ ] Descartar → 204; el stock sube; fila `DESCARTADO`; no sale en el GET.
+- [ ] Retomar o descartar dos veces (o retomar y luego descartar) → 409 y el stock sube una sola vez; id que no existe → 404.
+- [ ] Usuario sin ROLE_ADMIN (aunque vea Venta directa) → 403 en los cuatro endpoints.
+- [ ] Después de guardar, retomar o descartar, la búsqueda de la tienda muestra el stock nuevo (se limpian las cachés).
+
 ### 2026-12-22 Regresar a «Falta pagar» un pedido de contado cobrado por error
 Dónde vive: `PedidoServiceImpl.regresarContadoAFaltaPagar` y `dineroYaMovidoDelPedido`, `PedidoController.regresarAFaltaPagar` (`PUT /v1/pedidos/{id}/regresar-a-falta-pagar`), regla en `SecurityConfig` (acción `anular-abono`), y `PedidoEditable.admiteCambioDePrecioDeLinea` en `EditarArticulosService.cambiarPrecio`. Pedido del dueño: un contado pagado y entregado no se podía regresar a «Falta pagar» para corregirlo como uno sin cobrar.
 
