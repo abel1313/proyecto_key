@@ -13,7 +13,7 @@
 --   3. Marca quién ve las pantallas públicas, tal como las pintaba el front a mano.
 --   4. Pantalla nueva «Escáner de QR de clientes» (escaner-qr), que antes se colgaba del permiso
 --      del Escáner del celular; se le da a quien ya tenía el Escáner del celular.
---   5. Organización nueva en 11 grupos (propuesta del 2026-12-22): Vender, Pedidos y entregas,
+--   5. Organización nueva en 12 grupos (propuesta del 2026-12-22): Tienda, Vender, Pedidos y entregas,
 --      Dinero, Reportes, Catálogo, Promociones y redes, Mensajes de clientes, Rifas, Flores eternas,
 --      Configuración y Sistema. Envíos se queda vacío y se borra (solo si ya no tiene pantallas).
 --
@@ -173,18 +173,18 @@ UPDATE submenu SET menu_id = (SELECT id FROM menu WHERE nombre = 'Sistema'), ord
 
 -- Textos de ayuda que decían dónde vivía la pantalla.
 UPDATE submenu SET descripcion = REPLACE(descripcion, 'Vive en el menú: Sistema → WhatsApp', 'Vive en el menú: Mensajes de clientes → WhatsApp')
-WHERE ruta = 'admin/whatsapp' AND descripcion LIKE '%Sistema → WhatsApp%';
+WHERE ruta = 'admin/whatsapp' AND INSTR(descripcion, 'Sistema → WhatsApp') > 0;
 UPDATE submenu SET descripcion = REPLACE(descripcion, 'Vive en el grupo "Envíos" del menú.', 'Vive en el grupo "Pedidos y entregas" del menú.')
-WHERE ruta = 'entregas-zona' AND descripcion LIKE '%"Envíos"%';
+WHERE ruta = 'entregas-zona' AND INSTR(descripcion, '"Envíos"') > 0;
 
 -- El menú ahora muestra la descripción al pasar el mouse. Estas tres la tenían escrita a mano en
 -- el menú del front; se pasan a la base solo si todavía no tienen una.
 UPDATE submenu SET descripcion = 'Lista de productos: el producto base, sin talla ni color (ej. Blusa Zara).'
-WHERE ruta = 'productos/buscar' AND (descripcion IS NULL OR descripcion = '');
+WHERE ruta = 'productos/buscar' AND (descripcion IS NULL OR CHAR_LENGTH(descripcion) = 0);
 UPDATE submenu SET descripcion = 'Da de alta el producto base (ej. Blusa Zara). Todavía no se vende: primero hay que agregarle artículos con su talla y color.'
-WHERE ruta = 'productos/agregar' AND (descripcion IS NULL OR descripcion = '');
+WHERE ruta = 'productos/agregar' AND (descripcion IS NULL OR CHAR_LENGTH(descripcion) = 0);
 UPDATE submenu SET descripcion = 'Da de alta lo que sí se vende (ej. Blusa Zara / M / Negro) a partir de un producto que ya existe. Esto es lo que ve el cliente en la Tienda.'
-WHERE ruta = 'tienda/venta' AND (descripcion IS NULL OR descripcion = '');
+WHERE ruta = 'tienda/venta' AND (descripcion IS NULL OR CHAR_LENGTH(descripcion) = 0);
 
 -- 5c. Envíos se quedó sin pantallas: se borra, solo si de verdad está vacío.
 DELETE FROM menu
