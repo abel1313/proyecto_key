@@ -712,6 +712,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/v1/resenas/*/responder").hasRole("ADMIN")
                         .requestMatchers("/v1/resenas/**").authenticated()
 
+                        // ── Carritos guardados (2026-12-22): el admin guarda un carrito sin cliente y aparta su stock. Solo ROLE_ADMIN ──
+                        .requestMatchers("/v1/carritos-guardados", "/v1/carritos-guardados/**").hasRole("ADMIN")
+
                         // ── Ventas (reclamo de compra es del cliente autenticado; el resto ADMIN) ──
                         .requestMatchers(HttpMethod.POST, "/v1/ventas/reclamar").authenticated()
                         .requestMatchers("/v1/ventas/**").hasRole("ADMIN")
