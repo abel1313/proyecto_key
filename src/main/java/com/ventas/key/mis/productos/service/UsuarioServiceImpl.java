@@ -57,6 +57,7 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
     private final IUsuarioSubmenuEscrituraRepository usuarioSubmenuEscrituraRepository;
     private final UsuarioVerificacionService usuarioVerificacionService;
     private final SesionRefreshService sesionRefreshService;
+    private final MenuLateralService menuLateralService;
 
     public UsuarioServiceImpl(BaseRepository<Usuario, Integer> repoGenerico, ErrorGenerico error,
                               IUsuarioRepository usuarioRepository,
@@ -67,7 +68,8 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
                               IUsuarioSubmenuRepository usuarioSubmenuRepository,
                               IUsuarioSubmenuEscrituraRepository usuarioSubmenuEscrituraRepository,
                               UsuarioVerificacionService usuarioVerificacionService,
-                              SesionRefreshService sesionRefreshService) {
+                              SesionRefreshService sesionRefreshService,
+                              MenuLateralService menuLateralService) {
         super(repoGenerico, error);
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
@@ -78,6 +80,7 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
         this.usuarioSubmenuEscrituraRepository = usuarioSubmenuEscrituraRepository;
         this.usuarioVerificacionService = usuarioVerificacionService;
         this.sesionRefreshService = sesionRefreshService;
+        this.menuLateralService = menuLateralService;
     }
 
     @Override
@@ -492,25 +495,14 @@ public class UsuarioServiceImpl extends CrudAbstractServiceImpl<Usuario, List<Us
         return new PermisosEfectivosDto(pantallas, pantallasEscritura, acciones);
     }
 
-    // Las pantallas que la persona ve, ya con su grupo, para pintar el menú izquierdo
-    // (2026-12-14, falla 1.1.3). Sale de lo mismo que el JWT (permisosEfectivos): si una
-    // pantalla está aquí, el back también la deja entrar.
+    // Lo que le sale en el menú izquierdo a esta persona (2026-12-22: el menú se arma desde la base,
+    // ver MenuLateralService). Las pantallas con permiso salen de lo mismo que el JWT
+    // (permisosEfectivos): si una pantalla CON_PERMISO está aquí, el back también la deja entrar.
     public List<com.ventas.key.mis.productos.models.PantallaDelMenuDto> pantallasDelMenu(Usuario usuario) {
-        return permisosEfectivos(usuario).getPantallas().stream()
-                .map(pantalla -> new com.ventas.key.mis.productos.models.PantallaDelMenuDto(
-                        pantalla.getNombre(),
-                        pantalla.getRuta(),
-                        pantalla.getIcono(),
-                        pantalla.getOrden(),
-                        pantalla.getMenu() != null ? pantalla.getMenu().getId() : null,
-                        pantalla.getMenu() != null ? pantalla.getMenu().getNombre() : null,
-                        pantalla.getMenu() != null ? pantalla.getMenu().getIcono() : null,
-                        pantalla.getMenu() != null ? pantalla.getMenu().getOrden() : null))
-                .sorted(java.util.Comparator
-                        .comparing(com.ventas.key.mis.productos.models.PantallaDelMenuDto::grupoOrden,
-                                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
-                        .thenComparing(com.ventas.key.mis.productos.models.PantallaDelMenuDto::orden,
-                                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
-                .toList();
+        java.util.Set<String> rutasConPermiso = permisosEfectivos(usuario).getPantallas().stream()
+                .map(Submenu::getRuta)
+                .collect(java.util.stream.Collectors.toSet());
+        boolean esAdministrador = usuario.getRoles() != null && "ROLE_ADMIN".equals(usuario.getRoles().getNombreRol());
+        return menuLateralService.menuConSesion(rutasConPermiso, esAdministrador);
     }
 }
