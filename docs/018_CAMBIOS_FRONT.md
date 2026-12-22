@@ -10,6 +10,15 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-22 — Carritos guardados: el admin guarda un carrito sin cliente y aparta su stock (endpoints nuevos)
+
+Solo ROLE_ADMIN. Requiere `migration_carrito_guardado.sql` (2 tablas nuevas) antes del back.
+- `GET /v1/carritos-guardados` → arreglo (sin envoltura) de los que siguen guardados, el más nuevo primero: `{ id, nombre, nota, estado, usuarioId, creado, piezas, lineas: [{ varianteId, cantidad, detalle, stockLibre: null }] }`.
+- `POST /v1/carritos-guardados` — body `{ nombre?, nota?, lineas: [{ varianteId, cantidad, detalle }] }`. `detalle` es la línea del carrito tal cual (objeto JSON, sin `imagenBase64`, máximo 4000 caracteres); se devuelve igual. Resta las piezas del artículo y de su producto. 201 → el carrito. 400 → `mensaje`: carrito vacío, artículo repetido, nombre/nota largos, o el mismo mensaje de la venta cuando no alcanza el stock («No hay suficiente stock de '…'. Disponible: N, solicitado: M») o está deshabilitado; en ese caso no se guarda nada.
+- `POST /v1/carritos-guardados/{id}/retomar` → 200 con el carrito y `stockLibre` en cada línea (stock del artículo ya con sus piezas devueltas). Las piezas regresan al stock; la venta normal las vuelve a restar al cobrar.
+- `DELETE /v1/carritos-guardados/{id}` → 204; las piezas regresan al stock. La fila no se borra (queda `DESCARTADO`).
+- Retomar o descartar uno ya cerrado → 409 «ya se retomó / descartó: recarga la lista»; id que no existe → 404.
+
 ## 2026-12-22 — Regresar a «Falta pagar» un pedido de contado cobrado por error (endpoint nuevo) y «$» en un contado sin cobrar
 
 `PUT /v1/pedidos/{id}/regresar-a-falta-pagar` — body `{ motivo }` (obligatorio, máximo 200 letras).
