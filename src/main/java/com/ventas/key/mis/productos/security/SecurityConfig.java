@@ -524,6 +524,9 @@ public class SecurityConfig {
                         // pasar a ROLE_ADMIN, asi que el admin no pierde nada.
                         .requestMatchers(HttpMethod.PUT,    "/v1/pedidos/*/tipo")
                                 .hasAnyAuthority(accion("pedidos/mis-pedidos", "cambiar-tipo"))
+                        // Regresar a «Falta pagar» un pedido de contado cobrado por error (2026-12-22): mismo permiso que anular un pago.
+                        .requestMatchers(HttpMethod.PUT,    "/v1/pedidos/*/regresar-a-falta-pagar")
+                                .hasAnyAuthority(accion("pedidos/mis-pedidos", "anular-abono"))
                         // Editar los articulos de un pedido ya creado (2026-09-22, dominio
                         // hexagonal pedidoarticulo). Tres acciones separadas a proposito: se
                         // puede querer que alguien agregue articulos sin poder desarmar una

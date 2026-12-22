@@ -10,6 +10,14 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-22 — Regresar a «Falta pagar» un pedido de contado cobrado por error (endpoint nuevo) y «$» en un contado sin cobrar
+
+`PUT /v1/pedidos/{id}/regresar-a-falta-pagar` — body `{ motivo }` (obligatorio, máximo 200 letras).
+- Solo administrador, con la acción `anular-abono` de Mis pedidos (la misma de «Pasar a Falta pagar» en Apartado / Ir pagando). No hace falta script.
+- Solo un contado cobrado (`tipoPedido` NORMAL, `estadoPedido` «Entregado»). Borra la venta, deja `estadoPedido` «Pendiente», `totalPagado` 0 y `entregado` false, y anota el motivo en observaciones. El stock no se toca.
+- 200 → `data` es el detalle del pedido (como `GET /v1/pedidos/{id}/detalle`). 400/409 → `mensaje`: sin motivo, no es contado cobrado, cobro con tarjeta, unido a un grupo, o ya hubo dinero regresado / saldo a favor / piezas dañadas.
+- `PUT /v1/pedidos/{pedidoId}/articulos/{detalleId}/precio` (el «$» de un pedido sin cobrar) ahora también acepta un contado sin cobrar («Pendiente»), además de Apartado e Ir pagando.
+
 ## 2026-12-22 — Corregir el precio de un pedido ya cobrado (endpoint nuevo)
 
 `POST /v1/devoluciones/pedido/{pedidoId}/corregir-precio` — body `{ detalleId, precioUnitario, destinoDinero, nota }`.
