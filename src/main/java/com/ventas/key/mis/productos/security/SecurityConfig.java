@@ -200,7 +200,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/v1/escaner/canal/fotos").hasRole("ADMIN")
                         // Desde 2026-12-12 el canal pide la pantalla 'escaner-celular' (solo ROLE_ADMIN de entrada; se da a otro
                         // rol en Gestion de roles). Antes bastaba la sesion y un cliente podia usarlo. Ver migration_pantalla_escaner_celular.sql.
-                        .requestMatchers("/v1/escaner/canal/**").hasAnyAuthority(pantalla("escaner-celular"))
+                        // Desde 2026-12-22 el escáner de QR de clientes tiene su propia pantalla 'escaner-qr' (migration_menu_desde_la_base.sql).
+                        .requestMatchers("/v1/escaner/canal/**").hasAnyAuthority(pantalla("escaner-celular", "escaner-qr"))
                         .requestMatchers("/v1/escaner/**").permitAll()
 
                         // ── Destinos del generador de QR ──────────────────────────────────
@@ -471,6 +472,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/v1/usuarios/buscarClientePorIdUsuario/**").authenticated()
                         // Menú izquierdo de quien tiene sesión: cada quien recibe solo sus pantallas (2026-12-14, falla 1.1.3).
                         .requestMatchers(HttpMethod.GET, "/v1/usuarios/mi-menu").authenticated()
+                        // Menú izquierdo de quien no ha entrado (2026-12-22): solo lo marcado TODOS o SIN_SESION en la base.
+                        .requestMatchers(HttpMethod.GET, "/v1/menu-lateral/sin-sesion").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/usuarios/**").hasAnyAuthority(pantalla("usuarios/buscar"))
                         .requestMatchers("/v1/usuarios/**").hasAnyAuthority(pantallaEscribir("usuarios/buscar"))
 

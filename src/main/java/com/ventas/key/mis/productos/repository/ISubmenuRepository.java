@@ -11,4 +11,7 @@ public interface ISubmenuRepository extends BaseRepository<Submenu, Integer> {
     List<Submenu> findByMenuId(Integer menuId);
 
     long countByMenuId(Integer menuId);
+
+    // Las que salen en el menú izquierdo (en_menu = 1), con su grupo. Ver MenuLateralService.
+    List<Submenu> findByEnMenuTrue();
 }
