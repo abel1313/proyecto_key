@@ -57,9 +57,15 @@ public class MenuLateralService {
         return pantallasQueSalen
                 .map(MenuLateralService::comoPantallaDelMenu)
                 .sorted(Comparator
-                        .comparing(PantallaDelMenuDto::grupoOrden, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .comparing(MenuLateralService::lugarEnElMenu, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(PantallaDelMenuDto::orden, Comparator.nullsLast(Comparator.naturalOrder())))
                 .collect(Collectors.toList());
+    }
+
+    // Los grupos y las pantallas sueltas comparten una sola escala: el grupo se acomoda por su
+    // orden y la pantalla suelta por el suyo (Inicio 1, grupo Tienda 2, Favoritos 30…).
+    private static Integer lugarEnElMenu(PantallaDelMenuDto pantalla) {
+        return pantalla.grupoId() != null ? pantalla.grupoOrden() : pantalla.orden();
     }
 
     private static PantallaDelMenuDto comoPantallaDelMenu(Submenu pantalla) {
