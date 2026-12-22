@@ -29,8 +29,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DashboardServiceImpl implements IDashboardService {
 
-    private static final int UMBRAL_STOCK_BAJO = 5;
-
     private final IVentaRepository iVentaRepository;
     private final IPedidoRepository iPedidoRepository;
     private final IVarianteRepository iVarianteRepository;
@@ -39,6 +37,8 @@ public class DashboardServiceImpl implements IDashboardService {
     private final IUsuarioRepository iUsuarioRepository;
     /** Ventas de hoy y del mes = dinero que entró (R-A1): ventas de contado y abonos por el día en que entran. */
     private final ConsultarDineroPorFechaCasoUso dineroPorFecha;
+    /** 2026-12-22: el stock bajo se cuenta con el número de Negocio → Alertas de stock bajo (antes 5 fijo aquí). */
+    private final NegocioService negocioService;
 
     @Override
     public DashboardResumenDto resumen() {
@@ -70,7 +70,7 @@ public class DashboardServiceImpl implements IDashboardService {
                 iPedidoRepository.countPendientesEntregar(),
                 iPedidoRepository.countCreditosActivos(),
                 montoPorCobrar,
-                iVarianteRepository.countStockBajo(UMBRAL_STOCK_BAJO));
+                iVarianteRepository.countStockBajo(negocioService.getConfig().getUmbralStockBajo()));
     }
 
     @Override

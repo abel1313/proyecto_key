@@ -1,5 +1,7 @@
 package com.ventas.key.hexagonal.busquedapedido.infraestructura.salida.persistencia;
 
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
 import com.ventas.key.hexagonal.busquedapedido.dominio.modelo.EstadoBuscado;
 import com.ventas.key.hexagonal.busquedapedido.dominio.modelo.CuandoSeEntrega;
 import com.ventas.key.hexagonal.pedidoatrasado.dominio.modelo.PlazosDePedidoPendiente;
@@ -148,10 +150,14 @@ public class PedidosFiltradosJdbcAdapter implements PedidosFiltradosPort {
             + " ELSE " + SALDO + " END)";
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final ConsultarReglasCasoUso reglasDelNegocio;
 
     @Override
     public PaginaDePedidos buscar(FiltroPedidos filtro, LocalDate hoy) {
         MapSqlParameterSource params = new MapSqlParameterSource();
+        // A2: los días los elige el dueño en «⚙️ Reglas del negocio»; el SQL de atrasados lo lee de aquí.
+        params.addValue("atrasadoRegistroHasta", PlazosDePedidoPendiente.ultimoRegistroAtrasadoSinFecha(hoy,
+                reglasDelNegocio.entero(ReglaDelNegocio.DIAS_PARA_ATRASAR_SIN_FECHA)));
         // El texto se resuelve UNA vez, como un conjunto de pedidos que coinciden: ver coincidencias().
         String coinciden = filtro.texto() == null ? null : coincidencias(filtro.texto(), params);
         // Solo se une lo que algun filtro usa: MySQL no quita un LEFT JOIN que sobra, y cada uno recorre
@@ -447,11 +453,11 @@ public class PedidosFiltradosJdbcAdapter implements PedidosFiltradosPort {
 
     /**
      * R20 (aviso de atrasados, reglas A1 y A2 de {@code hexagonal/pedidoatrasado}): Pendiente que espera entrega, con la fecha
-     * de recogida ya pasada o, sin fecha, hecho hace 2 dias o mas.
+     * de recogida ya pasada o, sin fecha, hecho hace N dias o mas (N viene de «Reglas del negocio»; el parámetro
+     * {@code atrasadoRegistroHasta} lo pone {@link #buscar}).
      */
     private static String pendientesAtrasados(LocalDate hoy, MapSqlParameterSource params) {
         params.addValue("atrasadoRecogidaHasta", PlazosDePedidoPendiente.ultimaRecogidaAtrasada(hoy));
-        params.addValue("atrasadoRegistroHasta", PlazosDePedidoPendiente.ultimoRegistroAtrasadoSinFecha(hoy));
         return "(" + ESTADO_P + " = 'PENDIENTE' AND " + ESPERA_ENTREGA + " AND ("
                 + "(p.fecha_recogida IS NOT NULL AND p.fecha_recogida <= :atrasadoRecogidaHasta)"
                 + " OR (p.fecha_recogida IS NULL AND DATE(COALESCE(p.fecha_hora_registro, p.fecha_pedido)) <= :atrasadoRegistroHasta)))";

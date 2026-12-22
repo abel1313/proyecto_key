@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
 import com.ventas.key.hexagonal.botredes.dominio.modelo.PoliticaDeRespuesta;
 import com.ventas.key.mis.productos.chatbot.ChatbotBlockService;
 import com.ventas.key.mis.productos.chatbot.ChatbotChatVivoService;
@@ -60,13 +62,18 @@ public class ChatVivoBotService {
     // En modo HUMANO el primer turno es del dueño. Si no contesta, el bot cubre para que el
     // cliente no se quede esperando sin respuesta. Era 1 minuto: demasiado — el cliente veía un
     // minuto entero de silencio y daba por muerto el chat (reportado 2026-09-16: "ya va más de
-    // 1 min y no contesta"). 25s alcanzan para que el dueño que está en el panel escriba primero.
-    private static final Duration ESPERA_MODO_HUMANO = Duration.ofSeconds(25);
+    // 1 min y no contesta"). 25s de fábrica; desde el 2026-12-22 los elige el dueño en «⚙️ Reglas del
+    // negocio» (SEGUNDOS_ESPERA_CHAT_HUMANO), igual que el aviso de cuando el bot le pasa la
+    // conversación (AVISO_CHAT_EN_VIVO, P5 de la revisión de prompts del 2026-10-14).
+    private final ConsultarReglasCasoUso reglasDelNegocio;
 
-    // P5 de la revisión de prompts (2026-10-14): mientras sale el correo y el admin se entera, el
-    // cliente solo lee que en un momento lo atienden. Antes decía "Voy a pasar tu mensaje…" y
-    // "Tuve un problema… Ya le avisé a una persona del negocio".
-    private static final String AVISO_LIMITE = "En un momento te atendemos por aquí mismo 💖";
+    private Duration esperaModoHumano() {
+        return Duration.ofSeconds(reglasDelNegocio.entero(ReglaDelNegocio.SEGUNDOS_ESPERA_CHAT_HUMANO));
+    }
+
+    private String avisoAlPasarAUnaPersona() {
+        return reglasDelNegocio.texto(ReglaDelNegocio.AVISO_CHAT_EN_VIVO);
+    }
 
     private static final String AVISO_FALLA = "¡Gracias por tu paciencia! En un momento te atendemos por aquí mismo 💖";
 
@@ -101,7 +108,7 @@ public class ChatVivoBotService {
         // contestaba, pero el modo nunca volvía a BOT, y a partir de ahí cada mensaje siguiente
         // esperaba el turno largo del dueño otra vez.
         boolean esperaDelDueno = sesionEnModoHumano && duenoEnElPanel;
-        Duration espera = esperaDelDueno ? ESPERA_MODO_HUMANO : ESPERA_MODO_BOT;
+        Duration espera = esperaDelDueno ? esperaModoHumano() : ESPERA_MODO_BOT;
         log.info("Chat en vivo: sesión {} en modo {} (dueño en el panel: {}) — el bot contesta en {}s "
                 + "si nadie más lo hace", sesionId, modo, duenoEnElPanel, espera.toSeconds());
 
@@ -142,7 +149,7 @@ public class ChatVivoBotService {
         d.put("modo", modo);
         d.put("duenoEnElPanel", duenoEnElPanel);
         d.put("esperaAntesDeContestarSegundos",
-                (esperaDelDueno ? ESPERA_MODO_HUMANO : ESPERA_MODO_BOT).toSeconds());
+                (esperaDelDueno ? esperaModoHumano() : ESPERA_MODO_BOT).toSeconds());
 
         Optional<ChatMensaje> ultimo = mensajeService.ultimoMensaje(sesionId);
         if (ultimo.isEmpty()) {
@@ -161,7 +168,7 @@ public class ChatVivoBotService {
             d.put("elBotDebeContestar", esDelCliente);
             if (esDelCliente) {
                 d.put("porQue", "el último mensaje es del cliente: el bot lo contesta en "
-                        + (esperaDelDueno ? ESPERA_MODO_HUMANO : ESPERA_MODO_BOT).toSeconds() + "s"
+                        + (esperaDelDueno ? esperaModoHumano() : ESPERA_MODO_BOT).toSeconds() + "s"
                         + (esperaDelDueno
                             ? " si el dueño no entra antes (la conversación está en modo HUMANO y el dueño está en el panel)"
                             : ""));
@@ -205,7 +212,7 @@ public class ChatVivoBotService {
             String claveLimite = claveLimite(sesionId, usuarioId);
             if (blockService.limiteMensajesExcedido(claveLimite)) {
                 log.info("Chat en vivo: sesión {} pasó el límite de mensajes por hora del bot, se escala", sesionId);
-                escalar(sesionId, nombreUsuario, "se agotó el límite del asistente", contenido, AVISO_LIMITE);
+                escalar(sesionId, nombreUsuario, "se agotó el límite del asistente", contenido, avisoAlPasarAUnaPersona());
                 return Mono.empty();
             }
             blockService.registrarMensaje(claveLimite);
@@ -273,14 +280,14 @@ public class ChatVivoBotService {
         if (frase.isPresent()) {
             log.warn("Chat en vivo: respuesta del asistente detenida por el filtro de seguridad en la sesión {} (frase: '{}')",
                     sesionId, frase.get());
-            texto = AVISO_LIMITE;
+            texto = avisoAlPasarAUnaPersona();
             pideHumano = true;
             motivoEscalado = "el filtro de seguridad detuvo la respuesta del asistente";
         }
 
         if (texto.isBlank()) {
             // El modelo contestó sólo con marcadores. Mejor un texto propio que un globo vacío.
-            texto = pideHumano ? AVISO_LIMITE : "¿Me lo puedes repetir? No te entendí bien 🙏";
+            texto = pideHumano ? avisoAlPasarAUnaPersona() : "¿Me lo puedes repetir? No te entendí bien 🙏";
         }
 
         publicarDelBot(sesionId, nombreUsuario, texto);

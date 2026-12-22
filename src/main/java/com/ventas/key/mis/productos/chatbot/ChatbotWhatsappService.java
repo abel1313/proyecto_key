@@ -265,13 +265,15 @@ public class ChatbotWhatsappService extends ChatbotBase {
 
             """;
 
-    private static final String PRIMER_MENSAJE =
-            "Este es el PRIMER mensaje de esta persona: nunca le hemos escrito. Empieza con un saludo cordial y "
-                    + "preséntate con estas palabras: \"¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + "\", "
-                    + "para que sepa que le contesta una asistente virtual y no una persona. Después contesta lo que "
-                    + "preguntó, sin repetir la presentación en los mensajes siguientes. Si necesitas usar ##HUMANO##, "
-                    + "igual haz la presentación en una línea. Cuando hables de ti, di siempre que eres Jade, la asistente "
-                    + "virtual de Novedades Jade, y no uses otra forma de presentarte.\n";
+    /** Se arma en cada llamada: la presentación la cambia el dueño en «⚙️ Reglas del negocio» (2026-12-22). */
+    private static String primerMensaje() {
+        return "Este es el PRIMER mensaje de esta persona: nunca le hemos escrito. Empieza con un saludo cordial y "
+                + "preséntate con estas palabras: \"¡Hola! " + PoliticaDeRespuestaWhatsapp.presentacion() + "\", "
+                + "para que sepa que le contesta una asistente virtual y no una persona. Después contesta lo que "
+                + "preguntó, sin repetir la presentación en los mensajes siguientes. Si necesitas usar ##HUMANO##, "
+                + "igual haz la presentación en una línea. Cuando hables de ti, preséntate siempre como en esa "
+                + "presentación, y no uses otra forma de presentarte.\n";
+    }
 
     /** Interruptor de la fase 2 (el mismo que usa el dominio whatsapp): con él apagado el bot ni menciona los pedidos. */
     @Value("${whatsapp.bot.pedidos-habilitado:false}")
@@ -498,7 +500,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
             tamanos.put("campana", seccionDeCampana.length());
         }
         if (esPrimeraVez) {
-            tamanos.put("primerMensaje", PRIMER_MENSAJE.length());
+            tamanos.put("primerMensaje", primerMensaje().length());
         }
         if (promptEstable) {
             // O-prefijo (ahorro de tokens): OpenAI/DeepSeek guardan en memoria el INICIO del prompt si se repite igual (≥ 1024 tokens). Lo que
@@ -528,7 +530,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
             mensajes.add(Map.of("role", "system", "content", seccionDeCampana));
         }
         if (esPrimeraVez) {
-            mensajes.add(Map.of("role", "system", "content", PRIMER_MENSAJE));
+            mensajes.add(Map.of("role", "system", "content", primerMensaje()));
         }
         List<Map<String, String>> historialDelModelo = historialParaModelo(
                 historialMax > 0 && hilo.size() > historialMax ? hilo.subList(hilo.size() - historialMax, hilo.size()) : hilo);

@@ -44,10 +44,10 @@ public enum TipoHallazgo {
             "El artículo está habilitado y tiene stock pero no tiene precio de venta: en la tienda saldría en $0 o no se podría vender."),
     PEDIDO_PAGADO_SIN_ENTREGAR(Gravedad.MEDIA,
             "Pedido pagado que lleva semanas sin entregarse",
-            "El pedido está pagado desde hace más de 14 días y todavía no se marca como entregado: hay que entregarlo o avisarle al cliente."),
+            "El pedido está pagado desde hace más de {dias} días y todavía no se marca como entregado: hay que entregarlo o avisarle al cliente."),
     DEUDA_VENCIDA(Gravedad.MEDIA,
-            "Ir pagando con deuda y sin abonos hace más de 30 días",
-            "El pedido todavía debe dinero y su último abono (o el pedido, si nunca abonó) es de hace más de 30 días: hay que cobrarle al cliente.");
+            "Ir pagando con deuda y sin abonos hace más de {dias} días",
+            "El pedido todavía debe dinero y su último abono (o el pedido, si nunca abonó) es de hace más de {dias} días: hay que cobrarle al cliente.");
 
     private final Gravedad gravedad;
     private final String titulo;
@@ -60,6 +60,15 @@ public enum TipoHallazgo {
     }
 
     public Gravedad gravedad() { return gravedad; }
-    public String titulo() { return titulo; }
-    public String explicacion() { return explicacion; }
+
+    /**
+     * Los tipos con plazo (pagado sin entregar, deuda vencida) llevan «{dias}» en el texto: lo pone quien muestra el
+     * resultado con los días de «⚙️ Reglas del negocio» (2026-12-22). Los demás tipos no lo usan.
+     */
+    public String titulo(int dias) { return conDias(titulo, dias); }
+    public String explicacion(int dias) { return conDias(explicacion, dias); }
+
+    private static String conDias(String texto, int dias) {
+        return texto.replace("{dias}", Integer.toString(dias));
+    }
 }

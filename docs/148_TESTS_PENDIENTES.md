@@ -7,6 +7,31 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-22 «⚙️ Reglas del negocio»: plazos, revisión, chat, textos y catálogo de pagos editables
+Dónde vive: dominio `hexagonal/reglasnegocio` (`ReglaDelNegocio`, `ReglasDelNegocioService`, `ReglasGuardadasAdapter`, `PresentacionesDeLosBots`, `ReglasDelNegocioController` en `/v1/reglas-negocio`), dominio `hexagonal/catalogopagos` (`Porcentaje`, `PlanDePago`, `CatalogoDePagosService`, `CatalogoDePagosJpaAdapter`, `CatalogoDePagosCacheAdapter`, `CatalogoDePagosController` en `/v1/catalogo-pagos`), tabla de `migration_regla_negocio.sql`, reglas en `SecurityConfig`. Quién las usa: `PedidoServiceImpl.resolverFechaRecogida`, `PlazosDePedidoPendiente` + `PedidoCancelacionScheduler` + `PedidosFiltradosJdbcAdapter`, `HallazgosJdbcAdapter` + `RevisionVentasController` + `RevisarVentasService`, `FlorPedidoServiceImpl` y `RamoPedidoDetalleServiceImpl` (anticipo), `ChatSesionServiceImpl` y `ChatVivoBotService` (tiempos del chat), `PoliticaDeRespuestaWhatsapp` y `botredes/PoliticaDeRespuesta` (presentaciones), `DashboardServiceImpl` (umbral de stock bajo de Negocio).
+
+Debe comprobar:
+- [ ] Sin la tabla `regla_negocio`: `GET /v1/reglas-negocio` responde 200 con todas en su valor de fábrica y `esDeFabrica` true; un pedido sin fecha para recoger queda a hoy+3; los schedulers no fallan.
+- [ ] `PUT DIAS_PARA_RECOGER {valor:"5"}` → 200 con `valor` "5" y `actualizadoPor` el usuario; pedido con fecha hoy+5 → se acepta; hoy+6 → 400 «…los próximos 5 día(s)».
+- [ ] `PUT` con "0", "31", "abc" o vacío en una regla ENTERO → 400 con el rango; SI_NO con "quizá" → 400; TEXTO de 81 letras en TEXTO_GRACIAS_TICKET → 400; PRESENTACION_WHATSAPP sin «virtual» → 400; clave «NO_EXISTE» → 404.
+- [ ] `DELETE /v1/reglas-negocio/DIAS_PARA_RECOGER` → 200 con "3" y `esDeFabrica` true; la fila se borra.
+- [ ] `GET /v1/reglas-negocio/publicas` sin sesión → solo las 5 públicas; `GET /v1/reglas-negocio` sin sesión → 401; con un rol que solo ve la pantalla, `PUT` → 403.
+- [ ] Después de un `PUT`, otra instancia del back lo toma en menos de 60 s (caché en memoria de 60 s).
+- [ ] DIAS_PARA_ATRASAR_SIN_FECHA = 5 → un pendiente sin fecha registrado hace 3 días ya no sale como atrasado; MESES_PARA_CANCELAR_PENDIENTE = 2 → uno de hace 6 semanas no se cancela.
+- [ ] DIAS_AVISO_SIN_ENTREGAR / DIAS_DEUDA_VENCIDA = 7 → la revisión de ventas encuentra pedidos de 8 días y el título dice «7 días»; DIAS_REVISION_POR_DEFECTO = 30 → sin fechas, revisa los últimos 30 días.
+- [ ] PORCENTAJE_ANTICIPO_FLORES = 30 → un ramo urgente de $1000 pide $300; el aviso al cliente y el mensaje de error dicen 30 %; con 0 no pide anticipo.
+- [ ] MINUTOS_CERRAR_CHAT_INACTIVO y SEGUNDOS_ESPERA_CHAT_HUMANO cambian cuándo se cierra el chat y cuánto espera el bot; AVISO_CHAT_EN_VIVO es lo que dice al pasar a una persona.
+- [ ] PRESENTACION_WHATSAPP cambiada → el siguiente saludo de WhatsApp y el prompt del bot usan la nueva (después de 60 s o justo al guardar); PRESENTACION_REDES igual en Facebook/Instagram.
+- [ ] Dashboard: con `umbralStockBajo` = 2 en Negocio, un artículo con stock 3 ya no cuenta como stock bajo.
+- [ ] Catálogo: `GET /v1/catalogo-pagos` trae tarifas, IVAs y formas con sus planes; `usadaEnPlanes` cuenta los planes que la usan.
+- [ ] `PUT tarifas/{id}` con 3.75 → se guarda 3.75 y la siguiente venta con ese plan cobra esa comisión; con 51 o -1 → 400; id inexistente → 404. Lo mismo con IVA (máximo 30).
+- [ ] `POST formas/{id}/planes` {pagos 6, descripcion, tarifaId, ivaId} → crea `meses_intereses`, `pagos_y_meses` y la combinación en `detalle_pagos` si no existía; la venta con esa opción encuentra su `detalle_pagos`.
+- [ ] Plan con tarifa y sin IVA (o al revés) → 400; pagos 0 o 49 → 400; descripción vacía o de 101 → 400.
+- [ ] Cambiar la tarifa de un plan que usan 2 formas → crea la combinación para las 2.
+- [ ] Después de cualquier cambio del catálogo, las 5 cachés de pagos se limpian (al hacer commit), y la venta ve el cambio sin esperar 6 h.
+
+**Tests existentes que quedaron viejos:** `HallazgosJdbcAdapterTest`, `RevisionVentasControllerTest` y `ChatVivoBotServiceTest` ya no compilan (sus constructores piden ahora las reglas del negocio). `FlorPedidoServiceImplTest` y los que arman `PedidoServiceImpl` a mano reciben `null` en el campo de reglas y fallarán con NullPointerException si pasan por el anticipo o la fecha para recoger. Las pruebas que usen `PlazosDePedidoPendiente.estaAtrasado/debeCancelarse` con la firma vieja, `TipoHallazgo.titulo()`, `PoliticaDeRespuestaWhatsapp.PRESENTACION` o `FloresEternasConstantes.AVISO_FRASE_PENDIENTE` tampoco compilan. No se arreglaron (regla del dueño); el deploy no compila tests.
+
 ### 2026-12-22 Carritos guardados: guardar sin cliente apartando el stock, retomar y descartar
 Dónde vive: dominio `hexagonal/carritoguardado` (`CarritoGuardado`, `LineaGuardada`, `CarritosGuardadosService`, `ApartarStockJpaAdapter`, `CarritosGuardadosJpaAdapter`, `CarritoGuardadoController` en `/v1/carritos-guardados`), regla en `SecurityConfig`, tablas de `migration_carrito_guardado.sql`.
 

@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
 import com.ventas.key.mis.productos.entity.ChatSesion;
 import com.ventas.key.mis.productos.models.chat.ChatEventoUsuario;
 import com.ventas.key.mis.productos.repository.IChatSesionRepository;
@@ -204,17 +206,18 @@ public class ChatSesionServiceImpl implements IChatSesionService {
         return repository.findBySesionId(sesionId).isPresent();
     }
 
-    // Minutos sin actividad tras los que una sesion se marca CERRADA. El log decia "(>30 min)"
-    // pero el corte siempre fue de 5 -- se corrigio el 2026-09-15 para que lo que se ve en los
-    // logs sea lo que de verdad pasa.
-    private static final int MINUTOS_INACTIVIDAD = 5;
+    // Minutos sin actividad tras los que una sesion se marca CERRADA (de fábrica 5). Desde el 2026-12-22 los elige el
+    // dueño en «⚙️ Reglas del negocio» (MINUTOS_CERRAR_CHAT_INACTIVO). Por campo para no tocar el constructor.
+    @org.springframework.beans.factory.annotation.Autowired
+    private ConsultarReglasCasoUso reglasDelNegocio;
 
     @Override
     @Transactional
     public void cerrarSesionesInactivas() {
         // Cerrar NO borra nada: la sesion pasa a CERRADA y sus mensajes siguen en chat_mensaje.
         // El historial completo se conserva, no hay ninguna tarea que lo purgue.
-        LocalDateTime limite = LocalDateTime.now().minusMinutes(MINUTOS_INACTIVIDAD);
+        int minutosDeInactividad = reglasDelNegocio.entero(ReglaDelNegocio.MINUTOS_CERRAR_CHAT_INACTIVO);
+        LocalDateTime limite = LocalDateTime.now().minusMinutes(minutosDeInactividad);
         List<ChatSesion> inactivas = repository.findByEstadoAndUltimaActividadBefore("ACTIVA", limite);
         for (ChatSesion sesion : inactivas) {
             sesion.setEstado("CERRADA");
@@ -225,7 +228,7 @@ public class ChatSesionServiceImpl implements IChatSesionService {
             );
         }
         if (!inactivas.isEmpty()) {
-            log.info("{} sesiones cerradas por inactividad (>{} min)", inactivas.size(), MINUTOS_INACTIVIDAD);
+            log.info("{} sesiones cerradas por inactividad (>{} min)", inactivas.size(), minutosDeInactividad);
         }
     }
 }

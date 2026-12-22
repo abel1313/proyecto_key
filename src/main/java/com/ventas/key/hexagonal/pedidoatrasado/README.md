@@ -3,6 +3,8 @@
 Decisión del dueño (P-A1 en `docs/162_VENTAS_Y_PEDIDOS_COMO_FUNCIONA.md`): un pedido **Pendiente** que se atrasa ya no se
 cancela a los 2 días. Sale en un aviso para que el dueño lo revise, y solo se cancela si pasa **un mes**.
 
+> Desde el 2026-12-22 los «2 días» y el «un mes» son los valores de fábrica: se cambian en «⚙️ Reglas del negocio» (`DIAS_PARA_ATRASAR_SIN_FECHA`, `MESES_PARA_CANCELAR_PENDIENTE`). `PlazosDePedidoPendiente` recibe el valor como parámetro.
+
 ## Reglas (`dominio/modelo/PlazosDePedidoPendiente`)
 - **A1 — Atrasado con fecha:** la fecha de recogida ya pasó (antes de hoy, hora de México).
 - **A2 — Atrasado sin fecha:** sin fecha de recogida, hecho hace 2 días o más (día de `fecha_hora_registro`, o `fecha_pedido` si no hay hora).
