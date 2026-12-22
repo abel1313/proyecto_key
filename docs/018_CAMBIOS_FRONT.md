@@ -10,6 +10,14 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-22 — Corregir el precio de un pedido ya cobrado (endpoint nuevo)
+
+`POST /v1/devoluciones/pedido/{pedidoId}/corregir-precio` — body `{ detalleId, precioUnitario, destinoDinero, nota }`.
+- Solo baja el precio de una línea de un contado cobrado («Entregado») o de un Apartado / Ir pagando liquidado («PAGADO»). Mismo permiso que Devolver artículos (acción `devolver-articulos` de Mis pedidos).
+- `destinoDinero`: `REGRESARLO` (sale como dinero regresado hoy), `DEJARLO_A_FAVOR` (vacío = a favor) o `NO_SE_COBRO` (la diferencia nunca se cobró: solo baja lo cobrado; solo contado).
+- 200 → `data: { pedidoId, precioAntes, precioNuevo, totalAntes, totalNuevo, diferencia, destinoDinero, mensaje }`. 400 → `mensaje` con la regla que no se cumple; el front lo muestra tal cual.
+- El precio queda fijo: el precio por cantidad ya no lo cambia. La venta del pedido conserva su id y su fecha.
+
 ## 2026-12-21 — Reconciliación de imágenes: «Limpiar BD» puede responder 400 y el resultado trae `avisoDeLimpieza` (campo nuevo)
 
 - `POST /v1/admin/reconciliacion/imagenes/limpiar-bd` ahora responde **400** con `mensaje` «No encontré archivos en la carpeta de imágenes del servidor, así que no borré nada…» cuando la carpeta de imágenes del servidor no existe o está vacía. El front tiene que mostrar ese `mensaje` (antes solo decía «No se pudo ejecutar la limpieza de BD»).
