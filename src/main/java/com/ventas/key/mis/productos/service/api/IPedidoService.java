@@ -46,6 +46,12 @@ public interface IPedidoService extends ICrud<
     /** Cambia la forma de cobro de un pedido ya creado, cobrando lo que falte en el mismo paso. */
     com.ventas.key.mis.productos.models.pedidos.PedidoDetalleResponse cambiarTipoPedido(
             int pedidoId, com.ventas.key.mis.productos.models.pedidos.CambiarTipoPedidoRequest request);
+
+    /**
+     * Regresa a «Falta pagar» y «Falta entregar» un pedido de contado que se marcó cobrado por error: borra su venta y lo deja como
+     * un pedido de contado sin cobrar (Pendiente), con las mismas opciones. Solo el administrador.
+     */
+    com.ventas.key.mis.productos.models.pedidos.PedidoDetalleResponse regresarContadoAFaltaPagar(int pedidoId, String motivo);
     /**
      * El mismo cambio, para un pedido que esta en un grupo: lo llama el grupo cuando cambia la
      * forma de cobro de todos sus pedidos (grupopedido R20). Sin cobro: el dinero entra como abono

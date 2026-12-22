@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-22 Regresar a «Falta pagar» un pedido de contado cobrado por error
+Dónde vive: `PedidoServiceImpl.regresarContadoAFaltaPagar` y `dineroYaMovidoDelPedido`, `PedidoController.regresarAFaltaPagar` (`PUT /v1/pedidos/{id}/regresar-a-falta-pagar`), regla en `SecurityConfig` (acción `anular-abono`), y `PedidoEditable.admiteCambioDePrecioDeLinea` en `EditarArticulosService.cambiarPrecio`. Pedido del dueño: un contado pagado y entregado no se podía regresar a «Falta pagar» para corregirlo como uno sin cobrar.
+
+Debe comprobar:
+- [ ] Contado «Entregado» y entregado, con motivo → 200; `estado_pedido` «Pendiente», `tipo_pedido` NORMAL, `total_pagado` 0, `entregado` 0 y `fecha_entregado` nula; su fila de `venta` y sus `detalle_venta_variantes` ya no existen; el stock de sus artículos no cambia; observaciones con «[fecha] Se regresó a Falta pagar y Falta entregar: motivo».
+- [ ] Después, 💵 Cobrar (`PUT /v1/pedidos/{id}`) lo cobra otra vez y crea una venta nueva con la fecha de hoy.
+- [ ] Sin motivo o solo espacios → 400 «Escribe por qué…»; motivo de más de 200 letras → 400; nada cambia.
+- [ ] Apartado o Ir pagando, contado sin cobrar o cancelado → 409 «no está cobrado de contado…».
+- [ ] Con una fila en `salida_dinero`, `saldo_a_favor_movimiento` o `pieza_danada` del pedido → 409 que dice cuál, y nada cambia (la venta sigue).
+- [ ] Unido a un grupo activo → 409 «sepáralo primero»; con cobro de tarjeta en proceso → 400.
+- [ ] Usuario sin ROLE_ADMIN aunque tenga la acción → 409 «Solo el administrador…»; sin la acción → 403.
+- [ ] «$» de una línea en un contado «Pendiente» → 200 y el total cambia; en un contado «Entregado» sigue el 400; pasar un artículo a otro cliente en un «Pendiente» sigue rechazado.
+
 ### 2026-12-22 Corregir el precio de un pedido ya cobrado (bajarlo) y qué pasó con la diferencia
 Dónde vive: `PedidoADevolver.lineaParaCorregirPrecio` y `exigirQueLaDiferenciaPuedaQuedarSinCobrar`, `CorregirPrecioService.corregir`, `PedidoParaDevolverJpaAdapter.fijarPrecio` y `bajarLoCobradoAlTotal`, `DevolucionController.corregirPrecio` (`POST /v1/devoluciones/pedido/{id}/corregir-precio`), regla en `SecurityConfig` (acción `devolver-articulos`). Pedido del dueño: un contado ya pagado y entregado de $275 (3 × $80 + bolsa $35) que eran $270 no se podía corregir.
 

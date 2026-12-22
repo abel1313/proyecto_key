@@ -250,8 +250,8 @@ public class EditarArticulosService implements EditarArticulosCasoUso {
         PedidoEditable pedido = pedidoAbierto(pedidoId);
         ArticuloDePedido linea = pedido.linea(detalleId)
                 .orElseThrow(() -> ArticuloNoEncontradoException.lineaDePedido(pedidoId, detalleId));
-        if (!pedido.admiteCambioDePrecio()) {
-            throw new EdicionPedidoException("El precio solo se puede cambiar en un pedido en Apartado o Ir pagando que todavia no esta pagado. "
+        if (!pedido.admiteCambioDePrecioDeLinea()) {
+            throw new EdicionPedidoException("El precio solo se puede cambiar en un pedido que todavia no esta pagado (de contado sin cobrar, Apartado o Ir pagando). "
                     + "Este pedido ya esta en estado " + pedido.estado());
         }
         if (Double.isNaN(precioUnitario) || precioUnitario <= 0) {
