@@ -7,6 +7,21 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-22 Corregir el precio de un pedido ya cobrado (bajarlo) y qué pasó con la diferencia
+Dónde vive: `PedidoADevolver.lineaParaCorregirPrecio` y `exigirQueLaDiferenciaPuedaQuedarSinCobrar`, `CorregirPrecioService.corregir`, `PedidoParaDevolverJpaAdapter.fijarPrecio` y `bajarLoCobradoAlTotal`, `DevolucionController.corregirPrecio` (`POST /v1/devoluciones/pedido/{id}/corregir-precio`), regla en `SecurityConfig` (acción `devolver-articulos`). Pedido del dueño: un contado ya pagado y entregado de $275 (3 × $80 + bolsa $35) que eran $270 no se podía corregir.
+
+Debe comprobar:
+- [ ] Contado «Entregado» de $275, bolsa de $35 → $30 con `NO_SE_COBRO` → 200; la línea queda en $30, `total_pedido` 270, `total_pagado` 270 (si era 275), la venta del pedido queda en $270 con la misma id y fecha; no hay fila nueva en `salida_dinero` ni en `saldo_a_favor_movimiento`; observaciones con «[fecha] Precio corregido: «bolsa regalo» de $35.00 a $30.00 (total $275.00 a $270.00). La diferencia de $5.00 no se le había cobrado…».
+- [ ] Mismo pedido con `REGRESARLO` → salida de dinero de $5 de hoy con motivo `DINERO_DE_MAS` y `pedido_id`; el reporte de dinero que entró sigue contando $275 el día del cobro (regla D6) y $5 de salida hoy.
+- [ ] Con `DEJARLO_A_FAVOR` (o vacío) y cliente con datos → movimiento de saldo a favor de $5; sin datos del cliente y sin elegir → 400 «…solo se le pueden regresar. Elige regresárselos» y nada cambia (ni el precio ni la venta).
+- [ ] Ir pagando o Apartado liquidado («PAGADO») → `REGRESARLO`/`DEJARLO_A_FAVOR` funcionan (lo pagado se ajusta a los abonos); `NO_SE_COBRO` → 400 «En un Apartado o Ir pagando lo cobrado son sus pagos…».
+- [ ] Contado sin cobrar o crédito sin liquidar → 400 «todavía no está cobrado / liquidado…».
+- [ ] Precio igual → 400 «ya tiene ese precio»; precio mayor → 400 «En un pedido ya cobrado el precio solo se puede bajar…»; 0, negativo o nulo → 400 «mayor a 0»; más de 1,000,000 → 400.
+- [ ] Línea de una promoción → 400 «es de una promoción: su precio lo da el combo»; línea de otro pedido o `detalleId` nulo → 400.
+- [ ] Una línea con precio por cantidad (grupo) corregida a mano → el recálculo ya no la regresa al precio de grupo (`fijarPrecioManual`).
+- [ ] Nota con «<script>» o de más de 200 letras → 400 y nada cambia.
+- [ ] Sin la acción `devolver-articulos` → 403.
+
 ## 2026-12-21 — Sonar en la subida a prod: regex sin rangos repetidos y conversión explícita
 
 - `NotaDeDevolucion.ETIQUETA_O_SCRIPT` y `ReglasDeLaCinta.ETIQUETA_O_SCRIPT`: `[a-zA-Z!/?]` pasa a `[a-z!/?]` (el patrón ya es CASE_INSENSITIVE, así que es lo mismo).

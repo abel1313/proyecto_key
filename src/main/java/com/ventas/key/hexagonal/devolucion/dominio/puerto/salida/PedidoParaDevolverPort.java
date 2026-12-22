@@ -17,6 +17,12 @@ public interface PedidoParaDevolverPort {
     /** Regresa piezas al stock del artículo y de su producto. */
     void regresarAlStock(int varianteId, int productoId, int cantidad);
 
+    /** Le pone a la línea un precio corregido a mano: el recálculo por cantidad ya no lo cambia. */
+    void fijarPrecio(int pedidoId, int detalleId, BigDecimal precioNuevo);
+
+    /** Lo cobrado de un contado baja al total del pedido, sin anotar salida ni saldo (la diferencia nunca se cobró). */
+    void bajarLoCobradoAlTotal(int pedidoId);
+
     /** Vuelve a calcular el precio por cantidad con lo que quedó y guarda el total nuevo del pedido. */
     BigDecimal recalcularTotal(int pedidoId);
 
