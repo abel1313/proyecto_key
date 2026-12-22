@@ -11,7 +11,6 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 // Arma el menú izquierdo desde la base (2026-12-22, pedido del dueño: que el menú sea configurable
 // desde Menús y submenús). Antes los nombres, iconos, orden y grupos estaban fijos en
@@ -59,7 +58,7 @@ public class MenuLateralService {
                 .sorted(Comparator
                         .comparing(MenuLateralService::lugarEnElMenu, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(PantallaDelMenuDto::orden, Comparator.nullsLast(Comparator.naturalOrder())))
-                .collect(Collectors.toList());
+                .toList();
     }
 
     // Los grupos y las pantallas sueltas comparten una sola escala: el grupo se acomoda por su
