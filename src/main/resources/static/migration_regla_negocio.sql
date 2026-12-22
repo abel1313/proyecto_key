@@ -35,6 +35,16 @@ WHERE s.ruta = 'admin/reglas-negocio'
   AND ro.nombre_rol = 'ROLE_ADMIN'
   AND NOT EXISTS (SELECT 1 FROM rol_submenu e WHERE e.rol_id = ro.id AND e.submenu_id = s.id);
 
+-- El administrador también la puede editar (sin esto, Gestión de roles muestra ROLE_ADMIN con «Ver»
+-- marcado y «✏️ Editar» sin marcar en esta pantalla; añadido el 2026-12-22 tras la prueba de roles en QA).
+INSERT INTO rol_submenu_escritura (rol_id, submenu_id)
+SELECT ro.id, s.id
+FROM roles ro
+CROSS JOIN submenu s
+WHERE s.ruta = 'admin/reglas-negocio'
+  AND ro.nombre_rol = 'ROLE_ADMIN'
+  AND NOT EXISTS (SELECT 1 FROM rol_submenu_escritura e WHERE e.rol_id = ro.id AND e.submenu_id = s.id);
+
 -- ============================================================
 -- VERIFICACIÓN
 -- ============================================================
@@ -44,4 +54,6 @@ WHERE s.ruta = 'admin/reglas-negocio'
 -- SELECT s.id, s.ruta, s.nombre, s.menu_id, s.orden FROM submenu s WHERE s.ruta = 'admin/reglas-negocio';
 -- 3) El administrador la ve: 1 fila.
 -- SELECT ro.nombre_rol, s.ruta FROM rol_submenu rs JOIN roles ro ON ro.id = rs.rol_id JOIN submenu s ON s.id = rs.submenu_id WHERE s.ruta = 'admin/reglas-negocio';
+-- 4) El administrador la puede editar: 1 fila.
+-- SELECT ro.nombre_rol, s.ruta FROM rol_submenu_escritura e JOIN roles ro ON ro.id = e.rol_id JOIN submenu s ON s.id = e.submenu_id WHERE s.ruta = 'admin/reglas-negocio';
 -- Después de correrlo hay que volver a entrar (los permisos viajan en el JWT).

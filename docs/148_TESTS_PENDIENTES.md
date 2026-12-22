@@ -16,6 +16,7 @@ Debe comprobar:
 - [ ] `PUT` con "0", "31", "abc" o vacío en una regla ENTERO → 400 con el rango; SI_NO con "quizá" → 400; TEXTO de 81 letras en TEXTO_GRACIAS_TICKET → 400; PRESENTACION_WHATSAPP sin «virtual» → 400; clave «NO_EXISTE» → 404.
 - [ ] `DELETE /v1/reglas-negocio/DIAS_PARA_RECOGER` → 200 con "3" y `esDeFabrica` true; la fila se borra.
 - [ ] `GET /v1/reglas-negocio/publicas` sin sesión → solo las 5 públicas; `GET /v1/reglas-negocio` sin sesión → 401; con un rol que solo ve la pantalla, `PUT` → 403.
+- [ ] Después de `migration_regla_negocio.sql`, Gestión de roles muestra ROLE_ADMIN con «Ver» y «✏️ Editar» marcados en Reglas del negocio (fila en `rol_submenu` y en `rol_submenu_escritura`); correr el script otra vez no agrega filas.
 - [ ] Después de un `PUT`, otra instancia del back lo toma en menos de 60 s (caché en memoria de 60 s).
 - [ ] DIAS_PARA_ATRASAR_SIN_FECHA = 5 → un pendiente sin fecha registrado hace 3 días ya no sale como atrasado; MESES_PARA_CANCELAR_PENDIENTE = 2 → uno de hace 6 semanas no se cancela.
 - [ ] DIAS_AVISO_SIN_ENTREGAR / DIAS_DEUDA_VENCIDA = 7 → la revisión de ventas encuentra pedidos de 8 días y el título dice «7 días»; DIAS_REVISION_POR_DEFECTO = 30 → sin fechas, revisa los últimos 30 días.
