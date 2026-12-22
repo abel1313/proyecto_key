@@ -71,6 +71,7 @@ public class MenuLateralService {
                 pantalla.getMenu() != null ? pantalla.getMenu().getId() : null,
                 pantalla.getMenu() != null ? pantalla.getMenu().getNombre() : null,
                 pantalla.getMenu() != null ? pantalla.getMenu().getIcono() : null,
-                pantalla.getMenu() != null ? pantalla.getMenu().getOrden() : null);
+                pantalla.getMenu() != null ? pantalla.getMenu().getOrden() : null,
+                pantalla.getDescripcion());
     }
 }

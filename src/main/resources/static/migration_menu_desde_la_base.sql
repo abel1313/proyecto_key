@@ -177,6 +177,15 @@ WHERE ruta = 'admin/whatsapp' AND descripcion LIKE '%Sistema → WhatsApp%';
 UPDATE submenu SET descripcion = REPLACE(descripcion, 'Vive en el grupo "Envíos" del menú.', 'Vive en el grupo "Pedidos y entregas" del menú.')
 WHERE ruta = 'entregas-zona' AND descripcion LIKE '%"Envíos"%';
 
+-- El menú ahora muestra la descripción al pasar el mouse. Estas tres la tenían escrita a mano en
+-- el menú del front; se pasan a la base solo si todavía no tienen una.
+UPDATE submenu SET descripcion = 'Lista de productos: el producto base, sin talla ni color (ej. Blusa Zara).'
+WHERE ruta = 'productos/buscar' AND (descripcion IS NULL OR descripcion = '');
+UPDATE submenu SET descripcion = 'Da de alta el producto base (ej. Blusa Zara). Todavía no se vende: primero hay que agregarle artículos con su talla y color.'
+WHERE ruta = 'productos/agregar' AND (descripcion IS NULL OR descripcion = '');
+UPDATE submenu SET descripcion = 'Da de alta lo que sí se vende (ej. Blusa Zara / M / Negro) a partir de un producto que ya existe. Esto es lo que ve el cliente en la Tienda.'
+WHERE ruta = 'tienda/venta' AND (descripcion IS NULL OR descripcion = '');
+
 -- 5c. Envíos se quedó sin pantallas: se borra, solo si de verdad está vacío.
 DELETE FROM menu
 WHERE nombre = 'Envíos'
