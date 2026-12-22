@@ -10,6 +10,18 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-22 — «⚙️ Reglas del negocio»: plazos, textos y catálogo de pagos editables (endpoints nuevos)
+
+Pantalla nueva `admin/reglas-negocio` (submenú de Sistema). Requiere `migration_regla_negocio.sql` (tabla `regla_negocio` + submenú) antes del back; si el back sube antes, todo sigue con los valores de fábrica y solo guardar da error. Después del script hay que volver a entrar.
+- `GET /v1/reglas-negocio/publicas` (sin sesión) → objeto `{ CLAVE: "valor" }` con `DIAS_PARA_RECOGER`, `PORCENTAJE_ANTICIPO_FLORES`, `PAGO_EN_LINEA_CLIENTES` ("true"/"false"), `TEXTO_GRACIAS_TICKET`, `TEXTO_GARANTIA_TICKET`. El front lo pide una vez (`ReglasNegocioService.publicas$`); si falla usa los de fábrica.
+- `GET /v1/reglas-negocio` (pantalla `admin/reglas-negocio`) → arreglo `{ clave, grupo, tituloGrupo, tipo: ENTERO|SI_NO|TEXTO, etiqueta, ayuda, valor, valorDeFabrica, esDeFabrica, minimo, maximo, actualizado, actualizadoPor }`. Para TEXTO, `maximo` es el largo máximo.
+- `PUT /v1/reglas-negocio/{clave}` body `{ valor }` (escritura) → la regla. 400 `mensaje` fuera de rango, no es número, texto vacío o largo, o la presentación del bot sin «virtual»/«automático»; 404 clave desconocida.
+- `DELETE /v1/reglas-negocio/{clave}` → la regla con su valor de fábrica.
+- `GET /v1/catalogo-pagos` → `{ tarifas: [{id, valor, descripcion, usadaEnPlanes}], ivas: [...], formas: [{ id, nombre, planes: [{ opcionId, plan: { id, pagos, descripcion, tarifaId, ivaId } }] }] }`. Porcentajes en unidades (3.5 = 3.5 %).
+- `PUT /v1/catalogo-pagos/tarifas/{id}`, `POST /v1/catalogo-pagos/tarifas`, `PUT /v1/catalogo-pagos/ivas/{id}`, `POST /v1/catalogo-pagos/ivas` body `{ valor, descripcion }`; `PUT /v1/catalogo-pagos/planes/{id}` y `POST /v1/catalogo-pagos/formas/{formaDePagoId}/planes` body `{ pagos, descripcion, tarifaId, ivaId }`. Todos devuelven el catálogo completo. 400: tarifa fuera de 0–50, IVA fuera de 0–30, pagos fuera de 1–48, nombre vacío o de más de 100, tarifa sin IVA o al revés; 404 id que no existe.
+- Ojo: los reportes de comisión se recalculan con el catálogo de hoy, así que cambiar un porcentaje cambia también lo que dicen de ventas pasadas; la pantalla lo avisa.
+- Sin cambio de contrato, pero ahora salen de las reglas: el mensaje de «fecha para recoger» (`DIAS_PARA_RECOGER`), el % de anticipo de los ramos urgentes, el umbral de stock bajo del Dashboard (ahora usa el de «Negocio»), y las presentaciones de los bots.
+
 ## 2026-12-22 — Carritos guardados: el admin guarda un carrito sin cliente y aparta su stock (endpoints nuevos)
 
 Solo ROLE_ADMIN. Requiere `migration_carrito_guardado.sql` (2 tablas nuevas) antes del back.

@@ -11,6 +11,7 @@ import com.ventas.key.hexagonal.revisionventas.dominio.puerto.salida.HallazgosPo
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.function.IntSupplier;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,21 +25,28 @@ public class RevisarVentasService implements RevisarVentasCasoUso {
 
     /** Cuántos casos concretos se muestran por tipo. */
     public static final int EJEMPLOS_POR_TIPO = 50;
+    /** De fábrica; el que vale lo da {@code diasPorDefecto} («⚙️ Reglas del negocio», 2026-12-22). */
     public static final int DIAS_POR_DEFECTO = 90;
     private static final ZoneId ZONA = ZoneId.of("America/Mexico_City");
 
     private final HallazgosPort hallazgos;
     private final Clock reloj;
+    private final IntSupplier diasPorDefecto;
 
     public RevisarVentasService(HallazgosPort hallazgos, Clock reloj) {
+        this(hallazgos, reloj, () -> DIAS_POR_DEFECTO);
+    }
+
+    public RevisarVentasService(HallazgosPort hallazgos, Clock reloj, IntSupplier diasPorDefecto) {
         this.hallazgos = hallazgos;
         this.reloj = reloj;
+        this.diasPorDefecto = diasPorDefecto;
     }
 
     @Override
     public ResultadoRevision revisar(LocalDate desde, LocalDate hasta) {
         LocalDate fin = hasta != null ? hasta : LocalDate.now(reloj.withZone(ZONA));
-        LocalDate inicio = desde != null ? desde : fin.minusDays(DIAS_POR_DEFECTO);
+        LocalDate inicio = desde != null ? desde : fin.minusDays(diasPorDefecto.getAsInt());
         if (inicio.isAfter(fin)) {
             throw new RevisionVentasException.FechasInvalidas("La fecha «desde» no puede ser después de «hasta».");
         }

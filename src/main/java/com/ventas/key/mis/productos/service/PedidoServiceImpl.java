@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
 import com.ventas.key.hexagonal.comisionterminal.dominio.modelo.ComisionDeTerminal;
 import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
@@ -105,6 +107,9 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     private final IRamoPedidoDetalleRepository iRamoPedidoDetalleRepository;
     private final IAccesorioRamoRepository iAccesorioRamoRepository;
     private final IColorFlorRepository iColorFlorRepository;
+    /** Días para recoger en tienda (2026-12-22: se cambia en «⚙️ Reglas del negocio»). Por campo para no tocar el constructor. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ConsultarReglasCasoUso reglasDelNegocio;
 
     @Autowired private CacheService cacheService;
     @Autowired private BloqueoStock bloqueoStock;
@@ -229,10 +234,12 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         if (!esRecogerEnTienda) return null;
 
         LocalDate hoy = LocalDate.now();
-        LocalDate maxFecha = hoy.plusDays(3);
+        int diasParaRecoger = reglasDelNegocio.entero(ReglaDelNegocio.DIAS_PARA_RECOGER);
+        LocalDate maxFecha = hoy.plusDays(diasParaRecoger);
         if (fechaElegida == null) return maxFecha;
         if (fechaElegida.isBefore(hoy) || fechaElegida.isAfter(maxFecha)) {
-            throw new RuntimeException("La fecha para recoger en tienda debe ser entre hoy y los próximos 3 días");
+            throw new RuntimeException("La fecha para recoger en tienda debe ser entre hoy y los próximos "
+                    + diasParaRecoger + (diasParaRecoger == 1 ? " día" : " días"));
         }
         return fechaElegida;
     }

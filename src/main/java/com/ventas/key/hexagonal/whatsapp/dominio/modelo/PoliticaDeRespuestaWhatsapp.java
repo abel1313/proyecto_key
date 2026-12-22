@@ -14,17 +14,27 @@ import java.util.regex.Pattern;
  */
 public final class PoliticaDeRespuestaWhatsapp {
 
-    /**
-     * Cómo se presenta el bot en el primer mensaje (regla R22). ES EL ÚNICO LUGAR donde vive ese texto: lo usan
-     * el saludo de todas las respuestas del dominio y las instrucciones al modelo ({@code PRIMER_MENSAJE} y
-     * las reglas de WhatsApp). Provisional: el dueño elige el texto final y se cambia aquí, nada más.
-     * Tiene que seguir diciendo que es virtual (no una persona).
-     */
     /** R11: se manda UNA vez al día cuando el cliente ya gastó sus mensajes de hoy y no está en medio de una venta. */
     public static final String LIMITE_DEL_DIA =
             "Por ahora ya no puedo seguir atendiéndote por aquí 😊 Un administrador te seguirá atendiendo en cuanto pueda 💖";
 
-    public static final String PRESENTACION = "Te atiende Jade, la asistente virtual de Novedades Jade 💖";
+    /**
+     * Cómo se presenta el bot en el primer mensaje (regla R22). Desde el 2026-12-22 el dueño la cambia en «⚙️ Reglas del
+     * negocio» (regla PRESENTACION_WHATSAPP, que exige que siga diciendo «virtual»); la infraestructura la pone aquí con
+     * {@link #usarPresentacion}. Mientras tanto vale la de fábrica.
+     */
+    public static final String PRESENTACION_DE_FABRICA = "Te atiende Jade, la asistente virtual de Novedades Jade 💖";
+
+    private static volatile String presentacion = PRESENTACION_DE_FABRICA;
+
+    public static String presentacion() {
+        return presentacion;
+    }
+
+    /** Un texto vacío deja la de fábrica. La validación (que diga «virtual») la hace la regla antes de guardarlo. */
+    public static void usarPresentacion(String texto) {
+        presentacion = texto == null || texto.isBlank() ? PRESENTACION_DE_FABRICA : texto.trim();
+    }
 
     // Cualquier marca ##ALGO## o ##ALGO[...]## que el modelo haya dejado.
     private static final Pattern MARCAS = Pattern.compile("##[A-Z]+(\\[[^\\]]*\\])?##");
@@ -68,7 +78,7 @@ public final class PoliticaDeRespuestaWhatsapp {
 
     /** «¡Hola!» y la presentación solo en el primer mensaje; a mitad de la conversación se contesta directo. */
     static String saludo(boolean esPrimeraVez) {
-        return esPrimeraVez ? "¡Hola! " + PRESENTACION + " " : "";
+        return esPrimeraVez ? "¡Hola! " + presentacion() + " " : "";
     }
 
     /** Marca del primer aviso de fuera de horario: sirve para no repetirlo si el cliente insiste (regla R12). */

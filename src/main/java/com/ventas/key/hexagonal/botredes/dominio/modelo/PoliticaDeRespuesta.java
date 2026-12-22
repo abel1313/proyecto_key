@@ -10,7 +10,23 @@ import java.util.regex.Pattern;
  */
 public final class PoliticaDeRespuesta {
 
-    static final String PRESENTACION = "Soy el asistente automático de Novedades Jade. ";
+    /**
+     * Presentación del primer mensaje directo (lo pide Meta). Desde el 2026-12-22 el dueño la cambia en «⚙️ Reglas del
+     * negocio» (regla PRESENTACION_REDES, que exige que diga «automático» o «virtual»); la infraestructura la pone aquí
+     * con {@link #usarPresentacion}.
+     */
+    public static final String PRESENTACION_DE_FABRICA = "Soy el asistente automático de Novedades Jade.";
+
+    private static volatile String presentacion = PRESENTACION_DE_FABRICA;
+
+    static String presentacion() {
+        return presentacion + " ";
+    }
+
+    /** Un texto vacío deja la de fábrica. */
+    public static void usarPresentacion(String texto) {
+        presentacion = texto == null || texto.isBlank() ? PRESENTACION_DE_FABRICA : texto.trim();
+    }
     static final String SALUDO_ESCALADO_COMENTARIO = "En un momento te compartimos la información 💖";
     static final String SALUDO_ESCALADO_MENSAJE = "En un momento te atendemos 💖";
     static final String SALUDO_CORDIAL_COMENTARIO = "Gracias por tu comentario 💖";
@@ -172,6 +188,6 @@ public final class PoliticaDeRespuesta {
     // los comentarios públicos no (decisión del dueño, 2026-09-24).
     private static String saludo(Canal canal, boolean esPrimeraVez) {
         boolean presentarse = esPrimeraVez && canal == Canal.MENSAJE_DIRECTO;
-        return "¡Hola! 😊 " + (presentarse ? PRESENTACION : "");
+        return "¡Hola! 😊 " + (presentarse ? presentacion() : "");
     }
 }
