@@ -602,6 +602,9 @@ public class SecurityConfig {
                         // Acción propia de Mis pedidos: mueve stock, la venta y dinero (migración #30).
                         .requestMatchers(HttpMethod.POST, "/v1/devoluciones/pedido/*")
                                 .hasAnyAuthority(accion("pedidos/mis-pedidos", "devolver-articulos"))
+                        // Corregir el precio de un pedido ya cobrado (2026-12-22): mueve la venta y el dinero igual que devolver.
+                        .requestMatchers(HttpMethod.POST, "/v1/devoluciones/pedido/*/corregir-precio")
+                                .hasAnyAuthority(accion("pedidos/mis-pedidos", "devolver-articulos"))
                         .requestMatchers("/v1/devoluciones/**").denyAll()
 
                         // ── Abonos (apartado / fiado) ────────────────────────────────────

@@ -78,10 +78,7 @@ public class PedidoParaDevolverJpaAdapter implements PedidoParaDevolverPort {
     @Override
     public void quitarPiezas(int pedidoId, int detalleId, int cantidad) {
         Pedido pedido = pedidoDe(pedidoId);
-        DetallePedido detalle = pedido.getDetalles().stream()
-                .filter(linea -> Objects.equals(linea.getId(), detalleId))
-                .findFirst()
-                .orElseThrow(() -> new DevolucionException("La línea " + detalleId + " no es del pedido #" + pedidoId));
+        DetallePedido detalle = lineaDe(pedido, pedidoId, detalleId);
         if (cantidad >= detalle.getCantidad()) {
             detalleRepository.delete(detalle);
             pedido.getDetalles().remove(detalle);
@@ -106,6 +103,25 @@ public class PedidoParaDevolverJpaAdapter implements PedidoParaDevolverPort {
             colorDeFlor.setStock(articulo.getStock());
             colorFlorRepository.save(colorDeFlor);
         });
+    }
+
+    @Override
+    public void fijarPrecio(int pedidoId, int detalleId, BigDecimal precioNuevo) {
+        DetallePedido detalle = lineaDe(pedidoDe(pedidoId), pedidoId, detalleId);
+        double precioDeAntes = detalle.getPrecioUnitario() == null ? 0.0 : detalle.getPrecioUnitario();
+        detalle.setPrecioUnitario(precioNuevo.doubleValue());
+        detalle.setSubTotal(precioNuevo.doubleValue() * detalle.getCantidad());
+        detalleRepository.save(detalle);
+        repreciarPorCantidad.fijarPrecioManual(detalleId, precioDeAntes);   // el recálculo por cantidad ya no la toca
+    }
+
+    @Override
+    public void bajarLoCobradoAlTotal(int pedidoId) {
+        Pedido pedido = pedidoDe(pedidoId);
+        if (pedido.getTotalPagado() != null && pedido.getTotalPagado() > pedido.getTotalPedido()) {
+            pedido.setTotalPagado(pedido.getTotalPedido());   // el de mostrador guarda lo cobrado; el confirmado o con tarjeta deja 0
+            pedidoRepository.save(pedido);
+        }
     }
 
     @Override
@@ -137,6 +153,13 @@ public class PedidoParaDevolverJpaAdapter implements PedidoParaDevolverPort {
         pedidoRepository.save(pedido);
     }
 
+    private static DetallePedido lineaDe(Pedido pedido, int pedidoId, int detalleId) {
+        return pedido.getDetalles().stream()
+                .filter(linea -> Objects.equals(linea.getId(), detalleId))
+                .findFirst()
+                .orElseThrow(() -> new DevolucionException("La línea " + detalleId + " no es del pedido #" + pedidoId));
+    }
+
     private Pedido pedidoDe(int pedidoId) {
         return pedidoRepository.findById(pedidoId).orElseThrow(() -> new DevolucionException("Pedido no encontrado: " + pedidoId));
     }
@@ -166,7 +189,7 @@ public class PedidoParaDevolverJpaAdapter implements PedidoParaDevolverPort {
         }
         return new LineaDevolvible(detalle.getId(), articulo.getId(), producto == null ? 0 : producto.getId(),
                 producto == null ? "Artículo " + articulo.getId() : producto.getNombre(), detalle.getCantidad(),
-                detalle.getPromocion() == null ? null : detalle.getPromocion().getId(), dinero(costo));
+                detalle.getPromocion() == null ? null : detalle.getPromocion().getId(), dinero(costo), dinero(detalle.getPrecioUnitario()));
     }
 
     private static BigDecimal dinero(Double monto) {
