@@ -24447,7 +24447,8 @@ devolución de un contado: cuenta lo cobrado el día de la venta y lo regresado 
 ## 2026-12-22 · El menú lateral sale de la base
 
 - **Nuevo** `GET /mis-productos/v1/menu-lateral/sin-sesion` (sin token): `{ data: IPantallaDelMenu[] }` con la misma forma que `mi-menu`
-  (`nombre, ruta, icono, orden, grupoId, grupo, grupoIcono, grupoOrden`). Trae lo que se ve sin cuenta: Inicio, Código QR y Login.
+  (`nombre, ruta, icono, orden, grupoId, grupo, grupoIcono, grupoOrden, descripcion`). Trae lo que se ve sin cuenta: Inicio, Código QR y Login.
+- `IPantallaDelMenu` trae un campo nuevo, `descripcion` (texto para el `title` del menú; puede venir null).
 - **`GET /v1/usuarios/mi-menu`** cambia de contenido, no de forma: ahora trae **todo** lo que va en el menú de esa persona, también lo
   público (Inicio, Tienda, Favoritos, Mis pedidos…), sin las pantallas marcadas fuera del menú y sin Login. Viene ordenado por
   `grupoOrden` y luego `orden`; los grupos y las pantallas sueltas comparten la misma escala de orden. Las sueltas traen `grupoId` null.
