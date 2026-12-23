@@ -32,4 +32,7 @@ public class ConfigurarRifaResumenDto {
 
     /** Si es la rifa que el link público sirve hoy. Solo una a la vez. */
     private Boolean publica;
+
+    /** Nombre que el dueño le puso a la rifa (columna `descripcion`). Puede venir null. */
+    private String descripcion;
 }
