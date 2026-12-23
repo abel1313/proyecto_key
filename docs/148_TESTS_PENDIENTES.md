@@ -7,6 +7,23 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-23 Sitio web: chat solo informativo que manda al chat en vivo, cómo comprar, tarjeta según la regla, ejemplos de fotos y precio fijo
+Archivo: `ChatbotSitioWebService` (solo el bot del sitio; WhatsApp, chat en vivo y redes no cambian).
+- `promptBase()` cambia en la base «Si una persona va a atender… En un momento te atendemos» por «invítalo al chat en vivo», y agrega antes del catálogo `AQUI_NO_HAY_PERSONA`, `comoComprar()` y `PRECIO_DEL_SITIO`.
+- `comoComprar()` usa «Días para recoger» y «Los clientes pueden pagar con tarjeta en línea» de ⚙️ Reglas del negocio (sin `ConsultarReglasCasoUso`: 3 días y sin tarjeta).
+- `politicasTienda()`: con la regla de tarjeta encendida cambia la línea de pagos por `PAGOS_CON_TARJETA`.
+- `seccionMostrarProductos()` cambia los ejemplos con «Mochila», «Coach», «bolsa» y «cod1230981» por huecos entre corchetes y agrega el aviso de no copiar palabras de los ejemplos.
+
+Debe comprobar:
+- [ ] El prompt del sitio ya no contiene `##BUSCAR[Mochila,0]##`, `##BUSCAR[Coach,0]##`, `##BUSCAR[bolsa,0]##` ni `cod1230981` (la frase «Mochila Prada» de la regla de precisión sí se queda).
+- [ ] Ningún ejemplo de `EJEMPLOS_SIN_PRODUCTO` deja de encontrarse en la base (si la base cambia, se registra un aviso y el ejemplo queda igual).
+- [ ] El aviso de los corchetes queda antes de los ejemplos del CASO 1.
+- [ ] `PRECIO_DEL_SITIO` queda justo antes de «CATÁLOGO ACTUAL»; sin ancla, al final.
+- [ ] El prompt del sitio no contiene «En un momento te atendemos 💖» como instrucción y sí «invítalo al chat en vivo».
+- [ ] Con la regla de tarjeta apagada: paso 5 = «Paga al recoger o al recibir…» y la línea de pagos dice «No se paga con tarjeta». Encendida: paso 5 ofrece tarjeta y la línea de pagos es `PAGOS_CON_TARJETA`.
+- [ ] El paso 2 lleva el número de «Días para recoger»; si leer la regla falla, 3.
+- [ ] El prompt de Facebook, Instagram y chat en vivo sigue igual que antes.
+
 ### 2026-12-23 WhatsApp: el prompt ya no le pide a la IA los datos del pedido, identidad con la presentación del dueño, precio fijo y pagos
 Dónde vive: `ChatbotWhatsappService` (`REGLAS_PEDIDO`, `reglaDeIdentidad()`, `promptBase()`, regla del precio en `REGLAS_WHATSAPP`) y `PedidoPorWhatsappService.contextoParaElModelo` / `contextoDeIdentidad`. Revisión de prompts pedida por el dueño (puntos 1 a 5).
 
