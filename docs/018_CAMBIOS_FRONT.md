@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-23 — Rifas: nombre de la rifa (campo `descripcion`)
+
+Sin migración: la columna `configurar_rifa.descripcion` ya existía.
+- `PUT /v1/configurarRifa/{id}` acepta `descripcion` (texto). null o ausente = no se toca; vacío o solo espacios = se borra el nombre; se guarda sin espacios en las orillas. 400 con más de 80 letras.
+- `GET /v1/configurarRifa/activas`, `/activas/hoy` y `/buscar` traen `descripcion` en cada rifa (puede ser null).
+- Las rifas de prueba que da de alta «🧪» ya traían su nombre en ese campo; ahora se ven.
+
 ## 2026-12-22 — «⚙️ Reglas del negocio»: plazos, textos y catálogo de pagos editables (endpoints nuevos)
 
 Pantalla nueva `admin/reglas-negocio` (submenú de Sistema). Requiere `migration_regla_negocio.sql` (tabla `regla_negocio` + submenú) antes del back; si el back sube antes, todo sigue con los valores de fábrica y solo guardar da error. Después del script hay que volver a entrar.

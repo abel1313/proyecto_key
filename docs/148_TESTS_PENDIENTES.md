@@ -7,6 +7,16 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-23 Rifas: se les puede poner nombre
+Dónde vive: `ConfigurarRifaPatchDto.descripcion`, `ConfiguracionRifaServiceImpl.actualizarConfiguracion` y `nombreDeRifaLimpio`, `ConfigurarRifaResumenDto.descripcion` (lo llena `toResumen`).
+
+Debe comprobar:
+- [ ] `PUT /v1/configurarRifa/{id}` con `{ "descripcion": "  Rifa de Navidad  " }` → 200 y se guarda "Rifa de Navidad".
+- [ ] Mismo PUT con `{ "descripcion": "" }` o `"   "` → el nombre queda null.
+- [ ] PUT sin `descripcion` (solo fechas) → el nombre que tenía no cambia.
+- [ ] PUT con 81 letras → error "El nombre de la rifa puede tener hasta 80 letras." y no se guarda nada (tampoco las fechas del mismo PUT).
+- [ ] `GET /v1/configurarRifa/buscar?tipo=PLATAFORMAS` → cada rifa trae `descripcion` (null si no tiene).
+
 ### 2026-12-22 El menú lateral sale de la base: quién ve cada pantalla y cuáles van en el menú
 Dónde vive: `QuienVeLaPantalla` (enum), `Submenu.quienLaVe` y `Submenu.enMenu`, `MenuLateralService` (`menuSinSesion`, `menuConSesion`), `UsuarioServiceImpl.pantallasDelMenu`, `MenuLateralController` en `/v1/menu-lateral/sin-sesion`, regla del canal del escáner en `SecurityConfig`, script `migration_menu_desde_la_base.sql`.
 
