@@ -285,9 +285,13 @@ public class ChatVivoBotService {
             motivoEscalado = "el filtro de seguridad detuvo la respuesta del asistente";
         }
 
-        if (texto.isBlank()) {
+        if (pideHumano) {
+            // Punto 6 de la revisión de prompts del 2026-12-23: al pasarle la conversación al dueño, el cliente lee
+            // el «Aviso del chat en vivo» que el dueño eligió en Reglas, no una frase que el modelo arma por su cuenta.
+            texto = avisoAlPasarAUnaPersona();
+        } else if (texto == null || texto.isBlank()) {
             // El modelo contestó sólo con marcadores. Mejor un texto propio que un globo vacío.
-            texto = pideHumano ? avisoAlPasarAUnaPersona() : "¿Me lo puedes repetir? No te entendí bien 🙏";
+            texto = "¿Me lo puedes repetir? No te entendí bien 🙏";
         }
 
         publicarDelBot(sesionId, nombreUsuario, texto);

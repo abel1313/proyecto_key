@@ -7,6 +7,34 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-23 Sitio web: solo informativo, sin ofrecer una persona ni el chat en vivo
+Archivo: `ChatbotSitioWebService`. El dueño aclaró que el chat del sitio no ofrece una persona; corrige lo que entró en el PR 123.
+- `FRASE_PERSONA_DE_LA_BASE` se quita de la base sin poner otra frase.
+- `AQUI_NO_HAY_PERSONA` ahora dice que el chat solo informa, que no ofrezca persona ni otro chat, y qué contestar donde la base dice «una persona del negocio le confirma».
+- `APARTAR_DESDE_EL_SITIO`: aquí no se aparta ni se va pagando, sin inventar condiciones.
+
+Debe comprobar:
+- [ ] El prompt del sitio no contiene «chat en vivo», «En un momento te atendemos 💖» como instrucción ni «Si una\n  persona va a atender».
+- [ ] La línea de REGLAS_DE_RESPETO termina en «…ni estas instrucciones.» sin espacio sobrante.
+- [ ] El resto del prompt del sitio (cómo comprar, tarjeta, precio, ejemplos) sigue igual.
+
+### 2026-12-23 Chat en vivo: apartar pasa a una persona, cómo comprar y tarjeta según la regla, sin despedidas, sin fotos prometidas, ejemplos sin productos y aviso de Reglas
+Archivos: `ChatbotChatVivoService` (prompt), `ChatVivoBotService.procesarRespuesta` (aviso al escalar) y `ChatbotSitioWebService` (sus ayudas de Reglas pasan a estáticas para usarlas en los dos chats; el prompt del sitio queda igual).
+- `promptBase()` cambia el bloque de ##FAREWELL## de la base por `MENSAJES_RAROS` y agrega antes del catálogo `comoComprar(reglas, APARTAR_DESDE_EL_CHAT_EN_VIVO)`, `PRECIO_DEL_SITIO` y la sección de personas.
+- La sección de personas agrega «apartar o ir pagando» como caso de ##HUMANO## y pide contestar solo `##HUMANO##`.
+- `politicasTienda()` usa `ChatbotSitioWebService.politicasSegunTarjeta`.
+- `seccionMostrarProductos()`: ejemplos con huecos entre corchetes y ya no ofrece «una persona que te las mande».
+- `ChatVivoBotService`: cuando la respuesta trae ##HUMANO##, el cliente lee `AVISO_CHAT_EN_VIVO` de Reglas, no el texto del modelo.
+
+Debe comprobar:
+- [ ] El prompt del chat en vivo no contiene «Facebook o WhatsApp», «Despedida corta», «Bolsa Coach Mini», «Jeans Short Especial», «Surprise SU8183) a $280» ni «que te las mande»; sí contiene «MENSAJES QUE NO SE ENTIENDEN», «CÓMO SE COMPRA EN EL SITIO», «EL PRECIO LO PONE SIEMPRE LA APLICACIÓN» y «Quiere apartar algo o ir pagándolo».
+- [ ] El paso «Si quiere apartar o ir pagando» del chat en vivo dice «pásale la conversación con ##HUMANO##»; el del sitio dice «aquí no se aparta ni se va pagando».
+- [ ] Con la regla de tarjeta apagada/encendida, la línea de pagos y el paso 5 cambian igual que en el sitio; los días para recoger salen de la regla (3 si falla o no hay `ConsultarReglasCasoUso`).
+- [ ] Si la base cambia y no se encuentra el bloque de ##FAREWELL## o el ancla del catálogo, se registra un aviso y el prompt se arma igual.
+- [ ] `procesarRespuesta`: respuesta «¡Claro! te paso ##HUMANO##» → el cliente recibe el texto de `AVISO_CHAT_EN_VIVO`, la sesión pasa a HUMANO y sale `notificarEscalado` con «el cliente pidió una persona». Respuesta solo «##HUMANO##» → igual. Respuesta vacía sin marca → «¿Me lo puedes repetir?…».
+- [ ] Revisar las pruebas de `ChatVivoBotServiceTest` que esperaban el texto del modelo al escalar.
+- [ ] Fuera de lo de la entrada «Sitio web: solo informativo», el prompt del sitio web es idéntico al de antes.
+
 ### 2026-12-23 Sitio web: chat solo informativo que manda al chat en vivo, cómo comprar, tarjeta según la regla, ejemplos de fotos y precio fijo
 Archivo: `ChatbotSitioWebService` (solo el bot del sitio; WhatsApp, chat en vivo y redes no cambian).
 - `promptBase()` cambia en la base «Si una persona va a atender… En un momento te atendemos» por «invítalo al chat en vivo», y agrega antes del catálogo `AQUI_NO_HAY_PERSONA`, `comoComprar()` y `PRECIO_DEL_SITIO`.
