@@ -156,7 +156,8 @@ public class BoletoAgrupadoController {
         }
         return request.getParticipaciones().stream()
                 .map(p -> new GestionarBoletosCasoUso.NuevaParticipacion(
-                        p.getUrlParticipacion(), p.getMotivo(), ModoDeCarga.oPorDefecto(p.getModo())))
+                        p.getUrlParticipacion(), p.getMotivo(), ModoDeCarga.oPorDefecto(p.getModo()),
+                        CantidadDeBoletos.de(p.getCantidad())))
                 .toList();
     }
 }

@@ -70,13 +70,17 @@ public class GestionarBoletosService implements GestionarBoletosCasoUso {
             validarModo(delPerfil, nueva);
         }
 
+        int boletosCreados = 0;
         for (NuevaParticipacion nueva : pedidas) {
-            boletos.crearParticipacion(peticion.concursanteId(), perfil,
-                    Participacion.nueva(nueva.urlParticipacion(), nueva.motivo()));
+            for (int copia = 0; copia < nueva.cantidad().valor(); copia++) {
+                boletos.crearParticipacion(peticion.concursanteId(), perfil,
+                        Participacion.nueva(nueva.urlParticipacion(), nueva.motivo()));
+                boletosCreados++;
+            }
         }
 
-        log.info("Rifa {}: se cargaron {} participaciones de {} en {}", peticion.rifaId(),
-                pedidas.size(), peticion.urlPerfil(), peticion.plataforma());
+        log.info("Rifa {}: se cargaron {} boletos ({} publicaciones) de {} en {}", peticion.rifaId(),
+                boletosCreados, pedidas.size(), peticion.urlPerfil(), peticion.plataforma());
         return grupoOFalla(peticion.rifaId(), perfil);
     }
 
