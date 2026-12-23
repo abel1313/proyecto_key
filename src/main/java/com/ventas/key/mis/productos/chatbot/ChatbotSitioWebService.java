@@ -13,11 +13,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-// Canal: chat del sitio (widget de login/tienda). Es SOLO informativo: no toma pedidos y nadie del negocio contesta
-// aquí. Usa el promptBase() de ChatbotBase con ajustes propios (revisión de prompts del dueño, 2026-12-23): explica
-// cómo se compra en el sitio, manda al chat en vivo cuando hace falta una persona (ese sí le avisa al dueño por
-// correo), el pago con tarjeta sale de «⚙️ Reglas del negocio», los ejemplos de fotos ya no traen un producto que el
-// modelo copie tal cual, y el precio lo pone siempre la aplicación. Los demás canales no cambian.
+// Canal: chat del sitio (widget de login/tienda). Es SOLO informativo: no toma pedidos, nadie del negocio contesta
+// aquí y no ofrece pasar con una persona ni a otro chat (lo pidió el dueño, 2026-12-23). Usa el promptBase() de
+// ChatbotBase con ajustes propios (revisión de prompts del dueño, 2026-12-23): explica cómo se compra en el sitio, el
+// pago con tarjeta sale de «⚙️ Reglas del negocio», los ejemplos de fotos ya no traen un producto que el modelo copie
+// tal cual, y el precio lo pone siempre la aplicación. Los demás canales no cambian.
 @Slf4j
 @Service
 public class ChatbotSitioWebService extends ChatbotBase {
@@ -40,24 +40,25 @@ public class ChatbotSitioWebService extends ChatbotBase {
             """;
 
     /**
-     * Punto 1 de la revisión del 2026-12-23: aquí no hay nadie del negocio y este chat no avisa por correo. Quien
-     * necesita una persona va al chat en vivo, que sí la pide y le manda el correo al dueño (ChatVivoBotService).
+     * Punto 1 de la revisión del 2026-12-23: aquí no hay nadie del negocio y este chat no avisa por correo. El dueño
+     * pidió que sea solo informativo: no promete que alguien lo atiende ni ofrece una persona ni otro chat.
      */
     static final String AQUI_NO_HAY_PERSONA = """
-            EN ESTE CHAT NO TE ATIENDE UNA PERSONA:
-            - Este chat solo informa: no tomas pedidos, no apartas nada y ninguna persona del negocio lee ni contesta aquí.
-              Nunca digas "en un momento te atendemos" ni que alguien le va a escribir por aquí.
-            - Cuando el cliente pida hablar con una persona, o pregunte algo que estas reglas dicen que "una persona del
-              negocio le confirma", invítalo con amabilidad al chat en vivo de la tienda: con su sesión iniciada, ahí le
-              atiende una persona del negocio.
+            ESTE CHAT SOLO INFORMA:
+            - Aquí no tomas pedidos ni apartas nada, y nadie del negocio lee ni contesta este chat. Nunca digas "en un
+              momento te atendemos" ni que alguien le va a escribir, y no ofrezcas pasarlo con una persona ni a otro chat.
+            - Donde estas reglas digan que "una persona del negocio le confirma" o "le atiende", aquí no lo ofrezcas: dile
+              con amabilidad que ese dato no lo puedes confirmar por este chat y ayúdale con lo que sí sabes (productos,
+              precios y cómo comprar en el sitio).
+            - Si pide hablar con una persona, dile con amabilidad que este chat es solo informativo y ofrécele ayuda con lo
+              que busca.
 
             """;
 
-    /** En REGLAS_DE_RESPETO de la base: la frase que promete que una persona atiende en este mismo chat. */
+    /** En REGLAS_DE_RESPETO de la base: la frase que promete que una persona atiende en este mismo chat. Aquí se quita. */
     static final String FRASE_PERSONA_DE_LA_BASE =
-            "Si una\n  persona va a atender, dilo de forma natural: \"En un momento te atendemos 💖\".";
-    static final String FRASE_PERSONA_DEL_SITIO =
-            "Si necesita una persona, invítalo al chat en vivo de la tienda.";
+            " Si una\n  persona va a atender, dilo de forma natural: \"En un momento te atendemos 💖\".";
+    static final String FRASE_PERSONA_DEL_SITIO = "";
 
     /** Punto 2 de la revisión del 2026-12-23: cómo se compra en el sitio, paso a paso (pantalla del carrito). */
     static final String COMO_COMPRAR = """
@@ -70,9 +71,13 @@ public class ChatbotSitioWebService extends ChatbotBase {
             4. Confirma el pedido y le aparece su número de pedido.
             5. %s
             6. Sus pedidos y cómo van los ve en «Mis pedidos».
-            - En el sitio el pedido se hace completo. Si quiere apartar o ir pagando, eso lo arregla una persona del negocio:
-              invítalo al chat en vivo.
+            %s
+            """;
 
+    /** Última línea de COMO_COMPRAR: qué se hace cuando el cliente quiere apartar o ir pagando. Cambia según el canal. */
+    static final String APARTAR_DESDE_EL_SITIO = """
+            - En el sitio el pedido se hace completo: aquí no se aparta ni se va pagando. Si lo pide, díselo con amabilidad
+              y no le inventes plazos, anticipos ni condiciones.
             """;
 
     static final String PAGO_SIN_TARJETA =
@@ -96,36 +101,54 @@ public class ChatbotSitioWebService extends ChatbotBase {
     ConsultarReglasCasoUso reglas;
 
     boolean clientePagaConTarjeta() {
+        return clientePagaConTarjeta(reglas);
+    }
+
+    int diasParaRecoger() {
+        return diasParaRecoger(reglas);
+    }
+
+    // Estáticos para que el chat en vivo (ChatbotChatVivoService) diga lo mismo sin copiar el código.
+    static boolean clientePagaConTarjeta(ConsultarReglasCasoUso reglas) {
         try {
             return reglas != null && reglas.siNo(ReglaDelNegocio.PAGO_EN_LINEA_CLIENTES);
         } catch (RuntimeException e) {
-            log.warn("Chat del sitio: no se pudo leer si el cliente paga con tarjeta: {}", e.toString());
+            log.warn("Chatbot: no se pudo leer si el cliente paga con tarjeta: {}", e.toString());
             return false;
         }
     }
 
-    int diasParaRecoger() {
+    static int diasParaRecoger(ConsultarReglasCasoUso reglas) {
         try {
             return reglas != null ? reglas.entero(ReglaDelNegocio.DIAS_PARA_RECOGER) : 3;
         } catch (RuntimeException e) {
-            log.warn("Chat del sitio: no se pudieron leer los días para recoger: {}", e.toString());
+            log.warn("Chatbot: no se pudieron leer los días para recoger: {}", e.toString());
             return 3;
         }
     }
 
-    @Override
-    protected String politicasTienda() {
-        String politicas = super.politicasTienda();
-        if (!clientePagaConTarjeta()) return politicas;
+    /** Cambia la línea de pagos de la base («no se paga con tarjeta») cuando el cliente sí puede pagar con tarjeta. */
+    static String politicasSegunTarjeta(String politicas, boolean pagaConTarjeta) {
+        if (!pagaConTarjeta) return politicas;
         if (!politicas.contains(PAGOS_DE_LA_BASE)) {
-            log.warn("ChatbotSitioWebService: no se encontró la línea de pagos de la base; el bot no dirá que hay tarjeta");
+            log.warn("Chatbot: no se encontró la línea de pagos de la base; el bot no dirá que hay tarjeta");
             return politicas;
         }
         return politicas.replace(PAGOS_DE_LA_BASE, PAGOS_CON_TARJETA);
     }
 
+    static String comoComprar(ConsultarReglasCasoUso reglas, String siQuiereApartar) {
+        return COMO_COMPRAR.formatted(diasParaRecoger(reglas),
+                clientePagaConTarjeta(reglas) ? PAGO_CON_TARJETA : PAGO_SIN_TARJETA, siQuiereApartar);
+    }
+
+    @Override
+    protected String politicasTienda() {
+        return politicasSegunTarjeta(super.politicasTienda(), clientePagaConTarjeta());
+    }
+
     String comoComprar() {
-        return COMO_COMPRAR.formatted(diasParaRecoger(), clientePagaConTarjeta() ? PAGO_CON_TARJETA : PAGO_SIN_TARJETA);
+        return comoComprar(reglas, APARTAR_DESDE_EL_SITIO);
     }
 
     /** Ancla en promptBase(): la regla del precio va justo antes del catálogo. */
