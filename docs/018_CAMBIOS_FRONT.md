@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-23 — Rifas: nombre de la rifa (campo `descripcion`)
+
+Sin migración: la columna `configurar_rifa.descripcion` ya existía.
+- `PUT /v1/configurarRifa/{id}` acepta `descripcion` (texto). null o ausente = no se toca; vacío o solo espacios = se borra el nombre; se guarda sin espacios en las orillas. 400 con más de 80 letras.
+- `GET /v1/configurarRifa/activas`, `/activas/hoy` y `/buscar` traen `descripcion` en cada rifa (puede ser null).
+- Las rifas de prueba que da de alta «🧪» ya traían su nombre en ese campo; ahora se ven.
+
 ## 2026-12-22 — Carritos guardados: el admin guarda un carrito sin cliente y aparta su stock (endpoints nuevos)
 
 Solo ROLE_ADMIN. Requiere `migration_carrito_guardado.sql` (2 tablas nuevas) antes del back.
