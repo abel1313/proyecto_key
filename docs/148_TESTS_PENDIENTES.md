@@ -7,6 +7,16 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-23 Rifas: varios boletos iguales de una vez
+Dónde vive: `CantidadDeBoletos` (dominio), `CantidadDeBoletosFueraDeRangoException`, `GestionarBoletosService.agregarParticipaciones`, `BoletoAgrupadoController.agregarParticipacion` (campo `cantidad` de `CargarBoletosRequest.ParticipacionRequest`).
+
+Debe comprobar:
+- [ ] Grupo con 7 boletos, POST participaciones con `cantidad` 4, URL nueva y modo UNICA → 200 y el grupo trae 11 boletos; las 4 filas nuevas tienen la misma URL y el mismo «qué hizo».
+- [ ] Sin `cantidad` → suma 1, como antes.
+- [ ] `cantidad` 0, -1 o 51 → 400 «La cantidad de boletos tiene que ser de 1 a 50.» y no se crea nada.
+- [ ] `cantidad` 3 con modo UNICA y una URL que ya estaba en la rifa → 409 y no se crea ninguna; con REPETIDA_PERMITIDA → 200 y suma 3.
+- [ ] `CantidadDeBoletos.de(null)` → 1; `new CantidadDeBoletos(50)` vale; `51` lanza la excepción.
+
 ### 2026-12-23 Rifas: se les puede poner nombre
 Dónde vive: `ConfigurarRifaPatchDto.descripcion`, `ConfiguracionRifaServiceImpl.actualizarConfiguracion` y `nombreDeRifaLimpio`, `ConfigurarRifaResumenDto.descripcion` (lo llena `toResumen`).
 

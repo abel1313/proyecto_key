@@ -3,6 +3,7 @@ package com.ventas.key.hexagonal.rifa.aplicacion.servicio;
 import com.ventas.key.hexagonal.rifa.dominio.excepcion.CargaSinParticipacionesException;
 import com.ventas.key.hexagonal.rifa.dominio.excepcion.GrupoNoEncontradoException;
 import com.ventas.key.hexagonal.rifa.dominio.excepcion.UrlParticipacionDuplicadaException;
+import com.ventas.key.hexagonal.rifa.dominio.modelo.CantidadDeBoletos;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.GrupoDeBoletos;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.ModoDeCarga;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.Participacion;
@@ -90,6 +91,15 @@ public class GestionarBoletosService implements GestionarBoletosCasoUso {
     @Transactional
     public GrupoDeBoletos agregarParticipacion(Integer rifaId, Plataforma plataforma,
             String urlPerfil, NuevaParticipacion participacion, Integer concursanteId) {
+        return agregarParticipaciones(rifaId, plataforma, urlPerfil, participacion,
+                CantidadDeBoletos.uno(), concursanteId);
+    }
+
+    @Override
+    @Transactional
+    public GrupoDeBoletos agregarParticipaciones(Integer rifaId, Plataforma plataforma,
+            String urlPerfil, NuevaParticipacion participacion, CantidadDeBoletos cantidad,
+            Integer concursanteId) {
         PerfilEnRed perfil = new PerfilEnRed(plataforma, urlPerfil);
         GrupoDeBoletos grupo = concursanteId == null ? grupoOFalla(rifaId, perfil) : grupoDelConcursanteOFalla(rifaId, perfil, concursanteId);
 
@@ -98,10 +108,12 @@ public class GestionarBoletosService implements GestionarBoletosCasoUso {
         }
         validarModo(gruposDelPerfil(rifaId, perfil), participacion);
 
-        boletos.crearParticipacion(grupo.concursanteId(), perfil,
-                Participacion.nueva(participacion.urlParticipacion(), participacion.motivo()));
+        for (int copia = 0; copia < cantidad.valor(); copia++) {
+            boletos.crearParticipacion(grupo.concursanteId(), perfil,
+                    Participacion.nueva(participacion.urlParticipacion(), participacion.motivo()));
+        }
 
-        log.info("Rifa {}: +1 participacion en el grupo {} de {}", rifaId, urlPerfil, plataforma);
+        log.info("Rifa {}: +{} participacion(es) en el grupo {} de {}", rifaId, cantidad.valor(), urlPerfil, plataforma);
         return concursanteId == null ? grupoOFalla(rifaId, perfil) : grupoDelConcursanteOFalla(rifaId, perfil, concursanteId);
     }
 

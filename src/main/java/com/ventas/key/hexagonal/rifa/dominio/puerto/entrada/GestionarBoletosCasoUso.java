@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.rifa.dominio.puerto.entrada;
 
+import com.ventas.key.hexagonal.rifa.dominio.modelo.CantidadDeBoletos;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.GrupoDeBoletos;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.ModoDeCarga;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.Plataforma;
@@ -35,6 +36,14 @@ public interface GestionarBoletosCasoUso {
             NuevaParticipacion participacion, Integer concursanteId) {
         return agregarParticipacion(rifaId, plataforma, urlPerfil, participacion);
     }
+
+    /**
+     * Suma {@code cantidad} boletos iguales (misma URL y mismo "que hizo") al grupo, todo o
+     * nada. El modo se valida una sola vez: las copias de esta misma carga no cuentan como
+     * duplicado entre si, porque repetirla es justo lo que se pidio.
+     */
+    GrupoDeBoletos agregarParticipaciones(Integer rifaId, Plataforma plataforma, String urlPerfil,
+            NuevaParticipacion participacion, CantidadDeBoletos cantidad, Integer concursanteId);
 
     /**
      * Corrige la URL o lo que hizo en una participacion ya cargada. Sigue siendo un boleto:
