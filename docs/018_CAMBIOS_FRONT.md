@@ -10,6 +10,12 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-23 — Rifas: varios boletos iguales de una vez (campo `cantidad`)
+
+- `POST /v1/rifas/{rifaId}/boletos-agrupados/participaciones` acepta `cantidad` en el body (`{ urlParticipacion, motivo, modo, cantidad }`). Crea esa cantidad de boletos con la misma URL y el mismo «qué hizo», todo o nada. Sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango.
+- El `modo` se revisa una vez contra lo que ya estaba cargado: con `UNICA` y una URL que ya existía sigue siendo 409; las copias de la misma carga no chocan entre sí.
+- La respuesta es el grupo con el total ya sumado (ej. 7 + 4 = 11).
+
 ## 2026-12-23 — Rifas: nombre de la rifa (campo `descripcion`)
 
 Sin migración: la columna `configurar_rifa.descripcion` ya existía.
