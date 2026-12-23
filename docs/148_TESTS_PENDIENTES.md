@@ -7,6 +7,16 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-23 Rifas: cantidad de boletos también en el alta del participante
+Dónde vive: `GestionarBoletosService.cargar`, `GestionarBoletosCasoUso.NuevaParticipacion` (campo `cantidad`), `BoletoAgrupadoController.aNuevasParticipaciones`.
+Debe comprobar:
+- Alta con un renglón `cantidad: 3` → el grupo queda con 3 boletos de esa URL.
+- Alta con dos renglones de URLs distintas, `cantidad` 2 y 1 → 3 boletos.
+- Renglón sin `cantidad` → 1 boleto (como antes).
+- `cantidad: 0` o `51` → 400 «La cantidad de boletos tiene que ser de 1 a 50.» y no se crea nada (ni el grupo).
+- `UNICA` con `cantidad: 3` y una URL que el perfil ya tenía → 409, no entra ninguno.
+- `UNICA` con `cantidad: 3` y URL nueva → entran los 3 (las copias no chocan entre sí).
+
 ### 2026-12-23 Rifas: varios boletos iguales de una vez
 Dónde vive: `CantidadDeBoletos` (dominio), `CantidadDeBoletosFueraDeRangoException`, `GestionarBoletosService.agregarParticipaciones`, `BoletoAgrupadoController.agregarParticipacion` (campo `cantidad` de `CargarBoletosRequest.ParticipacionRequest`).
 

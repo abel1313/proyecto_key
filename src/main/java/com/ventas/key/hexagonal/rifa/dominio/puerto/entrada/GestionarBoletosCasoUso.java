@@ -68,7 +68,17 @@ public interface GestionarBoletosCasoUso {
      *
      * @param modo {@code UNICA} rechaza la URL si ya existe; {@code REPETIDA_PERMITIDA} la
      *             acepta igual. Null se toma como {@code UNICA}.
+     * @param cantidad cuantos boletos iguales deja esta URL (1 a 50). Null se toma como 1.
      */
-    record NuevaParticipacion(String urlParticipacion, String motivo, ModoDeCarga modo) {
+    record NuevaParticipacion(String urlParticipacion, String motivo, ModoDeCarga modo,
+            CantidadDeBoletos cantidad) {
+
+        public NuevaParticipacion {
+            cantidad = cantidad != null ? cantidad : CantidadDeBoletos.uno();
+        }
+
+        public NuevaParticipacion(String urlParticipacion, String motivo, ModoDeCarga modo) {
+            this(urlParticipacion, motivo, modo, CantidadDeBoletos.uno());
+        }
     }
 }

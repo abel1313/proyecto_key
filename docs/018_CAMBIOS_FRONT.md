@@ -10,6 +10,11 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-23 — Rifas: `cantidad` también en el alta del participante
+
+- `POST /v1/rifas/{rifaId}/boletos-agrupados` (alta de la primera red social con sus boletos) acepta `cantidad` en cada renglón de `participaciones` (`{ urlParticipacion, motivo, modo, cantidad }`). Cada renglón crea esa cantidad de boletos iguales; sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango. Sigue siendo todo o nada.
+- La revisión de URLs repetidas no cambia: se hace por renglón, antes de crear las copias, así que las copias de un mismo renglón no chocan entre sí.
+
 ## 2026-12-23 — Rifas: varios boletos iguales de una vez (campo `cantidad`)
 
 - `POST /v1/rifas/{rifaId}/boletos-agrupados/participaciones` acepta `cantidad` en el body (`{ urlParticipacion, motivo, modo, cantidad }`). Crea esa cantidad de boletos con la misma URL y el mismo «qué hizo», todo o nada. Sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango.
