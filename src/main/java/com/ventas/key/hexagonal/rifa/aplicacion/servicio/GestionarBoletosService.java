@@ -117,7 +117,8 @@ public class GestionarBoletosService implements GestionarBoletosCasoUso {
                     Participacion.nueva(participacion.urlParticipacion(), participacion.motivo()));
         }
 
-        log.info("Rifa {}: +{} participacion(es) en el grupo {} de {}", rifaId, cantidad.valor(), urlPerfil, plataforma);
+        // Se registra el id del concursante y no la URL que manda el usuario: así nadie mete renglones falsos en el log (SonarQube, PR 118).
+        log.info("Rifa {}: +{} participacion(es) para el concursante {} en {}", rifaId, cantidad.valor(), grupo.concursanteId(), plataforma);
         return concursanteId == null ? grupoOFalla(rifaId, perfil) : grupoDelConcursanteOFalla(rifaId, perfil, concursanteId);
     }
 
