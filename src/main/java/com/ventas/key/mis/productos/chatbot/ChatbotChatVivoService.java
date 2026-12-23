@@ -46,7 +46,7 @@ public class ChatbotChatVivoService extends ChatbotBase {
     @Autowired(required = false)
     ConsultarReglasCasoUso reglas;
 
-    /** Ancla en promptBase(): todo lo propio de este chat va justo antes del catálogo. */
+    /** Ancla en promptBase(): lo propio de este chat va justo antes del catálogo. */
     static final String ANCLA_CATALOGO = "CATÁLOGO ACTUAL (artículos disponibles con stock):";
 
     /** Inicio del bloque de ##FAREWELL## de la base; en este chat se cambia completo por MENSAJES_RAROS. */
