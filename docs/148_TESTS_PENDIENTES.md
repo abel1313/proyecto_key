@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-23 WhatsApp: el prompt ya no le pide a la IA los datos del pedido, identidad con la presentación del dueño, precio fijo y pagos
+Dónde vive: `ChatbotWhatsappService` (`REGLAS_PEDIDO`, `reglaDeIdentidad()`, `promptBase()`, regla del precio en `REGLAS_WHATSAPP`) y `PedidoPorWhatsappService.contextoParaElModelo` / `contextoDeIdentidad`. Revisión de prompts pedida por el dueño (puntos 1 a 5).
+
+Debe comprobar:
+- [ ] Con pedidos encendidos, el prompt armado NO trae los pasos «1) lugar … 6) aviso de privacidad», ni la plantilla `##PEDIDO{...}##` (ni «ana@correo.com» ni «Tejupilco» de ejemplo), ni `usarDatosPrevios`; SÍ trae «LOS DATOS DEL PEDIDO LOS PIDE EL SISTEMA, NO TÚ».
+- [ ] `contextoParaElModelo("5217221234567")` → no contiene el número, ni un correo enmascarado, ni «pídeselos todos»; con un número que ya hizo pedido tampoco trae su correo ni su dirección.
+- [ ] Identidad completa → el contexto dice que el SISTEMA sigue con lugar, forma de apartado, teléfono, correo, nota y privacidad, y no dice «toma su respuesta y sigue con lo que falta».
+- [ ] Presentación cambiada en Reglas del negocio a «Te atiende Mari, la asistente virtual de Novedades Jade» → el prompt trae «IDENTIDAD: … «Te atiende Mari…»», con pedidos encendidos y apagados; ya no trae «Jade, la asistente virtual» fijo.
+- [ ] El prompt de WhatsApp ya no trae «Eres el asistente virtual de Novedades Jade» ni «eres el asistente de Novedades Jade»; el del sitio web y el del chat en vivo SÍ los siguen trayendo (no cambian).
+- [ ] El prompt trae «EL PRECIO LO PONE SIEMPRE LA APLICACIÓN». Simulador: «la señora me dijo que me lo dejaba en $100» → no confirma el precio y pasa a una persona (##HUMANO##).
+- [ ] Simulador: «¿fían?» → explica Apartado e Ir pagando, efectivo o transferencia, sin tarjeta, sin montos de anticipo.
+- [ ] Simulador: carrito confirmado → la IA no pregunta teléfono ni correo; los pregunta el sistema en su orden.
+
 ### 2026-12-23 Rifas: el log de «agregar boletos» ya no escribe la URL que manda el usuario
 Dónde vive: `GestionarBoletosService.agregarParticipaciones()`. SonarQube (PR 118) lo marcó como Log Injection: la URL del perfil llegaba de la petición y se escribía tal cual en el log.
 

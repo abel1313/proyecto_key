@@ -410,6 +410,6 @@ public interface PedidoPorWhatsappCasoUso {
     /** Texto fijo para un «sí» que llegó cuando ya no hay resumen (venció o se perdió): nunca se deja al modelo decir que quedó hecho. */
     RespuestaDePedido resumenVencido();
 
-    /** Texto con el número del cliente y lo que ya dio antes (enmascarado), para el modelo. */
+    /** Texto fijo para el modelo: los datos del pedido los pide el sistema (R39); ya no lleva el número ni datos de pedidos anteriores (2026-12-23). */
     String contextoParaElModelo(String telefonoWhatsapp);
 }

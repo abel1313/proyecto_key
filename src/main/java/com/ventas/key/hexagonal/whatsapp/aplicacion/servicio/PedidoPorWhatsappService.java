@@ -5026,14 +5026,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     private String contextoDeIdentidad(long clienteId) {
         IdentidadDelPedido id = identidadVigente(clienteId);
         if (id != null && id.completa()) {
-            return "- DATOS YA CONFIRMADOS POR EL SISTEMA (NO los vuelvas a pedir ni a confirmar, y no los cambies: el sistema los pone en la marca): "
+            return "- DATOS YA CONFIRMADOS POR EL SISTEMA (NO los vuelvas a pedir ni a confirmar, y no los cambies: el sistema los usa en el pedido): "
                     + "nombre: «" + limpiar(id.nombre(), MAX_NOMBRE) + "»"
                     + (id.segundoNombreONada().isBlank() ? "" : ", segundo nombre: «" + limpiar(id.segundoNombre(), MAX_NOMBRE) + "»")
                     + (id.apellidoPaternoONada().isBlank() ? "" : ", apellido paterno: «" + limpiar(id.apellidoPaterno(), MAX_NOMBRE) + "»")
                     + (id.apellidoMaternoONada().isBlank() ? "" : ", apellido materno: «" + limpiar(id.apellidoMaterno(), MAX_NOMBRE) + "»")
-                    + ", quien recibe: «" + limpiar(id.quienRecibe(), MAX_NOMBRE) + "». El sistema ya le preguntó en qué lugar se lo entregamos: "
-                    + "toma su respuesta y sigue con lo que falta (forma de apartado, teléfono, correo, nota, privacidad). En la marca deja vacíos "
-                    + "\"nombre\", \"segundoNombre\", \"apellidoPaterno\", \"apellidoMaterno\" y \"recibe\".\n";
+                    + ", quien recibe: «" + limpiar(id.quienRecibe(), MAX_NOMBRE) + "». El SISTEMA sigue con los demás datos (lugar de entrega, "
+                    + "forma de apartado, teléfono, correo, nota y aviso de privacidad) y arma el resumen: tú NO pidas ninguno.\n";
         }
         return "- El NOMBRE de quien pide, sus apellidos y QUIÉN RECIBE los pregunta el SISTEMA (no tú) y todavía no termina. NUNCA preguntes "
                 + "nombres, apellidos ni quién recibe. Si el cliente te habla de otra cosa, contéstale; cuando quiera seguir con su pedido, "
@@ -5042,34 +5041,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     @Override
     public String contextoParaElModelo(String telefonoWhatsapp) {
-        StringBuilder sb = new StringBuilder("DATOS DE ESTA CONVERSACIÓN (para tomar un pedido):\n");
-        if (Telefonos.diezDigitos(telefonoWhatsapp) == null) {
-            sb.append("- El número desde el que escribe el cliente NO sirve como teléfono de contacto (no es un número "
-                    + "de México de 10 dígitos). NO le preguntes si usamos este número: pídele un teléfono de 10 dígitos "
-                    + "una sola vez; si no lo tiene, pásalo a una persona con ##HUMANO##.\n");
-        } else {
-            sb.append("- Número desde el que escribe el cliente: +").append(digitos(telefonoWhatsapp))
-                    .append(". Si le preguntas por su teléfono, puede usar este mismo (si dice que sí, usa ")
-                    .append("\"telefonoDeWhatsapp\":true; si da otro, escríbelo en \"telefono\").\n");
-        }
-        Optional<DatosConocidos> previos = leerConocidos(telefonoWhatsapp);
-        if (previos.isPresent()) {
-            DatosConocidos d = previos.get();
-            // R35: el nombre ya no se le muestra a la IA: la identidad la pregunta el sistema en cada pedido.
-            sb.append("- Este número ya hizo un pedido antes. Dio el correo ").append(d.correoEnmascarado());
-            if (!d.direccionParcial().isEmpty()) {
-                sb.append(" y una dirección que empieza con «").append(d.direccionParcial()).append("»");
-            }
-            sb.append(". Esto es SOLO para la fase de datos (después de confirmar su carrito): antes no lo menciones ni digas «ya tengo tu "
-                    + "nombre». Los datos completos los tiene el sistema, tú solo ves esto. Pregúntale si quiere usar los mismos "
-                    + "(\"¿Sigues usando el correo ").append(d.correoEnmascarado()).append("?\"); si dice que sí, en la marca "
-                    + "pon \"usarDatosPrevios\":true y deja vacío el campo que va a reutilizar (\"correo\" y, si quiere la "
-                    + "misma dirección, \"direccion\"). Si dice que no, pídele el dato nuevo completo. Nunca los des por "
-                    + "buenos sin su respuesta.\n");
-        } else {
-            sb.append("- Este número no nos ha dado datos antes: pídeselos todos.\n");
-        }
-        return sb.toString();
+        // Revisión de prompts 2026-12-23 (puntos 1 y 5): desde R39 los datos los pregunta el SISTEMA, así que a la IA ya no se le pasa el
+        // número ni el correo enmascarado y el inicio de la dirección de un pedido anterior (reusarlos es la Fase F, todavía no existe, y un
+        // número reasignado vería pistas del dueño anterior). Tampoco se le pide «pídeselos todos».
+        return "DATOS DE ESTA CONVERSACIÓN (para tomar un pedido):\n"
+                + "- Los datos del cliente y de la entrega los pide el SISTEMA después de que el cliente confirma su carrito: tú no pidas "
+                + "ninguno (ni teléfono, ni correo, ni lugar, ni nombre).\n";
     }
 
     // ---------------------------------------------------------------------------------------------------------
