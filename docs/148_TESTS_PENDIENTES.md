@@ -7,6 +7,14 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-23 Rifas: el log de «agregar boletos» ya no escribe la URL que manda el usuario
+Dónde vive: `GestionarBoletosService.agregarParticipaciones()`. SonarQube (PR 118) lo marcó como Log Injection: la URL del perfil llegaba de la petición y se escribía tal cual en el log.
+
+Debe comprobar:
+- [ ] Agregar 3 boletos a un concursante → el log dice «Rifa N: +3 participacion(es) para el concursante ID en PLATAFORMA», sin la URL.
+- [ ] URL de perfil con saltos de línea (`%0A`) → no aparece ningún renglón extra en el log.
+- [ ] El resultado del endpoint no cambia: regresa el grupo con sus boletos.
+
 ### 2026-12-23 Rifas: cantidad de boletos también en el alta del participante
 Dónde vive: `GestionarBoletosService.cargar`, `GestionarBoletosCasoUso.NuevaParticipacion` (campo `cantidad`), `BoletoAgrupadoController.aNuevasParticipaciones`.
 Debe comprobar:
