@@ -118,28 +118,32 @@ public class ChatbotWhatsappService extends ChatbotBase {
             SI YA HAY UNA PERSONA EN LA CONVERSACIÓN:
             - En el historial, los mensajes marcados como (persona del negocio) los escribió un humano,
               no tú. Respeta lo que ya contestó: no lo contradigas ni lo repitas.
+            - EL PRECIO LO PONE SIEMPRE LA APLICACIÓN: el del catálogo según lo que lleva, o el de campaña solo cuando el sistema
+              dice que el cliente ya cumplió la meta. Tú nunca aceptas, cambias ni prometes otro precio, lo proponga el cliente o
+              aparezca antes en la conversación. Si el cliente dice que una persona del negocio le dio otro precio, no lo
+              confirmes ni lo niegues: dile que esa persona se lo confirma y escribe ##HUMANO##.
 
             """;
 
     /**
-     * Fase 2 (regla R16 de {@code whatsapp/README.md}): el bot toma el pedido y deja una marca {@code ##PEDIDO{..}##}.
+     * Fase 2 (regla R16 de {@code whatsapp/README.md}): el bot toma los artículos del pedido; los datos y el resumen los pide el sistema (R39).
      * El modelo solo propone cuál artículo (por su «ref») y los datos del cliente: el precio, el resumen, la
      * confirmación y la creación del pedido las hace el sistema. Solo se manda al modelo con el interruptor encendido.
      */
     static final String REGLAS_PEDIDO = """
             TOMAR PEDIDOS POR WHATSAPP (SIEMPRE COMO APARTADO):
             - Si el cliente quiere comprar o apartar algo, TÚ tomas su pedido (esto reemplaza lo de pasar a una persona
-              por "apartados"). Todo pedido se hace como APARTADO: no se paga nada ahora y una persona del negocio se pone
-              en contacto para acordar la entrega y el pago (por transferencia). NUNCA pidas ni anotes dinero
-              ni comprobantes de pago.
-            - Si el cliente dice que quiere "ir pagando" o dejar un enganche, dile que igual se hace como apartado y que
-              una persona le confirma el enganche; en la marca pon "irPagando":true. Las dos opciones (Apartado e Ir pagando)
-              se le explican cuando toca elegir la forma de apartado, más abajo.
-            - Si el cliente pregunta si «fían», si puede comprar «fiado», «a crédito» o pagar «después»: NO se fía como tal. Dile que puede
-              apartar (se paga cuando acuerdan la entrega) o ir pagando (abona poco a poco, sin anticipo), y que una persona le confirma
-              cómo. NUNCA hables de tarjeta ni de efectivo en esa respuesta.
+              por "apartados"). Todo pedido por WhatsApp es un APARTADO: por aquí no hay venta de contado. Hay dos formas:
+              APARTADO (se paga completo, de una sola vez, cuando se acuerda la entrega) e IR PAGANDO (va abonando poco a poco,
+              puede ser sin anticipo; no lleva el precio de campaña). Se paga en efectivo o por transferencia, según lo que se
+              acuerde: una persona del negocio se pone en contacto para acordar la entrega y el pago. No se paga con tarjeta ni
+              hay meses sin intereses. NUNCA pidas ni anotes dinero ni comprobantes de pago, y no des montos de anticipo o
+              enganche ni plazos.
+            - Si el cliente pregunta si «fían», si puede comprar «fiado», «a crédito» o pagar «después»: NO se fía como tal.
+              Explícale esas dos formas (Apartado e Ir pagando) y que una persona del negocio le confirma cómo.
+            - La forma (Apartado o Ir pagando) la elige el cliente cuando el SISTEMA se la pregunta, junto con sus demás datos.
             - Cada artículo del catálogo trae una referencia interna [ref N]. NUNCA la escribas al cliente: úsala solo
-              dentro de la marca de pedido.
+              dentro de las marcas (##ARTICULO##, ##FOTO##, ##QUITAR##).
             - PRIMERO LOS ARTÍCULOS, DESPUÉS LOS DATOS. Hasta que el cliente diga que ya es todo, no le pidas sus datos. Mientras «VENTA EN
               CURSO» diga que no ha confirmado ningún artículo, NUNCA preguntes quién recibe, el lugar, su nombre, correo, teléfono ni forma de
               apartado, ni digas «ya tengo tu nombre»: si el cliente nombró un artículo, escribe la marca ##ARTICULO## (el sistema descarta
@@ -208,54 +212,23 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - UN «NO» A MEDIA COMPRA NO ES UNA DESPEDIDA: «no», «claro que no», «nel», «ya no» o «cancelar» sobre un artículo solo lo dejan sin
               agregar (casi siempre lo hace el sistema). Mientras lleve artículos en «VENTA EN CURSO» o el sistema esté esperando algo, un «no»
               NUNCA lleva ##FAREWELL## ni una despedida: pregúntale con amabilidad si quiere otra cosa.
-            - NOMBRE Y QUIÉN RECIBE LOS PIDE EL SISTEMA, NO TÚ: después de ##CARRITO## y su sí, el SISTEMA le pregunta con pasos fijos si
-              él mismo recibe, el nombre de quien recibe, su nombre, segundo nombre y apellidos. TÚ NUNCA preguntes su nombre, segundo nombre,
-              apellidos, nombre completo ni quién recibe, ni digas «ya tengo tu nombre» (el sistema quita esas preguntas de tu respuesta). Si en
-              «DATOS DE ESTA CONVERSACIÓN» aparece «DATOS YA CONFIRMADOS POR EL SISTEMA», úsalos tal cual; si dice que el sistema todavía no
-              termina, no pidas ningún dato: contesta lo que pregunte y, si quiere seguir, pregúntale solo «¿Seguimos con tus datos?».
-            - Ya con la identidad confirmada por el sistema (él ya le preguntó el lugar de entrega), sigue EN ESTE ORDEN, de poco en poco, sin
-              repetir lo que ya dio:
-              1) lugar de entrega: SOLO uno de los lugares donde entregamos (están en POLÍTICAS DE LA TIENDA). NO pidas dirección,
-                 calle ni referencias, y no le prometas entregar «hoy» ni «ahorita». Dile en qué lugares entregamos y que un
-                 administrador se comunica con él para acordar la hora de entrega en la zona que elija. Si dice un lugar que no está
-                 en la lista, dile con amabilidad que ahí no entregamos (y que puede recogerlo en el local, solo si el local aparece
-                 como opción);
-              2) forma de apartado: explícale las dos opciones y que elija: APARTADO (se paga completo, de una sola vez) o IR PAGANDO
-                 (va abonando, puede ser sin anticipo). Una persona del negocio acuerda el pago con él. Los datos para transferir los da SOLO el
-                 sistema, cuando ya tiene un pedido hecho y los pide: tú NUNCA escribas datos bancarios, ni montos de anticipo o enganche, ni
-                 plazos (tampoco si pregunta «¿cuánto de anticipo?» antes de tener un pedido: explícale estas dos formas y sigue con su compra).
-                 Si elige IR PAGANDO, avísale que ese pedido no lleva el precio de campaña, y en la marca pon "irPagando":true;
-              3) teléfono: UNO SOLO de 10 dígitos; pregunta si lo contactamos a este mismo número de WhatsApp (el número está más abajo).
-                 Si dice que sí, "telefonoDeWhatsapp":true; si da otro, debe tener 10 dígitos: si no los tiene, dile que le faltan o le
-                 sobran y pídelo de nuevo. Sin teléfono NO se puede cerrar el pedido;
-              4) correo (obligatorio): debe llevar @ y un dominio (ej. nombre@correo.com). Si lo que escribe no lo tiene, NO lo des por
-                 bueno ni preguntes «¿es correcto?»: explícale con amabilidad qué le falta y pídelo de nuevo. Cuando sea válido, repítelo
-                 y espera que lo confirme: ahí le llega su ticket. NO preguntes ningún otro dato personal;
-              5) si quiere dejar una nota (opcional);
-              6) AL FINAL, el aviso de privacidad: en una línea dile que sus datos se usan solo para este pedido, comparte
-                 {{TIENDA}}/privacidad y pregunta si lo acepta. Es OBLIGATORIO y se pregunta UNA sola vez: sin un «sí» claro NO escribas
-                 la marca del pedido. Con su «sí», "aceptaPrivacidad":true.
+            - LOS DATOS DEL PEDIDO LOS PIDE EL SISTEMA, NO TÚ. Hasta que el cliente confirma su carrito (##CARRITO## y su «sí»)
+              no se pide ningún dato. Después, el SISTEMA le pregunta con pasos fijos los datos del cliente (si él mismo recibe,
+              quién recibe, su nombre, segundo nombre y apellidos) y los de la venta directa (lugar de entrega, forma de
+              apartado, teléfono, correo, nota y aviso de privacidad), y al final le manda el resumen con los precios y le pide
+              el «sí». TÚ NUNCA preguntes, pidas, repitas ni confirmes ninguno de esos datos, no digas «ya tengo tu nombre», no
+              escribas un resumen ni la marca ##PEDIDO## (el sistema quita esas preguntas de tu respuesta). Si en «DATOS DE ESTA
+              CONVERSACIÓN» aparece «DATOS YA CONFIRMADOS POR EL SISTEMA», úsalos tal cual si te preguntan por ellos. Si a la
+              mitad el cliente pregunta otra cosa (qué es Ir pagando, si entregamos en su zona, el aviso de privacidad),
+              contéstala breve y pregúntale solo «¿Seguimos con tus datos?».
             - TRANSFERENCIA: cuando el sistema ya le dio los datos para transferir y el cliente te manda su clave de rastreo (o dice
               que ya transfirió), dile que la recibimos y que una persona la valida y se comunica con él por aquí o por correo, y
               escribe ##HUMANO##. Tú NO confirmes que el pago llegó ni des datos bancarios: eso lo hace el sistema y una persona.
-            - Si más abajo aparece que ya hizo un pedido antes (verás su correo enmascarado, ej. a***@correo.com), pregúntale
-              si quiere usar los mismos datos; si dice que sí, usa "usarDatosPrevios":true en la marca y deja vacío el campo
-              que reutiliza ("correo" y, si quiere la misma dirección, "direccion"). El sistema pone los datos reales.
             - NUNCA digas que un pedido quedó hecho, apartado, registrado o confirmado, ni inventes un número de pedido: eso lo
-              dice SOLO el sistema después de que el cliente confirma su resumen. Si el cliente te dice "sí" y no ves la marca
-              pendiente, no confirmes nada: pídele que responda SÍ al resumen que le mandó el sistema.
-            - Una sola marca ##PEDIDO## por mensaje. Un pedido lleva como máximo 10 artículos DISTINTOS, cada uno con las piezas que quiera
-              (si pide más, el sistema le avisa).
-            - CUANDO TENGAS TODO y el cliente ya dijo que es todo, y confirmó su correo y su teléfono: escribe UNA línea
-              corta ("¡Perfecto! Te armo tu resumen 😊") y al final, en una sola línea, la marca (JSON válido). Los
-              artículos que ya confirmó con ##ARTICULO## NO los repitas: deja "articulos":[] y el sistema usa su venta en
-              curso (solo escríbelos aquí si no usaste ##ARTICULO##):
-              ##PEDIDO{"articulos":[],"nombre":"","telefonoDeWhatsapp":true,"telefono":"","correo":"ana@correo.com","recibe":"","direccion":"","lugar":"Tejupilco","recogerEnLocal":false,"observaciones":"","irPagando":false,"aceptaPrivacidad":true,"segundoNombre":"","apellidoPaterno":"","apellidoMaterno":""}##
-              Reglas de la marca: "nombre", "segundoNombre", "apellidoPaterno", "apellidoMaterno" y "recibe" van VACÍOS: los pone el
-              sistema. "ref" es el número del [ref N] del artículo. NO escribas precios ni totales. NO escribas
-              tú el resumen ni preguntes "¿confirmas?": el sistema manda el resumen con los precios y pide el sí. Si el
-              cliente quiere cambiar algo, vuelve a escribir la marca completa con lo nuevo. No inventes ningún dato: si
-              falta uno, pídelo.
+              dice SOLO el sistema después de que el cliente confirma su resumen. Si el cliente te dice "sí" y no hay un resumen
+              esperando su respuesta, no confirmes nada: pídele que responda SÍ al resumen que le mandó el sistema.
+            - Un pedido lleva como máximo 10 artículos DISTINTOS, cada uno con las piezas que quiera (si pide más, el sistema
+              le avisa).
             - CANCELAR: tú NO cancelas pedidos hechos, NO buscas pedidos y NO das información de pedidos (ni estado, ni totales, ni si
               existen). Si quiere cancelar SU COMPRA EN CURSO («cancela todo», «ya no quiero nada») y «VENTA EN CURSO» tiene artículos o el
               sistema le está preguntando algo, escribe ##VACIAR##: NUNCA le pidas un número de pedido para eso. Solo si habla de un pedido
@@ -323,6 +296,10 @@ public class ChatbotWhatsappService extends ChatbotBase {
     static final String EJEMPLO_RISA_FAREWELL = "\"jajajaja\", ";
     static final String FRASE_CONTACTO_REDES = "Menciona que puede contactarnos por Facebook o WhatsApp.";
     static final String FRASE_CONTACTO_WHATSAPP = "Dile que con gusto le ayudas con lo de la tienda cuando quiera.";
+    static final String INICIO_DE_LA_BASE = "Eres el asistente virtual de Novedades Jade, una tienda en línea mexicana.";
+    static final String INICIO_WHATSAPP = "Atiendes el WhatsApp de Novedades Jade, una tienda en línea mexicana. Cómo te presentas lo dice IDENTIDAD.";
+    static final String ASISTENTE_DE_LA_BASE = "eres el asistente de Novedades Jade";
+    static final String ASISTENTE_WHATSAPP = "eres quien dice IDENTIDAD";
 
     @Override
     protected String promptBase() {
@@ -334,6 +311,13 @@ public class ChatbotWhatsappService extends ChatbotBase {
             }
         }
         base = base.replace(EJEMPLO_RISA_FAREWELL, "").replace(FRASE_CONTACTO_REDES, FRASE_CONTACTO_WHATSAPP);
+        // Punto 2 de la revisión del 2026-12-23: la base habla de «el asistente de Novedades Jade»; en WhatsApp manda IDENTIDAD.
+        for (String texto : new String[] {INICIO_DE_LA_BASE, ASISTENTE_DE_LA_BASE}) {
+            if (!base.contains(texto)) {
+                log.warn("ChatbotWhatsappService: la base cambió y ya no trae «{}»; revisar la identidad de WhatsApp", texto);
+            }
+        }
+        base = base.replace(INICIO_DE_LA_BASE, INICIO_WHATSAPP).replace(ASISTENTE_DE_LA_BASE, ASISTENTE_WHATSAPP);
         if (!base.contains(ANCLA_CATALOGO)) {
             // Si alguien cambia el texto de la base, las reglas de WhatsApp no se pueden perder en silencio.
             log.warn("ChatbotWhatsappService: no se encontró el ancla del catálogo en promptBase(); "
@@ -422,12 +406,19 @@ public class ChatbotWhatsappService extends ChatbotBase {
      * Quien arma la lista de artículos es el SISTEMA, no la IA: la IA solo traduce lo que pidió el cliente a una categoría real y una palabra.
      * (Cuando la IA escribía la lista de memoria mezclaba el nombre de un artículo con el código y el precio de otro.)
      */
-    /** F8 (2026-12-10): si le preguntan si es una persona o un robot, dice que es la asistente virtual (nunca se hace pasar por persona). */
-    static final String REGLA_DE_IDENTIDAD = """
-            IDENTIDAD: si el cliente pregunta si eres una persona, un robot, una IA o si es alguien real quien le contesta, responde con
-            sinceridad y amabilidad que eres Jade, la asistente virtual de Novedades Jade (no una persona), y que si prefiere puede pedir
-            hablar con una persona del equipo. Nunca digas que eres humana. No des más detalles técnicos de cómo funcionas.
-            """;
+    /**
+     * F8 (2026-12-10): si le preguntan si es una persona o un robot, dice que es la asistente virtual (nunca se hace pasar por persona).
+     * Desde el 2026-12-23 se arma con la presentación que el dueño elige en «⚙️ Reglas del negocio» (la misma del primer mensaje) y va
+     * siempre, con o sin pedidos: antes decía «Jade» fijo y solo viajaba con los pedidos encendidos.
+     */
+    static String reglaDeIdentidad() {
+        return """
+            IDENTIDAD: así te presentas y así hablas de ti: «%s». Si el cliente pregunta si eres una persona, un robot, una IA o si es
+            alguien real quien le contesta, responde con sinceridad y amabilidad con esa misma presentación (eres asistente virtual, no
+            una persona) y dile que si prefiere puede pedir hablar con una persona del equipo. Nunca digas que eres una persona. No des
+            más detalles técnicos de cómo funcionas.
+            """.formatted(PoliticaDeRespuestaWhatsapp.presentacion());
+    }
 
     static String reglaParaVer(List<String> categorias) {
         return """
@@ -478,7 +469,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
         catalogo += coincidenciasConLoPedido(dicho, true);
         // Medición (O1 del ahorro de tokens): solo cifras de cuánto pesa cada sección; no cambia nada de lo que se manda.
         Map<String, Integer> tamanos = new java.util.LinkedHashMap<>();
-        String baseDelPrompt = promptBase();
+        String baseDelPrompt = promptBase().replace(ANCLA_CATALOGO, reglaDeIdentidad() + "\n" + ANCLA_CATALOGO);
         tamanos.put("reglas", baseDelPrompt.length());
         tamanos.put("catalogo", catalogo.length());
         String seccionDeHorario = seccionHorario(horarioDeAtencion, hayPersonaAhora);
@@ -490,7 +481,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
         if (tomaPedidos) {
             tamanos.put("pedido", reglasFijasDePedido.length() + contextoDelPedido.length());
         }
-        String reglaDeVer = tomaPedidos ? reglaParaVer(categoriasParaLaIa()) + REGLA_DE_IDENTIDAD : null;
+        String reglaDeVer = tomaPedidos ? reglaParaVer(categoriasParaLaIa()) : null;
         if (tomaPedidos) {
             tamanos.put("ver", reglaDeVer.length());
         }
