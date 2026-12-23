@@ -10,6 +10,24 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-23 — Rifas: `cantidad` también en el alta del participante
+
+- `POST /v1/rifas/{rifaId}/boletos-agrupados` (alta de la primera red social con sus boletos) acepta `cantidad` en cada renglón de `participaciones` (`{ urlParticipacion, motivo, modo, cantidad }`). Cada renglón crea esa cantidad de boletos iguales; sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango. Sigue siendo todo o nada.
+- La revisión de URLs repetidas no cambia: se hace por renglón, antes de crear las copias, así que las copias de un mismo renglón no chocan entre sí.
+
+## 2026-12-23 — Rifas: varios boletos iguales de una vez (campo `cantidad`)
+
+- `POST /v1/rifas/{rifaId}/boletos-agrupados/participaciones` acepta `cantidad` en el body (`{ urlParticipacion, motivo, modo, cantidad }`). Crea esa cantidad de boletos con la misma URL y el mismo «qué hizo», todo o nada. Sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango.
+- El `modo` se revisa una vez contra lo que ya estaba cargado: con `UNICA` y una URL que ya existía sigue siendo 409; las copias de la misma carga no chocan entre sí.
+- La respuesta es el grupo con el total ya sumado (ej. 7 + 4 = 11).
+
+## 2026-12-23 — Rifas: nombre de la rifa (campo `descripcion`)
+
+Sin migración: la columna `configurar_rifa.descripcion` ya existía.
+- `PUT /v1/configurarRifa/{id}` acepta `descripcion` (texto). null o ausente = no se toca; vacío o solo espacios = se borra el nombre; se guarda sin espacios en las orillas. 400 con más de 80 letras.
+- `GET /v1/configurarRifa/activas`, `/activas/hoy` y `/buscar` traen `descripcion` en cada rifa (puede ser null).
+- Las rifas de prueba que da de alta «🧪» ya traían su nombre en ese campo; ahora se ven.
+
 ## 2026-12-22 — Carritos guardados: el admin guarda un carrito sin cliente y aparta su stock (endpoints nuevos)
 
 Solo ROLE_ADMIN. Requiere `migration_carrito_guardado.sql` (2 tablas nuevas) antes del back.

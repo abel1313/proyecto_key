@@ -64,6 +64,16 @@ public class CargarBoletosRequest {
         private String urlParticipacion;
         private String motivo;
         private ModoDeCarga modo;
+        /** Cuantos boletos iguales deja esta URL (1 a 50), en el alta y en "agregar boleto". Sin valor es 1. */
+        private Integer cantidad;
+
+        public Integer getCantidad() {
+            return cantidad;
+        }
+
+        public void setCantidad(Integer cantidad) {
+            this.cantidad = cantidad;
+        }
 
         public String getUrlParticipacion() {
             return urlParticipacion;

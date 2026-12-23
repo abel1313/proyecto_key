@@ -7,6 +7,44 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-23 Rifas: el log de «agregar boletos» ya no escribe la URL que manda el usuario
+Dónde vive: `GestionarBoletosService.agregarParticipaciones()`. SonarQube (PR 118) lo marcó como Log Injection: la URL del perfil llegaba de la petición y se escribía tal cual en el log.
+
+Debe comprobar:
+- [ ] Agregar 3 boletos a un concursante → el log dice «Rifa N: +3 participacion(es) para el concursante ID en PLATAFORMA», sin la URL.
+- [ ] URL de perfil con saltos de línea (`%0A`) → no aparece ningún renglón extra en el log.
+- [ ] El resultado del endpoint no cambia: regresa el grupo con sus boletos.
+
+### 2026-12-23 Rifas: cantidad de boletos también en el alta del participante
+Dónde vive: `GestionarBoletosService.cargar`, `GestionarBoletosCasoUso.NuevaParticipacion` (campo `cantidad`), `BoletoAgrupadoController.aNuevasParticipaciones`.
+Debe comprobar:
+- Alta con un renglón `cantidad: 3` → el grupo queda con 3 boletos de esa URL.
+- Alta con dos renglones de URLs distintas, `cantidad` 2 y 1 → 3 boletos.
+- Renglón sin `cantidad` → 1 boleto (como antes).
+- `cantidad: 0` o `51` → 400 «La cantidad de boletos tiene que ser de 1 a 50.» y no se crea nada (ni el grupo).
+- `UNICA` con `cantidad: 3` y una URL que el perfil ya tenía → 409, no entra ninguno.
+- `UNICA` con `cantidad: 3` y URL nueva → entran los 3 (las copias no chocan entre sí).
+
+### 2026-12-23 Rifas: varios boletos iguales de una vez
+Dónde vive: `CantidadDeBoletos` (dominio), `CantidadDeBoletosFueraDeRangoException`, `GestionarBoletosService.agregarParticipaciones`, `BoletoAgrupadoController.agregarParticipacion` (campo `cantidad` de `CargarBoletosRequest.ParticipacionRequest`).
+
+Debe comprobar:
+- [ ] Grupo con 7 boletos, POST participaciones con `cantidad` 4, URL nueva y modo UNICA → 200 y el grupo trae 11 boletos; las 4 filas nuevas tienen la misma URL y el mismo «qué hizo».
+- [ ] Sin `cantidad` → suma 1, como antes.
+- [ ] `cantidad` 0, -1 o 51 → 400 «La cantidad de boletos tiene que ser de 1 a 50.» y no se crea nada.
+- [ ] `cantidad` 3 con modo UNICA y una URL que ya estaba en la rifa → 409 y no se crea ninguna; con REPETIDA_PERMITIDA → 200 y suma 3.
+- [ ] `CantidadDeBoletos.de(null)` → 1; `new CantidadDeBoletos(50)` vale; `51` lanza la excepción.
+
+### 2026-12-23 Rifas: se les puede poner nombre
+Dónde vive: `ConfigurarRifaPatchDto.descripcion`, `ConfiguracionRifaServiceImpl.actualizarConfiguracion` y `nombreDeRifaLimpio`, `ConfigurarRifaResumenDto.descripcion` (lo llena `toResumen`).
+
+Debe comprobar:
+- [ ] `PUT /v1/configurarRifa/{id}` con `{ "descripcion": "  Rifa de Navidad  " }` → 200 y se guarda "Rifa de Navidad".
+- [ ] Mismo PUT con `{ "descripcion": "" }` o `"   "` → el nombre queda null.
+- [ ] PUT sin `descripcion` (solo fechas) → el nombre que tenía no cambia.
+- [ ] PUT con 81 letras → error "El nombre de la rifa puede tener hasta 80 letras." y no se guarda nada (tampoco las fechas del mismo PUT).
+- [ ] `GET /v1/configurarRifa/buscar?tipo=PLATAFORMAS` → cada rifa trae `descripcion` (null si no tiene).
+
 ### 2026-12-22 El menú lateral sale de la base: quién ve cada pantalla y cuáles van en el menú
 Dónde vive: `QuienVeLaPantalla` (enum), `Submenu.quienLaVe` y `Submenu.enMenu`, `MenuLateralService` (`menuSinSesion`, `menuConSesion`), `UsuarioServiceImpl.pantallasDelMenu`, `MenuLateralController` en `/v1/menu-lateral/sin-sesion`, regla del canal del escáner en `SecurityConfig`, script `migration_menu_desde_la_base.sql`.
 

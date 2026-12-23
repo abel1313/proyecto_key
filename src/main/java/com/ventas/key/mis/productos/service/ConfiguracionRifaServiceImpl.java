@@ -75,7 +75,8 @@ public class ConfiguracionRifaServiceImpl extends CrudAbstractServiceImpl<Config
                 rifa.getId(), rifa.getFechaHoraLimite(), rifa.getActiva(),
                 totalVariantes, variantesSorteadas,
                 rifa.getTipo(), rifa.getMesReferencia(), rifa.getEsPrueba(),
-                rifa.getFechaInicioBoletos(), rifa.getFechaFinBoletos(), rifa.getPublica());
+                rifa.getFechaInicioBoletos(), rifa.getFechaFinBoletos(), rifa.getPublica(),
+                rifa.getDescripcion());
     }
 
     public List<ConfigurarRifa> buscarActivasHoy() {
@@ -202,8 +203,25 @@ public class ConfiguracionRifaServiceImpl extends CrudAbstractServiceImpl<Config
         if (patch.getFechaFinBoletos() != null) {
             config.setFechaFinBoletos(patch.getFechaFinBoletos());
         }
+        if (patch.getDescripcion() != null) {
+            config.setDescripcion(nombreDeRifaLimpio(patch.getDescripcion()));
+        }
 
         return iRifaRepository.save(config);
+    }
+
+    /** Largo máximo del nombre de una rifa: es para leerse en una lista, no una descripción larga. */
+    private static final int LARGO_MAXIMO_NOMBRE_RIFA = 80;
+
+    /** Quita espacios de las orillas; vacío se guarda como null (rifa sin nombre). */
+    private String nombreDeRifaLimpio(String nombreEscrito) {
+        String nombre = nombreEscrito.trim();
+        if (nombre.isEmpty()) return null;
+        if (nombre.length() > LARGO_MAXIMO_NOMBRE_RIFA) {
+            throw new RuntimeException("El nombre de la rifa puede tener hasta "
+                    + LARGO_MAXIMO_NOMBRE_RIFA + " letras.");
+        }
+        return nombre;
     }
 
     public List<ConfigurarRifaResumenDto> buscar(LocalDate desde, LocalDate hasta,

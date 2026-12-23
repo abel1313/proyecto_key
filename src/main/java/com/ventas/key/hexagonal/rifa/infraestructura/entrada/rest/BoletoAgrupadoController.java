@@ -4,6 +4,7 @@ import com.ventas.key.hexagonal.rifa.dominio.excepcion.CargaBoletosException;
 import com.ventas.key.hexagonal.rifa.dominio.excepcion.GrupoNoEncontradoException;
 import com.ventas.key.hexagonal.rifa.dominio.excepcion.UrlParticipacionDuplicadaException;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.GrupoDeBoletos;
+import com.ventas.key.hexagonal.rifa.dominio.modelo.CantidadDeBoletos;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.ModoDeCarga;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.Plataforma;
 import com.ventas.key.hexagonal.rifa.dominio.puerto.entrada.GestionarBoletosCasoUso;
@@ -77,7 +78,10 @@ public class BoletoAgrupadoController {
                         aNuevasParticipaciones(request))));
     }
 
-    /** Suma una participacion a un grupo que ya existe, sin recargar la cabecera (R3). */
+    /**
+     * Suma una participacion a un grupo que ya existe, sin recargar la cabecera (R3). Con
+     * {@code cantidad} en el body crea esa cantidad de boletos iguales (1 a 50; sin valor, 1).
+     */
     @PostMapping("/{rifaId}/boletos-agrupados/participaciones")
     public ResponseEntity<Object> agregarParticipacion(
             @PathVariable Integer rifaId,
@@ -90,9 +94,8 @@ public class BoletoAgrupadoController {
                 request.getUrlParticipacion(),
                 request.getMotivo(),
                 ModoDeCarga.oPorDefecto(request.getModo()));
-        return ejecutar(() -> concursanteId == null
-                ? gestionarBoletos.agregarParticipacion(rifaId, plataforma, urlPerfil, nueva)
-                : gestionarBoletos.agregarParticipacion(rifaId, plataforma, urlPerfil, nueva, concursanteId));
+        return ejecutar(() -> gestionarBoletos.agregarParticipaciones(rifaId, plataforma, urlPerfil,
+                nueva, CantidadDeBoletos.de(request.getCantidad()), concursanteId));
     }
 
     /**
@@ -153,7 +156,8 @@ public class BoletoAgrupadoController {
         }
         return request.getParticipaciones().stream()
                 .map(p -> new GestionarBoletosCasoUso.NuevaParticipacion(
-                        p.getUrlParticipacion(), p.getMotivo(), ModoDeCarga.oPorDefecto(p.getModo())))
+                        p.getUrlParticipacion(), p.getMotivo(), ModoDeCarga.oPorDefecto(p.getModo()),
+                        CantidadDeBoletos.de(p.getCantidad())))
                 .toList();
     }
 }
