@@ -20,7 +20,8 @@ public class ChatbotBlockService {
     // que alguien agote la cuota de OpenAI haciendo preguntas validas sin parar. Ventana movil:
     // arranca a contar desde el primer mensaje y se reinicia sola 1 hora despues de ese primer
     // mensaje (no es un contador fijo por reloj de pared).
-    // Aumentado a 200 para redes sociales (Meta App Review) — el chat del sitio lo comparte.
+    // Aumentado a 200 para redes sociales (Meta App Review). Lo usan el chat en vivo, Facebook e Instagram.
+    // El chat del sitio tiene su propio tope, mas bajo, para el cliente (ver ChatbotController), y el administrador no tiene tope.
     private static final int MAX_MENSAJES_POR_HORA = 200;
     private static final Duration VENTANA_LIMITE = Duration.ofHours(1);
 
@@ -78,12 +79,17 @@ public class ChatbotBlockService {
     // clave = IP para el chat del sitio, autorId (o commentId) para los bots de Facebook/Instagram
     // -- el mapa es el mismo, ambos canales comparten el mismo contador y ventana por clave.
     public boolean limiteMensajesExcedido(String clave) {
+        return limiteMensajesExcedido(clave, MAX_MENSAJES_POR_HORA);
+    }
+
+    /** Igual, con otro tope por hora (el chat del sitio usa uno propio para el cliente). */
+    public boolean limiteMensajesExcedido(String clave, int maximoPorHora) {
         IpInfo info = ipInfoMap.get(clave);
         if (info == null || info.ventanaInicio == null) return false;
         if (Instant.now().isAfter(info.ventanaInicio.plus(VENTANA_LIMITE))) {
             return false;
         }
-        return info.mensajesEnVentana >= MAX_MENSAJES_POR_HORA;
+        return info.mensajesEnVentana >= maximoPorHora;
     }
 
     public void registrarMensaje(String clave) {
