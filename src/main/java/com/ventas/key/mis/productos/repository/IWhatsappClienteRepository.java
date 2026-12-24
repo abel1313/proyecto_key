@@ -28,8 +28,9 @@ public interface IWhatsappClienteRepository extends JpaRepository<WhatsappClient
             + "where c.id = :id and c.botFijoHumano = false and c.pausaBotDesde is not null and c.pausaBotDesde <= :limite")
     int limpiarPausaVencida(@Param("id") Long id, @Param("limite") LocalDateTime limite);
 
-    // Lista de la pantalla de WhatsApp: primero las que esperan a una persona («requiere atención»), luego la más reciente.
-    // Así ninguna marcada se queda fuera de la primera página aunque haya muchas conversaciones más nuevas (hallazgo QA 2026-12-21).
+    // Lista de la pantalla de WhatsApp: la conversación con el mensaje más reciente va primero, aunque la atienda una persona o
+    // pida atención (decisión del dueño 2026-12-24: «si alguien acaba de mandar mensaje tiene que estar primero»). La marca
+    // «Requiere atención» sigue saliendo como etiqueta en cada conversación.
     // Ordena por id como desempate: la columna es DATETIME (segundos) y varias conversaciones pueden empatar.
-    Page<WhatsappClienteEntidad> findAllByOrderByRequiereAtencionDescUltimaActividadAtDescIdDesc(Pageable pageable);
+    Page<WhatsappClienteEntidad> findAllByOrderByUltimaActividadAtDescIdDesc(Pageable pageable);
 }

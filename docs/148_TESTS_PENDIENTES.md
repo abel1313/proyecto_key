@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-24 WhatsApp: la lista de conversaciones va del mensaje más reciente al más viejo
+Dónde vive: `IWhatsappClienteRepository.findAllByOrderByUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Pedido del dueño: «si alguien acaba de mandar mensaje tiene que estar como primero», aunque la atienda una persona. Reemplaza el orden del 2026-12-21 (primero las que piden atención). Para que no se pierdan las marcadas viejas, el front ahora tiene «Ver más conversaciones».
+
+Debe comprobar:
+- [ ] Con 3 conversaciones (A con actividad hace 1 h y «requiere atención», B hace 5 min atendida por una persona, C hace 1 min) → el orden es C, B, A.
+- [ ] Al llegar un mensaje nuevo a A, en la siguiente consulta A va primero.
+- [ ] Una respuesta del admin o del bot también la sube (`registrarSaliente` cambia `ultima_actividad_at`).
+- [ ] Dos con la misma `ultima_actividad_at` (mismo segundo) → va primero la de id mayor.
+- [ ] `?pagina=1&size=50` trae las siguientes 50 en el mismo orden, sin repetir.
+- [ ] `GET /v1/whatsapp/pendientes` sigue contando todas las marcadas (no cambia).
+- [ ] Test viejo: la entrada del 2026-12-21 de este archivo ya no aplica (pedía las marcadas primero).
+
 ### 2026-12-24 Promociones: no se activa una promoción vencida
 Archivos: `PromocionServiceImpl.cambiarActivo`, `rechazarSiYaVencio`.
 Pedido del dueño en QA: se podía activar una promoción vencida; quedaba activa pero la tienda no la muestra.
