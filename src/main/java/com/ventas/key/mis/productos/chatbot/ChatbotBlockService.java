@@ -20,8 +20,8 @@ public class ChatbotBlockService {
     // que alguien agote la cuota de OpenAI haciendo preguntas validas sin parar. Ventana movil:
     // arranca a contar desde el primer mensaje y se reinicia sola 1 hora despues de ese primer
     // mensaje (no es un contador fijo por reloj de pared).
-    // Aumentado a 200 para redes sociales (Meta App Review). Lo usan el chat en vivo, Facebook e Instagram.
-    // El chat del sitio tiene su propio tope, mas bajo, para el cliente (ver ChatbotController), y el administrador no tiene tope.
+    // Aumentado a 200 para redes sociales (Meta App Review). Lo usan Facebook e Instagram.
+    // El chat del sitio (ver ChatbotController) y el chat en vivo (ver ChatVivoBotService) tienen su propio tope de 20; el administrador del sitio no tiene tope.
     private static final int MAX_MENSAJES_POR_HORA = 200;
     private static final Duration VENTANA_LIMITE = Duration.ofHours(1);
 

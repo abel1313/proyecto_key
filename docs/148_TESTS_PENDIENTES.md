@@ -7,6 +7,15 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-24 Chat en vivo: el bot contesta 20 mensajes por hora (antes 200)
+Archivo: `ChatVivoBotService` (`MAX_MENSAJES_POR_HORA_DEL_BOT`). Pedido del dueño para gastar menos crédito de OpenAI.
+Debe comprobar:
+- En una conversación, el mensaje 21 dentro de la hora ya no lo contesta el bot: se escala a una persona con "se agotó el límite del asistente"
+  y se manda el correo de aviso. El cliente no queda bloqueado.
+- El diagnóstico (`limiteDeMensajesExcedido`) usa el mismo tope de 20.
+- Facebook e Instagram siguen con 200 (`limiteMensajesExcedido(clave)` sin tope).
+- `ChatVivoBotServiceTest` hoy simula `limiteMensajesExcedido(anyString())`; ahora la llamada lleva el tope, así que esos stubs ya no aplican.
+
 ### 2026-12-24 Chat del sitio: cliente con 20 mensajes por hora, administrador sin límites
 Archivos: `ChatbotController`, `ChatbotBlockService`, `ChatbotSitioWebService`, `ChatbotBase`. Pedido del dueño: el cliente baja a 20 mensajes por hora
 (`chatbot.sitio.max-mensajes-por-hora`, 20 por omisión) y el administrador (info completa) no tiene tope ni bloqueos.

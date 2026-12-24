@@ -45,6 +45,12 @@ public class ChatVivoBotService {
 
     private final ChatbotChatVivoService bot;
     private final ChatbotBlockService blockService;
+
+    /**
+     * Mensajes por hora que contesta el bot en una conversación del chat en vivo. Pedido del dueño 2026-12-24: bajó de 200 a 20 para gastar
+     * menos crédito de OpenAI. Al pasarlo no se bloquea al cliente: la conversación pasa a una persona con correo. Facebook e Instagram siguen en 200.
+     */
+    static final int MAX_MENSAJES_POR_HORA_DEL_BOT = 20;
     private final IChatSesionService sesionService;
     private final IChatMensajeService mensajeService;
     private final IChatNotificacionService notificacionService;
@@ -180,7 +186,7 @@ public class ChatVivoBotService {
         }
 
         String clave = claveLimite(sesionId, sesionOpt.map(ChatSesion::getUsuarioId).orElse(null));
-        d.put("limiteDeMensajesExcedido", blockService.limiteMensajesExcedido(clave));
+        d.put("limiteDeMensajesExcedido", blockService.limiteMensajesExcedido(clave, MAX_MENSAJES_POR_HORA_DEL_BOT));
         d.put("segundosParaQueSeReinicieElLimite", blockService.segundosRestantesLimite(clave));
 
         // Lo que antes no se podía ver: si OpenAI contesta o con qué error truena.
@@ -210,7 +216,7 @@ public class ChatVivoBotService {
             // El límite protege el crédito de OpenAI. A diferencia del widget público, aquí NO se
             // bloquea al cliente: se escala para que lo atienda una persona.
             String claveLimite = claveLimite(sesionId, usuarioId);
-            if (blockService.limiteMensajesExcedido(claveLimite)) {
+            if (blockService.limiteMensajesExcedido(claveLimite, MAX_MENSAJES_POR_HORA_DEL_BOT)) {
                 log.info("Chat en vivo: sesión {} pasó el límite de mensajes por hora del bot, se escala", sesionId);
                 escalar(sesionId, nombreUsuario, "se agotó el límite del asistente", contenido, avisoAlPasarAUnaPersona());
                 return Mono.empty();
