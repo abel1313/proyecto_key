@@ -3997,3 +3997,19 @@ pedido que no es Apartado ni Ir pagando y está en estado `Entregado` cuenta com
 - `segun(null, "Entregado", 150, 200)` → 200 (no baja lo guardado si es mayor).
 - Corte de caja con un pedido cobrado desde 💵 Cobrar → «Por cobrar» $0 y su zona suma el total en «Cobrado»; con el filtro
   «por cobrar» ya no aparece.
+
+## 2026-12-24 · Filtro de admin: marcar «Código generado» y «Código real» trae los dos
+
+**Qué:** con las dos casillas marcadas el front no mandaba `codigoGenerado` y el back, sin ese parámetro, escondía los códigos
+generados (BRD-): salían solo los reales. Nuevo parámetro opcional `todosLosCodigos`; con `true` el filtro de código no aplica.
+**Dónde:** `ProductosControllerImpl.filtrarProductosAdmin` → `ProductosServiceImpl.filtrarProductosAdmin` →
+`IProductosRepository.buscarProductosAdminOrdenado`; `VarianteController.filtrarVariantesAdmin` →
+`VarianteServiceImpl.filtrarVariantesAdmin` → `IVarianteRepository.buscarVariantesAdmin` (query y countQuery).
+
+**Debe comprobar:**
+- `todosLosCodigos=true` → salen productos con código BRD- (o `codigoBarrasGenerado` true) y con código real; el total cuenta los dos.
+- `todosLosCodigos=true&codigoGenerado=true` → igual que solo `todosLosCodigos=true` (se ignora `codigoGenerado`).
+- Sin `todosLosCodigos`: `codigoGenerado=true` → solo BRD-; `codigoGenerado=false` o sin mandar → solo reales (como antes).
+- Lo mismo en `/v1/variantes/admin/filtrar`, combinado con talla/color/precio.
+- Caché: pedir sin `todosLosCodigos` y luego con `true` (mismos demás filtros) → resultados distintos (la llave lleva el nuevo campo).
+- `buscarProductosAdmin` (sin `todosLosCodigos`) y el buscador de `VarianteServiceImpl` (línea ~140) siguen escondiendo los BRD-.
