@@ -7,6 +7,17 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-24 Carga rápida: un archivo que no es foto ya no crea borrador
+Archivos: `CargaImagenesController` (`subirImagen`, `reintentarImagen`, `respuestaNoEsFoto`), `NombreArchivoImagen.esFotoAceptada`.
+Pedido del dueño en QA: antes el borrador se creaba primero y la imagen se revisaba después, así que un .txt dejaba un producto en «Falló».
+Debe comprobar:
+- `POST /v1/carga-imagenes/subir-imagen` con un .txt → 400 «Ese archivo no es una foto. Solo se aceptan JPG, PNG, GIF o WEBP.» y no se
+  crea ningún `producto`, `variante` ni `codigo_barras` (contar filas antes y después).
+- Un .txt renombrado a .jpg → mismo 400 (se revisan los bytes).
+- JPG, PNG, GIF y WEBP reales → 201 como antes.
+- `POST /v1/carga-imagenes/{id}/reintentar-imagen` con un .txt → 400 y el borrador no cambia de estado (no pasa a PENDIENTE).
+- `esFotoAceptada(null)` y un arreglo vacío → false.
+
 ### 2026-12-24 Chat en vivo: el bot contesta 20 mensajes por hora (antes 200)
 Archivo: `ChatVivoBotService` (`MAX_MENSAJES_POR_HORA_DEL_BOT`). Pedido del dueño para gastar menos crédito de OpenAI.
 Debe comprobar:
