@@ -833,9 +833,9 @@ public class ProductosServiceImpl extends
     // el filtro elegido) — a diferencia de getAll()/findNombreOrCodigoBarra() que para
     // clientes normales exigen stock>0 + habilitado + con imagen.
     @Cacheable(value = "obtenerProductosCache",
-            key = "'filtro:' + #nombreOCodigo + ':' + #conStock + ':' + #conImagenes + ':' + #habilitado + ':' + #codigoGenerado + ':' + #fechaDesde + ':' + #fechaHasta + ':' + #categoria + ':' + #sinCategoria + ':' + #stockPrimero + ':' + #page + ':' + #size")
+            key = "'filtro:' + #nombreOCodigo + ':' + #conStock + ':' + #conImagenes + ':' + #habilitado + ':' + #codigoGenerado + ':' + #todosLosCodigos + ':' + #fechaDesde + ':' + #fechaHasta + ':' + #categoria + ':' + #sinCategoria + ':' + #stockPrimero + ':' + #page + ':' + #size")
     public PginaDto<List<ProductoDTO>> filtrarProductosAdmin(String nombreOCodigo, Boolean conStock,
-            Boolean conImagenes, Boolean habilitado, Boolean codigoGenerado, LocalDate fechaDesde,
+            Boolean conImagenes, Boolean habilitado, Boolean codigoGenerado, Boolean todosLosCodigos, LocalDate fechaDesde,
             LocalDate fechaHasta, String categoria, Boolean sinCategoria, Boolean stockPrimero, int size, int page) {
         Pageable pageable = PageRequest.of(page - 1, size);
         // "Otros" (sinCategoria=true) y una categoria concreta son excluyentes: gana "Otros".
@@ -848,7 +848,7 @@ public class ProductosServiceImpl extends
         LocalDateTime desde = fechaDesde != null ? fechaDesde.atStartOfDay() : null;
         LocalDateTime hasta = fechaHasta != null ? fechaHasta.atTime(LocalTime.MAX) : null;
         Page<Producto> productosPaginados = iProductosRepository.buscarProductosAdminOrdenado(
-                texto, conStock, conImagenes, habilitado, codigoGenerado, desde, hasta, cat, sinCategoria, stockPrimero, pageable);
+                texto, conStock, conImagenes, habilitado, codigoGenerado, todosLosCodigos, desde, hasta, cat, sinCategoria, stockPrimero, pageable);
         List<Integer> productoIds = productosPaginados.getContent().stream().map(Producto::getId).toList();
         Map<Integer, Long> imagenes = getPrimerasImagenes(productoIds);
         PginaDto<List<ProductoDTO>> pginaDto = new PginaDto<>();

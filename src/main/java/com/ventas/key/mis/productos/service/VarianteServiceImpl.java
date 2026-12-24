@@ -137,7 +137,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
         // si otra variante ya había matcheado por código. Reusa los métodos ya probados del
         // filtro de admin/público (mismo patrón OR).
         PginaDto<List<VarianteResumenDto>> resultado = AuthenticationUtils.isAdminContext()
-                ? filtrarVariantesAdmin(termino, null, null, null, null, null, null, null, null, null, null, null, null, page, size)
+                ? filtrarVariantesAdmin(termino, null, null, null, null, null, null, null, null, null, null, null, null, null, page, size)
                 : buscarVariantesPublicoFiltrado(termino, null, null, null, null, null, null, page, size);
 
         if (resultado.getT().isEmpty()) {
@@ -1258,9 +1258,9 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
     @Cacheable(value = "variantesProductoCache",
             // La llave lleva TODOS los filtros: antes no llevaba las fechas y dos rangos distintos
             // devolvian el mismo resultado guardado (2026-10-08).
-            key = "'filtro:' + #nombreOCodigo + ':' + #conStock + ':' + #conImagenes + ':' + #habilitado + ':' + #codigoGenerado + ':' + #fechaDesde + ':' + #fechaHasta + ':' + #talla + ':' + #color + ':' + #marca + ':' + #precioMin + ':' + #precioMax + ':' + #categoria + ':' + #pagina + ':' + #size + ':' + T(com.ventas.key.mis.productos.Utils.AuthenticationUtils).isAdminContext()")
+            key = "'filtro:' + #nombreOCodigo + ':' + #conStock + ':' + #conImagenes + ':' + #habilitado + ':' + #codigoGenerado + ':' + #todosLosCodigos + ':' + #fechaDesde + ':' + #fechaHasta + ':' + #talla + ':' + #color + ':' + #marca + ':' + #precioMin + ':' + #precioMax + ':' + #categoria + ':' + #pagina + ':' + #size + ':' + T(com.ventas.key.mis.productos.Utils.AuthenticationUtils).isAdminContext()")
     public PginaDto<List<VarianteResumenDto>> filtrarVariantesAdmin(String nombreOCodigo, Boolean conStock,
-            Boolean conImagenes, Boolean habilitado, Boolean codigoGenerado, LocalDate fechaDesde,
+            Boolean conImagenes, Boolean habilitado, Boolean codigoGenerado, Boolean todosLosCodigos, LocalDate fechaDesde,
             LocalDate fechaHasta, String talla, String color, String marca, Double precioMin, Double precioMax,
             String categoria, int pagina, int size) {
         Pageable pageable = PageRequest.of(pagina - 1, size);
@@ -1272,7 +1272,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
         // Talla / color / marca / precio (los del catalogo) tambien aqui: en Tienda se combinan con los
         // de admin en una sola busqueda (antes cada grupo ignoraba al otro, QA 2026-10-08).
         Page<Variantes> page = iVarianteRepository.buscarVariantesAdmin(texto, conStock, conImagenes, habilitado,
-                codigoGenerado, desde, hasta, blankToNull(talla), blankToNull(color), blankToNull(marca),
+                codigoGenerado, todosLosCodigos, desde, hasta, blankToNull(talla), blankToNull(color), blankToNull(marca),
                 precioMin, precioMax, blankToNull(categoria), pageable);
         PginaDto<List<VarianteResumenDto>> resultado = new PginaDto<>();
         resultado.setPagina(pagina);

@@ -10,6 +10,12 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-24 — Filtro de admin: «Código generado» y «Código real» a la vez (`todosLosCodigos`)
+
+- `GET /v1/productos/admin/filtrar` y `GET /v1/variantes/admin/filtrar` aceptan `todosLosCodigos` (Boolean, opcional). Con `true` no se filtra por código: salen los generados (BRD-) y los reales juntos, y `codigoGenerado` se ignora.
+- Sin `todosLosCodigos` todo sigue igual: `codigoGenerado=true` solo generados; `false` o sin mandar, solo reales.
+- El front lo manda cuando el admin marca las dos casillas (antes mandaba nada y salían solo los reales).
+
 ## 2026-12-23 — Rifas: `cantidad` también en el alta del participante
 
 - `POST /v1/rifas/{rifaId}/boletos-agrupados` (alta de la primera red social con sus boletos) acepta `cantidad` en cada renglón de `participaciones` (`{ urlParticipacion, motivo, modo, cantidad }`). Cada renglón crea esa cantidad de boletos iguales; sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango. Sigue siendo todo o nada.
