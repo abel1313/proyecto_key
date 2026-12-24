@@ -160,7 +160,7 @@ public class ClientesWhatsappJpaAdapter implements ClientesWhatsappPort {
     @Override
     @Transactional(readOnly = true)
     public Pagina<ClienteWhatsapp> listar(int pagina, int size) {
-        Page<WhatsappClienteEntidad> p = repositorio.findAllByOrderByRequiereAtencionDescUltimaActividadAtDescIdDesc(PageRequest.of(pagina, size));
+        Page<WhatsappClienteEntidad> p = repositorio.findAllByOrderByUltimaActividadAtDescIdDesc(PageRequest.of(pagina, size));
         return new Pagina<>(p.getContent().stream().map(ClientesWhatsappJpaAdapter::aDominio).toList(),
                 pagina, size, p.getTotalElements());
     }
