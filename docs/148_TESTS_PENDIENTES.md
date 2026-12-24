@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-24 Chat del sitio: cliente con 20 mensajes por hora, administrador sin límites
+Archivos: `ChatbotController`, `ChatbotBlockService`, `ChatbotSitioWebService`, `ChatbotBase`. Pedido del dueño: el cliente baja a 20 mensajes por hora
+(`chatbot.sitio.max-mensajes-por-hora`, 20 por omisión) y el administrador (info completa) no tiene tope ni bloqueos.
+Debe comprobar:
+- Cliente: el mensaje 21 dentro de la hora recibe "Alcanzaste el límite de consultas", `bloqueado=true`. El tope de 200 del chat en vivo, Facebook
+  e Instagram no cambia (`limiteMensajesExcedido(clave)` sigue usando 200).
+- Cliente: el bloqueo de 30 h, la espera de 45 s y la cuenta de despedidas siguen igual.
+- Administrador: no se le revisa bloqueo, espera ni tope, y no se le cuenta ningún mensaje; un `##FAREWELL##` se quita del texto sin contarlo ni
+  bloquear; una falla de OpenAI le contesta "intenta otra vez" con `bloqueado=false` y no cuenta como despedida.
+- Administrador: `coincidenciasConLoPedido` llega a 50 artículos (50 por palabra) y la respuesta usa 1500 tokens; el cliente y WhatsApp siguen con
+  10 por palabra, 20 en total y 500 tokens.
+- `REGLA_ADMIN_INFO_COMPLETA` le dice al modelo que no use `##FAREWELL##` con el administrador.
+
 ### 2026-12-23 Sitio web: solo informativo, sin ofrecer una persona ni el chat en vivo
 Archivo: `ChatbotSitioWebService`. El dueño aclaró que el chat del sitio no ofrece una persona; corrige lo que entró en el PR 123.
 - `FRASE_PERSONA_DE_LA_BASE` se quita de la base sin poner otra frase.

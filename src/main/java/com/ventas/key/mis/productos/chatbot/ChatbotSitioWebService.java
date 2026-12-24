@@ -225,7 +225,7 @@ public class ChatbotSitioWebService extends ChatbotBase {
     public Mono<String> chat(ChatbotRequest request, boolean infoCompleta) {
         List<Map<String, String>> mensajes = construirMensajes(request, infoCompleta);
         mensajes.add(Map.of("role", "user", "content", request.getMensaje()));
-        return llamarOpenAIConversacion(mensajes);
+        return llamarComoCorresponde(mensajes, infoCompleta);
     }
 
     /**
@@ -249,7 +249,7 @@ public class ChatbotSitioWebService extends ChatbotBase {
                 ##BUSCAR[término,0]##, usando como término el nombre o marca del producto que se
                 estaba discutiendo. No repitas que no hay imágenes disponibles.
                 """));
-        return llamarOpenAIConversacion(mensajes);
+        return llamarComoCorresponde(mensajes, infoCompleta);
     }
 
     /** Lo que se le dice al modelo segun quien pregunta. El cliente nunca recibe codigos de barras: ni en el catalogo que ve el modelo ni en su respuesta. */
@@ -260,6 +260,19 @@ public class ChatbotSitioWebService extends ChatbotBase {
             - Si el cliente te da un código de barras, úsalo solo como término de ##BUSCAR[...]## cuando pida ver el producto.
             """;
 
+    /**
+     * El administrador no tiene límites en este chat (pedido del dueño, 2026-12-24): ve hasta 50 coincidencias y su respuesta puede ser más
+     * larga, para que una lista de muchos artículos no salga cortada. El cliente sigue con los topes de siempre.
+     */
+    static final int COINCIDENCIAS_ADMIN = 50;
+    static final int MAX_TOKENS_ADMIN = 1500;
+
+    private Mono<String> llamarComoCorresponde(List<Map<String, String>> mensajes, boolean infoCompleta) {
+        return infoCompleta
+                ? llamarOpenAIConversacion(mensajes, TEMPERATURA_NORMAL, MAX_TOKENS_ADMIN)
+                : llamarOpenAIConversacion(mensajes);
+    }
+
     static final String REGLA_ADMIN_INFO_COMPLETA = """
 
             QUIEN TE ESCRIBE ES UN ADMINISTRADOR DEL NEGOCIO (no un cliente):
@@ -268,6 +281,8 @@ public class ChatbotSitioWebService extends ChatbotBase {
             - Puede haber VARIOS artículos que coincidan con lo que pidió (por ejemplo varios shorts rojos): lista TODOS los que coincidan,
               uno por línea, con nombre, código de barras, precio y existencia si los tienes. No te quedes con uno solo.
             - No le preguntes si quiere ver una foto a menos que la pida. Si no está en el catálogo, dilo claro.
+            - Con el administrador NUNCA uses ##FAREWELL## ni te despidas: no tiene límite de preguntas. Si no entiendes lo que pide,
+              pídele que te lo diga de otra forma.
             """;
 
     private List<Map<String, String>> construirMensajes(ChatbotRequest request, boolean infoCompleta) {
@@ -279,7 +294,9 @@ public class ChatbotSitioWebService extends ChatbotBase {
         // Al administrador no se le aplica "nunca digas piezas ni código de barras": contradice la regla de abajo y el modelo se negaba.
         String base = infoCompleta ? promptBase().replace(SIN_DATOS_INTERNOS, "") : promptBase();
         String sistemPrompt = base + obtenerContextoVariantes(categoria, infoCompleta)
-                + coincidenciasConLoPedido(loQueEscribio, infoCompleta)
+                + (infoCompleta
+                        ? coincidenciasConLoPedido(loQueEscribio, true, COINCIDENCIAS_ADMIN, COINCIDENCIAS_ADMIN)
+                        : coincidenciasConLoPedido(loQueEscribio, false))
                 + (infoCompleta ? REGLA_ADMIN_INFO_COMPLETA : REGLA_CLIENTE_SIN_CODIGOS);
 
         List<Map<String, String>> mensajes = new ArrayList<>();

@@ -825,6 +825,14 @@ public abstract class ChatbotBase {
      * encontre ese producto" aunque estuviera a la venta (reportado 2026-11-03 con "producto1"). Cadena vacia si nada coincide o si falla.
      */
     protected String coincidenciasConLoPedido(List<String> mensajesDelCliente, boolean conCodigoBarras) {
+        return coincidenciasConLoPedido(mensajesDelCliente, conCodigoBarras, COINCIDENCIAS_POR_PALABRA, COINCIDENCIAS_EN_TOTAL);
+    }
+
+    /** Topes de siempre (todos los canales). El administrador del chat del sitio usa topes más altos (pedido del dueño, 2026-12-24). */
+    protected static final int COINCIDENCIAS_POR_PALABRA = 10;
+    protected static final int COINCIDENCIAS_EN_TOTAL = 20;
+
+    protected String coincidenciasConLoPedido(List<String> mensajesDelCliente, boolean conCodigoBarras, int porPalabra, int enTotal) {
         if (mensajesDelCliente == null || mensajesDelCliente.isEmpty()) return "";
         try {
             // Lo MÁS RECIENTE primero (2026-12-09): antes se juntaban las palabras de toda la conversación y se quedaban las 4 más largas, así que en
@@ -846,11 +854,11 @@ public abstract class ChatbotBase {
             List<String> elegidos = terminos.stream().limit(4).toList();
             java.util.Map<Integer, Variantes> encontrados = new java.util.LinkedHashMap<>();
             for (String termino : elegidos) {
-                for (Variantes v : filtrarCatalogoDelCanal(varianteRepository.buscarCoincidenciasParaChatbot(termino, conCodigoBarras, PageRequest.of(0, 10)))) {
+                for (Variantes v : filtrarCatalogoDelCanal(varianteRepository.buscarCoincidenciasParaChatbot(termino, conCodigoBarras, PageRequest.of(0, porPalabra)))) {
                     encontrados.putIfAbsent(v.getId(), v);
-                    if (encontrados.size() >= 20) break;
+                    if (encontrados.size() >= enTotal) break;
                 }
-                if (encontrados.size() >= 20) break;
+                if (encontrados.size() >= enTotal) break;
             }
             if (encontrados.isEmpty()) return "";
             StringBuilder sb = new StringBuilder("\nARTÍCULOS QUE COINCIDEN CON LO QUE ESCRIBIÓ EL CLIENTE (están disponibles con stock; si piden uno de estos, SÍ lo tenemos):\n");
