@@ -1,5 +1,6 @@
 package com.ventas.key.mis.productos.redessociales;
 
+import com.ventas.key.mis.productos.Utils.ArchivoDeVideo;
 import com.ventas.key.mis.productos.entity.productoVariantes.VarianteImagen;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
@@ -98,6 +99,7 @@ public class PublicacionSocialService {
         Variantes variante = variantePorIdOpcional(varianteId);
 
         byte[] bytesVideo = leerBytes(video, "video");
+        rechazarSiNoEsVideo(bytesVideo);
 
         PublicacionSocial nueva = nuevaPublicacion(variante, "facebook", "video", descripcion,
                 null, bytesVideo, video.getContentType());
@@ -115,6 +117,7 @@ public class PublicacionSocialService {
         Variantes variante = variantePorIdOpcional(varianteId);
 
         byte[] bytesVideo = leerBytes(video, "video");
+        rechazarSiNoEsVideo(bytesVideo);
 
         PublicacionSocial nueva = nuevaPublicacion(variante, "facebook", "reel", descripcion,
                 null, bytesVideo, video.getContentType());
@@ -155,6 +158,7 @@ public class PublicacionSocialService {
         Variantes variante = variantePorIdOpcional(varianteId);
 
         byte[] bytesVideo = leerBytes(video, "video");
+        rechazarSiNoEsVideo(bytesVideo);
 
         PublicacionSocial nueva = nuevaPublicacion(variante, "instagram", "reel", descripcion,
                 null, bytesVideo, video.getContentType());
@@ -177,6 +181,7 @@ public class PublicacionSocialService {
         Variantes variante = variantePorIdOpcional(varianteId);
 
         byte[] bytesVideo = leerBytes(video, "video");
+        rechazarSiNoEsVideo(bytesVideo);
 
         PublicacionSocial nueva = nuevaPublicacion(variante, "tiktok", "video", descripcion,
                 null, bytesVideo, video.getContentType());
@@ -207,6 +212,12 @@ public class PublicacionSocialService {
             return video.getBytes();
         } catch (IOException e) {
             throw new ExceptionErrorInesperado("No se pudo leer el " + etiqueta + " enviado: " + e.getMessage());
+        }
+    }
+
+    private void rechazarSiNoEsVideo(byte[] bytesVideo) {
+        if (!ArchivoDeVideo.esVideoAceptado(bytesVideo)) {
+            throw new RuntimeException("El archivo no es un video. Sube un MP4, MOV o WebM.");
         }
     }
 

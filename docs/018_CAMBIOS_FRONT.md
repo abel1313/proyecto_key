@@ -10,6 +10,12 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-24 — Promociones y Publicar en redes: rechazos nuevos
+
+- `PATCH` de activar promoción (`PromocionController.cambiarActivo`) con `activo=true` sobre una promoción con `fechaVencimiento` ya pasada contesta **409** con `mensaje` = «La promoción '…' ya venció. Edítala y ponle una fecha de vencimiento nueva antes de activarla.». Desactivar no cambia.
+- Los cuatro endpoints de video de redes (`/facebook/publicar-video`, el Reel de Facebook, el Reel de Instagram y TikTok) revisan los primeros bytes: si no es MP4/MOV/M4V/3GP, WebM/MKV o AVI contestan **400** con `mensaje` = «El archivo no es un video. Sube un MP4, MOV o WebM.» y no guardan nada.
+- El front ya avisa antes en los dos casos; los errores del back son por si llegan igual.
+
 ## 2026-12-24 — Carga rápida: 400 si el archivo no es foto
 
 - `POST /v1/carga-imagenes/subir-imagen` y `POST /v1/carga-imagenes/{productoId}/reintentar-imagen` revisan los primeros bytes antes de

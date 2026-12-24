@@ -7,6 +7,25 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-24 Promociones: no se activa una promoción vencida
+Archivos: `PromocionServiceImpl.cambiarActivo`, `rechazarSiYaVencio`.
+Pedido del dueño en QA: se podía activar una promoción vencida; quedaba activa pero la tienda no la muestra.
+Debe comprobar:
+- Activar una promoción con `fechaVencimiento` de ayer → 409 «La promoción '…' ya venció. Edítala…» y `activo` sigue en false.
+- Activar una con `fechaVencimiento` de mañana → 200 y `activo` = true.
+- Desactivar una vencida y activa → 200 y `activo` = false (apagar siempre se puede).
+- Id que no existe → 404 como antes.
+
+### 2026-12-24 Publicar en redes: el video tiene que ser video de verdad
+Archivos: `PublicacionSocialService` (`rechazarSiNoEsVideo`, llamado en los cuatro métodos de video), `Utils/ArchivoDeVideo.esVideoAceptado`.
+Pedido del dueño en QA: un .txt elegido con «haz clic para buscarlo» se mandaba a Meta/TikTok como video.
+Debe comprobar:
+- `esVideoAceptado`: MP4 (bytes 4-7 «ftyp») → true; MOV que empieza con «moov» o «wide» → true; WebM (1A 45 DF A3) → true; AVI («RIFF»…«AVI ») → true.
+- `esVideoAceptado`: texto «no soy imagen» → false; un PNG → false; un WAV («RIFF»…«WAVE») → false; null o menos de 12 bytes → false.
+- `POST /facebook/publicar-video` con un .txt → 400 «El archivo no es un video. Sube un MP4, MOV o WebM.» y no se crea `PublicacionSocial`.
+- Lo mismo para el Reel de Facebook, el Reel de Instagram y TikTok.
+- Con un MP4 real el flujo sigue igual que antes.
+
 ### 2026-12-24 Carga rápida: un archivo que no es foto ya no crea borrador
 Archivos: `CargaImagenesController` (`subirImagen`, `reintentarImagen`, `respuestaNoEsFoto`), `NombreArchivoImagen.esFotoAceptada`.
 Pedido del dueño en QA: antes el borrador se creaba primero y la imagen se revisaba después, así que un .txt dejaba un producto en «Falló».
