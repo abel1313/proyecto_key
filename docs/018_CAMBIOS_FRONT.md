@@ -10,6 +10,13 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-24 — Carga rápida: 400 si el archivo no es foto
+
+- `POST /v1/carga-imagenes/subir-imagen` y `POST /v1/carga-imagenes/{productoId}/reintentar-imagen` revisan los primeros bytes antes de
+  tocar la base. Si no es JPG, PNG, GIF o WEBP contestan **400** con `mensaje` = «Ese archivo no es una foto. Solo se aceptan JPG, PNG, GIF
+  o WEBP.» y no crean el borrador (antes contestaban 201 y el borrador quedaba en «Falló»).
+- El front ya no deja entrar esos archivos a la bandeja (`carga-imagenes.component.ts`, `esFotoAceptada`); el 400 es por si llegan igual.
+
 ## 2026-12-24 — Filtro de admin: «Código generado» y «Código real» a la vez (`todosLosCodigos`)
 
 - `GET /v1/productos/admin/filtrar` y `GET /v1/variantes/admin/filtrar` aceptan `todosLosCodigos` (Boolean, opcional). Con `true` no se filtra por código: salen los generados (BRD-) y los reales juntos, y `codigoGenerado` se ignora.
