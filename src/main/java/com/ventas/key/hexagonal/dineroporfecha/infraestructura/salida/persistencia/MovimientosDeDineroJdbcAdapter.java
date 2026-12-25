@@ -63,7 +63,7 @@ public class MovimientosDeDineroJdbcAdapter implements MovimientosDeDineroPort {
     private static final String INICIO_HASTA_EL_MONTO =
             "SELECT m.dia AS dia, m.forma AS forma, COUNT(*) AS movimientos, "
                     + "COALESCE(SUM(m.monto), 0) AS monto, COALESCE(SUM(m.comision), 0) AS comision FROM ("
-                    // D1 y D3: ventas que no son de un pedido a crédito con abonos, por el día de la venta.
+                    // D1 y D3: ventas de un pedido sin abonos, por el día de la venta. Con abonos, el dinero entró en ellos (D2 y D9).
                     + "SELECT CAST(v.fecha_venta AS DATE) AS dia, COALESCE(tp.forma_pago, " + SIN_FORMA + ") AS forma, "
                     + "v.total_venta + ";
 
@@ -78,13 +78,13 @@ public class MovimientosDeDineroJdbcAdapter implements MovimientosDeDineroPort {
                     + "LEFT JOIN tarifa_terminal tt ON tt.id = mi.tarifa_id "
                     + "LEFT JOIN iva_terminal it ON it.id = mi.iva_id "
                     + "WHERE v.fecha_venta >= ? AND v.fecha_venta < ? "
-                    + "AND (p.id IS NULL OR p.tipo_pedido NOT IN ('APARTADO', 'FIADO') "
-                    + "OR NOT EXISTS (SELECT 1 FROM abono_pedido a0 WHERE a0.pedido_id = p.id)) "
+                    + "AND (p.id IS NULL OR NOT EXISTS (SELECT 1 FROM abono_pedido a0 WHERE a0.pedido_id = p.id)) "
                     + "AND (v.estado_venta <> 'Devuelta' OR ";
 
     private static final String ABONOS =
             ") UNION ALL "
-                    // D2: abonos de Apartado e Ir pagando por su fecha de pago, sin los pagados con saldo a favor.
+                    // D2 y D9: cada abono por su fecha de pago, sin los pagados con saldo a favor. También los de un pedido que se terminó
+                    // de pagar y pasó a contado: manda que el pedido tenga abonos, no el tipo que tiene hoy.
                     + "SELECT a.fecha_pago AS dia, COALESCE(tp.forma_pago, " + SIN_FORMA + ") AS forma, "
                     + "a.monto AS monto, 0.0 AS comision "
                     + "FROM abono_pedido a "
@@ -93,7 +93,7 @@ public class MovimientosDeDineroJdbcAdapter implements MovimientosDeDineroPort {
                     + "CASE a.metodo_pago WHEN 'TRANSFERENCIA' THEN ? WHEN 'TARJETA' THEN ? ELSE ? END "
                     + "LEFT JOIN tipo_pago tp ON tp.id = pm.tipo_pago_id "
                     + "WHERE a.fecha_pago BETWEEN ? AND ? AND a.metodo_pago <> 'SALDO_A_FAVOR' "
-                    + "AND p.tipo_pedido IN ('APARTADO', 'FIADO') "
+                    + "AND UPPER(COALESCE(p.estado_pedido, '')) <> 'PENDIENTE' "
                     + "AND (UPPER(COALESCE(p.estado_pedido, '')) <> 'CANCELADO' OR ";
 
     private static final String FIN = ")) m GROUP BY m.dia, m.forma";

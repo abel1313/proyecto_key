@@ -216,8 +216,9 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
                         + item.getVarianteId());
             }
 
-            Variantes variante = iVarianteRepository.findByIdWithLock(item.getVarianteId())
-                    .orElseThrow(() -> new ExceptionDataNotFound("Artículo no encontrado: " + item.getVarianteId()));
+            // Tambien se relee: el precio por cantidad ya trajo el articulo, y sin releerlo la ultima pieza se vendia dos veces.
+            Variantes variante = bloqueoStock.bloquear(iVarianteRepository.findByIdWithLock(item.getVarianteId())
+                    .orElseThrow(() -> new ExceptionDataNotFound("Artículo no encontrado: " + item.getVarianteId())));
 
             // El producto vino por EAGER sin bloqueo (y en MySQL, de la foto de la transaccion): se bloquea y se relee.
             Producto prod = bloqueoStock.bloquear(variante.getProducto());
@@ -370,6 +371,8 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
         double totalVenta    = detallesVenta.stream().mapToDouble(DetalleVentaVariante::getSubTotal).sum();
         double gananciaTotal = detallesVenta.stream().mapToDouble(DetalleVentaVariante::getGanancia).sum();
 
+        exigirQueLoRecibidoAlcance(request, totalVenta);
+
         // Crear y guardar Pedido (siempre, para todos los escenarios)
         Pedido pedido = new Pedido();
         pedido.setEstadoPedido("Entregado");
@@ -474,6 +477,20 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
                 "Comprobante de compra — Novedades Jade", respVenta);
         respVenta.setRenglones(renglonesDelTicket(detallesPedido));
         return respVenta;
+    }
+
+    /** Una venta de contado se cobra completa: con menos dinero del que cuesta, el pedido es Ir pagando. Sin monto recibido no se revisa. */
+    private static void exigirQueLoRecibidoAlcance(VentaDirectaRequest request, double totalVenta) throws ExceptionErrorInesperado {
+        if (request.getMontoDado() == null || request.getMontoDado() <= 0) {
+            return;
+        }
+        double conSaldo = request.getMontoConSaldo() == null ? 0.0 : Math.max(0.0, request.getMontoConSaldo());
+        double porCobrar = totalVenta - conSaldo;
+        if (request.getMontoDado() < porCobrar - 0.005) {
+            throw new ExceptionErrorInesperado(String.format(
+                    "Se recibieron $%.2f y hay que cobrar $%.2f. Si el cliente va a dar una parte, elige Ir pagando",
+                    request.getMontoDado(), porCobrar));
+        }
     }
 
     /** R12 de dinerodevuelto: la parte de la venta de contado que el cliente paga con su saldo a favor. Sin monto no hace nada. */
