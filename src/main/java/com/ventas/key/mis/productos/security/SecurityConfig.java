@@ -240,6 +240,14 @@ public class SecurityConfig {
                         .requestMatchers("/v1/negocio/filtros-por-defecto").hasAnyAuthority(pantallaEscribir("admin/filtros-defecto"))
                         .requestMatchers(HttpMethod.GET, "/v1/negocio/**").hasAnyAuthority(pantalla("admin/negocio"))
                         .requestMatchers("/v1/negocio/**").hasAnyAuthority(pantallaEscribir("admin/negocio"))
+                        // «⚙️ Reglas del negocio» (2026-12-22): las públicas (días para recoger, textos del ticket, pago en
+                        // línea…) las lee cualquiera; ver y cambiar el resto pide esa pantalla. Comisiones, IVA y meses
+                        // van en la misma pantalla.
+                        .requestMatchers(HttpMethod.GET, "/v1/reglas-negocio/publicas").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/reglas-negocio", "/v1/reglas-negocio/**").hasAnyAuthority(pantalla("admin/reglas-negocio"))
+                        .requestMatchers("/v1/reglas-negocio", "/v1/reglas-negocio/**").hasAnyAuthority(pantallaEscribir("admin/reglas-negocio"))
+                        .requestMatchers(HttpMethod.GET, "/v1/catalogo-pagos", "/v1/catalogo-pagos/**").hasAnyAuthority(pantalla("admin/reglas-negocio"))
+                        .requestMatchers("/v1/catalogo-pagos", "/v1/catalogo-pagos/**").hasAnyAuthority(pantallaEscribir("admin/reglas-negocio"))
                         .requestMatchers(HttpMethod.GET, "/v1/presentacion/**").hasAnyAuthority(pantalla("admin/presentacion"))
                         .requestMatchers("/v1/presentacion/**").hasAnyAuthority(pantallaEscribir("admin/presentacion"))
 

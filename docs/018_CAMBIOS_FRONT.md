@@ -10,6 +10,25 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-24 — Promociones y Publicar en redes: rechazos nuevos
+
+- `PATCH` de activar promoción (`PromocionController.cambiarActivo`) con `activo=true` sobre una promoción con `fechaVencimiento` ya pasada contesta **409** con `mensaje` = «La promoción '…' ya venció. Edítala y ponle una fecha de vencimiento nueva antes de activarla.». Desactivar no cambia.
+- Los cuatro endpoints de video de redes (`/facebook/publicar-video`, el Reel de Facebook, el Reel de Instagram y TikTok) revisan los primeros bytes: si no es MP4/MOV/M4V/3GP, WebM/MKV o AVI contestan **400** con `mensaje` = «El archivo no es un video. Sube un MP4, MOV o WebM.» y no guardan nada.
+- El front ya avisa antes en los dos casos; los errores del back son por si llegan igual.
+
+## 2026-12-24 — Carga rápida: 400 si el archivo no es foto
+
+- `POST /v1/carga-imagenes/subir-imagen` y `POST /v1/carga-imagenes/{productoId}/reintentar-imagen` revisan los primeros bytes antes de
+  tocar la base. Si no es JPG, PNG, GIF o WEBP contestan **400** con `mensaje` = «Ese archivo no es una foto. Solo se aceptan JPG, PNG, GIF
+  o WEBP.» y no crean el borrador (antes contestaban 201 y el borrador quedaba en «Falló»).
+- El front ya no deja entrar esos archivos a la bandeja (`carga-imagenes.component.ts`, `esFotoAceptada`); el 400 es por si llegan igual.
+
+## 2026-12-24 — Filtro de admin: «Código generado» y «Código real» a la vez (`todosLosCodigos`)
+
+- `GET /v1/productos/admin/filtrar` y `GET /v1/variantes/admin/filtrar` aceptan `todosLosCodigos` (Boolean, opcional). Con `true` no se filtra por código: salen los generados (BRD-) y los reales juntos, y `codigoGenerado` se ignora.
+- Sin `todosLosCodigos` todo sigue igual: `codigoGenerado=true` solo generados; `false` o sin mandar, solo reales.
+- El front lo manda cuando el admin marca las dos casillas (antes mandaba nada y salían solo los reales).
+
 ## 2026-12-23 — Rifas: `cantidad` también en el alta del participante
 
 - `POST /v1/rifas/{rifaId}/boletos-agrupados` (alta de la primera red social con sus boletos) acepta `cantidad` en cada renglón de `participaciones` (`{ urlParticipacion, motivo, modo, cantidad }`). Cada renglón crea esa cantidad de boletos iguales; sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango. Sigue siendo todo o nada.
@@ -27,6 +46,18 @@ Sin migración: la columna `configurar_rifa.descripcion` ya existía.
 - `PUT /v1/configurarRifa/{id}` acepta `descripcion` (texto). null o ausente = no se toca; vacío o solo espacios = se borra el nombre; se guarda sin espacios en las orillas. 400 con más de 80 letras.
 - `GET /v1/configurarRifa/activas`, `/activas/hoy` y `/buscar` traen `descripcion` en cada rifa (puede ser null).
 - Las rifas de prueba que da de alta «🧪» ya traían su nombre en ese campo; ahora se ven.
+
+## 2026-12-22 — «⚙️ Reglas del negocio»: plazos, textos y catálogo de pagos editables (endpoints nuevos)
+
+Pantalla nueva `admin/reglas-negocio` (submenú de Sistema). Requiere `migration_regla_negocio.sql` (tabla `regla_negocio` + submenú) antes del back; si el back sube antes, todo sigue con los valores de fábrica y solo guardar da error. Después del script hay que volver a entrar.
+- `GET /v1/reglas-negocio/publicas` (sin sesión) → objeto `{ CLAVE: "valor" }` con `DIAS_PARA_RECOGER`, `PORCENTAJE_ANTICIPO_FLORES`, `PAGO_EN_LINEA_CLIENTES` ("true"/"false"), `TEXTO_GRACIAS_TICKET`, `TEXTO_GARANTIA_TICKET`. El front lo pide una vez (`ReglasNegocioService.publicas$`); si falla usa los de fábrica.
+- `GET /v1/reglas-negocio` (pantalla `admin/reglas-negocio`) → arreglo `{ clave, grupo, tituloGrupo, tipo: ENTERO|SI_NO|TEXTO, etiqueta, ayuda, valor, valorDeFabrica, esDeFabrica, minimo, maximo, actualizado, actualizadoPor }`. Para TEXTO, `maximo` es el largo máximo.
+- `PUT /v1/reglas-negocio/{clave}` body `{ valor }` (escritura) → la regla. 400 `mensaje` fuera de rango, no es número, texto vacío o largo, o la presentación del bot sin «virtual»/«automático»; 404 clave desconocida.
+- `DELETE /v1/reglas-negocio/{clave}` → la regla con su valor de fábrica.
+- `GET /v1/catalogo-pagos` → `{ tarifas: [{id, valor, descripcion, usadaEnPlanes}], ivas: [...], formas: [{ id, nombre, planes: [{ opcionId, plan: { id, pagos, descripcion, tarifaId, ivaId } }] }] }`. Porcentajes en unidades (3.5 = 3.5 %).
+- `PUT /v1/catalogo-pagos/tarifas/{id}`, `POST /v1/catalogo-pagos/tarifas`, `PUT /v1/catalogo-pagos/ivas/{id}`, `POST /v1/catalogo-pagos/ivas` body `{ valor, descripcion }`; `PUT /v1/catalogo-pagos/planes/{id}` y `POST /v1/catalogo-pagos/formas/{formaDePagoId}/planes` body `{ pagos, descripcion, tarifaId, ivaId }`. Todos devuelven el catálogo completo. 400: tarifa fuera de 0–50, IVA fuera de 0–30, pagos fuera de 1–48, nombre vacío o de más de 100, tarifa sin IVA o al revés; 404 id que no existe.
+- Ojo: los reportes de comisión se recalculan con el catálogo de hoy, así que cambiar un porcentaje cambia también lo que dicen de ventas pasadas; la pantalla lo avisa.
+- Sin cambio de contrato, pero ahora salen de las reglas: el mensaje de «fecha para recoger» (`DIAS_PARA_RECOGER`), el % de anticipo de los ramos urgentes, el umbral de stock bajo del Dashboard (ahora usa el de «Negocio»), y las presentaciones de los bots.
 
 ## 2026-12-22 — Carritos guardados: el admin guarda un carrito sin cliente y aparta su stock (endpoints nuevos)
 

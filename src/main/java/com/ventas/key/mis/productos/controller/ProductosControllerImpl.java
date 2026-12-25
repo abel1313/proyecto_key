@@ -110,6 +110,9 @@ public class ProductosControllerImpl {
             @RequestParam(required = false) Boolean conImagenes,
             @RequestParam(required = false) Boolean habilitado,
             @RequestParam(required = false) Boolean codigoGenerado,
+            // true = el admin marco "Codigo generado" y "Codigo real" a la vez: trae los dos (sin esto,
+            // codigoGenerado nulo esconde los generados BRD-). QA 2026-12-24.
+            @RequestParam(required = false) Boolean todosLosCodigos,
             // Filtro por fecha de creacion (dia calendario, formato yyyy-MM-dd). Pensado sobre
             // todo para encontrar borradores de la carga rapida de imagenes, que nacen con un
             // codigo de barras al azar (BRD-XXXXXXXXXXXX) -- buscar "los de hoy" es la unica via
@@ -127,10 +130,10 @@ public class ProductosControllerImpl {
         // 2026-12-15: el buscador de Productos (admin) pasa por las mismas reglas que el publico.
         String nombreOCodigoRevisado = TextoDeBusqueda.de(nombreOCodigo).valorONulo();
         String categoriaRevisada = TextoDeBusqueda.de(categoria).valorONulo();
-        log.info("Admin: filtrar productos nombreOCodigo={} conStock={} conImagenes={} habilitado={} codigoGenerado={} fechaDesde={} fechaHasta={} page={} size={}",
-                nombreOCodigoRevisado, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, page, size);
+        log.info("Admin: filtrar productos nombreOCodigo={} conStock={} conImagenes={} habilitado={} codigoGenerado={} todosLosCodigos={} fechaDesde={} fechaHasta={} page={} size={}",
+                nombreOCodigoRevisado, conStock, conImagenes, habilitado, codigoGenerado, todosLosCodigos, fechaDesde, fechaHasta, page, size);
         return ResponseEntity.ok(this.pServiceImpl.filtrarProductosAdmin(
-                nombreOCodigoRevisado, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta, categoriaRevisada, sinCategoria, stockPrimero,
+                nombreOCodigoRevisado, conStock, conImagenes, habilitado, codigoGenerado, todosLosCodigos, fechaDesde, fechaHasta, categoriaRevisada, sinCategoria, stockPrimero,
                 Math.min(Math.max(size, 1), 200), Math.max(page, 1)));
     }
 

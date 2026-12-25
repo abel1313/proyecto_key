@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
 import com.ventas.key.mis.productos.Utils.CompradorDelPedido;
 import com.ventas.key.mis.productos.entity.AccesorioRamo;
 import com.ventas.key.mis.productos.entity.CantidadFlorValida;
@@ -59,6 +61,15 @@ import java.util.Set;
 // venta, solo guarda la informacion de produccion/contacto que no tiene lugar en DetallePedido.
 @Service
 public class RamoPedidoDetalleServiceImpl {
+
+    /** Porcentaje de anticipo de «⚙️ Reglas del negocio» (2026-12-22). Por campo para no tocar el constructor. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ConsultarReglasCasoUso reglasDelNegocio;
+
+    private double fraccionDeAnticipo() {
+        return reglasDelNegocio.entero(ReglaDelNegocio.PORCENTAJE_ANTICIPO_FLORES) / 100.0;
+    }
+
 
     private final IRamoPedidoDetalleRepository iRamoPedidoDetalleRepository;
     private final IPedidoRepository iPedidoRepository;
@@ -241,7 +252,8 @@ public class RamoPedidoDetalleServiceImpl {
         }
         if (!"APARTADO".equals(pedido.getTipoPedido()) && !"FIADO".equals(pedido.getTipoPedido())) {
             throw new RuntimeException("Este pedido requiere anticipo por ser una entrega urgente (de hoy o "
-                    + "mañana) -- debio crearse con tipoPedido \"APARTADO\" y el 50% del total registrado como "
+                    + "mañana) -- debio crearse con tipoPedido \"APARTADO\" y el "
+                    + reglasDelNegocio.entero(ReglaDelNegocio.PORCENTAJE_ANTICIPO_FLORES) + "% del total registrado como "
                     + "abono, en vez de cobrarse completo. Corrige el pedido antes de adjuntar el detalle.");
         }
     }
@@ -392,7 +404,7 @@ public class RamoPedidoDetalleServiceImpl {
             }
             detalle.setFraseListonEstado("VALIDADA");
             detalle.setFraseListonPrecioAsignado(dto.getPrecioAsignado());
-            detalle.setMontoAnticipo(dto.getPrecioAsignado() * FloresEternasConstantes.PORCENTAJE_ANTICIPO);
+            detalle.setMontoAnticipo(dto.getPrecioAsignado() * fraccionDeAnticipo());
             detalle.setPedidoAnticipo(crearPedidoAnticipoFrase(detalle, dto.getPrecioAsignado()));
         } else {
             detalle.setFraseListonEstado("RECHAZADA");
@@ -410,7 +422,8 @@ public class RamoPedidoDetalleServiceImpl {
             String html = "<p>Tu frase personalizada de liston ya fue revisada:</p>"
                     + "<h3>\"" + org.springframework.web.util.HtmlUtils.htmlEscape(guardado.getFraseListonPersonalizada()) + "\"</h3>"
                     + "<p>Precio: $" + guardado.getFraseListonPrecioAsignado() + "</p>"
-                    + "<p>Ya puedes pagar el anticipo del 50% para que empecemos a armar tu ramo.</p>";
+                    + "<p>Ya puedes pagar el anticipo del " + reglasDelNegocio.entero(ReglaDelNegocio.PORCENTAJE_ANTICIPO_FLORES)
+                    + "% para que empecemos a armar tu ramo.</p>";
             emailService.enviarTicket(guardado.getCorreoContacto(), asunto, html);
         }
         return toResponseDto(guardado);

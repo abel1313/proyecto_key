@@ -832,7 +832,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         // «Hola, ¿tienes bolsas?» NO es saludo puro y sigue a la IA. El resto de candados (abuso, tope, horario, 24 h) ya corrieron arriba.
         if (saludoFijo && (ContextoDeCampana.esSaludoPuro(mensaje.texto()) || (esPrimeraVez && LecturaDeCompra.esSoloCortesia(mensaje.texto()))) && (pedidos == null || !pedidos.hayVentaEnProgreso(cliente.id()))) {
             String saludo = esPrimeraVez
-                    ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + " ¿En qué te puedo ayudar? 😊"
+                    ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.presentacion() + " ¿En qué te puedo ayudar? 😊"
                     : TEXTO_SALUDO_SIN_PREGUNTAS;
             String anuncio = anuncioDeCampana(cliente, mensaje, esPrimeraVez, saludo, true);
             abuso.registrarEntendido(clave);
@@ -864,7 +864,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             fallosSeguidos.remove(cliente.id());
             TrazaDeTurno.marcar("SISTEMA:sin_sentido_fijo");
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT,
-                    (esPrimeraVez ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.PRESENTACION + " " : "") + TEXTO_PEDIR_QUE_LO_REPITA);
+                    (esPrimeraVez ? "¡Hola! " + PoliticaDeRespuestaWhatsapp.presentacion() + " " : "") + TEXTO_PEDIR_QUE_LO_REPITA);
             return;
         }
 

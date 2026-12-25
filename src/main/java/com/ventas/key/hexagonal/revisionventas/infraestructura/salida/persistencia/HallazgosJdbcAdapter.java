@@ -1,5 +1,7 @@
 package com.ventas.key.hexagonal.revisionventas.infraestructura.salida.persistencia;
 
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
 import com.ventas.key.hexagonal.revisionventas.dominio.excepcion.RevisionVentasException;
 import com.ventas.key.hexagonal.revisionventas.dominio.modelo.BusquedaDeHallazgos;
 import com.ventas.key.hexagonal.revisionventas.dominio.modelo.Hallazgo;
@@ -61,21 +63,21 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
     private static final ParametrosPorFecha FECHA_DE_LA_VENTA =
             (d, h) -> new Object[]{Timestamp.valueOf(d.atStartOfDay()), Timestamp.valueOf(h.plusDays(1).atStartOfDay())};
 
-    /** Días que un pedido pagado puede esperar sin entregarse antes de avisar. */
-    static final int DIAS_PARA_AVISAR_SIN_ENTREGAR = 14;
-    private static final ParametrosPorFecha PEDIDO_VIEJO =
-            (d, h) -> new Object[]{Date.valueOf(LocalDate.now().minusDays(DIAS_PARA_AVISAR_SIN_ENTREGAR))};
+    /** Días que un pedido pagado puede esperar sin entregarse antes de avisar: «⚙️ Reglas del negocio» (de fábrica 14). */
+    private final ParametrosPorFecha pedidoViejo = (d, h) -> new Object[]{Date.valueOf(LocalDate.now()
+            .minusDays(diasDe(ReglaDelNegocio.DIAS_AVISO_SIN_ENTREGAR)))};
 
-    /** Días sin abonar para que una deuda de Ir pagando cuente como vencida. */
-    static final int DIAS_PARA_DEUDA_VENCIDA = 30;
-    private static final ParametrosPorFecha DEUDA_VIEJA =
-            (d, h) -> new Object[]{Date.valueOf(LocalDate.now().minusDays(DIAS_PARA_DEUDA_VENCIDA))};
+    /** Días sin abonar para que una deuda de Ir pagando cuente como vencida: «⚙️ Reglas del negocio» (de fábrica 30). */
+    private final ParametrosPorFecha deudaVieja = (d, h) -> new Object[]{Date.valueOf(LocalDate.now()
+            .minusDays(diasDe(ReglaDelNegocio.DIAS_DEUDA_VENCIDA)))};
 
     private final JdbcTemplate jdbc;
+    private final ConsultarReglasCasoUso reglasDelNegocio;
     private final Map<TipoHallazgo, Consulta> consultas = new EnumMap<>(TipoHallazgo.class);
 
-    public HallazgosJdbcAdapter(JdbcTemplate jdbc) {
+    public HallazgosJdbcAdapter(JdbcTemplate jdbc, ConsultarReglasCasoUso reglasDelNegocio) {
         this.jdbc = jdbc;
+        this.reglasDelNegocio = reglasDelNegocio;
 
         consultas.put(TipoHallazgo.PAGADO_SIN_VENTA, new Consulta(
                 "SELECT p.id AS pedido_id, p.total_pedido AS monto, p.estado_pedido AS estado FROM pedidos p "
@@ -195,7 +197,7 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
         consultas.put(TipoHallazgo.PEDIDO_PAGADO_SIN_ENTREGAR, new Consulta(
                 "SELECT p.id AS pedido_id, p.total_pedido AS monto, p.fecha_pedido AS fecha FROM pedidos p "
                         + "WHERE UPPER(p.estado_pedido) = 'PAGADO' AND p.entregado = FALSE AND p.fecha_pedido <= ?",
-                PEDIDO_VIEJO, "pedido_id",
+                pedidoViejo, "pedido_id",
                 (rs, n) -> new Hallazgo(TipoHallazgo.PEDIDO_PAGADO_SIN_ENTREGAR, rs.getInt("pedido_id"), null, null,
                         "Pedido #" + rs.getInt("pedido_id") + " por " + pesos(rs.getDouble("monto")) + " (del " + rs.getDate("fecha")
                                 + ") está pagado y sigue sin entregarse.")));
@@ -207,7 +209,7 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
                         + "WHERE p.tipo_pedido = 'FIADO' AND UPPER(COALESCE(p.estado_pedido, '')) <> 'CANCELADO' "
                         + "AND COALESCE(p.total_pedido, 0) - COALESCE(p.total_pagado, 0) > 0.01 "
                         + "AND COALESCE(a.ultimo, p.fecha_pedido) <= ?",
-                DEUDA_VIEJA, "pedido_id",
+                deudaVieja, "pedido_id",
                 (rs, n) -> new Hallazgo(TipoHallazgo.DEUDA_VENCIDA, rs.getInt("pedido_id"), null, null,
                         "Pedido #" + rs.getInt("pedido_id") + " (Ir pagando) debe " + pesos(rs.getDouble("debe"))
                                 + " y no abona desde el " + rs.getDate("desde_cuando") + ".")));
@@ -285,5 +287,9 @@ public class HallazgosJdbcAdapter implements HallazgosPort {
         if (talla != null && !talla.isBlank()) sb.append(" talla ").append(talla);
         if (color != null && !color.isBlank()) sb.append(' ').append(color);
         return sb.toString();
+    }
+
+    private int diasDe(ReglaDelNegocio regla) {
+        return reglasDelNegocio.entero(regla);
     }
 }

@@ -139,7 +139,8 @@ formas, o las tres.
 
 ## 6. Texto del botón según la forma de cobro — regla del dueño
 
-El botón de Venta directa dice siempre **"💰 Cobrar"**. El dueño quiere que diga lo que de verdad pasa
+✅ Hecho en el front el 2026-12-23 (`VentaDirectaComponent.textoDelBotonCobrar`, PR 77 a qa del front).
+Antes el botón de Venta directa decía siempre **"💰 Cobrar"**. El dueño quiere que diga lo que de verdad pasa
 con el dinero:
 
 | Forma de cobro | Qué pasa con el dinero | El botón dice |
@@ -148,8 +149,10 @@ con el dinero:
 | Apartado sin pago | No entra dinero | **Apartar** |
 | Apartado pagado completo (mismo día) | Paga completo | **Cobrar** (o "Apartado pagado" ❓) |
 | Ir pagando con adelanto | Entra una parte | **Abonar** |
+| Ir pagando sin dinero | No entra dinero | **Registrar Ir pagando** |
+| Ir pagando pagado completo | Paga completo | **Cobrar** |
 
-❓ Que el dueño confirme el texto exacto de cada caso. 🆕 Hay que hacerlo.
+Un Apartado siempre es sin dinero (si da algo pasa solo a Ir pagando), así que "Apartado pagado completo" no se da en Venta directa.
 
 ---
 

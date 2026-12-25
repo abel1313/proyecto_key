@@ -1,7 +1,10 @@
 package com.ventas.key.hexagonal.revisionventas.infraestructura.entrada.rest;
 
 import com.ventas.key.hexagonal.revisionventas.dominio.excepcion.RevisionVentasException;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
 import com.ventas.key.hexagonal.revisionventas.dominio.modelo.ResultadoRevision;
+import com.ventas.key.hexagonal.revisionventas.dominio.modelo.TipoHallazgo;
 import com.ventas.key.hexagonal.revisionventas.dominio.puerto.entrada.RevisarVentasCasoUso;
 import com.ventas.key.hexagonal.revisionventas.infraestructura.entrada.rest.dto.RevisionResponse;
 import com.ventas.key.mis.productos.models.ResponseGeneric;
@@ -30,6 +33,7 @@ import java.time.LocalDate;
 public class RevisionVentasController {
 
     private final RevisarVentasCasoUso revisar;
+    private final ConsultarReglasCasoUso reglasDelNegocio;
 
     @GetMapping
     public ResponseEntity<ResponseGeneric<RevisionResponse>> revisar(
@@ -37,7 +41,7 @@ public class RevisionVentasController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
         try {
             ResultadoRevision resultado = revisar.revisar(desde, hasta);
-            return ResponseEntity.ok(new ResponseGeneric<>(RevisionResponse.de(resultado)));
+            return ResponseEntity.ok(new ResponseGeneric<>(RevisionResponse.de(resultado, this::diasDelPlazo)));
         } catch (RevisionVentasException.FechasInvalidas e) {
             ResponseGeneric<RevisionResponse> error = new ResponseGeneric<>((RevisionResponse) null);
             error.setCode(HttpStatus.BAD_REQUEST.value());
@@ -50,5 +54,14 @@ public class RevisionVentasController {
             error.setMensaje("No se pudo hacer la revisión de ventas.");
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
         }
+    }
+
+    /** Los días de cada tipo con plazo, de «⚙️ Reglas del negocio». */
+    private int diasDelPlazo(TipoHallazgo tipo) {
+        return switch (tipo) {
+            case PEDIDO_PAGADO_SIN_ENTREGAR -> reglasDelNegocio.entero(ReglaDelNegocio.DIAS_AVISO_SIN_ENTREGAR);
+            case DEUDA_VENCIDA -> reglasDelNegocio.entero(ReglaDelNegocio.DIAS_DEUDA_VENCIDA);
+            default -> 0;
+        };
     }
 }

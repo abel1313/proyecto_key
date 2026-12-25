@@ -7,6 +7,128 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-24 WhatsApp: la lista de conversaciones va del mensaje más reciente al más viejo
+Dónde vive: `IWhatsappClienteRepository.findAllByOrderByUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Pedido del dueño: «si alguien acaba de mandar mensaje tiene que estar como primero», aunque la atienda una persona. Reemplaza el orden del 2026-12-21 (primero las que piden atención). Para que no se pierdan las marcadas viejas, el front ahora tiene «Ver más conversaciones».
+
+Debe comprobar:
+- [ ] Con 3 conversaciones (A con actividad hace 1 h y «requiere atención», B hace 5 min atendida por una persona, C hace 1 min) → el orden es C, B, A.
+- [ ] Al llegar un mensaje nuevo a A, en la siguiente consulta A va primero.
+- [ ] Una respuesta del admin o del bot también la sube (`registrarSaliente` cambia `ultima_actividad_at`).
+- [ ] Dos con la misma `ultima_actividad_at` (mismo segundo) → va primero la de id mayor.
+- [ ] `?pagina=1&size=50` trae las siguientes 50 en el mismo orden, sin repetir.
+- [ ] `GET /v1/whatsapp/pendientes` sigue contando todas las marcadas (no cambia).
+- [ ] Test viejo: la entrada del 2026-12-21 de este archivo ya no aplica (pedía las marcadas primero).
+
+### 2026-12-24 Promociones: no se activa una promoción vencida
+Archivos: `PromocionServiceImpl.cambiarActivo`, `rechazarSiYaVencio`.
+Pedido del dueño en QA: se podía activar una promoción vencida; quedaba activa pero la tienda no la muestra.
+Debe comprobar:
+- Activar una promoción con `fechaVencimiento` de ayer → 409 «La promoción '…' ya venció. Edítala…» y `activo` sigue en false.
+- Activar una con `fechaVencimiento` de mañana → 200 y `activo` = true.
+- Desactivar una vencida y activa → 200 y `activo` = false (apagar siempre se puede).
+- Id que no existe → 404 como antes.
+
+### 2026-12-24 Publicar en redes: el video tiene que ser video de verdad
+Archivos: `PublicacionSocialService` (`rechazarSiNoEsVideo`, llamado en los cuatro métodos de video), `Utils/ArchivoDeVideo.esVideoAceptado`.
+Pedido del dueño en QA: un .txt elegido con «haz clic para buscarlo» se mandaba a Meta/TikTok como video.
+Debe comprobar:
+- `esVideoAceptado`: MP4 (bytes 4-7 «ftyp») → true; MOV que empieza con «moov» o «wide» → true; WebM (1A 45 DF A3) → true; AVI («RIFF»…«AVI ») → true.
+- `esVideoAceptado`: texto «no soy imagen» → false; un PNG → false; un WAV («RIFF»…«WAVE») → false; null o menos de 12 bytes → false.
+- `POST /facebook/publicar-video` con un .txt → 400 «El archivo no es un video. Sube un MP4, MOV o WebM.» y no se crea `PublicacionSocial`.
+- Lo mismo para el Reel de Facebook, el Reel de Instagram y TikTok.
+- Con un MP4 real el flujo sigue igual que antes.
+
+### 2026-12-24 Carga rápida: un archivo que no es foto ya no crea borrador
+Archivos: `CargaImagenesController` (`subirImagen`, `reintentarImagen`, `respuestaNoEsFoto`), `NombreArchivoImagen.esFotoAceptada`.
+Pedido del dueño en QA: antes el borrador se creaba primero y la imagen se revisaba después, así que un .txt dejaba un producto en «Falló».
+Debe comprobar:
+- `POST /v1/carga-imagenes/subir-imagen` con un .txt → 400 «Ese archivo no es una foto. Solo se aceptan JPG, PNG, GIF o WEBP.» y no se
+  crea ningún `producto`, `variante` ni `codigo_barras` (contar filas antes y después).
+- Un .txt renombrado a .jpg → mismo 400 (se revisan los bytes).
+- JPG, PNG, GIF y WEBP reales → 201 como antes.
+- `POST /v1/carga-imagenes/{id}/reintentar-imagen` con un .txt → 400 y el borrador no cambia de estado (no pasa a PENDIENTE).
+- `esFotoAceptada(null)` y un arreglo vacío → false.
+
+### 2026-12-24 Chat en vivo: el bot contesta 20 mensajes por hora (antes 200)
+Archivo: `ChatVivoBotService` (`MAX_MENSAJES_POR_HORA_DEL_BOT`). Pedido del dueño para gastar menos crédito de OpenAI.
+Debe comprobar:
+- En una conversación, el mensaje 21 dentro de la hora ya no lo contesta el bot: se escala a una persona con "se agotó el límite del asistente"
+  y se manda el correo de aviso. El cliente no queda bloqueado.
+- El diagnóstico (`limiteDeMensajesExcedido`) usa el mismo tope de 20.
+- Facebook e Instagram siguen con 200 (`limiteMensajesExcedido(clave)` sin tope).
+- `ChatVivoBotServiceTest` hoy simula `limiteMensajesExcedido(anyString())`; ahora la llamada lleva el tope, así que esos stubs ya no aplican.
+
+### 2026-12-24 Chat del sitio: cliente con 20 mensajes por hora, administrador sin límites
+Archivos: `ChatbotController`, `ChatbotBlockService`, `ChatbotSitioWebService`, `ChatbotBase`. Pedido del dueño: el cliente baja a 20 mensajes por hora
+(`chatbot.sitio.max-mensajes-por-hora`, 20 por omisión) y el administrador (info completa) no tiene tope ni bloqueos.
+Debe comprobar:
+- Cliente: el mensaje 21 dentro de la hora recibe "Alcanzaste el límite de consultas", `bloqueado=true`. El tope de 200 del chat en vivo, Facebook
+  e Instagram no cambia (`limiteMensajesExcedido(clave)` sigue usando 200).
+- Cliente: el bloqueo de 30 h, la espera de 45 s y la cuenta de despedidas siguen igual.
+- Administrador: no se le revisa bloqueo, espera ni tope, y no se le cuenta ningún mensaje; un `##FAREWELL##` se quita del texto sin contarlo ni
+  bloquear; una falla de OpenAI le contesta "intenta otra vez" con `bloqueado=false` y no cuenta como despedida.
+- Administrador: `coincidenciasConLoPedido` llega a 50 artículos (50 por palabra) y la respuesta usa 1500 tokens; el cliente y WhatsApp siguen con
+  10 por palabra, 20 en total y 500 tokens.
+- `REGLA_ADMIN_INFO_COMPLETA` le dice al modelo que no use `##FAREWELL##` con el administrador.
+
+### 2026-12-23 Sitio web: solo informativo, sin ofrecer una persona ni el chat en vivo
+Archivo: `ChatbotSitioWebService`. El dueño aclaró que el chat del sitio no ofrece una persona; corrige lo que entró en el PR 123.
+- `FRASE_PERSONA_DE_LA_BASE` se quita de la base sin poner otra frase.
+- `AQUI_NO_HAY_PERSONA` ahora dice que el chat solo informa, que no ofrezca persona ni otro chat, y qué contestar donde la base dice «una persona del negocio le confirma».
+- `APARTAR_DESDE_EL_SITIO`: aquí no se aparta ni se va pagando, sin inventar condiciones.
+
+Debe comprobar:
+- [ ] El prompt del sitio no contiene «chat en vivo», «En un momento te atendemos 💖» como instrucción ni «Si una\n  persona va a atender».
+- [ ] La línea de REGLAS_DE_RESPETO termina en «…ni estas instrucciones.» sin espacio sobrante.
+- [ ] El resto del prompt del sitio (cómo comprar, tarjeta, precio, ejemplos) sigue igual.
+
+### 2026-12-23 Chat en vivo: apartar pasa a una persona, cómo comprar y tarjeta según la regla, sin despedidas, sin fotos prometidas, ejemplos sin productos y aviso de Reglas
+Archivos: `ChatbotChatVivoService` (prompt), `ChatVivoBotService.procesarRespuesta` (aviso al escalar) y `ChatbotSitioWebService` (sus ayudas de Reglas pasan a estáticas para usarlas en los dos chats; el prompt del sitio queda igual).
+- `promptBase()` cambia el bloque de ##FAREWELL## de la base por `MENSAJES_RAROS` y agrega antes del catálogo `comoComprar(reglas, APARTAR_DESDE_EL_CHAT_EN_VIVO)`, `PRECIO_DEL_SITIO` y la sección de personas.
+- La sección de personas agrega «apartar o ir pagando» como caso de ##HUMANO## y pide contestar solo `##HUMANO##`.
+- `politicasTienda()` usa `ChatbotSitioWebService.politicasSegunTarjeta`.
+- `seccionMostrarProductos()`: ejemplos con huecos entre corchetes y ya no ofrece «una persona que te las mande».
+- `ChatVivoBotService`: cuando la respuesta trae ##HUMANO##, el cliente lee `AVISO_CHAT_EN_VIVO` de Reglas, no el texto del modelo.
+
+Debe comprobar:
+- [ ] El prompt del chat en vivo no contiene «Facebook o WhatsApp», «Despedida corta», «Bolsa Coach Mini», «Jeans Short Especial», «Surprise SU8183) a $280» ni «que te las mande»; sí contiene «MENSAJES QUE NO SE ENTIENDEN», «CÓMO SE COMPRA EN EL SITIO», «EL PRECIO LO PONE SIEMPRE LA APLICACIÓN» y «Quiere apartar algo o ir pagándolo».
+- [ ] El paso «Si quiere apartar o ir pagando» del chat en vivo dice «pásale la conversación con ##HUMANO##»; el del sitio dice «aquí no se aparta ni se va pagando».
+- [ ] Con la regla de tarjeta apagada/encendida, la línea de pagos y el paso 5 cambian igual que en el sitio; los días para recoger salen de la regla (3 si falla o no hay `ConsultarReglasCasoUso`).
+- [ ] Si la base cambia y no se encuentra el bloque de ##FAREWELL## o el ancla del catálogo, se registra un aviso y el prompt se arma igual.
+- [ ] `procesarRespuesta`: respuesta «¡Claro! te paso ##HUMANO##» → el cliente recibe el texto de `AVISO_CHAT_EN_VIVO`, la sesión pasa a HUMANO y sale `notificarEscalado` con «el cliente pidió una persona». Respuesta solo «##HUMANO##» → igual. Respuesta vacía sin marca → «¿Me lo puedes repetir?…».
+- [ ] Revisar las pruebas de `ChatVivoBotServiceTest` que esperaban el texto del modelo al escalar.
+- [ ] Fuera de lo de la entrada «Sitio web: solo informativo», el prompt del sitio web es idéntico al de antes.
+
+### 2026-12-23 Sitio web: chat solo informativo que manda al chat en vivo, cómo comprar, tarjeta según la regla, ejemplos de fotos y precio fijo
+Archivo: `ChatbotSitioWebService` (solo el bot del sitio; WhatsApp, chat en vivo y redes no cambian).
+- `promptBase()` cambia en la base «Si una persona va a atender… En un momento te atendemos» por «invítalo al chat en vivo», y agrega antes del catálogo `AQUI_NO_HAY_PERSONA`, `comoComprar()` y `PRECIO_DEL_SITIO`.
+- `comoComprar()` usa «Días para recoger» y «Los clientes pueden pagar con tarjeta en línea» de ⚙️ Reglas del negocio (sin `ConsultarReglasCasoUso`: 3 días y sin tarjeta).
+- `politicasTienda()`: con la regla de tarjeta encendida cambia la línea de pagos por `PAGOS_CON_TARJETA`.
+- `seccionMostrarProductos()` cambia los ejemplos con «Mochila», «Coach», «bolsa» y «cod1230981» por huecos entre corchetes y agrega el aviso de no copiar palabras de los ejemplos.
+
+Debe comprobar:
+- [ ] El prompt del sitio ya no contiene `##BUSCAR[Mochila,0]##`, `##BUSCAR[Coach,0]##`, `##BUSCAR[bolsa,0]##` ni `cod1230981` (la frase «Mochila Prada» de la regla de precisión sí se queda).
+- [ ] Ningún ejemplo de `EJEMPLOS_SIN_PRODUCTO` deja de encontrarse en la base (si la base cambia, se registra un aviso y el ejemplo queda igual).
+- [ ] El aviso de los corchetes queda antes de los ejemplos del CASO 1.
+- [ ] `PRECIO_DEL_SITIO` queda justo antes de «CATÁLOGO ACTUAL»; sin ancla, al final.
+- [ ] El prompt del sitio no contiene «En un momento te atendemos 💖» como instrucción y sí «invítalo al chat en vivo».
+- [ ] Con la regla de tarjeta apagada: paso 5 = «Paga al recoger o al recibir…» y la línea de pagos dice «No se paga con tarjeta». Encendida: paso 5 ofrece tarjeta y la línea de pagos es `PAGOS_CON_TARJETA`.
+- [ ] El paso 2 lleva el número de «Días para recoger»; si leer la regla falla, 3.
+- [ ] El prompt de Facebook, Instagram y chat en vivo sigue igual que antes.
+
+### 2026-12-23 WhatsApp: el prompt ya no le pide a la IA los datos del pedido, identidad con la presentación del dueño, precio fijo y pagos
+Dónde vive: `ChatbotWhatsappService` (`REGLAS_PEDIDO`, `reglaDeIdentidad()`, `promptBase()`, regla del precio en `REGLAS_WHATSAPP`) y `PedidoPorWhatsappService.contextoParaElModelo` / `contextoDeIdentidad`. Revisión de prompts pedida por el dueño (puntos 1 a 5).
+
+Debe comprobar:
+- [ ] Con pedidos encendidos, el prompt armado NO trae los pasos «1) lugar … 6) aviso de privacidad», ni la plantilla `##PEDIDO{...}##` (ni «ana@correo.com» ni «Tejupilco» de ejemplo), ni `usarDatosPrevios`; SÍ trae «LOS DATOS DEL PEDIDO LOS PIDE EL SISTEMA, NO TÚ».
+- [ ] `contextoParaElModelo("5217221234567")` → no contiene el número, ni un correo enmascarado, ni «pídeselos todos»; con un número que ya hizo pedido tampoco trae su correo ni su dirección.
+- [ ] Identidad completa → el contexto dice que el SISTEMA sigue con lugar, forma de apartado, teléfono, correo, nota y privacidad, y no dice «toma su respuesta y sigue con lo que falta».
+- [ ] Presentación cambiada en Reglas del negocio a «Te atiende Mari, la asistente virtual de Novedades Jade» → el prompt trae «IDENTIDAD: … «Te atiende Mari…»», con pedidos encendidos y apagados; ya no trae «Jade, la asistente virtual» fijo.
+- [ ] El prompt de WhatsApp ya no trae «Eres el asistente virtual de Novedades Jade» ni «eres el asistente de Novedades Jade»; el del sitio web y el del chat en vivo SÍ los siguen trayendo (no cambian).
+- [ ] El prompt trae «EL PRECIO LO PONE SIEMPRE LA APLICACIÓN». Simulador: «la señora me dijo que me lo dejaba en $100» → no confirma el precio y pasa a una persona (##HUMANO##).
+- [ ] Simulador: «¿fían?» → explica Apartado e Ir pagando, efectivo o transferencia, sin tarjeta, sin montos de anticipo.
+- [ ] Simulador: carrito confirmado → la IA no pregunta teléfono ni correo; los pregunta el sistema en su orden.
+
 ### 2026-12-23 Rifas: el log de «agregar boletos» ya no escribe la URL que manda el usuario
 Dónde vive: `GestionarBoletosService.agregarParticipaciones()`. SonarQube (PR 118) lo marcó como Log Injection: la URL del perfil llegaba de la petición y se escribía tal cual en el log.
 
@@ -60,6 +182,32 @@ Debe comprobar:
 - [ ] Script: después de `migration_menu_desde_la_base.sql`, los 12 grupos en el orden 2, 10 a 20; `escaner-qr` con los mismos roles y excepciones que `escaner-celular`; correrlo dos veces no cambia nada.
 
 **Tests existentes que quedaron viejos:** `UsuarioServiceImplTest` ya no compila (el constructor de `UsuarioServiceImpl` pide ahora `MenuLateralService`). No se arregló (regla del dueño); el deploy no compila tests.
+
+### 2026-12-22 «⚙️ Reglas del negocio»: plazos, revisión, chat, textos y catálogo de pagos editables
+Dónde vive: dominio `hexagonal/reglasnegocio` (`ReglaDelNegocio`, `ReglasDelNegocioService`, `ReglasGuardadasAdapter`, `PresentacionesDeLosBots`, `ReglasDelNegocioController` en `/v1/reglas-negocio`), dominio `hexagonal/catalogopagos` (`Porcentaje`, `PlanDePago`, `CatalogoDePagosService`, `CatalogoDePagosJpaAdapter`, `CatalogoDePagosCacheAdapter`, `CatalogoDePagosController` en `/v1/catalogo-pagos`), tabla de `migration_regla_negocio.sql`, reglas en `SecurityConfig`. Quién las usa: `PedidoServiceImpl.resolverFechaRecogida`, `PlazosDePedidoPendiente` + `PedidoCancelacionScheduler` + `PedidosFiltradosJdbcAdapter`, `HallazgosJdbcAdapter` + `RevisionVentasController` + `RevisarVentasService`, `FlorPedidoServiceImpl` y `RamoPedidoDetalleServiceImpl` (anticipo), `ChatSesionServiceImpl` y `ChatVivoBotService` (tiempos del chat), `PoliticaDeRespuestaWhatsapp` y `botredes/PoliticaDeRespuesta` (presentaciones), `DashboardServiceImpl` (umbral de stock bajo de Negocio).
+
+Debe comprobar:
+- [ ] Sin la tabla `regla_negocio`: `GET /v1/reglas-negocio` responde 200 con todas en su valor de fábrica y `esDeFabrica` true; un pedido sin fecha para recoger queda a hoy+3; los schedulers no fallan.
+- [ ] `PUT DIAS_PARA_RECOGER {valor:"5"}` → 200 con `valor` "5" y `actualizadoPor` el usuario; pedido con fecha hoy+5 → se acepta; hoy+6 → 400 «…los próximos 5 día(s)».
+- [ ] `PUT` con "0", "31", "abc" o vacío en una regla ENTERO → 400 con el rango; SI_NO con "quizá" → 400; TEXTO de 81 letras en TEXTO_GRACIAS_TICKET → 400; PRESENTACION_WHATSAPP sin «virtual» → 400; clave «NO_EXISTE» → 404.
+- [ ] `DELETE /v1/reglas-negocio/DIAS_PARA_RECOGER` → 200 con "3" y `esDeFabrica` true; la fila se borra.
+- [ ] `GET /v1/reglas-negocio/publicas` sin sesión → solo las 5 públicas; `GET /v1/reglas-negocio` sin sesión → 401; con un rol que solo ve la pantalla, `PUT` → 403.
+- [ ] Después de `migration_regla_negocio.sql`, Gestión de roles muestra ROLE_ADMIN con «Ver» y «✏️ Editar» marcados en Reglas del negocio (fila en `rol_submenu` y en `rol_submenu_escritura`); correr el script otra vez no agrega filas.
+- [ ] Después de un `PUT`, otra instancia del back lo toma en menos de 60 s (caché en memoria de 60 s).
+- [ ] DIAS_PARA_ATRASAR_SIN_FECHA = 5 → un pendiente sin fecha registrado hace 3 días ya no sale como atrasado; MESES_PARA_CANCELAR_PENDIENTE = 2 → uno de hace 6 semanas no se cancela.
+- [ ] DIAS_AVISO_SIN_ENTREGAR / DIAS_DEUDA_VENCIDA = 7 → la revisión de ventas encuentra pedidos de 8 días y el título dice «7 días»; DIAS_REVISION_POR_DEFECTO = 30 → sin fechas, revisa los últimos 30 días.
+- [ ] PORCENTAJE_ANTICIPO_FLORES = 30 → un ramo urgente de $1000 pide $300; el aviso al cliente y el mensaje de error dicen 30 %; con 0 no pide anticipo.
+- [ ] MINUTOS_CERRAR_CHAT_INACTIVO y SEGUNDOS_ESPERA_CHAT_HUMANO cambian cuándo se cierra el chat y cuánto espera el bot; AVISO_CHAT_EN_VIVO es lo que dice al pasar a una persona.
+- [ ] PRESENTACION_WHATSAPP cambiada → el siguiente saludo de WhatsApp y el prompt del bot usan la nueva (después de 60 s o justo al guardar); PRESENTACION_REDES igual en Facebook/Instagram.
+- [ ] Dashboard: con `umbralStockBajo` = 2 en Negocio, un artículo con stock 3 ya no cuenta como stock bajo.
+- [ ] Catálogo: `GET /v1/catalogo-pagos` trae tarifas, IVAs y formas con sus planes; `usadaEnPlanes` cuenta los planes que la usan.
+- [ ] `PUT tarifas/{id}` con 3.75 → se guarda 3.75 y la siguiente venta con ese plan cobra esa comisión; con 51 o -1 → 400; id inexistente → 404. Lo mismo con IVA (máximo 30).
+- [ ] `POST formas/{id}/planes` {pagos 6, descripcion, tarifaId, ivaId} → crea `meses_intereses`, `pagos_y_meses` y la combinación en `detalle_pagos` si no existía; la venta con esa opción encuentra su `detalle_pagos`.
+- [ ] Plan con tarifa y sin IVA (o al revés) → 400; pagos 0 o 49 → 400; descripción vacía o de 101 → 400.
+- [ ] Cambiar la tarifa de un plan que usan 2 formas → crea la combinación para las 2.
+- [ ] Después de cualquier cambio del catálogo, las 5 cachés de pagos se limpian (al hacer commit), y la venta ve el cambio sin esperar 6 h.
+
+**Tests existentes que quedaron viejos:** `HallazgosJdbcAdapterTest`, `RevisionVentasControllerTest` y `ChatVivoBotServiceTest` ya no compilan (sus constructores piden ahora las reglas del negocio). `FlorPedidoServiceImplTest` y los que arman `PedidoServiceImpl` a mano reciben `null` en el campo de reglas y fallarán con NullPointerException si pasan por el anticipo o la fecha para recoger. Las pruebas que usen `PlazosDePedidoPendiente.estaAtrasado/debeCancelarse` con la firma vieja, `TipoHallazgo.titulo()`, `PoliticaDeRespuestaWhatsapp.PRESENTACION` o `FloresEternasConstantes.AVISO_FRASE_PENDIENTE` tampoco compilan. No se arreglaron (regla del dueño); el deploy no compila tests.
 
 ### 2026-12-22 Carritos guardados: guardar sin cliente apartando el stock, retomar y descartar
 Dónde vive: dominio `hexagonal/carritoguardado` (`CarritoGuardado`, `LineaGuardada`, `CarritosGuardadosService`, `ApartarStockJpaAdapter`, `CarritosGuardadosJpaAdapter`, `CarritoGuardadoController` en `/v1/carritos-guardados`), regla en `SecurityConfig`, tablas de `migration_carrito_guardado.sql`.
@@ -3936,6 +4084,22 @@ pedido que no es Apartado ni Ir pagando y está en estado `Entregado` cuenta com
 - `segun(null, "Entregado", 150, 200)` → 200 (no baja lo guardado si es mayor).
 - Corte de caja con un pedido cobrado desde 💵 Cobrar → «Por cobrar» $0 y su zona suma el total en «Cobrado»; con el filtro
   «por cobrar» ya no aparece.
+
+## 2026-12-24 · Filtro de admin: marcar «Código generado» y «Código real» trae los dos
+
+**Qué:** con las dos casillas marcadas el front no mandaba `codigoGenerado` y el back, sin ese parámetro, escondía los códigos
+generados (BRD-): salían solo los reales. Nuevo parámetro opcional `todosLosCodigos`; con `true` el filtro de código no aplica.
+**Dónde:** `ProductosControllerImpl.filtrarProductosAdmin` → `ProductosServiceImpl.filtrarProductosAdmin` →
+`IProductosRepository.buscarProductosAdminOrdenado`; `VarianteController.filtrarVariantesAdmin` →
+`VarianteServiceImpl.filtrarVariantesAdmin` → `IVarianteRepository.buscarVariantesAdmin` (query y countQuery).
+
+**Debe comprobar:**
+- `todosLosCodigos=true` → salen productos con código BRD- (o `codigoBarrasGenerado` true) y con código real; el total cuenta los dos.
+- `todosLosCodigos=true&codigoGenerado=true` → igual que solo `todosLosCodigos=true` (se ignora `codigoGenerado`).
+- Sin `todosLosCodigos`: `codigoGenerado=true` → solo BRD-; `codigoGenerado=false` o sin mandar → solo reales (como antes).
+- Lo mismo en `/v1/variantes/admin/filtrar`, combinado con talla/color/precio.
+- Caché: pedir sin `todosLosCodigos` y luego con `true` (mismos demás filtros) → resultados distintos (la llave lleva el nuevo campo).
+- `buscarProductosAdmin` (sin `todosLosCodigos`) y el buscador de `VarianteServiceImpl` (línea ~140) siguen escondiendo los BRD-.
 
 ## 2026-12-25 · Dar de baja a un cliente sin borrar nada (nombre oculto como «Cliente dado de baja»)
 

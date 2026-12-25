@@ -9,6 +9,7 @@ import com.ventas.key.mis.productos.entity.PromocionDetalle;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
 import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
+import com.ventas.key.mis.productos.exeption.ExceptionOperacionNoPermitida;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.models.promociones.PromocionActivaDto;
 import com.ventas.key.mis.productos.models.promociones.PromocionDetalleActivaDto;
@@ -108,6 +109,9 @@ public class PromocionServiceImpl {
     public PromocionResponseDto cambiarActivo(Integer id, boolean activo) {
         Promocion promo = iPromocionRepository.findById(id)
                 .orElseThrow(() -> new ExceptionDataNotFound("Promocion no encontrada: " + id));
+        if (activo) {
+            rechazarSiYaVencio(promo);
+        }
         promo.setActivo(activo);
         Promocion saved = iPromocionRepository.save(promo);
         evictarCache();
@@ -295,6 +299,18 @@ public class PromocionServiceImpl {
             detalles.add(detalle);
         }
         return detalles;
+    }
+
+    // QA 2026-12-24: se podía activar una promoción que ya venció; quedaba "activa" pero la
+    // tienda no la muestra (findActivasConDetalle filtra por fecha), así que no servía de nada.
+    // Para volver a usarla primero se edita y se le pone una fecha de vencimiento nueva.
+    private void rechazarSiYaVencio(Promocion promo) {
+        boolean yaVencio = promo.getFechaVencimiento() != null
+                && !promo.getFechaVencimiento().isAfter(LocalDateTime.now());
+        if (yaVencio) {
+            throw new ExceptionOperacionNoPermitida("La promoción '" + promo.getDescripcion()
+                    + "' ya venció. Edítala y ponle una fecha de vencimiento nueva antes de activarla.");
+        }
     }
 
     private void validarRequest(PromocionRequestDto dto) {

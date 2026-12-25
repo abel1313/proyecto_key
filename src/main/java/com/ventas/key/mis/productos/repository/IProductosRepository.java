@@ -105,12 +105,12 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
                OR (:conImagenes = TRUE AND EXISTS (SELECT 1 FROM ProductoImagen pi WHERE pi.producto = p))
                OR (:conImagenes = FALSE AND NOT EXISTS (SELECT 1 FROM ProductoImagen pi WHERE pi.producto = p)))
           AND (:habilitado IS NULL OR (:habilitado = TRUE AND p.habilitado = '1') OR (:habilitado = FALSE AND p.habilitado <> '1'))
-          AND ((:codigoGenerado = TRUE
+          AND (:todosLosCodigos = TRUE OR ((:codigoGenerado = TRUE
                 AND (p.codigoBarrasGenerado = TRUE
                      OR (cb.codigoBarras IS NOT NULL AND UPPER(cb.codigoBarras) LIKE 'BRD-%')))
                OR ((:codigoGenerado IS NULL OR :codigoGenerado = FALSE)
                    AND (p.codigoBarrasGenerado IS NULL OR p.codigoBarrasGenerado = FALSE)
-                   AND (cb.codigoBarras IS NULL OR UPPER(cb.codigoBarras) NOT LIKE 'BRD-%')))
+                   AND (cb.codigoBarras IS NULL OR UPPER(cb.codigoBarras) NOT LIKE 'BRD-%'))))
           AND (:fechaDesde IS NULL OR p.fechaCreacion >= :fechaDesde)
           AND (:fechaHasta IS NULL OR p.fechaCreacion <= :fechaHasta)
           AND ((:sinCategoria = TRUE AND pk IS NULL)
@@ -142,12 +142,12 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
                OR (:conImagenes = TRUE AND EXISTS (SELECT 1 FROM ProductoImagen pi WHERE pi.producto = p))
                OR (:conImagenes = FALSE AND NOT EXISTS (SELECT 1 FROM ProductoImagen pi WHERE pi.producto = p)))
           AND (:habilitado IS NULL OR (:habilitado = TRUE AND p.habilitado = '1') OR (:habilitado = FALSE AND p.habilitado <> '1'))
-          AND ((:codigoGenerado = TRUE
+          AND (:todosLosCodigos = TRUE OR ((:codigoGenerado = TRUE
                 AND (p.codigoBarrasGenerado = TRUE
                      OR (cb.codigoBarras IS NOT NULL AND UPPER(cb.codigoBarras) LIKE 'BRD-%')))
                OR ((:codigoGenerado IS NULL OR :codigoGenerado = FALSE)
                    AND (p.codigoBarrasGenerado IS NULL OR p.codigoBarrasGenerado = FALSE)
-                   AND (cb.codigoBarras IS NULL OR UPPER(cb.codigoBarras) NOT LIKE 'BRD-%')))
+                   AND (cb.codigoBarras IS NULL OR UPPER(cb.codigoBarras) NOT LIKE 'BRD-%'))))
           AND (:fechaDesde IS NULL OR p.fechaCreacion >= :fechaDesde)
           AND (:fechaHasta IS NULL OR p.fechaCreacion <= :fechaHasta)
           AND ((:sinCategoria = TRUE AND pk IS NULL)
@@ -160,6 +160,7 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
                                          @Param("conImagenes") Boolean conImagenes,
                                          @Param("habilitado") Boolean habilitado,
                                          @Param("codigoGenerado") Boolean codigoGenerado,
+                                         @Param("todosLosCodigos") Boolean todosLosCodigos,
                                          @Param("fechaDesde") java.time.LocalDateTime fechaDesde,
                                          @Param("fechaHasta") java.time.LocalDateTime fechaHasta,
                                          @Param("categoria") String categoria,
@@ -171,7 +172,7 @@ public interface IProductosRepository extends BaseRepository<Producto, Integer> 
     default Page<Producto> buscarProductosAdmin(String nombreOCodigo, Boolean conStock, Boolean conImagenes, Boolean habilitado,
                                                 Boolean codigoGenerado, java.time.LocalDateTime fechaDesde, java.time.LocalDateTime fechaHasta,
                                                 String categoria, Boolean sinCategoria, Pageable pageable) {
-        return buscarProductosAdminOrdenado(nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta,
+        return buscarProductosAdminOrdenado(nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, null, fechaDesde, fechaHasta,
                 categoria, sinCategoria, null, pageable);
     }
 
