@@ -9,6 +9,7 @@ import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.exeption.ExceptionOperacionNoPermitida;
 import com.ventas.key.hexagonal.grupopedido.dominio.modelo.GrupoPedidos;
 import com.ventas.key.hexagonal.grupopedido.dominio.puerto.entrada.ConsultarGruposCasoUso;
+import com.ventas.key.hexagonal.grupopedido.dominio.puerto.entrada.TitularAlCancelarCasoUso;
 import com.ventas.key.hexagonal.grupopedido.infraestructura.dto.GrupoEnListaResponse;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -152,6 +153,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Autowired(required = false) private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     @Autowired private IGrupoPedidoMiembroRepository iGrupoPedidoMiembroRepository;
     @Autowired private ConsultarGruposCasoUso consultarGrupos;
+    // Hotfix 2026-12-17 (R21 de grupopedido): si el cancelado pagaba el grupo, pasa al pedido vivo mas viejo.
+    @Autowired private TitularAlCancelarCasoUso titularAlCancelar;
     @Autowired private com.ventas.key.mis.productos.service.api.IAbonoService iAbonoService;
     @Autowired private EmailService emailService;
     @Autowired private RestockNotificacionService restockNotificacionService;
@@ -836,6 +839,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         pedido.setMotivoCancelacion(motivo);
         pedido.setFechaCancelacion(LocalDate.now());
         iPedidoRepository.save(pedido);
+        titularAlCancelar.alCancelarPedido(pedido.getId(),
+                AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null));
         notificarSeguimientoPedido(pedido);
 
         if (esDevolucion) {

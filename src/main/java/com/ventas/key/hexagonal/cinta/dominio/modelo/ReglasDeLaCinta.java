@@ -28,7 +28,7 @@ public final class ReglasDeLaCinta {
     public static final int MAXIMO_DE_ARTICULOS_A_MOSTRAR = 12;
 
     /** Algo que parece una etiqueta HTML ({@code <b>}, {@code <script}, {@code </}, {@code <!}) o un {@code javascript:}. Mismo criterio que grupos y campañas. */
-    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
     private static final Pattern CARACTER_DE_CONTROL = Pattern.compile("\\p{Cntrl}");
     /** En la explicación sí se valen los saltos de línea; cualquier otro carácter de control no. */
     private static final Pattern CONTROL_QUE_NO_ES_SALTO_DE_LINEA = Pattern.compile("[\\p{Cntrl}&&[^\\n\\r]]");

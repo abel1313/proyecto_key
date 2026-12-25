@@ -31,7 +31,7 @@ public record GrupoPrecioCantidad(Integer id, String nombre, int minimoPiezas, L
 
     private static final Pattern CARACTER_DE_CONTROL = Pattern.compile("\\p{Cntrl}");
     /** Algo que parece una etiqueta HTML ({@code <b>}, {@code <script}, {@code </}, {@code <!}) o un {@code javascript:}. */
-    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
 
     public GrupoPrecioCantidad {
         if (nombre == null || nombre.isBlank()) {
