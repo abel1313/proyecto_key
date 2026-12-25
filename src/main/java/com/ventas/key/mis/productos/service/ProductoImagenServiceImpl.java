@@ -42,6 +42,7 @@ public class ProductoImagenServiceImpl extends CrudAbstractServiceImpl<
 
     @Autowired private CacheService cacheService;
     @Autowired private RabbitTemplate rabbitTemplate;
+    @Autowired private EliminadorDeImagenesHuerfanas eliminadorDeImagenesHuerfanas;
 
     public ProductoImagenServiceImpl(BaseRepository<ProductoImagen, Integer> repoGenerico, ErrorGenerico error,
                                      final IProductoImagenRepository iProductoImagenRepository,
@@ -119,17 +120,7 @@ public class ProductoImagenServiceImpl extends CrudAbstractServiceImpl<
         if (huerfanas.isEmpty()) return;
         log.info("Ir a eliminar las imagenes de la tabla imagenes copy  {}", imagenIds);
         log.info("**********************************************************************************************");
-        iImagenRepository.deleteByIdIn(huerfanas);
-        log.info("**********************************************************************************************");
-        try {
-            log.info("Se eliminaro imagenes huefanas  {}", huerfanas);
-            log.info("**********************************************************************************************");
-            imagenPort.delete(huerfanas);
-            log.info("**********************************************************************************************");
-            log.info("Se eliminaron las imagenes en imagen copy");
-        } catch (Exception e) {
-            log.warn("No se pudieron eliminar imágenes del microservicio ids ={}: {}", huerfanas, e.getMessage());
-        }
+        eliminadorDeImagenesHuerfanas.eliminar(huerfanas);
     }
 
     @Override
@@ -152,12 +143,7 @@ public class ProductoImagenServiceImpl extends CrudAbstractServiceImpl<
         List<Long> huerfanas = iImagenRepository.findOrphanIds(todosIds);
         if (huerfanas.isEmpty()) return;
 
-        iImagenRepository.deleteByIdIn(huerfanas);
-        try {
-            imagenPort.delete(huerfanas);
-        } catch (Exception e) {
-            log.warn("No se pudieron eliminar imágenes del microservicio ids={}: {}", huerfanas, e.getMessage());
-        }
+        eliminadorDeImagenesHuerfanas.eliminar(huerfanas);
         cacheService.evictAll();
         try {
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_IMAGENES, RabbitMQConfig.ROUTING_KEY_CACHE_EVICT_ALL, "evict");

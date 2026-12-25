@@ -77,6 +77,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
 
     @Autowired private IFavoritoRepository iFavoritoRepository;
     @Autowired private EmailService emailService;
+    @Autowired private EliminadorDeImagenesHuerfanas eliminadorDeImagenesHuerfanas;
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
@@ -1231,12 +1232,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
 
         List<Long> huerfanas = iImagenRepository.findOrphanIds(imagenIds);
         if (!huerfanas.isEmpty()) {
-            iImagenRepository.deleteByIdIn(huerfanas);
-            try {
-                imagenPort.delete(huerfanas);
-            } catch (Exception e) {
-                log.warn("No se pudieron eliminar imágenes del microservicio ids={}: {}", huerfanas, e.getMessage());
-            }
+            eliminadorDeImagenesHuerfanas.eliminar(huerfanas);
         }
         evictAllCaches();
     }
@@ -1522,12 +1518,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
         if (!imagenIds.isEmpty()) {
             List<Long> huerfanas = iImagenRepository.findOrphanIds(imagenIds);
             if (!huerfanas.isEmpty()) {
-                iImagenRepository.deleteByIdIn(huerfanas);
-                try {
-                    imagenPort.delete(huerfanas);
-                } catch (Exception e) {
-                    log.warn("No se pudieron eliminar imágenes del microservicio ids={}: {}", huerfanas, e.getMessage());
-                }
+                eliminadorDeImagenesHuerfanas.eliminar(huerfanas);
             }
         }
         evictAllCaches();

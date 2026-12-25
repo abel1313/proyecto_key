@@ -98,6 +98,9 @@ public interface IImagenRepository extends BaseRepository<Imagen,Long>{
     """)
     List<Long> findOrphanIds(@Param("ids") List<Long> ids);
 
+    @Query("SELECT i.base64 FROM Imagen i WHERE i.id IN :ids AND i.base64 IS NOT NULL")
+    List<String> findNombresDeArchivoByIdIn(@Param("ids") List<Long> ids);
+
     @Modifying
     @Transactional
     @Query("DELETE FROM Imagen i WHERE i.id IN :ids")

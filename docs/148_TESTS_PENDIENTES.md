@@ -4101,6 +4101,24 @@ generados (BRD-): salían solo los reales. Nuevo parámetro opcional `todosLosCo
 - Caché: pedir sin `todosLosCodigos` y luego con `true` (mismos demás filtros) → resultados distintos (la llave lleva el nuevo campo).
 - `buscarProductosAdmin` (sin `todosLosCodigos`) y el buscador de `VarianteServiceImpl` (línea ~140) siguen escondiendo los BRD-.
 
+## 2026-12-25 · Al borrar fotos, el micro borra también el archivo y la miniatura
+
+**Qué:** se borraba la fila de `imagenes_copy` y se mandaba el id por Rabbit; el micro comparte esa tabla y, si el aviso llegaba
+después del commit, ya no sabía qué archivo borrar. Ahora se mandan los nombres de archivo, y solo después del commit.
+**Dónde:** `EliminadorDeImagenesHuerfanas` (nuevo), `IImagenRepository.findNombresDeArchivoByIdIn`; lo usan `ProductosServiceImpl.deleteByIdProducto`,
+`ProductoImagenServiceImpl`, `VarianteServiceImpl` e `ImagenServiceImpl.deleteByIdV2`.
+
+**Debe comprobar:**
+- `eliminar([1,2])` dentro de una transacción → no avisa a Rabbit hasta el commit; luego un solo aviso con los 2 nombres.
+- La transacción se deshace → no hay aviso y la fila sigue.
+- `eliminarConSuRelacionDeProducto(4)` con la foto ligada a un producto → borra relación e imagen, y avisa.
+- La misma con un artículo usándola → error de la base, sin aviso, el archivo sigue.
+- Rabbit caído → la baja se guarda igual; solo queda el aviso en el log.
+- Micro de imágenes (`BUGS_REPORT.md`, sección 2026-12-25): un caso por cada renglón de la tabla.
+
+**Tests existentes que quedaron viejos:** los que arman a mano `VarianteServiceImpl` (`VarianteTopeAltaTest`, `VarianteStockDevolucionTest`,
+`VarianteStockValidacionTest`) compilan, pero reciben `null` en el eliminador y fallarían si pasan por un borrado de fotos (no se corrieron).
+
 ## 2026-12-25 · Dar de baja a un cliente sin borrar nada (nombre oculto como «Cliente dado de baja»)
 
 **Qué:** `clientes.activo` + `clientes.fecha_baja` (migración #31). `PUT /v1/clientes/{id}/baja` y `/{id}/reactivar`

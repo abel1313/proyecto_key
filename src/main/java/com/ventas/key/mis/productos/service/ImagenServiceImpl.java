@@ -47,6 +47,7 @@ public class ImagenServiceImpl extends CrudAbstractServiceImpl<
 
     @Autowired private CacheService cacheService;
     @Autowired private RabbitTemplate rabbitTemplate;
+    @Autowired private EliminadorDeImagenesHuerfanas eliminadorDeImagenesHuerfanas;
 
     public ImagenServiceImpl(BaseRepository<Imagen, Long> repoGenerico, ErrorGenerico error,
                              final IImagenRepository iImagenRepository,
@@ -158,12 +159,7 @@ public class ImagenServiceImpl extends CrudAbstractServiceImpl<
 
     @Override
     public void deleteByIdV2(Long id) {
-        try {
-            imagenPort.delete(List.of(id));
-        } catch (Exception e) {
-            log.warn("No se pudo eliminar imagen del micro imagenId={}: {}", id, e.getMessage());
-        }
-        iImagenRepository.deleteById(id);
+        eliminadorDeImagenesHuerfanas.eliminarConSuRelacionDeProducto(id);
         cacheService.evictAll();
         try {
             rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_IMAGENES, RabbitMQConfig.ROUTING_KEY_CACHE_EVICT_ALL, "evict");

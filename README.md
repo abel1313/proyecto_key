@@ -1,8 +1,8 @@
 server.servlet.context-path=/mis-productos
 server.port=8081
-spring.datasource.url=jdbc:mysql://167.88.164.132:3306/inventario_key
-spring.datasource.username=noveda11_trece
-spring.datasource.password=Luvianos*13
+spring.datasource.url=jdbc:mysql://${DB_HOST}:3306/inventario_key
+spring.datasource.username=${SPRING_DATASOURCE_USERNAME}
+spring.datasource.password=${SPRING_DATASOURCE_PASSWORD}
 
 spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
 

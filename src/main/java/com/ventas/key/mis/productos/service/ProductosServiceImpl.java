@@ -94,6 +94,7 @@ public class ProductosServiceImpl extends
 
     @Autowired private CacheService cacheService;
     @Autowired private RabbitTemplate rabbitTemplate;
+    @Autowired private EliminadorDeImagenesHuerfanas eliminadorDeImagenesHuerfanas;
 
     public ProductosServiceImpl(final IProductosRepository iProductosRepository,
             final ErrorGenerico error,
@@ -328,12 +329,7 @@ public class ProductosServiceImpl extends
         if (!imagenIds.isEmpty()) {
             List<Long> huerfanas = iImagenRepository.findOrphanIds(imagenIds);
             if (!huerfanas.isEmpty()) {
-                iImagenRepository.deleteByIdIn(huerfanas);
-                try {
-                    imagenPort.delete(huerfanas);
-                } catch (Exception e) {
-                    log.warn("No se pudieron eliminar imagenes del microservicio ids={}: {}", huerfanas, e.getMessage());
-                }
+                eliminadorDeImagenesHuerfanas.eliminar(huerfanas);
             }
         }
 
