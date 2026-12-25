@@ -44,15 +44,30 @@ public interface IClienteRepository extends BaseRepository<Cliente,Integer> {
 
     @Query("""
     SELECT new com.ventas.key.mis.productos.models.ClienteBusquedaDto(
-        c.id, c.nombrePersona, c.apeidoPaterno, c.apeidoMaterno, c.correoElectronico, c.numeroTelefonico, c.correoVerificado)
+        c.id, c.nombrePersona, c.apeidoPaterno, c.apeidoMaterno, c.correoElectronico, c.numeroTelefonico, c.correoVerificado,
+        c.fechaBaja)
     FROM Cliente c
-    WHERE LOWER(CONCAT(
+    WHERE c.activo = :activos
+      AND LOWER(CONCAT(
             COALESCE(c.nombrePersona, ''), ' ',
             COALESCE(c.apeidoPaterno, ''), ' ',
             COALESCE(c.apeidoMaterno, '')
           )) LIKE LOWER(CONCAT('%', :nombre, '%'))
     """)
-    Page<ClienteBusquedaDto> buscarPorNombre(@Param("nombre") String nombre, Pageable pageable);
+    // activos=true: lista normal (Clientes y Venta directa); los dados de baja no salen.
+    // activos=false: solo «Ver dados de baja» de Clientes, para poder reactivarlos.
+    Page<ClienteBusquedaDto> buscarPorNombre(@Param("nombre") String nombre, @Param("activos") boolean activos,
+            Pageable pageable);
+
+    // Baja/reactivación con UPDATE directo, igual que los de correo de abajo: no dispara la
+    // validación de la entidad completa (teléfono viejo mal formado, etc.) ni el candado de nombre.
+    @Modifying
+    @Query("UPDATE Cliente c SET c.activo = false, c.fechaBaja = :fecha WHERE c.id = :id")
+    int darDeBaja(@Param("id") Integer id, @Param("fecha") java.time.LocalDateTime fecha);
+
+    @Modifying
+    @Query("UPDATE Cliente c SET c.activo = true, c.fechaBaja = null WHERE c.id = :id")
+    int reactivar(@Param("id") Integer id);
 
     // UPDATE directo (no entity.save()) a proposito -- confirmarCambioCorreo/verificarCorreo
     // NO deben disparar la validacion Bean Validation de la entidad COMPLETA (numeroTelefonico
@@ -115,14 +130,14 @@ public interface IClienteRepository extends BaseRepository<Cliente,Integer> {
     // que la paginacion en lotes de 10 sea estable entre paginas.
     @Query("""
     SELECT c FROM Cliente c
-    WHERE c.recibirPromociones = true AND c.correoVerificado = true
+    WHERE c.recibirPromociones = true AND c.correoVerificado = true AND c.activo = true
     ORDER BY c.id
     """)
     Page<Cliente> findElegiblesParaCorreoPromociones(Pageable pageable);
 
     @Query("""
     SELECT COUNT(c) FROM Cliente c
-    WHERE c.recibirPromociones = true AND c.correoVerificado = true
+    WHERE c.recibirPromociones = true AND c.correoVerificado = true AND c.activo = true
     """)
     long contarElegiblesParaCorreoPromociones();
 

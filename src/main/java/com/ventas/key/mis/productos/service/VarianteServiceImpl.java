@@ -927,7 +927,7 @@ public class VarianteServiceImpl extends CrudAbstractServiceImpl<Variantes, List
             String detalleVariante = descripcionVariante(variante);
             for (Favorito favorito : favoritos) {
                 Cliente cliente = favorito.getCliente();
-                if (cliente == null || !Boolean.TRUE.equals(cliente.getRecibirCorreos())) continue;
+                if (cliente == null || cliente.estaDadoDeBaja() || !Boolean.TRUE.equals(cliente.getRecibirCorreos())) continue;
                 String correo = cliente.getCorreoElectronico();
                 if (correo == null || correo.isBlank()) continue;
                 emailService.enviarAlertaStock(correo, cliente.getNombrePersona(), nombreProducto, detalleVariante);
