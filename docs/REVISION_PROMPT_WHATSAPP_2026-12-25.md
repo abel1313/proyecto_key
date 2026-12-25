@@ -3,7 +3,7 @@
 Pedido del dueño: *"en una rama aparte subas que encontraste como lo corregimos y que puede pasar si asi lo dejamos"*.
 
 - **Rama:** `claude/optimistic-maxwell-voylqv` (sale de `main`). No está en `qa` ni en `main`.
-- **Cómo se encontró:** se leyó el prompt completo y se mandaron 25 mensajes en 7 conversaciones ficticias al simulador de QA. No se creó ningún pedido.
+- **Cómo se encontró:** se leyó el prompt completo y se mandaron 28 mensajes en 7 conversaciones ficticias al simulador de QA. No se creó ningún pedido.
 - **Cómo se comprobó lo corregido:** compila, y se revisó el prompt ya armado y las reglas del sistema con datos de prueba.
   **Falta probarlo con la IA de verdad**: para eso tiene que estar en QA (guion al final).
 
