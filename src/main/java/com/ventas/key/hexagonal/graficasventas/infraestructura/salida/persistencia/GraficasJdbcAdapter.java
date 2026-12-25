@@ -156,7 +156,7 @@ public class GraficasJdbcAdapter implements GraficasPort {
         return jdbc.query(
                 "SELECT p.id AS pedido_id, p.tipo_pedido AS tipo, p.fecha_pedido AS fecha_del_pedido, "
                         + "(COALESCE(p.total_pedido, 0) - COALESCE(p.total_pagado, 0)) AS saldo, "
-                        + "COALESCE(NULLIF(TRIM(CONCAT(COALESCE(c.nombre_persona, ''), ' ', COALESCE(c.apeido_paterno, ''))), ''), "
+                        + "COALESCE(NULLIF(TRIM(CONCAT(COALESCE(IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona), ''), ' ', COALESCE(IF(c.activo = 0, '', c.apeido_paterno), ''))), ''), "
                         + "NULLIF(TRIM(CONCAT(COALESCE(s.nombre_persona, ''), ' ', COALESCE(s.apeido_paterno, ''))), ''), "
                         + "'Cliente sin nombre') AS cliente "
                         + "FROM pedidos p "
@@ -276,11 +276,11 @@ public class GraficasJdbcAdapter implements GraficasPort {
     public List<ClienteVentas> mejoresClientes(LocalDate desde, LocalDate hasta, int limite) {
         return jdbc.query(
                 "SELECT v.cliente_id AS cliente_id, "
-                        + "COALESCE(NULLIF(TRIM(CONCAT(COALESCE(c.nombre_persona, ''), ' ', COALESCE(c.apeido_paterno, ''))), ''), 'Cliente sin nombre') AS nombre, "
+                        + "COALESCE(NULLIF(TRIM(CONCAT(COALESCE(IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona), ''), ' ', COALESCE(IF(c.activo = 0, '', c.apeido_paterno), ''))), ''), 'Cliente sin nombre') AS nombre, "
                         + "COUNT(*) AS ventas, COALESCE(SUM(v.total_venta), 0) AS total "
                         + "FROM ventas v JOIN clientes c ON c.id = v.cliente_id "
                         + "WHERE v.fecha_venta >= ? AND v.fecha_venta < ? AND v.estado_venta <> 'Devuelta' " + NO_ES_MOSTRADOR
-                        + "GROUP BY v.cliente_id, c.nombre_persona, c.apeido_paterno "
+                        + "GROUP BY v.cliente_id, c.nombre_persona, c.apeido_paterno, c.activo "
                         + "ORDER BY SUM(v.total_venta) DESC LIMIT ?",
                 (rs, n) -> new ClienteVentas(rs.getInt("cliente_id"), rs.getString("nombre"), rs.getInt("ventas"), rs.getDouble("total")),
                 inicio(desde), finExclusivo(hasta), limite);

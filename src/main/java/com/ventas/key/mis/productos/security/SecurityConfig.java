@@ -479,6 +479,8 @@ public class SecurityConfig {
                         // tiene la pantalla Clientes.
                         .requestMatchers(HttpMethod.GET, "/v1/clientes/getAll", "/v1/clientes/getOne/**").hasAnyAuthority(pantalla("clientes/buscar"))
                         .requestMatchers(HttpMethod.PUT, "/v1/clientes/update/**").hasAnyAuthority(pantallaEscribir("clientes/buscar"))
+                        // Baja sin borrar / reactivar: solo quien puede editar Clientes (2026-12-25).
+                        .requestMatchers(HttpMethod.PUT, "/v1/clientes/*/baja", "/v1/clientes/*/reactivar").hasAnyAuthority(pantallaEscribir("clientes/buscar"))
                         .requestMatchers("/v1/clientes/**").authenticated()
 
                         // ── Cliente sin registro (alta + verificacion de correo, solo ADMIN

@@ -117,6 +117,13 @@ public class ClienteControllerImpl extends AbstractController<
             requestG.setId(null);
         }
 
+        // Un cliente dado de baja no se edita: su nombre viaja oculto y guardarlo pisaría el real.
+        // Se reactiva primero (botón «Reactivar» en Clientes → Ver dados de baja).
+        if (existente != null && existente.estaDadoDeBaja()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new ResponseGeneric<>(null, "Este cliente está dado de baja. Reactívalo para editar sus datos."));
+        }
+
         // El guardado generico hace merge() del objeto completo (repository.save) — cualquier
         // campo administrado por el back que el front no mande en el JSON se pisaria con el
         // default de la clase (false/null). Hay que preservarlos explicitamente (mejora 12/15).
@@ -131,6 +138,9 @@ public class ClienteControllerImpl extends AbstractController<
             // Mismo criterio para el checkbox de promociones -- SOLO se cambia via PUT
             // /{id}/preferencias-promociones.
             requestG.setRecibirPromociones(existente.getRecibirPromociones());
+            // Baja: SOLO se cambia por PUT /{id}/baja y /{id}/reactivar.
+            requestG.setActivo(existente.getActivo());
+            requestG.setFechaBaja(existente.getFechaBaja());
 
             String correoNuevo = requestG.getCorreoElectronico();
             String correoActual = existente.getCorreoElectronico();
@@ -291,9 +301,11 @@ public class ClienteControllerImpl extends AbstractController<
     public ResponseEntity<ResponseGeneric<PageableDto<List<ClienteBusquedaDto>>>> buscarClientes(
             @Parameter(description = "Texto a buscar en el nombre del cliente") @RequestParam String nombre,
             @Parameter(description = "Numero de pagina (base 0)") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Registros por pagina") @RequestParam(defaultValue = "10") int size) {
+            @Parameter(description = "Registros por pagina") @RequestParam(defaultValue = "10") int size,
+            @Parameter(description = "true = clientes activos (default); false = solo los dados de baja")
+            @RequestParam(defaultValue = "true") boolean activos) {
         try {
-            PageableDto<List<ClienteBusquedaDto>> resultado = sGenerico.buscarClientes(nombre, page, size);
+            PageableDto<List<ClienteBusquedaDto>> resultado = sGenerico.buscarClientes(nombre, page, size, activos);
             return ResponseEntity.status(HttpStatus.OK).body(new ResponseGeneric<>(resultado));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -409,5 +421,27 @@ public class ClienteControllerImpl extends AbstractController<
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ResponseGeneric<>(null, "No autorizado"));
         }
         return ResponseEntity.ok(sGenerico.actualizarPreferenciaPromociones(id, request.isRecibirPromociones()));
+    }
+
+    @Operation(summary = "Dar de baja a un cliente sin borrar nada", description = "Marca al cliente como dado de baja: deja de salir en la búsqueda de clientes y en Venta directa, ya no recibe correos que no sean de una compra, su nombre se muestra como «Cliente dado de baja» en ventas, pedidos, tickets y reportes, y si tiene cuenta, la cuenta se desactiva. No borra el cliente ni sus ventas, pedidos, rifas o reportes.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Cliente dado de baja (o ya lo estaba)"),
+        @ApiResponse(responseCode = "403", description = "Sin permiso de editar Clientes"),
+        @ApiResponse(responseCode = "404", description = "Cliente no encontrado")
+    })
+    @PutMapping("/{id}/baja")
+    public ResponseEntity<ResponseGeneric<String>> darDeBaja(@PathVariable Integer id) {
+        return ResponseEntity.ok(sGenerico.darDeBaja(id));
+    }
+
+    @Operation(summary = "Reactivar a un cliente dado de baja", description = "Contraparte de /baja: vuelve a mostrar su nombre y a listarlo, y reactiva su cuenta si tiene.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Cliente reactivado (o ya estaba activo)"),
+        @ApiResponse(responseCode = "403", description = "Sin permiso de editar Clientes"),
+        @ApiResponse(responseCode = "404", description = "Cliente no encontrado")
+    })
+    @PutMapping("/{id}/reactivar")
+    public ResponseEntity<ResponseGeneric<String>> reactivar(@PathVariable Integer id) {
+        return ResponseEntity.ok(sGenerico.reactivar(id));
     }
 }
