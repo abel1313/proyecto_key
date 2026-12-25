@@ -33,7 +33,7 @@ public class CampanaBeans {
         return new ConsultarCampanaActivaService(campanas, Clock.systemDefaultZone());
     }
 
-    /** Máximo 15 intentos de «Verificar» por usuario cada 10 minutos: frena el adivinar códigos. */
+    /** Máximo 15 códigos (verificados o escaneados) por usuario cada 10 minutos: frena el adivinarlos. Elegir un cliente no cuenta. */
     @Bean
     public ParticiparEnCampanaCasoUso participarEnCampanaCasoUso(ConsultarCampanaActivaCasoUso activa, PersonasCampanaPort personas,
                                                                  AvisarCodigoCampanaPort aviso) {

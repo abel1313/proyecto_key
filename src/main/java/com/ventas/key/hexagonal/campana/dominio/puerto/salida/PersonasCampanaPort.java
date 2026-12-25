@@ -46,8 +46,20 @@ public interface PersonasCampanaPort {
         return BigDecimal.ZERO;
     }
 
+    /** ¿Este cliente es la cuenta de ese usuario? Sirve para no tomar a quien vende como si fuera el cliente. Por defecto no. */
+    default boolean clienteEsDelUsuario(Integer clienteId, String nombreDeUsuario) {
+        return false;
+    }
+
     /** Rellena a qué cliente pertenece la persona si todavía no lo sabe. Por defecto no hace nada. */
     default void completarCliente(int personaId, Integer clienteId, Integer clienteSinRegistroId) {
+    }
+
+    /**
+     * Rellena a la persona con el cliente que compró ese pedido (registrado o sin registro), si todavía no lo sabe. La cuenta de quien vende no
+     * cuenta como cliente: con ella sumaría todas las ventas de mostrador. Por defecto no hace nada.
+     */
+    default void completarClienteDelPedido(int personaId, int pedidoId) {
     }
 
     /** Liga un pedido a la persona dentro de la campaña, con lo que suma hacia la meta (0 si todavía no está pagado). */

@@ -16,6 +16,11 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 - Los cuatro endpoints de video de redes (`/facebook/publicar-video`, el Reel de Facebook, el Reel de Instagram y TikTok) revisan los primeros bytes: si no es MP4/MOV/M4V/3GP, WebM/MKV o AVI contestan **400** con `mensaje` = «El archivo no es un video. Sube un MP4, MOV o WebM.» y no guardan nada.
 - El front ya avisa antes en los dos casos; los errores del back son por si llegan igual.
 
+## 2026-12-25 — Campañas: 422 cuando el teléfono es de otra persona
+
+- `POST /v1/campanas/pedidos/{pedidoId}/enviar-codigo`: si el teléfono ya es de otra persona con otro correo contesta **422** (antes 409) con el mismo `mensaje`. El **409** queda solo para «No hay una campaña vigente», que es cuando el detalle del pedido esconde el botón.
+- `POST /v1/campanas/personas/acumulado` ya no contesta 429: elegir clientes no gasta el límite de 15 códigos. Si el cliente elegido es la cuenta de quien vende, contesta `NO_EXISTE` (la venta tampoco la toma como cliente).
+
 ## 2026-12-24 — Carga rápida: 400 si el archivo no es foto
 
 - `POST /v1/carga-imagenes/subir-imagen` y `POST /v1/carga-imagenes/{productoId}/reintentar-imagen` revisan los primeros bytes antes de
