@@ -10,6 +10,18 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-25 — Cobros y abonos: rechazos nuevos y un estado que cambia (sin cambio de forma)
+
+- **Pasar a contado un crédito ya pagado** (`cambiarTipo` con `NORMAL`): el pedido queda con `estadoPedido = "Entregado"`, como cualquier contado cobrado. Antes se quedaba `"PAGADO"`. Los pedidos que ya estaban así siguen en `"PAGADO"` con `tipoPedido = "NORMAL"`: el front los trata como cobrados y no ofrece «Cobrar».
+- **Detalle de un pedido que ya se cobró dos veces:** vuelve a contestar 200 con sus artículos. Antes daba error y la pantalla decía «No hay artículos en este pedido».
+- **Cobrar un pedido** (`updatePedido`) contesta **409** «El pedido N ya está pagado: no se cobra otra vez» si ya tiene venta o está `PAGADO`. Ya no falla con un cliente sin registro.
+- **Venta directa** de contado con `montoDado` menor a lo que hay que cobrar (total menos `montoConSaldo`) se rechaza con «Se recibieron $X y hay que cobrar $Y. Si el cliente va a dar una parte, elige Ir pagando». Sin `montoDado` no se revisa.
+- **Pasar un contado a Apartado o Ir pagando** contesta **409** si una parte se pagó con saldo a favor o ya se regresó dinero. Si el contado se había pagado con abonos, regresa con esos abonos y sigue pagado.
+- **«No se cobró»** en un contado que se pagó con abonos contesta **409** y manda a pasarlo a Ir pagando y anular el pago.
+- **Abonos:** se aceptan con centavos hasta cubrir exacto lo que falta.
+- **`transferirAbono`:** el abono del pedido nuevo viene con `metodoPago = "SALDO_A_FAVOR"` (antes `"EFECTIVO"`), y si sobra dinero el `mensaje` dice cuánto y dónde elegir qué hacer con él.
+- **`GET /v1/abonos/reporte/estado-cuenta`:** cada pedido trae `entregado` (true/false). Al cancelar un Ir pagando con `entregado = true` las existencias no regresan y la pantalla avisa la pérdida; con `false` sí regresan.
+
 ## 2026-12-24 — Promociones y Publicar en redes: rechazos nuevos
 
 - `PATCH` de activar promoción (`PromocionController.cambiarActivo`) con `activo=true` sobre una promoción con `fechaVencimiento` ya pasada contesta **409** con `mensaje` = «La promoción '…' ya venció. Edítala y ponle una fecha de vencimiento nueva antes de activarla.». Desactivar no cambia.

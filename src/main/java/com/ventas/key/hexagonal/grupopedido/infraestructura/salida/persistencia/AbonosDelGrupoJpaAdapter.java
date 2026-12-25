@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.grupopedido.infraestructura.salida.persistencia;
 
+import com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.DineroDeMasCasoUso;
 import com.ventas.key.hexagonal.grupopedido.dominio.modelo.AbonoRegistrado;
 import com.ventas.key.hexagonal.grupopedido.dominio.modelo.Movimiento;
 import com.ventas.key.hexagonal.grupopedido.dominio.puerto.salida.AbonosDelGrupoPort;
@@ -10,7 +11,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Lee y mueve filas de {@code abono_pedido}.
@@ -27,6 +30,7 @@ public class AbonosDelGrupoJpaAdapter implements AbonosDelGrupoPort {
 
     private final IAbonoRepository abonoRepository;
     private final IPedidoRepository pedidoRepository;
+    private final DineroDeMasCasoUso dineroDeMas;
 
     @Override
     public List<AbonoRegistrado> abonosDe(Collection<Integer> pedidoIds) {
@@ -37,6 +41,18 @@ public class AbonosDelGrupoJpaAdapter implements AbonosDelGrupoPort {
                 .map(a -> new AbonoRegistrado(a.getId(), a.getPedido().getId(),
                         Math.round(a.getMonto() * 100), a.getFechaPago()))
                 .toList();
+    }
+
+    @Override
+    public Map<Integer, Long> centavosYaSacadosDe(Collection<Integer> pedidoIds) {
+        Map<Integer, Long> sacadoPorPedido = new HashMap<>();
+        for (Integer pedidoId : pedidoIds) {
+            long centavos = dineroDeMas.yaSacadoDe(pedidoId).movePointRight(2).longValue();
+            if (centavos > 0) {
+                sacadoPorPedido.put(pedidoId, centavos);
+            }
+        }
+        return sacadoPorPedido;
     }
 
     @Override

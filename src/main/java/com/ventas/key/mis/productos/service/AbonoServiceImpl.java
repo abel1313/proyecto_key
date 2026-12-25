@@ -61,6 +61,12 @@ public class AbonoServiceImpl implements IAbonoService {
     /** Dinero de más al editar un pedido ya pagado (R-E1). null fuera de Spring = lo pagado es la suma de los abonos, como antes. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DineroDeMasCasoUso dineroDeMas;
+    /** Copia el stock a «Arma tu ramo» cuando el artículo es un color de flor. Por campo, igual que los de arriba. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StockDelColorDeFlor stockDelColorDeFlor;
+
+    /** Medio centavo: los montos son Double y sumar abonos con centavos deja diferencias de millonésimas. */
+    private static final double TOLERANCIA = 0.005;
 
     /** Forma de pago de un abono hecho con el saldo a favor (cabe en abono_pedido.metodo_pago, VARCHAR(15)). */
     static final String PAGO_CON_SALDO = "SALDO_A_FAVOR";
@@ -88,7 +94,8 @@ public class AbonoServiceImpl implements IAbonoService {
     @Override
     @Transactional
     public AbonoResponse registrarAbono(int pedidoId, AbonoRequest request) {
-        Pedido pedido = pedidoRepository.findById(pedidoId)
+        // Con bloqueo: dos cobros a la vez leían lo mismo pagado y el segundo pisaba al primero.
+        Pedido pedido = pedidoRepository.findByIdWithLock(pedidoId)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado: " + pedidoId));
 
         if (!TIPOS_CREDITO.contains(pedido.getTipoPedido())) {
@@ -102,11 +109,11 @@ public class AbonoServiceImpl implements IAbonoService {
         }
 
         double totalPagado = pedido.getTotalPagado() != null ? pedido.getTotalPagado() : 0.0;
-        double saldoPendiente = pedido.getTotalPedido() - totalPagado;
+        double saldoPendiente = enCentavos(pedido.getTotalPedido() - totalPagado);
         if (request.getMonto() <= 0) {
             throw new RuntimeException("El monto del abono debe ser mayor a cero");
         }
-        if (request.getMonto() > saldoPendiente) {
+        if (request.getMonto() > saldoPendiente + TOLERANCIA) {
             throw new RuntimeException(
                 String.format("El monto $%.2f excede el saldo pendiente de $%.2f", request.getMonto(), saldoPendiente));
         }
@@ -156,10 +163,10 @@ public class AbonoServiceImpl implements IAbonoService {
         AbonoPedido abono = guardarParteDelAbono(pedido, reparto.hayQueCobrar() ? montoCobrado : reparto.total().doubleValue(), formaDeCobro,
                 request.getNota(), "EFECTIVO".equals(formaDeCobro) ? request.getMontoDado() : null, referenciaDelPago, fechaDelPago);
 
-        double nuevoTotalPagado = totalPagado + request.getMonto();
+        double nuevoTotalPagado = enCentavos(totalPagado + request.getMonto());
         pedido.setTotalPagado(nuevoTotalPagado);
 
-        if (nuevoTotalPagado >= pedido.getTotalPedido()) {
+        if (nuevoTotalPagado >= pedido.getTotalPedido() - TOLERANCIA) {
             pedido.setEstadoPedido("PAGADO");
             if ("APARTADO".equals(pedido.getTipoPedido())) {
                 pedido.setFechaRecogida(LocalDate.now());
@@ -344,6 +351,7 @@ public class AbonoServiceImpl implements IAbonoService {
             dto.setSaldo(totalPedido - totalPagado);
             dto.setFechaPedido(p.getFechaPedido());
             dto.setAbonos(abonos);
+            dto.setEntregado(p.isEntregado());
             return dto;
         }).toList();
     }
@@ -463,6 +471,7 @@ public class AbonoServiceImpl implements IAbonoService {
                 int stockAntes = v.getStock();
                 v.setStock(v.getStock() + dp.getCantidad());
                 varianteRepository.save(v);
+                copiarStockAlColorDeFlor(v);
                 restockNotificacionService.notificarSiRestock(v, stockAntes);
                 Producto prod = bloqueoStock.bloquear(dp.getProducto());
                 prod.setStock(prod.getStock() + dp.getCantidad());
@@ -481,10 +490,8 @@ public class AbonoServiceImpl implements IAbonoService {
         pedidoRepository.save(pedido);
 
         if (esDevolucion) {
-            ventaRepository.findByPedidoId(pedido.getId()).ifPresent(venta -> {
-                venta.setEstadoVenta("Devuelta");
-                ventaRepository.save(venta);
-            });
+            ventaRepository.findByPedidoId(pedido.getId()).ifPresent(this::marcarDevuelta);
+            ventaRepository.ventasRepetidasDelPedido(pedido.getId()).forEach(this::marcarDevuelta);
         }
 
         DineroDeCancelacion dinero = registrarDineroDeCancelacion == null ? null
@@ -582,6 +589,7 @@ public class AbonoServiceImpl implements IAbonoService {
         // Descontar stock del nuevo producto
         variante.setStock(variante.getStock() - request.getCantidad());
         varianteRepository.save(variante);
+        copiarStockAlColorDeFlor(variante);
         Producto prod = variante.getProducto();
         prod.setStock(prod.getStock() - request.getCantidad());
         productosRepository.save(prod);
@@ -601,6 +609,7 @@ public class AbonoServiceImpl implements IAbonoService {
         nuevoPedido.setTotalPagado(0.0);
         nuevoPedido.setCliente(origen.getCliente());
         nuevoPedido.setClienteSinRegistro(origen.getClienteSinRegistro());
+        copiarQuienRecibeYDonde(origen, nuevoPedido);
         nuevoPedido.setFechaPedido(LocalDate.now());
         nuevoPedido.setFechaHoraRegistro(LocalDateTime.now());
         nuevoPedido.setObservaciones("Transferido desde pedido #" + pedidoIdOrigen);
@@ -611,12 +620,15 @@ public class AbonoServiceImpl implements IAbonoService {
 
         Pedido savedPedido = pedidoRepository.save(nuevoPedido);
 
-        // Registrar el monto transferido como primer abono
+        // El dinero ya entró cuando el cliente pagó el pedido cancelado: aquí se paga con su saldo a favor, no con efectivo de hoy
+        // (como EFECTIVO, el reporte de dinero lo contaba dos veces). Sin dueño del saldo (pedido viejo sin datos del cliente) no
+        // quedó anotado al cancelar y sus abonos ya no cuentan (D4): ahí sí se registra como siempre.
+        String formaDelTransferido = saldoAFavor != null && origenCancelado.dueno() != null ? PAGO_CON_SALDO : "EFECTIVO";
         AbonoPedido abonoTransferido = new AbonoPedido();
         abonoTransferido.setPedido(savedPedido);
         abonoTransferido.setMonto(montoTransferido);
         abonoTransferido.setFechaPago(LocalDate.now());
-        abonoTransferido.setMetodoPago("EFECTIVO");
+        abonoTransferido.setMetodoPago(formaDelTransferido);
         abonoTransferido.setNota("Transferido desde pedido #" + pedidoIdOrigen);
         abonoRepository.save(abonoTransferido);
         if (saldoAFavor != null) {
@@ -628,11 +640,11 @@ public class AbonoServiceImpl implements IAbonoService {
         double saldoPendiente = Math.max(0.0, totalNuevo - montoTransferido);
         String estadoFinal;
 
-        if (montoTransferido >= totalNuevo) {
+        if (montoTransferido >= totalNuevo - TOLERANCIA) {
             savedPedido.setEstadoPedido("PAGADO");
             savedPedido.setFechaRecogida(LocalDate.now());
             estadoFinal = "PAGADO";
-            crearVentaDesdePedido(savedPedido, "EFECTIVO", request.getUsuarioId());
+            crearVentaDesdePedido(savedPedido, formaDelTransferido, request.getUsuarioId());
         } else {
             estadoFinal = "FIADO";
         }
@@ -642,9 +654,36 @@ public class AbonoServiceImpl implements IAbonoService {
         String msg = estadoFinal.equals("PAGADO")
                 ? String.format("Transferencia completa. Nuevo pedido #%d liquidado con $%.2f transferidos.", savedPedido.getId(), montoTransferido)
                 : String.format("Nuevo pedido #%d creado. Saldo pendiente: $%.2f", savedPedido.getId(), saldoPendiente);
+        double sobrante = enCentavos(montoTransferido - totalNuevo);
+        if (sobrante > TOLERANCIA) {
+            msg += String.format(" Al cliente le sobran $%.2f: en el pedido #%d elige si se le regresan o se quedan a su favor.",
+                    sobrante, savedPedido.getId());
+        }
 
         log.info("Transferencia pedido {} → nuevo pedido {}, monto: {}", pedidoIdOrigen, savedPedido.getId(), montoTransferido);
         return new TransferirAbonoResponse(savedPedido.getId(), totalNuevo, montoTransferido, saldoPendiente, estadoFinal, msg);
+    }
+
+    /** El pedido nuevo es para la misma persona: se entrega igual que el cancelado (quién recibe, dónde y sus referencias). */
+    private static void copiarQuienRecibeYDonde(Pedido origen, Pedido nuevo) {
+        nuevo.setNombreReceptor(origen.getNombreReceptor());
+        nuevo.setLugarEntrega(origen.getLugarEntrega());
+        nuevo.setDireccionEntrega(origen.getDireccionEntrega());
+        nuevo.setLatitud(origen.getLatitud());
+        nuevo.setLongitud(origen.getLongitud());
+        nuevo.setReferencias(origen.getReferencias());
+        nuevo.setUrlFacebook(origen.getUrlFacebook());
+    }
+
+    private void copiarStockAlColorDeFlor(Variantes articulo) {
+        if (stockDelColorDeFlor != null) {
+            stockDelColorDeFlor.copiarDe(articulo);
+        }
+    }
+
+    private void marcarDevuelta(Venta venta) {
+        venta.setEstadoVenta("Devuelta");
+        ventaRepository.save(venta);
     }
 
     @Override
@@ -690,7 +729,9 @@ public class AbonoServiceImpl implements IAbonoService {
         } else if (!cubre && estabaPagado) {
             // Mismo criterio que reabrir un contado: la venta se borra, no se marca; se vuelve a
             // crear cuando los abonos liquiden el pedido (si no, ingresos contarian doble).
+            List<Venta> repetidas = ventaRepository.ventasRepetidasDelPedido(pedidoId);
             ventaRepository.findByPedidoId(pedidoId).ifPresent(ventaRepository::delete);
+            repetidas.forEach(ventaRepository::delete);
             pedido.setEstadoPedido(pedido.getTipoPedido());
             log.info("Pedido {} vuelve a {} al repartir abonos: pagado {} de {}", pedidoId,
                     pedido.getTipoPedido(), pagado, pedido.getTotalPedido());
@@ -904,6 +945,10 @@ public class AbonoServiceImpl implements IAbonoService {
             lineas.add(dvv);
         }
         return lineas;
+    }
+
+    private static double enCentavos(double monto) {
+        return Math.round(monto * 100.0) / 100.0;
     }
 
     /** Guarda una fila de pago. Solo escribe el abono; lo pagado del pedido lo suma quien llama. */

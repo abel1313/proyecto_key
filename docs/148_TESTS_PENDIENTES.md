@@ -28,6 +28,54 @@ Debe comprobar:
 - Desactivar una vencida y activa → 200 y `activo` = false (apagar siempre se puede).
 - Id que no existe → 404 como antes.
 
+### 2026-12-25 Cobros: un pedido no se cobra dos veces ni por menos de lo que cuesta
+Archivos: `PedidoServiceImpl` (`updatePedido`, `exigirQueNoEstePagado`, `usuarioQueCobra`, `cambiarTipo`, `dejarCobradoDeContado`, `regresarContadoASusAbonos`, `reabrirContadoComoCredito`, `regresarContadoAFaltaPagar`), `VentaServiceImpl.exigirQueLoRecibidoAlcance`, `AbonoServiceImpl.registrarAbono`.
+Puntos B2, B3, B5, B6, B8, B11, B13 y B15 de `docs/163` (rama `claude/eager-rubin-qnhoqn`).
+Debe comprobar:
+- Ir pagando de $400 pagado en dos abonos → se pasa a contado: queda `estado_pedido = Entregado`, con su misma venta y sus dos abonos; `entregado` no cambia.
+- Cobrar ese pedido desde Mis pedidos → 409 «ya está pagado: no se cobra otra vez» y sigue habiendo una sola venta. Igual con uno que ya estaba en `PAGADO` tipo NORMAL (datos de antes).
+- Cancelar ese contado → el dinero del cliente sale completo ($400), no $0; «Devolver artículos» lo permite.
+- Pasarlo otra vez a Ir pagando → queda `PAGADO` con sus dos abonos y su venta; a Apartado → rechazo «Un Apartado es sin dinero».
+- «No se cobró» en un contado con abonos → 409 que manda a pasarlo a Ir pagando y anular el pago.
+- Dos «Cobrar» del mismo pedido al mismo tiempo → una venta; el segundo recibe 409. Dos abonos de $100 al mismo tiempo en un pedido que debe $100 → uno entra y el otro se rechaza.
+- Venta directa de contado de $400 con `montoDado` 200 → rechazo y no se guarda nada; con `montoDado` null (transferencia) o 400 → pasa; con $150 de saldo a favor y `montoDado` 250 → pasa.
+- Abonos de 33.33, 33.33 y 33.34 a un pedido de $100 → queda `PAGADO` con `total_pagado = 100.00` y su venta; un abono de 33.35 al final se rechaza.
+- Cobrar un pedido de un cliente sin registro → crea la venta con el usuario de la sesión y `cliente_sin_registro_id` lleno. Lo mismo en un grupo de pedidos.
+- Pedido en línea cobrado por el admin → la venta lleva al admin, no al cliente (cambia «Mostrador / En línea» de las gráficas). Sin sesión (aviso de Mercado Pago) → el usuario del cliente, como antes.
+- Contado pagado en parte con saldo a favor → Apartado o Ir pagando: 409 y el saldo no cambia.
+- Contado cobrado y entregado, sin saldo usado → Apartado: `entregado = false`; → Ir pagando: `entregado` se queda como estaba.
+- Pedido que ya tiene dos ventas (se cobró dos veces antes de este arreglo) → su detalle abre con la forma de pago de la primera; al cancelarlo las dos ventas quedan «Devuelta»; si al anular un pago vuelve a deber, se borran las dos; en el reporte de dinero cuentan solo sus abonos. (`IVentaRepository.findByPedidoId` y `ventasRepetidasDelPedido`.)
+- Tests viejos que simulan `findById` del pedido en `updatePedido`, `cambiarTipo` y `registrarAbono` → ahora es `findByIdWithLock`.
+- `CambiarTipoPedidoTest` → además le faltan un doble de `IAbonoRepository` y que `ajustarEstadoALosAbonos` deje el pedido «PAGADO»; con eso pasan sus 27 casos.
+- `SepararConAbonosJpaTest` → ahora necesita un doble de `DineroDeMasCasoUso` (`yaSacadoDe` en cero); con eso pasa.
+
+### 2026-12-25 Existencias: la última pieza no se vende dos veces y «Arma tu ramo» no se queda atrás
+Archivos: `PedidoServiceImpl.savePedido`, `VentaServiceImpl` (alta de venta directa), `StockDelColorDeFlor`, `AbonoServiceImpl.cancelarPedido` y `transferirAbono`. Puntos B4 y B30 de `docs/163`.
+Debe comprobar:
+- Con 1 pieza y precio por cantidad en el grupo, dos pedidos al mismo tiempo → uno entra y el otro recibe «sin existencias»; el stock queda en 0, nunca en −1. Igual en Venta directa y con uno de cada uno.
+- Cancelar un Ir pagando de un color de flor desde Créditos/Abonos → `color_flor.stock` queda igual que el del artículo.
+- «Aplicar a otro producto» hacia un color de flor → baja el stock del artículo y el del color. Un artículo que no es flor → no toca `color_flor`.
+- `GET /v1/abonos/reporte/estado-cuenta` → `entregado` es el del pedido (punto B28).
+
+### 2026-12-25 Reporte de dinero: un crédito que pasó a contado cuenta por sus abonos (D9) y transferir un abono no cuenta doble
+Archivos: `MovimientosDeDineroJdbcAdapter`, `AbonoServiceImpl.transferirAbono`. Punto B1 de `docs/163` y lo mismo al transferir.
+Debe comprobar:
+- Abonos de $200 el día 1 y $200 el día 5, pasado a contado el día 5 → el reporte del día 1 trae $200 y el del día 5 trae $200 (antes $0 y $400).
+- El mismo pedido sin pasar a contado → los mismos números.
+- Contado normal sin abonos → cuenta el día de su venta, igual que antes. Crédito viejo con venta y sin abonos → igual que antes (D3).
+- Contado regresado a «Falta pagar» → no cuenta nada hasta que se cobre.
+- Cancelar un Ir pagando con $300 y «Aplicar a otro producto» de $500 → el abono del pedido nuevo es `SALDO_A_FAVOR` de $300, el reporte de hoy no suma esos $300 y la caja tampoco.
+- Lo mismo hacia un producto de $250 → el pedido nuevo queda `PAGADO`, el mensaje dice que sobran $50 y dónde elegir; al regresarlos sale una salida de $50.
+- Pedido cancelado sin datos del cliente → el abono transferido sigue en `EFECTIVO` (al cancelar no quedó anotado).
+- El pedido nuevo trae quién recibe, lugar, dirección, coordenadas, referencias y Facebook del cancelado.
+
+### 2026-12-25 Separar pedidos unidos cuando ya se regresó dinero de más
+Archivos: `Separacion.planear` (parámetro `yaSacado`), `AbonosDelGrupoPort.centavosYaSacadosDe`, `AbonosDelGrupoJpaAdapter`, `UnirPedidosService.separar`. Punto B25 de `docs/163`.
+Debe comprobar:
+- Grupo con abonos por $500 y $100 ya regresados del pedido A → el reparto pide $400, no $500; con A $150 y B $250, al terminar `total_pagado` de A es 150 (abonos 250 − 100) y el de B 250.
+- Repartir $500 en ese grupo → «Sobran $100.00».
+- Sin dinero de más → mismos planes que antes (los casos de `SeparacionTest` pasan sin tocarse).
+
 ### 2026-12-24 Publicar en redes: el video tiene que ser video de verdad
 Archivos: `PublicacionSocialService` (`rechazarSiNoEsVideo`, llamado en los cuatro métodos de video), `Utils/ArchivoDeVideo.esVideoAceptado`.
 Pedido del dueño en QA: un .txt elegido con «haz clic para buscarlo» se mandaba a Meta/TikTok como video.

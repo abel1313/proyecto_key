@@ -14,7 +14,21 @@ import java.util.Optional;
 @Repository
 public interface IVentaRepository extends BaseRepository<Venta, Integer> {
 
-    Optional<Venta> findByPedidoId(int pedidoId);
+    List<Venta> findByPedidoIdOrderByIdAsc(int pedidoId);
+
+    /**
+     * La venta del pedido: la primera que se registro. Lo normal es que sea la unica, pero hay pedidos que se cobraron dos veces
+     * (un Ir pagando liquidado que paso a contado dejaba «Cobrar» activo) y tienen dos: con una consulta de un solo resultado,
+     * su detalle, sus abonos y su cancelacion daban error.
+     */
+    default Optional<Venta> findByPedidoId(int pedidoId) {
+        return findByPedidoIdOrderByIdAsc(pedidoId).stream().findFirst();
+    }
+
+    /** Las ventas de mas de un pedido que se cobro dos veces; vacia en los demas. Al deshacer la venta del pedido se deshacen todas. */
+    default List<Venta> ventasRepetidasDelPedido(int pedidoId) {
+        return findByPedidoIdOrderByIdAsc(pedidoId).stream().skip(1).toList();
+    }
 
     Optional<Venta> findByCodigoReclamo(String codigoReclamo);
 
