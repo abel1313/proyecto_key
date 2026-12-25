@@ -4055,3 +4055,25 @@ generados (BRD-): salían solo los reales. Nuevo parámetro opcional `todosLosCo
 - Lo mismo en `/v1/variantes/admin/filtrar`, combinado con talla/color/precio.
 - Caché: pedir sin `todosLosCodigos` y luego con `true` (mismos demás filtros) → resultados distintos (la llave lleva el nuevo campo).
 - `buscarProductosAdmin` (sin `todosLosCodigos`) y el buscador de `VarianteServiceImpl` (línea ~140) siguen escondiendo los BRD-.
+
+## 2026-12-25 · Dar de baja a un cliente sin borrar nada (nombre oculto como «Cliente dado de baja»)
+
+**Qué:** `clientes.activo` + `clientes.fecha_baja` (migración #31). `PUT /v1/clientes/{id}/baja` y `/{id}/reactivar`
+(pantallaEscribir de `clientes/buscar`). Con `activo=false` los getters de nombre de `Cliente` regresan
+`Cliente.NOMBRE_DADO_DE_BAJA` y apellidos vacíos; el nombre real sigue en la base (`get*Real()`, sin JSON).
+**Dónde:** `Cliente`, `ClienteServiceImpl.darDeBaja/reactivar/buscarClientes`, `ClienteControllerImpl` (save rechaza
+clientes dados de baja), `IClienteRepository.buscarPorNombre(activos)` y promociones, `IPedidoRepository`,
+`TarjetasDePedidoLector`, `GraficasJdbcAdapter` (nombre con `IF(c.activo = 0, ...)`), `RestockNotificacionService`,
+`VarianteServiceImpl` (~930), `PedidoServiceImpl` (~1581).
+
+**Debe comprobar:**
+- Baja: `activo=0`, `fecha_baja` llena, `usuario.enabled=false`; la fila del cliente, sus ventas, pedidos y rifas siguen ahí.
+- Baja de la propia cuenta del admin conectado → error, nada cambia.
+- `/buscar` (default) no trae al dado de baja; `/buscar?activos=false` solo trae dados de baja, con el nombre real.
+- JSON de venta/pedido/rifa con ese cliente: `nombrePersona = "Cliente dado de baja"`, apellidos `""`.
+- Tarjetas de Mis pedidos, saldos pendientes y mejores clientes (gráficas): «Cliente dado de baja». La versión de
+  la lista de pedidos sube al dar de baja (no se ve el nombre viejo por caché).
+- Guardar (`/save`) un cliente dado de baja → 400; guardar cualquier entidad con nombre «Cliente dado de baja» por
+  merge (p. ej. Rifa) → se rechaza y no pisa el nombre real.
+- Promociones, aviso de stock y seguimiento de pedido no le llegan al dado de baja.
+- Reactivar: `activo=1`, `fecha_baja` NULL, `usuario.enabled=true`; el nombre vuelve a verse en todo.

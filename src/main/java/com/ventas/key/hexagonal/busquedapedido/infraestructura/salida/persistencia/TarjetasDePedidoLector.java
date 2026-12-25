@@ -36,7 +36,7 @@ public class TarjetasDePedidoLector {
               JSON_OBJECT(
                 'cliente', JSON_OBJECT(
                   'id',                COALESCE(csr.id, c.id),
-                  'nombreCliente',     IF(p.datos_visibles = 'CLIENTE', COALESCE(csr.nombre_persona, c.nombre_persona), COALESCE(csr.nombre_persona, NULLIF(TRIM(p.nombre_receptor), ''), c.nombre_persona)),
+                  'nombreCliente',     IF(p.datos_visibles = 'CLIENTE', COALESCE(csr.nombre_persona, IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona)), COALESCE(csr.nombre_persona, NULLIF(TRIM(p.nombre_receptor), ''), IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona))),
                   'correoElectronico', IF(csr.id IS NOT NULL, csr.correo_electronico, c.correo_electronico),
                   'numeroTelefonico',  IF(csr.id IS NOT NULL, csr.numero_telefonico, c.numero_telefonico),
                   'sinRegistro',       csr.id IS NOT NULL
