@@ -19,6 +19,16 @@ Debe comprobar:
 - [ ] `GET /v1/whatsapp/pendientes` sigue contando todas las marcadas (no cambia).
 - [ ] Test viejo: la entrada del 2026-12-21 de este archivo ya no aplica (pedía las marcadas primero).
 
+### 2026-12-25 Campañas: el código enviado desde un pedido queda ligado a su cliente, 422 por teléfono ajeno y elegir clientes no gasta intentos
+Archivos: `ParticiparEnCampanaService` (`enviarCodigoDePedido`, `acumuladoDelCliente`), `PersonasCampanaJpaAdapter.completarClienteDelPedido`, `CampanaReporteController.reenviar`. Puntos B19, B20 y B21 de `docs/163` (rama `claude/eager-rubin-qnhoqn`).
+Debe comprobar:
+- Cliente con cuenta y dos pedidos pagados ($900 y $700) dentro de la campaña → se manda su código desde el segundo: la persona queda con `cliente_id` y el reporte le cuenta $1,600.
+- Persona creada antes sin cliente → al reenviar su código desde un pedido suyo se le anota el cliente; si ya tenía uno, no se cambia.
+- Venta de mostrador con cliente sin registro → se anota `cliente_sin_registro_id` y nunca la cuenta de quien vendió. Venta sin datos del cliente (cuenta con perfil distinto de `ROLE_USUARIO`) → no se anota ninguno.
+- Teléfono que ya es de otra persona con otro correo → 422 con el mismo mensaje; sin campaña vigente → sigue siendo 409.
+- Elegir 20 clientes en 10 minutos → los 20 muestran su avance; después se puede escanear un código. 16 códigos en 10 minutos → el 16 contesta 429.
+- En Venta directa se elige como cliente la cuenta de quien está vendiendo → `acumulado` contesta `NO_EXISTE` (sin avance ni precio de campaña) y la venta se cobra al precio que muestra la pantalla. Con la cuenta de otra persona sigue igual que antes.
+
 ### 2026-12-24 Promociones: no se activa una promoción vencida
 Archivos: `PromocionServiceImpl.cambiarActivo`, `rechazarSiYaVencio`.
 Pedido del dueño en QA: se podía activar una promoción vencida; quedaba activa pero la tienda no la muestra.
