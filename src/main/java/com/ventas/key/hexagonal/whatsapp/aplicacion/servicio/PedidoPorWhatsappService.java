@@ -4025,6 +4025,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                         TextosDePedido.noEncontreOtroArticulo(limpiar(termino.texto(), MAX_NOMBRE), renglones), false));
             }
             if (encontrados.size() > 3) {
+                // R55 (2026-12-25): «¿y tienes termos?» con la lista de bolsas a la vista: hay muchos y ninguno es de la lista, así que pregunta por
+                // otra cosa. Antes se le repetían las bolsas; ahora se le enseñan los termos.
+                java.util.Set<Integer> aLaVista = pendiente.opciones().stream().map(ArticuloParaPedido::id)
+                        .collect(java.util.stream.Collectors.toSet());
+                if (LecturaDeCompra.preguntaSiHay(texto) && encontrados.stream().noneMatch(a -> aLaVista.contains(a.id()))) {
+                    log.info("WhatsApp cliente {}: guardian=PREGUNTA_POR_OTRO_TIPO «{}» no es de la lista a la vista; se le enseña lo que pidió",
+                            clienteId, limpiar(termino.texto(), MAX_NOMBRE));
+                    return Optional.of(paginaParaVer(clienteId, null, termino.texto(), 0));
+                }
                 return Optional.empty();
             }
             java.util.Set<Long> deLaEleccion = new java.util.HashSet<>();

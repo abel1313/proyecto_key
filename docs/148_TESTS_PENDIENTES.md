@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-25 WhatsApp: el prompt no inventa, no lleva datos que no debe decir y «ya le avisé» siempre avisa
+Dónde vive: `ChatbotWhatsappService` (`REGLAS_WHATSAPP`, `REGLAS_PEDIDO`, `MENSAJES_RAROS`, `seccionHorario`, `politicasTienda`, `textoDeExistencias`), `ContextoDeCampana.bloque`, `PoliticaDeRespuestaWhatsapp.prometeAvisarSinLaMarca` y `PedidoPorWhatsappService.otroArticuloPorNombre`. Detalle: `REVISION_PROMPT_WHATSAPP_2026-12-25.md`.
+
+Debe comprobar:
+- [ ] Artículo con 37 piezas → el prompt de WhatsApp dice «disponible» y no trae «37» ni «existencias: »; el del administrador en el sitio sí trae «existencias: 37».
+- [ ] Juguete de $60 con precio de campaña $41 → `bloque` trae $60 y no $41; con meta de $1,500 trae «Junta $1,500 en compras del…» y `GuardianDeRespuestaIa.sinAfirmacionesDeMeta` no quita esa frase.
+- [ ] Campaña sin meta → no trae «SIEMPRE di la meta».
+- [ ] El prompt trae «no vendemos por mayoreo», «no facturamos», «máximo 30 días», «20% del total»; ya no trae «Jeans Short Especial» ni «MANEJO DE MENSAJES NO COMPRENSIBLES» (el del sitio sí conserva este último).
+- [ ] `seccionHorario` con viernes 25/12/2026 13:05 y persona disponible → «HOY ES viernes 25 de diciembre de 2026, 13:05» y «DENTRO DE ESE HORARIO»; sin persona → no dice «DENTRO DE ESE HORARIO»; sin horario → trae la fecha y no da horario.
+- [ ] `interpretar("Eso lo revisa y te lo confirma una persona del equipo, ya le avisé", false)` → `Escalar` con `PIDIO_UNA_PERSONA`; «No vendemos por mayoreo 😊» → `Contestar`; null → no truena.
+- [ ] Lista de bolsas a la vista + «y tienes termos?» (4 termos o más) → lista de termos; + «tienes bolsas?» → repite las opciones; + «2» → elige la 2.
+- [ ] Política de zonas: con zonas guardadas dice «por ahora no entregamos ahí.» sin ofrecer que una persona confirme; los demás bots siguen ofreciéndolo.
+
 ### 2026-12-24 WhatsApp: la lista de conversaciones va del mensaje más reciente al más viejo
 Dónde vive: `IWhatsappClienteRepository.findAllByOrderByUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Pedido del dueño: «si alguien acaba de mandar mensaje tiene que estar como primero», aunque la atienda una persona. Reemplaza el orden del 2026-12-21 (primero las que piden atención). Para que no se pierdan las marcadas viejas, el front ahora tiene «Ver más conversaciones».
 
