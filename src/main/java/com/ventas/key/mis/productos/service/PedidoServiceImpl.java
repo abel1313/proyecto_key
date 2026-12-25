@@ -1578,7 +1578,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     private void notificarSeguimientoPedido(Pedido pedido) {
         try {
             Cliente cliente = pedido.getCliente();
-            if (cliente == null || !Boolean.TRUE.equals(cliente.getRecibirCorreos())) return;
+            if (cliente == null || cliente.estaDadoDeBaja() || !Boolean.TRUE.equals(cliente.getRecibirCorreos())) return;
             String correo = cliente.getCorreoElectronico();
             if (correo == null || correo.isBlank()) return;
             emailService.enviarSeguimientoPedido(correo, cliente.getNombrePersona(), pedido.getId(), pedido.getEstadoPedido());

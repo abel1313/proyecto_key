@@ -25,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ventas.key.mis.productos.entity.Cliente;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
 import com.ventas.key.mis.productos.exeption.ExceptionDuplicado;
+import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
+import com.ventas.key.mis.productos.Utils.AuthenticationUtils;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.repository.IClienteRepository;
 import com.ventas.key.mis.productos.repository.IUsuarioRepository;
@@ -351,12 +354,65 @@ implements IClienteService {
     }
 
     @Override
-    @Cacheable(value = "clienteCache", key = "#nombre + ':' + #page + ':' + #size")
-    public PageableDto<List<ClienteBusquedaDto>> buscarClientes(String nombre, int page, int size) {
-        Page<ClienteBusquedaDto> resultado = iClienteRepository.buscarPorNombre(nombre, PageRequest.of(page, size));
+    @Cacheable(value = "clienteCache", key = "#nombre + ':' + #page + ':' + #size + ':' + #activos")
+    public PageableDto<List<ClienteBusquedaDto>> buscarClientes(String nombre, int page, int size, boolean activos) {
+        Page<ClienteBusquedaDto> resultado = iClienteRepository.buscarPorNombre(nombre, activos, PageRequest.of(page, size));
         PageableDto<List<ClienteBusquedaDto>> dto = new PageableDto<>();
         dto.setList(resultado.getContent());
         dto.setTotalPaginas(resultado.getTotalPages());
         return dto;
+    }
+
+    // ── Baja de cliente sin borrar nada (2026-12-25) ─────────────────────────────────────────
+    // La fila del cliente, sus ventas, pedidos, rifas y reportes se quedan. Con activo=false:
+    // no sale en la búsqueda de clientes ni en Venta directa, no recibe correos que no sean de
+    // una compra, y su nombre se ve como Cliente.NOMBRE_DADO_DE_BAJA (ver Cliente.java).
+    // Si tiene cuenta, la cuenta se desactiva (no puede entrar y su sesión se corta, igual que
+    // «Eliminar» en Usuarios). Reactivar regresa las dos cosas.
+
+    private static final String NO_DAR_DE_BAJA_TU_CUENTA =
+            "No puedes darte de baja a ti mismo. Pídele a otro administrador que lo haga.";
+
+    @Override
+    @Transactional
+    @CacheEvict(value = "clienteCache", allEntries = true)
+    public ResponseGeneric<String> darDeBaja(int idCliente) {
+        Cliente cliente = iClienteRepository.findById(idCliente)
+                .orElseThrow(() -> new ExceptionDataNotFound("El cliente no existe"));
+        Usuario cuenta = cliente.getUsuario();
+        if (cuenta != null) {
+            AuthenticationUtils.currentUsuarioOpt()
+                    .filter(conectado -> conectado.getId().equals(cuenta.getId()))
+                    .ifPresent(conectado -> { throw new ExceptionErrorInesperado(NO_DAR_DE_BAJA_TU_CUENTA); });
+        }
+        if (cliente.estaDadoDeBaja()) {
+            return new ResponseGeneric<>("El cliente ya estaba dado de baja");
+        }
+        iClienteRepository.darDeBaja(idCliente, LocalDateTime.now());
+        if (cuenta != null && Boolean.TRUE.equals(cuenta.getEnabled())) {
+            cuenta.setEnabled(false);
+            iUsuarioRepository.save(cuenta);
+        }
+        versionDeListas.subirAlConfirmar("baja del cliente " + idCliente);
+        return new ResponseGeneric<>("Cliente dado de baja. Sus ventas y reportes se conservan.");
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = "clienteCache", allEntries = true)
+    public ResponseGeneric<String> reactivar(int idCliente) {
+        Cliente cliente = iClienteRepository.findById(idCliente)
+                .orElseThrow(() -> new ExceptionDataNotFound("El cliente no existe"));
+        if (!cliente.estaDadoDeBaja()) {
+            return new ResponseGeneric<>("El cliente ya estaba activo");
+        }
+        iClienteRepository.reactivar(idCliente);
+        Usuario cuenta = cliente.getUsuario();
+        if (cuenta != null && !Boolean.TRUE.equals(cuenta.getEnabled())) {
+            cuenta.setEnabled(true);
+            iUsuarioRepository.save(cuenta);
+        }
+        versionDeListas.subirAlConfirmar("reactivación del cliente " + idCliente);
+        return new ResponseGeneric<>("Cliente reactivado");
     }
 }
