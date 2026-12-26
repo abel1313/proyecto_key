@@ -166,7 +166,7 @@ public final class LecturaConListaALaVista {
         return m.matches() ? lugar(m.group(1)) : null;
     }
 
-    private static final Pattern Y_PARA_CUANTAS = Pattern.compile("(?:(?:y|e|oye|pero|entonces|bueno|a ver|ok) )*para (?:las |los |unas |unos |mis )?" + CANTIDAD
+    private static final Pattern Y_PARA_CUANTAS = Pattern.compile("(?:(?:y|e|oye|pero|entonces|bueno|a ver|ok) ){0,3}para (?:las |los |unas |unos |mis )?" + CANTIDAD
             + "(?: (?:piezas?|pzas?))?");
 
     /** «¿Y para 2?» con un artículo esperando: pregunta si alcanza para esas (R74). Null si no. */

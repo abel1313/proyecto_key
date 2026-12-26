@@ -132,8 +132,9 @@ public final class PreguntasDelNegocio {
             + "|que (?:me |nos )?l[oa]s? (?:lleven|traigan|manden|envien|entreguen)|ir a dejarl[oa]s?)";
     private static final String CUESTA = "(?:cobran|cobras|cobra|cobrarian|cobraria|cobrarias|cuesta|cuestan|costaria|sale|saldria|seria|es|vale|sale mas o menos|pagaria|tengo que pagar|hay que pagar|se paga)";
     private static final String DE_MAS = "(?: (?:extra|adicional|aparte|mas o menos|aproximadamente|aprox|algo|por))*";
+    private static final String LUGAR = "lugar";
     /** A dónde: lo que siga a «a», «hasta», «en»… No se adivina aquí si es una de las zonas. */
-    private static final String A_DONDE = "(?: a domicilio)?(?: (?:a|hasta|en|para|hacia|aqui en|aca en|alla en|ahi en) (?<lugar>[a-z][a-z0-9 ]{1,45}?))?";
+    private static final String A_DONDE = "(?: a domicilio)?(?: (?:a|hasta|en|para|hacia|aqui en|aca en|alla en|ahi en) (?<" + LUGAR + ">[a-z][a-z0-9 ]{1,45}?))?";
     private static final Pattern COSTO_DE_ENTREGA = Pattern.compile(ANTES + "(?:"
             + "(?:en |a |como )?(?:cuanto|que precio|que costo)(?: (?:me|nos|te|se|mas|es lo que))*(?: " + CUESTA + ")" + DE_MAS + " " + LA_ENTREGA
             + "|(?:cual es |que |cuanto es |saber )?(?:(?:el|su) )?(?:costo|costos|precio|cargo)(?: (?:extra|adicional))? (?:(?:tiene|tienen|de|del|por|seria|para) )+" + LA_ENTREGA
@@ -148,23 +149,29 @@ public final class PreguntasDelNegocio {
 
     /** A dónde preguntó cuánto cuesta llevarlo, tal como lo dijo («tejupilco»). Vacío si no dijo un lugar. */
     public static Optional<String> lugarDeLaEntrega(String texto) {
-        Matcher m = COSTO_DE_ENTREGA.matcher(normal(texto));
-        return !m.matches() || m.group("lugar") == null || SIN_LUGAR.matcher(m.group("lugar").trim()).matches() ? Optional.empty() : Optional.of(m.group("lugar").trim());
+        String t = normal(texto);
+        Matcher m = COSTO_DE_ENTREGA.matcher(t);
+        return !esLargo(t) && m.matches() ? Optional.ofNullable(m.group(LUGAR)).map(String::trim).filter(lugar -> !SIN_LUGAR.matcher(lugar).matches()) : Optional.empty();
     }
 
     private static boolean preguntaElCostoDeEntrega(String t) {
         Matcher m = COSTO_DE_ENTREGA.matcher(t);
-        return m.matches() && (m.group("lugar") == null || !PREGUNTA_ALGO_MAS.matcher(m.group("lugar")).find());
+        return m.matches() && (m.group(LUGAR) == null || !PREGUNTA_ALGO_MAS.matcher(m.group(LUGAR)).find());
     }
 
     private static String normal(String texto) {
         return TextosDePedido.clave(texto);
     }
 
+    /** Con tantas palabras ya dice algo más que la pregunta: ni se compara (así un mensaje enorme tampoco atora nada). */
+    private static boolean esLargo(String t) {
+        return t.split(" ").length > 22;
+    }
+
     /** Qué pregunta del negocio es el mensaje, o vacío si no es una de estas o dice algo más. */
     public static Optional<Tema> leer(String texto) {
         String t = normal(texto);
-        if (t.isEmpty() || t.split(" ").length > 22) {
+        if (t.isEmpty() || esLargo(t)) {
             return Optional.empty();
         }
         if (ABIERTO_AHORA.matcher(t).matches()) {
