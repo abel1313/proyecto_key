@@ -47,7 +47,8 @@ public final class PoliticaDeRespuestaWhatsapp {
 
     public static RespuestaDelBot interpretar(String respuestaCruda, boolean esPrimeraVez) {
         String cruda = respuestaCruda == null ? "" : respuestaCruda;
-        boolean pideUnaPersona = cruda.contains("##HUMANO##") || cruda.contains("##ESCALAR##");
+        boolean pideUnaPersona = cruda.contains("##HUMANO##") || cruda.contains("##ESCALAR##")
+                || prometeAvisarSinLaMarca(cruda);
         // Las marcas del pedido ({@code ##PEDIDO{..}##}, {@code ##CANCELAR[..]##}) y las «ref» del catálogo nunca llegan al
         // cliente, aunque el bot no tome pedidos (regla R16).
         String limpia = MARCAS.matcher(InterpreteDeMarcas.limpiar(cruda)).replaceAll("").trim();
@@ -66,6 +67,17 @@ public final class PoliticaDeRespuestaWhatsapp {
         }
         return new RespuestaDelBot.Contestar(limpia);
     }
+
+    /**
+     * R54 (2026-12-25): la IA copió del historial «lo revisa y te lo confirma una persona… ya le avisé» SIN escribir ##HUMANO##: el cliente lo
+     * leía y no salía ningún aviso. Esas frases son del sistema; si la IA las escribe, cuenta como si hubiera puesto la marca.
+     */
+    static boolean prometeAvisarSinLaMarca(String cruda) {
+        String texto = cruda.toLowerCase(java.util.Locale.ROOT);
+        return texto.contains(MARCA_LO_REVISA_UNA_PERSONA) || YA_AVISO.matcher(texto).find();
+    }
+
+    private static final Pattern YA_AVISO = Pattern.compile("\\bya (?:le |les )?avisé\\b", Pattern.UNICODE_CHARACTER_CLASS);
 
     public static String saludoEscalado(boolean esPrimeraVez) {
         return saludo(esPrimeraVez) + "En un momento te atendemos por aquí mismo 😊";

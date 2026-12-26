@@ -129,8 +129,8 @@ public abstract class ChatbotBase {
 
                 """
                 + seccionMostrarProductos()
-                // OJO: WhatsApp quita «"jajajaja", » y cambia «contactarnos por Facebook o WhatsApp» con .replace
-                // (ChatbotWhatsappService.EJEMPLO_RISA_FAREWELL / FRASE_CONTACTO_REDES). Si editas estas líneas, revisa allá.
+                // OJO: WhatsApp cambia completo el bloque «MANEJO DE MENSAJES NO COMPRENSIBLES…» por el suyo
+                // (ChatbotWhatsappService.MENSAJES_RAROS). Si cambias ese título, revisa allá.
                 + """
                 MANEJO DE MENSAJES NO COMPRENSIBLES O FUERA DE CONTEXTO:
                 - USA ##FAREWELL## ÚNICAMENTE si el mensaje es basura, incomprensible,
@@ -881,7 +881,7 @@ public abstract class ChatbotBase {
                 }
                 Double precio = precioParaMostrar(v, conCodigoBarras);
                 if (precio != null) sb.append(", precio: $").append(String.format("%.0f", precio)).append(" MXN");
-                sb.append(conCodigoBarras ? ", existencias: " + v.getStock() : ", disponible").append("\n");
+                sb.append(textoDeExistencias(v, conCodigoBarras)).append("\n");
             }
             return sb.toString();
         } catch (Exception e) {
@@ -906,6 +906,14 @@ public abstract class ChatbotBase {
      */
     protected String referenciaDeArticulo(Variantes v) {
         return "";
+    }
+
+    /**
+     * Gancho: lo que el catálogo le dice al modelo de las existencias. Por defecto, el número solo cuando quien pregunta es el administrador.
+     * WhatsApp lo cambia: pide el código de barras para todos, pero quien escribe es un cliente y el número de piezas no debe viajar.
+     */
+    protected String textoDeExistencias(Variantes v, boolean conCodigoBarras) {
+        return conCodigoBarras ? ", existencias: " + v.getStock() : ", disponible";
     }
 
     /** {@code conCodigoBarras}: el catalogo que ve el modelo lleva el codigo de barras solo cuando quien pregunta esta autorizado (por defecto el ADMIN). */
@@ -961,7 +969,7 @@ public abstract class ChatbotBase {
                     sb.append(", precio: $").append(String.format("%.0f", precioVenta)).append(" MXN");
                 }
 
-                sb.append(conCodigoBarras ? ", existencias: " + v.getStock() : ", disponible");
+                sb.append(textoDeExistencias(v, conCodigoBarras));
 
                 if (detallado) {
                     // La descripcion se captura en la variante ("Agregar producto") O en el modelo

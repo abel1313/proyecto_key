@@ -18,7 +18,7 @@ import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 public final class TextoSinCodigo {
 
     private static final Pattern ETIQUETA_O_SCRIPT =
-            Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("<\\s*[a-z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
     /** Caracteres de control que no se escriben con el teclado; los saltos de línea y el tabulador sí se dejan (la descripción puede llevarlos). */
     private static final Pattern CARACTER_DE_CONTROL_SIN_SALTOS =
             Pattern.compile("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]");

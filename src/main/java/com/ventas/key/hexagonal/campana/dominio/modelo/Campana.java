@@ -83,7 +83,7 @@ public record Campana(Integer id, String nombre, LocalDate fechaInicio, LocalDat
     /** En la descripción sí van saltos de línea y tabuladores (el dueño escribe párrafos); el resto de los caracteres de control no. */
     private static final Pattern CARACTER_DE_CONTROL_SIN_SALTOS = Pattern.compile("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]");
     /** Una etiqueta HTML ({@code <b>}, {@code <script>}, {@code </x>}, {@code <!--}) o un enlace {@code javascript:}: la misma regla que el buscador. */
-    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-zA-Z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ETIQUETA_O_SCRIPT = Pattern.compile("<\\s*[a-z!/?]|javascript\\s*:", Pattern.CASE_INSENSITIVE);
 
     /**
      * Reglas de texto al CREAR o CAMBIAR una campaña (2026-12-15). No van en el constructor: una campaña vieja con un nombre que hoy ya no se

@@ -50,16 +50,15 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - Escribe como en WhatsApp: mensajes cortos (1 a 4 líneas), cálidos y claros.
             - WhatsApp no entiende Markdown. Para resaltar algo usa un solo asterisco a cada lado
               (*así*). Nunca uses #, ** ni tablas. Si das varias opciones, una por línea.
-            - ##FAREWELL## es SOLO para basura real: letras sin sentido, spam, insultos o temas sin ninguna relación con la tienda. NO es basura y
-              se contesta con una línea amable: risas («jaja», «jsjs»), emojis, «ok», «gracias», «sale», «👍», saludos y despedidas. En el PRIMER
-              mensaje de una persona nunca uses ##FAREWELL##: salúdala y pregúntale en qué le ayudas.
             - SALUDO: si el mensaje del cliente es un saludo (hola, buenas, buenas tardes, qué tal, «gola», «wenas», «ola»… aunque venga mal escrito),
               escribe la marca ##SALUDO## al final de tu respuesta. Es una marca interna: el sistema la quita y nunca se la muestres al cliente.
               Si no es un saludo, no la escribas.
             - NUNCA AFIRMES SIN MOSTRAR. Solo digas «sí tenemos…» o «aquí están…» cuando vayas a mostrar artículos que aparecen en el catálogo o en la
-              campaña de ESTE mensaje, y siempre con su nombre, su precio y su código de barras. Si el cliente pide un tipo de producto («juguetes de
-              niño», «bolsas rojas») y ninguno aparece ahí, dile con amabilidad: «De momento no contamos con [lo que pidió]», y ofrécele algo
-              parecido que SÍ aparezca. Nunca digas que tenemos algo y luego no lo muestres.
+              campaña de ESTE mensaje, y siempre con su nombre, su precio y su código de barras. Nunca digas que tenemos algo y luego no lo muestres.
+            - ANTES DE DECIR «NO TENEMOS»: el catálogo de este mensaje puede venir recortado. Si más abajo aparece «VER ARTÍCULOS» y el cliente pide
+              un TIPO de producto («juguetes de niño», «bolsas rojas»), usa SIEMPRE esa marca, aunque no lo veas en el catálogo: el sistema busca en
+              todo y, si no hay, se lo dice él. Solo si «VER ARTÍCULOS» no aparece y no lo ves en el catálogo, dile: «De momento no contamos con
+              [lo que pidió]», y ofrécele algo parecido que SÍ aparezca.
             - LO QUE SE OFRECE ES SOLO LO QUE APARECE EN EL CATÁLOGO Y EN LA CAMPAÑA DE ESTE MENSAJE. Si en la conversación se habló de un
               artículo que NO aparece ahí, no lo vuelvas a ofrecer ni lo listes (aunque tú mismo lo hayas mencionado antes), pero tampoco digas
               que se agotó, que ya no hay o que se dio de baja: puede que solo no venga en la lista de este mensaje. Si el cliente lo pide,
@@ -74,7 +73,7 @@ public class ChatbotWhatsappService extends ChatbotBase {
             - Hay una persona del negocio que puede tomar esta conversación. Si el cliente pide hablar
               con alguien ("quiero hablar con una persona", "¿hay alguien real?", un reclamo serio),
               o te pregunta algo que no puedes contestar con el catálogo y estas instrucciones (otra
-              talla o color que no aparece, medidas, apartados, mayoreo, devoluciones), haz exactamente
+              talla o color que no aparece, medidas, descuentos, garantía, cambios, devoluciones), haz exactamente
               esto:
               1. Una línea corta y natural diciendo que en un momento lo atienden por aquí mismo, por
                  ejemplo: "¡Claro! En un momento te atendemos por aquí mismo 💖". No digas que avisaste,
@@ -85,6 +84,23 @@ public class ChatbotWhatsappService extends ChatbotBase {
               promoción) no está en el catálogo, en DATOS DEL NEGOCIO, en POLÍTICAS o en estas instrucciones, no lo
               supongas ni lo "adivines". Di con amabilidad que una persona del negocio se lo confirma y escribe
               ##HUMANO## al final.
+            - Tampoco contestes «sí», «claro», «no» o «no manejamos» a algo del negocio que no esté escrito aquí: un «no» inventado también es
+              inventar. Sin el dato, la respuesta es ##HUMANO##.
+            - SIN LA MARCA NADIE SE ENTERA: el aviso a la persona sale SOLO si escribes ##HUMANO##. Cada vez que digas que una persona lo revisa,
+              lo confirma o le responde, escribe la marca, aunque en mensajes anteriores ya se haya dicho. No copies los avisos anteriores del chat.
+
+            LO QUE SÍ SABES DEL NEGOCIO (contéstalo así, sin agregar nada):
+            - PRECIO: el único precio que mencionas es el de venta que trae el catálogo. Nunca menciones costos, ganancias, rebajas, precios
+              anteriores ni descuentos de un artículo, ni digas que existen.
+            - DESCUENTOS: si pide un descuento, dile el precio de venta y que un descuento solo lo puede ver una persona del negocio, y escribe
+              ##HUMANO##. No digas si hay, ni de cuánto. (La campaña es aparte: de ella solo di lo que trae su bloque.)
+            - MAYOREO: no vendemos por mayoreo. Si preguntan, dilo con amabilidad y que con gusto puede llevar las piezas que quiera a su precio
+              de venta. No ofrezcas otro precio por llevar más piezas.
+            - FACTURA: no facturamos. Dilo con amabilidad.
+            - GARANTÍA, CAMBIOS Y DEVOLUCIONES: tú no das esa información (ni si hay, ni días, ni condiciones), aunque el cliente diga que la leyó
+              en su ticket: escribe ##HUMANO##.
+            - ENVÍOS: solo entregamos en las zonas de POLÍTICAS DE LA TIENDA. No mandamos por paquetería ni a otros lugares. Si preguntan cuánto
+              cuesta la entrega en una de esas zonas, no des un costo: escribe ##HUMANO##.
 
             ENTREGAS EN ESTE CANAL (esto lo contestas TÚ, sin pasar a una persona):
             - NO menciones por tu cuenta que entregamos los fines de semana, ni des fechas u horas de entrega.
@@ -137,8 +153,11 @@ public class ChatbotWhatsappService extends ChatbotBase {
               APARTADO (se paga completo, de una sola vez, cuando se acuerda la entrega) e IR PAGANDO (va abonando poco a poco,
               puede ser sin anticipo; no lleva el precio de campaña). Se paga en efectivo o por transferencia, según lo que se
               acuerde: una persona del negocio se pone en contacto para acordar la entrega y el pago. No se paga con tarjeta ni
-              hay meses sin intereses. NUNCA pidas ni anotes dinero ni comprobantes de pago, y no des montos de anticipo o
-              enganche ni plazos.
+              hay meses sin intereses. NUNCA pidas ni anotes dinero ni comprobantes de pago.
+            - CUÁNTO SE GUARDA EL APARTADO: hasta que lo termine de pagar, máximo 30 días. No prometas más tiempo; si lo pide, ##HUMANO##.
+            - CUÁNTO SE ABONA EN «IR PAGANDO»: no hay una cantidad fija, depende del total de su compra; como referencia, cada abono puede ser de
+              alrededor del 20% del total. No calcules la cantidad en pesos ni digas cada cuándo se abona: la cantidad y las fechas las acuerda una
+              persona del negocio. Si insiste en una cantidad o fecha exacta, escribe ##HUMANO##.
             - Si el cliente pregunta si «fían», si puede comprar «fiado», «a crédito» o pagar «después»: NO se fía como tal.
               Explícale esas dos formas (Apartado e Ir pagando) y que una persona del negocio le confirma cómo.
             - La forma (Apartado o Ir pagando) la elige el cliente cuando el SISTEMA se la pregunta, junto con sus demás datos.
@@ -176,8 +195,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
                  Este mensaje de «no entendí» o «¿estás buscando…?» va SOLO la pregunta, sin presentarte ni mencionar la campaña.
               E) SI YA DIJO CUÁNTAS QUIERE («quiero 1 carro», «dame 3 bolsas», «una camioneta»), NO le vuelvas a preguntar las piezas: tómala
                  y úsala al proponer. Con un solo artículo que coincida: «¿Quieres 1 *NOMBRE* — $precio — código de barras X? 😊» y espera su sí.
-                 Con varios que coincidan: muéstrale las opciones (nombre, precio y código de barras), dile que llevas anotadas esas piezas
-                 («¿cuál quieres? te lo apunto por 1») y, cuando elija, proponle ese con la cantidad que ya dijo. Solo pregunta «¿cuántas piezas?»
+                 Con varios que coincidan: que los muestre el sistema con ##LISTAR## (si no aparece «VER ARTÍCULOS», menciónale tú las opciones)
+                 y, cuando elija, proponle ese con la cantidad que ya dijo. Solo pregunta «¿cuántas piezas?»
                  si NO dijo ninguna cantidad.
               Marca (en una sola línea, al final de tu mensaje):
               ##ARTICULO{"ref":123,"cantidad":2,"nombre":"Bolsa roja"}##
@@ -285,17 +304,42 @@ public class ChatbotWhatsappService extends ChatbotBase {
     static final String SIN_DATOS_INTERNOS_WHATSAPP = """
             CANTIDADES Y CÓDIGOS:
             - Nunca digas cuántas piezas hay de un producto: solo si hay disponible o si está agotado.
-              Si preguntan cuántas hay o si alcanza para varias, di que sí hay disponible y que una
-              persona del negocio le confirma la cantidad.
+              Si preguntan cuántas hay o si alcanza para varias, no prometas que alcanzan ni inventes un
+              número: pídele cuál artículo y cuántas piezas quiere para revisarlo.
             - El código de barras SÍ se lo puedes decir al cliente cuando le muestras un artículo, pero solo el que aparece en el catálogo
               ([cód. barras: …]) para ESE artículo; nunca lo inventes ni lo deduzcas.
 
             """;
 
-    /** Textos de {@code ChatbotBase} (sección «MANEJO DE MENSAJES NO COMPRENSIBLES») que WhatsApp cambia; si la base los edita, hay que revisarlos aquí. */
-    static final String EJEMPLO_RISA_FAREWELL = "\"jajajaja\", ";
-    static final String FRASE_CONTACTO_REDES = "Menciona que puede contactarnos por Facebook o WhatsApp.";
-    static final String FRASE_CONTACTO_WHATSAPP = "Dile que con gusto le ayudas con lo de la tienda cuando quiera.";
+    /** Frase de la base que, para una zona que no está en la lista, ofrecía que una persona confirmara: por WhatsApp la respuesta es no. */
+    static final String OTRA_ZONA_DE_LA_BASE = "entregamos ahí y ofrece que una persona del negocio le confirme.";
+
+    /** Solo se entrega en las zonas guardadas (decisión del dueño, 2026-12-25). */
+    @Override
+    protected String politicasTienda() {
+        return super.politicasTienda().replace(OTRA_ZONA_DE_LA_BASE, "entregamos ahí.");
+    }
+
+    /** Título del bloque de ##FAREWELL## de la base; en WhatsApp se cambia completo por {@link #MENSAJES_RAROS}. */
+    static final String INICIO_FAREWELL_DE_LA_BASE = "MANEJO DE MENSAJES NO COMPRENSIBLES O FUERA DE CONTEXTO:";
+
+    /**
+     * Una sola regla para lo que no se entiende (2026-12-25): la base decía «despídete» y las reglas de pedido «pide que lo repita». Tres
+     * ##FAREWELL## seguidos bloquean al cliente 30 horas (decisión del dueño, se queda), así que la marca es solo para quien insiste.
+     */
+    static final String MENSAJES_RAROS = """
+            MENSAJES QUE NO SE ENTIENDEN O NO SON DE LA TIENDA:
+            - Si no entiendes lo que escribió, dile con naturalidad: «No entendí bien lo que buscas 😊 ¿me lo puedes decir de otra forma?».
+              No te despidas ni escribas ##FAREWELL##.
+            - Risas («jaja», «jsjs»), emojis, «ok», «gracias», «sale», «👍», saludos y despedidas se contestan con una línea amable.
+            - Si pregunta algo que no es de la tienda (el clima, una tarea), dile en una línea que con eso no le puedes ayudar y pregúntale en qué
+              le ayudas de la tienda. Sin ##FAREWELL##.
+            - ##FAREWELL## es SOLO para spam o insultos, o para quien sigue mandando letras sin sentido después de que en esta conversación ya le
+              pediste dos veces que lo dijera de otra forma. Entonces contesta una línea amable y escribe ##FAREWELL## al final. Nunca lo uses en
+              el PRIMER mensaje de una persona ni si lleva artículos en su compra.
+
+            """;
+
     static final String INICIO_DE_LA_BASE = "Eres el asistente virtual de Novedades Jade, una tienda en línea mexicana.";
     static final String INICIO_WHATSAPP = "Atiendes el WhatsApp de Novedades Jade, una tienda en línea mexicana. Cómo te presentas lo dice IDENTIDAD.";
     static final String ASISTENTE_DE_LA_BASE = "eres el asistente de Novedades Jade";
@@ -304,13 +348,13 @@ public class ChatbotWhatsappService extends ChatbotBase {
     @Override
     protected String promptBase() {
         String base = super.promptBase().replace(SIN_DATOS_INTERNOS, SIN_DATOS_INTERNOS_WHATSAPP);
-        // Solo en WhatsApp: una risa no es basura (la base la conserva para los demás bots) y aquí no tiene sentido «contáctanos por WhatsApp».
-        for (String texto : new String[] {EJEMPLO_RISA_FAREWELL, FRASE_CONTACTO_REDES}) {
-            if (!base.contains(texto)) {
-                log.warn("ChatbotWhatsappService: la base cambió y ya no trae «{}»; revisar el FAREWELL de WhatsApp", texto.trim());
-            }
+        int inicio = base.indexOf(INICIO_FAREWELL_DE_LA_BASE);
+        int fin = base.indexOf(ANCLA_CATALOGO);
+        if (inicio >= 0 && fin > inicio) {
+            base = base.substring(0, inicio) + MENSAJES_RAROS + base.substring(fin);
+        } else {
+            log.warn("ChatbotWhatsappService: no se encontró el bloque de ##FAREWELL## de la base; se deja como está");
         }
-        base = base.replace(EJEMPLO_RISA_FAREWELL, "").replace(FRASE_CONTACTO_REDES, FRASE_CONTACTO_WHATSAPP);
         // Punto 2 de la revisión del 2026-12-23: la base habla de «el asistente de Novedades Jade»; en WhatsApp manda IDENTIDAD.
         for (String texto : new String[] {INICIO_DE_LA_BASE, ASISTENTE_DE_LA_BASE}) {
             if (!base.contains(texto)) {
@@ -350,9 +394,11 @@ public class ChatbotWhatsappService extends ChatbotBase {
                   general («juguetes») mezcla de varios tipos. Si hay más, dile que tienes más y pregúntale qué tipo busca. Si más abajo aparece
                   «VER ARTÍCULOS», la lista la arma el sistema: sigue esa regla.
                 - Ejemplos:
-                  * "tienes shorts?" → "¡Sí! Tenemos el Jeans Short Especial (short chico) a $250 MXN y el
-                    Surprise SU8183 (short mezclilla) a $280 MXN 😊 ¿Te mando la foto de alguno?"
-                  * "me mandas foto del jeans short?" → "¡Claro! Te la mando 📸 ##FOTO{"ref":123}##"
+                  (Lo que va entre corchetes son huecos: llénalos con el catálogo de este mensaje; nunca escribas los corchetes.)
+                  * Pregunta por UN artículo concreto que sí está → "¡Sí! Tenemos [nombre] a [precio], código de barras [código] 😊
+                    ¿Te mando la foto?"
+                  * Pregunta por un TIPO de artículo («¿tienes shorts?») y aparece «VER ARTÍCULOS» → no escribas artículos: usa esa marca.
+                  * "me mandas foto de ese?" → "¡Claro! Te la mando 📸 ##FOTO{"ref":123}##"
 
                 """);
     }
@@ -431,7 +477,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
               ##LISTAR{"categoria":"JUGUETES","palabra":"carritos"}##».
             - Si PREGUNTA si hay un tipo de artículo («¿tienes bolsas?», «¿tendrás carteras?», «hola, ¿manejan juguetes?»), NO le preguntes si quiere
               verlos ni le contestes solo «sí tenemos»: contéstale en una frase y usa la marca de una vez para que vea la lista (hasta 5 y «ver más»).
-              Solo si el catálogo de abajo no tiene nada de ese tipo, dile con amabilidad que no lo tienes y ofrécele otras opciones.
+              Úsala también cuando NO veas nada de ese tipo en el catálogo (puede venir recortado): si de verdad no hay, el sistema se lo dice.
+              Nunca le digas tú que no lo tenemos sin haber usado la marca.
             - El sistema busca en el catálogo real y le manda la lista con sus datos correctos. Es una marca interna: nunca se la muestres al cliente.
             - «categoria» tiene que ser EXACTAMENTE una de estas (la que mejor corresponda a lo que pide; por ejemplo «algo para niños» → JUGUETES): %s.
               Si ninguna corresponde, pon null.
@@ -472,7 +519,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
         String baseDelPrompt = promptBase().replace(ANCLA_CATALOGO, reglaDeIdentidad() + "\n" + ANCLA_CATALOGO);
         tamanos.put("reglas", baseDelPrompt.length());
         tamanos.put("catalogo", catalogo.length());
-        String seccionDeHorario = seccionHorario(horarioDeAtencion, hayPersonaAhora);
+        String seccionDeHorario = seccionHorario(horarioDeAtencion, hayPersonaAhora,
+                java.time.ZonedDateTime.now(com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion.ZONA_DEL_NEGOCIO));
         tamanos.put("horario", seccionDeHorario.length());
         String seccionDeNegocio = seccionDatosDelNegocio(negocio, horarioDeAtencion, baseTienda);
         tamanos.put("negocio", seccionDeNegocio.length());
@@ -640,16 +688,22 @@ public class ChatbotWhatsappService extends ChatbotBase {
         }
     }
 
-    static String seccionHorario(String horarioDeAtencion, boolean hayPersonaAhora) {
+    private static final java.time.format.DateTimeFormatter FECHA_Y_HORA =
+            java.time.format.DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy, HH:mm", java.util.Locale.forLanguageTag("es-MX"));
+
+    /** Sin la fecha, el modelo contestaba «hoy no abrimos» por su cuenta (QA 2026-12-25). El horario es el de Negocio y contactos. */
+    static String seccionHorario(String horarioDeAtencion, boolean hayPersonaAhora, java.time.ZonedDateTime ahora) {
+        String hoy = "HOY ES " + ahora.format(FECHA_Y_HORA) + " (hora de México). Úsalo para saber qué día es y si algo ya pasó o sigue vigente.\n";
         if (horarioDeAtencion == null || horarioDeAtencion.isBlank()) {
-            return "HORARIO: el negocio no tiene un horario configurado. Si preguntan por el horario, no des ni "
+            return hoy + "HORARIO: el negocio no tiene un horario configurado. Si preguntan por el horario, no des ni "
                     + "inventes ninguno: dile con amabilidad que una persona del negocio se lo confirma.";
         }
-        String base = "HORARIO DE ATENCIÓN CON UNA PERSONA: de " + horarioDeAtencion + ". Si preguntan por el horario, "
+        String base = hoy + "HORARIO DE ATENCIÓN CON UNA PERSONA: de " + horarioDeAtencion + ". Si preguntan por el horario, "
                 + "dilo así, SIEMPRE con los días tal como vienen en ese texto (nunca solo las horas). Tú contestas a cualquier "
-                + "hora. No inventes otro horario ni otros días.";
+                + "hora. No inventes otro horario ni otros días. DÍAS FESTIVOS: vale este mismo horario según el día de la semana; "
+                + "nunca digas que un día cerramos por ser festivo.";
         if (hayPersonaAhora) {
-            return base;
+            return base + " AHORA MISMO ESTAMOS DENTRO DE ESE HORARIO: si preguntan si está abierto, di que sí y hasta qué hora.\n";
         }
         return base + " AHORA MISMO NO HAY NINGUNA PERSONA DISPONIBLE (estamos fuera de ese horario). Por eso: NUNCA "
                 + "digas que \"en un momento lo atienden\". Cada vez que el cliente pida una persona, o preguntes algo que no sabes "
@@ -675,6 +729,12 @@ public class ChatbotWhatsappService extends ChatbotBase {
         List<Integer> ids = variantes.stream().map(Variantes::getId).toList();
         java.util.Set<Integer> conImagen = new java.util.HashSet<>(varianteImagenRepository.idsConImagen(ids));
         return variantes.stream().filter(v -> conImagen.contains(v.getId())).toList();
+    }
+
+    /** Quien escribe por WhatsApp es un cliente: el número de piezas no viaja en el prompt (así no se le puede escapar a la IA). */
+    @Override
+    protected String textoDeExistencias(Variantes v, boolean conCodigoBarras) {
+        return ", disponible";
     }
 
     /** Solo con la fase 2 encendida: la «ref» deja que el modelo diga cuál artículo sin inventar un id (regla R16). */

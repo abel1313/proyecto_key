@@ -28,17 +28,16 @@ public final class ContextoDeCampana {
      */
     public static String bloque(InfoDeCampana c, Optional<AvanceDeCampana> avance, boolean tomaPedidos, boolean anunciar) {
         boolean tieneMeta = c.meta() != null && c.meta().signum() > 0;
-        boolean cumplio = avance.map(AvanceDeCampana::cumplio).orElse(false);
         StringBuilder sb = new StringBuilder("CAMPAÑA VIGENTE «").append(limpio(c.nombre())).append("» (del ")
                 .append(c.inicio()).append(" al ").append(c.fin()).append("):\n");
-        sb.append("- REGLA DE ORO: usa SOLO los datos de este bloque (nombre, fechas, meta, juguetes y precios). NO inventes beneficios, "
+        sb.append("- REGLA DE ORO: usa SOLO los datos de este bloque (nombre, fechas, meta y juguetes). NO inventes beneficios, "
                 + "descuentos, regalos, condiciones ni fechas que no estén escritos aquí. Si el cliente pregunta algo que no está aquí, dile que "
                 + "una persona se lo confirma y escribe ##HUMANO##.\n");
         if (c.descripcion() != null && !c.descripcion().isBlank()) {
             sb.append("- DESCRIPCIÓN ESCRITA POR EL DUEÑO (es lo ÚNICO que sabes de en qué consiste la campaña aparte de los datos de abajo; úsala tal "
                     + "cual y no le agregues beneficios ni condiciones):\n\"\"\"\n").append(conMarcadores(c.descripcion().trim(), c)).append("\n\"\"\"\n");
         } else {
-            sb.append("- La campaña NO tiene una descripción escrita: di solo su nombre, fechas, meta y juguetes con su precio; no expliques en qué "
+            sb.append("- La campaña NO tiene una descripción escrita: di solo su nombre, fechas y meta; no expliques en qué "
                     + "consiste más allá de eso.\n");
         }
         if (tieneMeta) {
@@ -54,19 +53,18 @@ public final class ContextoDeCampana {
             sb.append("- Esta campaña no tiene meta de compras; explícala solo con lo que dice la lista de juguetes.\n");
         }
         if (!c.juguetes().isEmpty()) {
-            sb.append("- Juguetes de la campaña (precio de venta → precio de campaña). Cuando los listes, di SIEMPRE nombre, precio y código de barras de cada uno (si el cliente aún no cumple la meta, solo el precio de venta). Esta lista es la ÚNICA vigente: si en mensajes anteriores se habló de un juguete que NO aparece aquí, ya no se ofrece y NO lo vuelvas a mencionar:\n");
+            sb.append("- Juguetes de la campaña, con su precio de venta. Es para que sepas cuáles entran, NO para listarlos. Es la ÚNICA lista vigente: "
+                    + "si en mensajes anteriores se habló de un juguete que NO aparece aquí, ya no se ofrece y NO lo vuelvas a mencionar:\n");
             for (InfoDeCampana.JugueteDeCampana j : c.juguetes()) {
                 sb.append("  · ").append(limpio(j.nombre()));
                 if (j.codigoBarras() != null && !j.codigoBarras().isBlank()) {
                     sb.append(" (código de barras: ").append(limpio(j.codigoBarras())).append(")");
                 }
-                sb.append(": ");
-                if (j.precioVenta() == null) {
-                    sb.append("precio de campaña ").append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
-                } else {
-                    sb.append(TextosDePedido.dinero(j.precioVenta())).append(" → ")
-                            .append(TextosDePedido.dinero(j.precioCampana().doubleValue())).append("\n");
+                // El precio de campaña no viaja: a la IA se le prohíbe decirlo y lo pone el sistema al cumplir la meta (2026-12-25).
+                if (j.precioVenta() != null) {
+                    sb.append(": ").append(TextosDePedido.dinero(j.precioVenta()));
                 }
+                sb.append("\n");
             }
         }
         if (anunciar) {
@@ -77,11 +75,15 @@ public final class ContextoDeCampana {
         } else {
             sb.append("- No la ofrezcas en cada mensaje: habla de la campaña solo si el cliente la menciona o pregunta por ella.\n");
         }
-        sb.append("- SI PIDE QUE SE LA EXPLIQUES: dile cómo funciona, la meta, las fechas y los juguetes con su precio de campaña, en corto.");
+        sb.append("- SI PIDE QUE SE LA EXPLIQUES, en corto y sin listar juguetes ni sus precios.");
+        if (tieneMeta) {
+            // Con estas palabras: GuardianDeRespuestaIa quita las frases de «ya cumpliste», «alcanzaste»…, y la explicación salía sin la meta.
+            sb.append(" SIEMPRE di la meta, así: «Junta ").append(TextosDePedido.dinero(c.meta().doubleValue())).append(" en compras del ")
+                    .append(c.inicio()).append(" al ").append(c.fin()).append(" y los juguetes de la campaña te salen a precio especial».");
+        }
         if (tomaPedidos) {
-            sb.append(" Explica también para qué es el QR (le llega al correo que dé con su primer pedido y, en su próxima compra, "
-                    + "lo puede pasar para seguir sumando hacia la meta) y para qué es el correo: ahí le llegan su QR y su ticket; si da uno "
-                    + "que no es, nunca le llegará. Ya explicada, no la repitas (revisa el historial).");
+            sb.append(" Explica también para qué es el QR: le llega al correo que dé con su primer pedido y sirve para ir sumando sus compras "
+                    + "hacia la meta; el QR solo NO da el precio de campaña. Ya explicada, no la repitas (revisa el historial).");
         } else {
             sb.append(" Si quiere comprar o conocer su QR, pásalo con una persona (##HUMANO##): por aquí todavía no tomas pedidos.");
         }
@@ -95,13 +97,11 @@ public final class ContextoDeCampana {
         sb.append("- AVANCE DEL CLIENTE: NUNCA digas cuánto lleva, cuánto le falta ni el QR de nadie. Si pregunta si ya cumplió la meta, el sistema le "
                 + "contesta solo «sí» o «no»; tú no des cifras. Los montos le llegan a su correo con su ticket. NUNCA des datos de otra persona. "
                 + "Si quiere consultar con otro teléfono o correo, dile que una persona le ayuda y usa ##HUMANO##.\n");
-        sb.append("- YA TIENE QR?: si en el avance de arriba aparece que ESTE número ya tiene su código, úsalo y no se lo pidas. Si NO hay "
-                + "avance para este número y el cliente dice que ya tiene su QR de una compra anterior, NO le des precio de campaña ni lo "
-                + "busques tú: dile que una persona lo valida y escribe ##HUMANO##. Si va a hacer un pedido y arriba no hay avance, "
-                + "pregúntale UNA vez si ya tiene su QR de la campaña (si no, se le crea con su primer pedido y le llega al correo).\n");
+        sb.append("- SI DICE QUE YA TIENE SU QR (o pregunta cómo usarlo): NO le digas que con presentarlo se aplica el precio de campaña ni lo busques "
+                + "tú: dile que una persona lo valida y escribe ##HUMANO##. No le preguntes tú por su QR.\n");
         if (tomaPedidos) {
-            sb.append("- PRIVACIDAD: el aviso de privacidad ya lo pides AL FINAL de los datos del pedido (es obligatorio y se pregunta UNA sola "
-                    + "vez); no lo pidas aparte por la campaña ni lo repitas. Con ese mismo «sí, acepto» se crea su QR de la campaña.\n");
+            sb.append("- PRIVACIDAD: el aviso de privacidad lo pide el SISTEMA al final de los datos del pedido; tú no lo pidas. Con ese «sí» se crea "
+                    + "su QR de la campaña.\n");
         }
         return sb.toString();
     }

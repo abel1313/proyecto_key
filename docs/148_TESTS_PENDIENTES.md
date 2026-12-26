@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-25 WhatsApp: el prompt no inventa, no lleva datos que no debe decir y «ya le avisé» siempre avisa
+Dónde vive: `ChatbotWhatsappService` (`REGLAS_WHATSAPP`, `REGLAS_PEDIDO`, `MENSAJES_RAROS`, `seccionHorario`, `politicasTienda`, `textoDeExistencias`), `ContextoDeCampana.bloque`, `PoliticaDeRespuestaWhatsapp.prometeAvisarSinLaMarca` y `PedidoPorWhatsappService.otroArticuloPorNombre`. Detalle: `REVISION_PROMPT_WHATSAPP_2026-12-25.md`.
+
+Debe comprobar:
+- [ ] Artículo con 37 piezas → el prompt de WhatsApp dice «disponible» y no trae «37» ni «existencias: »; el del administrador en el sitio sí trae «existencias: 37».
+- [ ] Juguete de $60 con precio de campaña $41 → `bloque` trae $60 y no $41; con meta de $1,500 trae «Junta $1,500 en compras del…» y `GuardianDeRespuestaIa.sinAfirmacionesDeMeta` no quita esa frase.
+- [ ] Campaña sin meta → no trae «SIEMPRE di la meta».
+- [ ] El prompt trae «no vendemos por mayoreo», «no facturamos», «máximo 30 días», «20% del total»; ya no trae «Jeans Short Especial» ni «MANEJO DE MENSAJES NO COMPRENSIBLES» (el del sitio sí conserva este último).
+- [ ] `seccionHorario` con viernes 25/12/2026 13:05 y persona disponible → «HOY ES viernes 25 de diciembre de 2026, 13:05» y «DENTRO DE ESE HORARIO»; sin persona → no dice «DENTRO DE ESE HORARIO»; sin horario → trae la fecha y no da horario.
+- [ ] `interpretar("Eso lo revisa y te lo confirma una persona del equipo, ya le avisé", false)` → `Escalar` con `PIDIO_UNA_PERSONA`; «No vendemos por mayoreo 😊» → `Contestar`; null → no truena.
+- [ ] Lista de bolsas a la vista + «y tienes termos?» (4 termos o más) → lista de termos; + «tienes bolsas?» → repite las opciones; + «2» → elige la 2.
+- [ ] Política de zonas: con zonas guardadas dice «por ahora no entregamos ahí.» sin ofrecer que una persona confirme; los demás bots siguen ofreciéndolo.
+
 ### 2026-12-24 WhatsApp: la lista de conversaciones va del mensaje más reciente al más viejo
 Dónde vive: `IWhatsappClienteRepository.findAllByOrderByUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Pedido del dueño: «si alguien acaba de mandar mensaje tiene que estar como primero», aunque la atienda una persona. Reemplaza el orden del 2026-12-21 (primero las que piden atención). Para que no se pierdan las marcadas viejas, el front ahora tiene «Ver más conversaciones».
 
@@ -308,6 +321,20 @@ Debe comprobar:
 - [ ] Una línea con precio por cantidad (grupo) corregida a mano → el recálculo ya no la regresa al precio de grupo (`fijarPrecioManual`).
 - [ ] Nota con «<script>» o de más de 200 letras → 400 y nada cambia.
 - [ ] Sin la acción `devolver-articulos` → 403.
+
+## 2026-12-21 — Sonar en la subida a prod: regex sin rangos repetidos y conversión explícita
+
+- `NotaDeDevolucion.ETIQUETA_O_SCRIPT` y `ReglasDeLaCinta.ETIQUETA_O_SCRIPT`: `[a-zA-Z!/?]` pasa a `[a-z!/?]` (el patrón ya es CASE_INSENSITIVE, así que es lo mismo).
+- `PrepararPruebaService` (prueba 32): `(double) Math.round(...)` en el precio de campaña.
+- Lo mismo en `TextoSinCodigo`, `GrupoPrecioCantidad`, `Campana` y `TextoDeBusqueda` (regex) y en `CatalogoAleatorio` (conversión).
+- `PalabraClaveServiceImpl.delete`: `@Transactional(rollbackFor = Exception.class)`, para que si algo falla a la mitad no queden productos sin categoría y la categoría viva.
+
+Debe comprobar:
+- Nota de devolución con `<B>`, `<script`, `</`, `<!` o `JavaScript:` → 400, igual que antes; texto normal con acentos → se acepta.
+- Explicación de la cinta con `<b>` o `<B>` → 400; sin etiquetas → se guarda.
+- Botón 🧪 de la prueba 32 → el pedido queda con precio de campaña igual al 60 % redondeado del precio.
+- Buscadores, campañas y grupos de precio con `<B>` o `JavaScript:` → 400, igual que antes.
+- Borrar una categoría con productos → los productos quedan sin categoría y la categoría se borra; si el borrado falla, nada cambia.
 
 ### 2026-12-21 Reconciliación de imágenes: «Limpiar BD» ya no borra si la carpeta de imágenes está vacía o incompleta
 Dónde vive: `ReconciliacionImagenService.rechazarSiLaCarpetaDeImagenesNoTieneArchivos` (la llama `AdminReconciliacionController.limpiarBd` antes de arrancar), `ReconciliacionImagenService.limpiarBdHuerfanos` y `seriaUnBorradoMasivo`. Encontrado en QA leyendo Sistema → Reconciliación de imágenes: el botón borraba (DELETE) las filas de imagen cuyo archivo no está en `ruta_imagenes`; si la carpeta faltaba o venía vacía, todas parecían «sin archivo» y el catálogo entero se quedaba sin fotos. Además, si algo tronaba, `enProceso` se quedaba en true y ningún botón de la pantalla volvía a funcionar.
@@ -742,6 +769,37 @@ Debe comprobar:
 - [ ] H-15: `obtenerProductos?page=abc` → 400 «El parámetro page tiene un valor inválido» (ya no «No se pudo guardar el cambio»); lo mismo con `size=abc` y en `buscarNombreOrCodigoBarra`.
 - [ ] Página mínima: `obtenerProductos?page=0` y `?page=-1` → 200 con la página 1; `buscarNombreOrCodigoBarra` igual.
 **Tests existentes que quedaron viejos:** cualquier prueba de `AuthController.enviarCodigoVerificacionUsuario` que espere 400 con «Usuario no encontrado» / «El correo ya esta verificado» (no se tocó ninguno; no se revisó si existen).
+
+### 2026-12-17 Hotfix — al cancelar el pedido que paga y recoge un grupo, el grupo no se queda con un titular cancelado (R21)
+
+Dónde vive: `GrupoPedidos.titularQueSigueSin` y `esTitular`; `TitularAlCancelarService.alCancelarPedido`; las llamadas
+en `PedidoServiceImpl.deletePedidoById` y `AbonoServiceImpl.cancelarPedido`; script `hotfix_titular_cancelado_grupo.sql`.
+Caso que lo originó: en prod, el grupo de #139 (titular) y #138; se canceló #139 y la card quedó cancelada, con el botón
+Cancelar apagado, y #138 seguía vivo, debiendo dinero y sin card.
+
+Debe comprobar:
+- [ ] `titularQueSigueSin(titular)` con 3 pedidos (titular cancelado, uno de ayer vivo, uno de hoy vivo) → el de ayer.
+  Con dos vivos sin `fecha_hora_registro`, gana el de `fecha_pedido` más vieja; con la misma fecha, el número más chico.
+- [ ] `titularQueSigueSin(titular)` cuando el titular todavía se lee como vivo (misma transacción) → no lo regresa a él.
+- [ ] `titularQueSigueSin` cuando todos los demás están cancelados → vacío.
+- [ ] Cancelar (Pedidos → Cancelar, `deletePedidoById`) al titular de un grupo de 2 vivos → el otro pasa a titular;
+  en la lista sale su card con su propio botón Cancelar; los dos pedidos tienen la línea «Se canceló el pedido #X, que
+  pagaba y recogía el grupo #G: ahora paga y recoge el cliente del pedido #Y».
+- [ ] Lo mismo cancelando desde Créditos (`AbonoServiceImpl.cancelarPedido`) un Apartado o Ir pagando titular.
+- [ ] Cancelar al titular cuando el otro pedido del grupo ya estaba cancelado → el grupo queda deshecho
+  (`activo = 0`, `fecha_deshecho` y `usuario_deshizo_id` llenos) y la bitácora dice «el grupo se deshizo».
+- [ ] Cancelar un pedido del grupo que NO es el titular → el titular no cambia, el grupo sigue activo y no se anota nada nuevo.
+- [ ] Cancelar un pedido que no está en ningún grupo → nada cambia en `grupo_pedido` (y la cancelación funciona igual que antes).
+- [ ] Si algo falla al pasar el titular, la cancelación entera se deshace (misma transacción): el pedido no queda
+  cancelado con el grupo a medias.
+- [ ] Script: con un grupo activo de titular cancelado y 2 vivos → el más viejo pasa a titular; con todos cancelados →
+  el grupo se deshace; un grupo ya deshecho o con titular vivo no se toca; la segunda corrida no cambia nada y la
+  verificación da 0. (Corrido así dos veces en MySQL 8 desechable el 2026-12-17.)
+
+**Tests existentes que quedaron viejos:** los `@DataJpaTest` que importan `AbonoServiceImpl` (`EditarArticulosConAbonosJpaTest`,
+`PedidoArticuloJpaAdapterTest`, `SepararConAbonosJpaTest`, `DatosPruebaIntegracionTest`) y `ServiciosRealesConcurrenciaTest` probablemente ya
+no levantan el contexto: `AbonoServiceImpl` ahora pide un `TitularAlCancelarCasoUso` (falta importarlo o un `@MockBean`). Compilan
+(`mvn -o test-compile` pasa); no se arreglaron (regla del dueño).
 
 ### 2026-12-10 F3/F4/F6/F7 — Bot WhatsApp: «me la apartas», «solo quiero 2», «muéstramelas» y «¿tienes bolsas?» (5 a 10 artículos)
 

@@ -619,3 +619,13 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - **A2 — `##LISTAR{"categoria","palabra","palabras":[…]}##`:** `palabras` (opcional, máx. 8, de 3 a 30 letras) son nombres de artículos que resuelven una NECESIDAD («algo que guarde el agua caliente» → termo, botella, vaso térmico). El sistema las busca todas (cualquiera sirve) en nombre, descripción, marca, color y presentación (`buscarParaVer`, varias palabras separadas por «|»), dentro de la categoría y completando en todo lo que se ofrece si salen menos de 5. La IA no escribe artículos ni precios. No se agregó la descripción al catálogo compacto (costaría hasta ≈15 mil tokens por turno).
 - **F13 — guardián de listas (`listaDelSistemaEnLugarDeLaDeLaIa`):** si la IA contesta SIN marca y escribe una lista (3 o más renglones con viñeta o número, con «$» y código de barras), el sistema lee los códigos, los busca en el catálogo y manda su propia lista con los datos reales (hasta 5, con elección por número). Un resumen de carrito o una lista de menos de 3 renglones no se toca. No cubre listas sin código.
 
+
+### R54 — «Ya le avisé» siempre avisa (2026-12-25)
+
+- Solo el sistema dice «lo revisa y te lo confirma una persona del equipo» o «ya le avisé». Si la IA lo escribe sin `##HUMANO##` (lo copiaba del historial), cuenta como si la hubiera puesto: se marca la conversación y sale el aviso (`PoliticaDeRespuestaWhatsapp.prometeAvisarSinLaMarca`).
+- A la IA no le viaja lo que tiene prohibido decir: ni el número de piezas (`textoDeExistencias`) ni el precio de campaña (`ContextoDeCampana.bloque`).
+- Datos fijos que sí contesta: no hay mayoreo, no se factura, Apartado hasta 30 días, abonos de alrededor del 20%, entregas solo en las zonas guardadas. Garantía, cambios y descuentos los ve una persona. Detalle: `docs/REVISION_PROMPT_WHATSAPP_2026-12-25.md`.
+
+### R55 — «¿Y tienes termos?» con otra lista a la vista (2026-12-25)
+
+- Si pregunta «¿tienes…?» por algo con más de 3 artículos y ninguno está en la lista a la vista, se le enseña lo que pidió (`paginaParaVer`) en vez de repetir la lista anterior.
