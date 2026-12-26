@@ -769,6 +769,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: falló la búsqueda por nombre ({}); sigue la IA", cliente.id(), e.toString());
                 }
+            } else if (porCodigo.isEmpty()) {
+                // R77: ya había dicho cuántas («si compro 12 piezas…») y ahora solo dice de cuál («de la bolsa guess»): se revisa si alcanzan.
+                porCodigo = pedidos.alDecirDeCualArticulo(cliente.id(), mensaje.texto());
             }
             if (porCodigo.isPresent()) {
                 enviarRespuestaDePedido(cliente, porCodigo.get());
@@ -868,6 +871,9 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         // («jaja» de alguien nuevo) se trata como saludo (arriba): lleva la presentación y la campaña.
         if (saludoFijo && !esPrimeraVez && LecturaDeCompra.esSoloCortesia(mensaje.texto())) {
             boolean conPedido = pedidos != null && pedidos.hayVentaEnProgreso(cliente.id());
+            if (pedidos != null && !LecturaDeCompra.esSoloRisa(mensaje.texto())) {
+                pedidos.olvidarPiezasSinArticulo(cliente.id());   // R77: «gracias» cierra lo que preguntaba
+            }
             abuso.registrarEntendido(clave);
             fallosSeguidos.remove(cliente.id());
             TrazaDeTurno.marcar("SISTEMA:cortesia_fija");
@@ -902,6 +908,10 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
 
         String cruda;
         try {
+            if (pedidos != null) {
+                // R77: «si compro 12 piezas, ¿me das mayoreo?»: la IA contesta lo del mayoreo y el sistema guarda las 12 para cuando diga de cuál.
+                pedidos.recordarPiezasSinArticulo(cliente.id(), mensaje.texto());
+            }
             String contextoDePedido = pedidos == null ? null : contextoDePedido(cliente);
             TrazaDeTurno.marcar("IA");
             cruda = cerebro.responder(mensaje.texto(), historialPara(cliente.id(), mensaje), esPrimeraVez, contextoDePedido,
@@ -1022,7 +1032,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                         TrazaDeTurno.marcar("IA_RETOCADA:sin_meta_ni_campana");
                     }
                     // R76: «te aparto 12 piezas de cualquier artículo»: no de todos hay 12. Primero se pregunta de cuál y el sistema revisa si alcanza.
-                    String sinPrometerPiezas = GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo(textoBot);
+                    // R77: tampoco «puedes llevar 12 piezas» cuando pidió 12 y todavía no se revisan.
+                    String sinPrometerPiezas = GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo(textoBot, pedidos.piezasPorRevisar(cliente.id()));
                     if (!java.util.Objects.equals(sinPrometerPiezas, textoBot)) {
                         log.info("WhatsApp cliente {}: guardian=PIEZAS_DE_CUALQUIERA la IA ofreció piezas sin saber de cuál artículo; se le pregunta", cliente.id());
                         textoBot = sinPrometerPiezas;

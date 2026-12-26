@@ -7,6 +7,19 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: el bot recuerda las piezas que dijo sin artículo (R77)
+Dónde vive: `PiezasSinArticulo`, `PedidoPorWhatsappService` (`recordarPiezasSinArticulo`, `alDecirDeCualArticulo`, `seRevisanYa`), `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo`
+
+Debe comprobar:
+- [ ] «si compro 12 piezas me das mayoreo? y dan factura?» y luego «de la bolsa guess» (hay 4) → «Me pediste 12, pero… solo tengo 4 piezas», sin pasar por la IA.
+- [ ] Igual con «bolsa guess», «¿y de la bolsa guess?», «quiero la bolsa guess», su código de barras y su número en una lista.
+- [ ] Con un artículo del que sí hay 12 → «¿Es este?» con 12 piezas, y el «sí» agrega las 12.
+- [ ] «mejor 5» → se revisan 5; «2 bolsas guess» → 2; «gracias», «no» o «surtidas» → se olvidan.
+- [ ] «el set trae 12 piezas?», «a partir de 12 piezas es mayoreo?», «quiero 2 cosas», «quiero -3», «¿abren a las 12?» → no se guarda nada.
+- [ ] La IA dice «puedes llevar 12 piezas a su precio de venta» → «¿De cuál artículo? Así reviso si alcanza»; si ya había dicho de cuál, «¿Estás buscando *X*?».
+- [ ] «quiero 6 bolsas guess» de entrada → primero «¿Es este?», como antes.
+- [ ] «compro una docena de bolsas guess» hoy se lee como 1 pieza (ya pasaba antes): decidir si debe leer 12.
+
 ### 2026-12-26 WhatsApp: no se ofrecen piezas de cualquier artículo (R76)
 Dónde vive: `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo`, `RecibirMensajeWhatsappService`, el prompt de `ChatbotWhatsappService` (MAYOREO y MUCHAS PIEZAS)
 
