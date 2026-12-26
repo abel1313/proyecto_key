@@ -1410,6 +1410,34 @@ public final class LecturaDeCompra {
         return coincidencia.matches() ? cantidadSola(coincidencia.group(1)) : null;
     }
 
+    /** Preguntas sobre la tienda (horario, dirección, pagos, envíos, garantía, factura, mayoreo, descuentos, Apartado, Ir pagando). */
+    private static final Pattern DUDA_DE_LA_TIENDA = Pattern.compile("\\b(?:"
+            + "horarios?|a que hora|abren|abre|cierran|cierra|abiert[oa]s?|atienden"
+            + "|donde (?:estan|esta|quedan|se encuentran)|ubicacion|ubicad[oa]s?|direccion|como llego|sucursal(?:es)?|local"
+            + "|(?:como|donde) (?:se )?pag[oa]|formas? de pago|metodos? de pago|aceptan|reciben|con tarjeta|efectivo|transferencia|meses sin intereses"
+            + "|envios?|envian|mandan a|llevan a|paqueteria|a domicilio|entregas?|entregan|zonas?"
+            + "|garantia|devolucion(?:es)?|reembolso|(?:hacen|aceptan|dan) cambios|puedo cambiarl[oa]|facturan?|facturacion"
+            + "|mayoreo|descuentos?|rebajas?|promocion(?:es)?"
+            + "|(?:como|cuanto|cuando|hasta|manejan|tienen)\\b.*\\b(?:apartado|apartan|ir pagando|abonos?|anticipo)"
+            + ")\\b");
+
+    /**
+     * R56 (2026-12-26): con una lista a la vista, «¿a qué hora cierran?» o «¿hacen envíos?» no es el nombre de un artículo ni una elección: es una
+     * duda de la tienda y la contesta la IA, sin perder la lista. «Me la apartas» no cuenta: es querer un artículo.
+     */
+    public static boolean esDudaDeLaTienda(String texto) {
+        return texto != null && !pideEseArticulo(texto) && DUDA_DE_LA_TIENDA.matcher(normalizar(texto)).find();
+    }
+
+    private static final Pattern RECHAZA_LA_LISTA = Pattern.compile(
+            "^(?:no|nel|no gracias|(?:no )?ningun[oa](?: de (?:esos|esas|estos|estas|ellos|ellas))?(?: me (?:gusta|sirve|interesa|convence))?(?: gracias)?"
+                    + "|no (?:me (?:gusta|sirve|interesa|convence)|quiero) ningun[oa](?: gracias)?)$");
+
+    /** R57 (2026-12-26): «no», «ninguno», «ninguna, gracias» ante una lista: no quiere ninguno. Solo el mensaje entero. */
+    public static boolean rechazaLaLista(String texto) {
+        return texto != null && RECHAZA_LA_LISTA.matcher(normalizar(texto)).matches();
+    }
+
     /** F21: una pregunta o comentario («¿qué me recomiendas?», «lo que te dije de mi hija»), no el nombre de un artículo. */
     public static boolean esPreguntaOComentario(String texto) {
         return texto != null && (texto.contains("?") || texto.contains("¿") || DE_PREGUNTA_O_COMENTARIO.matcher(normalizar(texto)).find());

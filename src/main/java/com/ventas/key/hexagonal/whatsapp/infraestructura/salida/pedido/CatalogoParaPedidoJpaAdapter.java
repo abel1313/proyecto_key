@@ -257,11 +257,27 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
                 .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
                 .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.id()))
                 .forEach(x -> ids.add(x.id()));
-        for (Variantes v : variantes.buscarCoincidenciasParaChatbot(palabra.trim(), false, org.springframework.data.domain.PageRequest.of(0, 200))) {
-            if ((soloEn == null || soloEn.contains(v.getId())) && seOfrecen.contains(v.getId())) {
-                ids.add(v.getId());
+        if (!agregarPorTexto(ids, seOfrecen, palabra.trim(), soloEn)) {
+            // R58 (2026-12-26): «shorts» no está escrito así en ningún lado y «short» sí: se prueba en singular.
+            for (String singular : com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.sinPlural(palabra)) {
+                if (agregarPorTexto(ids, seOfrecen, singular, soloEn)) {
+                    break;
+                }
             }
         }
+    }
+
+    /** Suma los que coinciden por descripción, marca, color o presentación; dice si encontró alguno que se ofrece. */
+    private boolean agregarPorTexto(java.util.LinkedHashSet<Integer> ids, java.util.Set<Integer> seOfrecen, String palabra,
+                                    java.util.Set<Integer> soloEn) {
+        boolean alguno = false;
+        for (Variantes v : variantes.buscarCoincidenciasParaChatbot(palabra, false, org.springframework.data.domain.PageRequest.of(0, 200))) {
+            if ((soloEn == null || soloEn.contains(v.getId())) && seOfrecen.contains(v.getId())) {
+                ids.add(v.getId());
+                alguno = true;
+            }
+        }
+        return alguno;
     }
 
     @Override

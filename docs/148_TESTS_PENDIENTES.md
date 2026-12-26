@@ -7,6 +7,17 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: dudas con la lista a la vista, «no» y «ninguno», y plural
+Dónde vive: `LecturaDeCompra.esDudaDeLaTienda` y `rechazaLaLista`, `PedidoPorWhatsappService` (elección pendiente y `otroArticuloPorNombre`), `TextosDePedido.sinElegirNinguno`, `BusquedaDeArticulos.sinPlural`, `CatalogoParaPedidoJpaAdapter.agregarPorPalabra`
+
+Debe comprobar:
+- [ ] Lista de bolsas a la vista + «a qué hora cierran?», «dónde están ubicados?», «cómo se paga?», «hacen envíos?», «tienen garantía?», «hacen factura?», «venden por mayoreo?», «cuánto tiempo me guardan el apartado?» → contesta la IA; después «3» → «¿Es este?» con el renglón 3.
+- [ ] Lista a la vista + «me la apartas?» → «¿cuál de estas quieres?»; + «con lo que te dije de mi hija, ¿qué me recomiendas?» → «No entendí bien».
+- [ ] Lista a la vista + «tienes gorras?» → «No encontré «gorras»» y la lista.
+- [ ] Lista a la vista, sin carrito + «no» o «ninguna, gracias» → «Va, sin problema»; después «3» ya no elige.
+- [ ] Con carrito y lista + «ninguna» → «no agrego ninguno… es todo» y el carrito igual; + «no gracias» → resumen de la compra.
+- [ ] `buscarParaVer("pantalon", "shorts", …)` con «short» solo en la presentación → lo encuentra; «gorras» sin nada → vacío.
+
 ### 2026-12-25 WhatsApp: el prompt no inventa, no lleva datos que no debe decir y «ya le avisé» siempre avisa
 Dónde vive: `ChatbotWhatsappService` (`REGLAS_WHATSAPP`, `REGLAS_PEDIDO`, `MENSAJES_RAROS`, `seccionHorario`, `politicasTienda`, `textoDeExistencias`), `ContextoDeCampana.bloque`, `PoliticaDeRespuestaWhatsapp.prometeAvisarSinLaMarca` y `PedidoPorWhatsappService.otroArticuloPorNombre`. Detalle: `REVISION_PROMPT_WHATSAPP_2026-12-25.md`.
 
