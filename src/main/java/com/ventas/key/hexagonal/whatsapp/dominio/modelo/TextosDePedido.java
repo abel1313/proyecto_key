@@ -311,6 +311,13 @@ public final class TextosDePedido {
         return "De *" + producto(corto(nombre, 80)) + "* " + hay + " 😊 Escribe *sí* para agregarlo (o dime cuántas quieres) o *no* si es otro.";
     }
 
+    /** R57: no quiso ninguno de la lista. */
+    public static String sinElegirNinguno(boolean llevaAlgoEnElCarrito) {
+        return llevaAlgoEnElCarrito
+                ? "Va, no agrego ninguno 😊 ¿Buscas algo más? Si ya es todo, escríbeme *es todo* 💖"
+                : "Va, sin problema 😊 Dime qué otra cosa buscas o en qué te ayudo 💖";
+    }
+
     /** F21: con una lista a la vista dijo una pregunta o comentario (no un nombre): no se busca como producto; se recuerda el paso y las salidas. */
     public static String noEntendiConListaALaVista(java.util.List<String> renglones) {
         StringBuilder sb = new StringBuilder("No entendí bien 😅 Seguimos con la lista:\n");

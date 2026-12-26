@@ -85,3 +85,14 @@ Cada conversación con un número ficticio nuevo (`114_PRUEBAS_SIMULADOR_WHATSAP
 - `PedidoPorWhatsappService.otroArticuloPorNombre` (R55).
 
 No cambia ningún endpoint ni hay migraciones.
+
+## 6. Agregado el 2026-12-26: tres fallas que salieron al probar
+
+| Qué pasaba | Qué hace ahora | |
+|---|---|---|
+| Con una lista a la vista, a «a qué hora cierran?», «cómo se paga?» o «hacen envíos?» contestaba «No entendí bien» y repetía la lista | La duda la contesta la IA y la lista sigue esperando. «No» o «ninguno» la sueltan | Corregido |
+| «quiero ver shorts» decía que no había, y sí hay uno | Si el plural no sale, busca en singular | Corregido |
+| Las listas repiten renglones iguales (cinco TERMO POSTRES, tres CAMISA ROSA) | No se tocó: esos artículos no tienen ningún dato distinto (nombre, precio, código y color iguales). Si el bot mostrara solo uno, el cliente no podría llevar dos, porque cada uno tiene una pieza | **Falta decidir**: ponerles color, o juntarlos en un solo artículo con todas sus piezas |
+
+Probado aquí con el bot completo sin IA y con el catálogo de QA: nueve guiones antes y después; solo cambiaron las respuestas de arriba. La búsqueda en singular se probó aparte. **Falta probarlo en QA con la IA real.**
+

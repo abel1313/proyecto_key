@@ -629,3 +629,17 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 ### R55 — «¿Y tienes termos?» con otra lista a la vista (2026-12-25)
 
 - Si pregunta «¿tienes…?» por algo con más de 3 artículos y ninguno está en la lista a la vista, se le enseña lo que pidió (`paginaParaVer`) en vez de repetir la lista anterior.
+
+### R56 — Una duda de la tienda con la lista a la vista la contesta la IA (2026-12-26)
+
+- «¿A qué hora cierran?», «¿dónde están?», «¿cómo se paga?», «¿hacen envíos?», garantía, factura, mayoreo, descuentos, Apartado o Ir pagando ya no se toman como el nombre de un artículo: las contesta la IA y la lista sigue esperando su número (`LecturaDeCompra.esDudaDeLaTienda`).
+- «Me la apartas» sigue siendo querer un artículo. «¿Qué me recomiendas?» sigue igual (F21).
+- «¿Tienes gorras?» sin resultado contesta «No encontré «gorras»», no «No entendí bien».
+
+### R57 — «No» o «ninguno» sueltan la lista (2026-12-26)
+
+- El mensaje entero («no», «ninguno», «ninguna, gracias», «no quiero ninguno»…) suelta la lista. Con carrito, «no gracias» sigue cerrando la compra.
+
+### R58 — Buscar en singular si el plural no sale (2026-12-26)
+
+- Si una palabra en plural no aparece en la descripción, marca, color ni presentación, se busca en singular («shorts» → «short»). Antes decía que no había.

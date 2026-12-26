@@ -1837,6 +1837,22 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 }
                 return Optional.of(conAvisoDeCantidadInvalida(cantidadQueNoSirve && elegida.seOfrece(), conArticuloElegido(clienteId, elegida, cantidad)));
             }
+            // R56 (2026-12-26): «¿a qué hora cierran?», «¿hacen envíos?» con la lista a la vista: la contesta la IA y la lista sigue esperando.
+            if (LecturaDeCompra.esDudaDeLaTienda(texto) && LecturaDeCompra.candidatosDeCodigo(texto).isEmpty() && !LecturaDeCompra.pidePersona(texto)
+                    && !LecturaDeCompra.pideVerCampanaOCarrito(texto)) {
+                eleccionPendiente.put(clienteId, pendiente);
+                log.info("WhatsApp cliente {}: guardian=DUDA_CON_LISTA_A_LA_VISTA «{}» es de la tienda; contesta la IA y la lista sigue",
+                        clienteId, limpiar(texto, MAX_NOMBRE));
+                return Optional.empty();
+            }
+            // R57 (2026-12-26): «no», «ninguna, gracias» sueltan la lista (antes se repetía). Con carrito, «no gracias» sigue siendo «es todo».
+            if (LecturaDeCompra.rechazaLaLista(texto)) {
+                boolean llevaAlgo = !ventasEnCurso.lineas(clienteId).isEmpty();
+                if (!llevaAlgo || !LecturaDeCompra.esFinDeCompra(texto)) {
+                    reintentosDeEleccion.remove(clienteId);
+                    return Optional.of(new RespuestaDePedido(TextosDePedido.sinElegirNinguno(llevaAlgo), false));
+                }
+            }
             // Ronda QA 2026-12-09 (D): «quiero ese carro» y en la lista hay 2 o 3 carros: el sistema no escoge uno ni repite toda la lista; se
             // los propone de uno en uno («¿Es este?»; con su «no», el siguiente). Con más de 3, o si nombra una categoría sin señalar lo que vio
             // («quiero bolsas»), sigue lo de siempre.
@@ -4017,7 +4033,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 Optional<PreciosDeCampana> pc = preciosDe(clienteId);
                 List<String> renglones = pendiente.opciones().stream()
                         .map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o) + codigoEnOpcion(o)).toList();
-                if (LecturaDeCompra.esPreguntaOComentario(texto)) {
+                // «¿Tienes gorras?» sí es buscar algo: se le dice que no hay (antes «No entendí bien»).
+                if (LecturaDeCompra.esPreguntaOComentario(texto) && !LecturaDeCompra.preguntaSiHay(texto)) {
                     // F21: «con lo que te dije de mi hija, ¿qué me recomiendas?» no es el nombre de un artículo: no se busca como tal
                     return Optional.of(new RespuestaDePedido(TextosDePedido.noEntendiConListaALaVista(renglones), false));
                 }
