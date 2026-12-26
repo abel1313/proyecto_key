@@ -140,6 +140,26 @@ public final class BusquedaDeArticulos {
         return puntaje(x, y) >= MINIMO || puntaje(y, x) >= MINIMO;
     }
 
+    /**
+     * «shorts» → «short», «pantalones» → «pantalon»: para buscar en la descripción o presentación cuando en plural no salió nada. Solo una
+     * palabra; lista vacía si no es un plural.
+     */
+    public static List<String> sinPlural(String palabra) {
+        String limpia = palabra == null ? "" : palabra.trim();
+        List<String> singulares = new java.util.ArrayList<>();
+        if (limpia.contains(" ")) {
+            return singulares;
+        }
+        String terminacion = limpia.toLowerCase(java.util.Locale.ROOT);
+        if (terminacion.endsWith("es") && limpia.length() > 4) {
+            singulares.add(limpia.substring(0, limpia.length() - 2));
+        }
+        if (terminacion.endsWith("s") && limpia.length() > 3) {
+            singulares.add(limpia.substring(0, limpia.length() - 1));
+        }
+        return singulares;
+    }
+
     /** Puntaje de 0 a 1 de qué tanto el nombre coincide con lo que escribió (0 = no coincide; ≥ {@link #MINIMO} = sí). */
     public static double puntaje(String termino, String nombre) {
         List<String> q = palabras(normalizar(termino));

@@ -147,6 +147,12 @@ public class ChatbotSitioWebService extends ChatbotBase {
         return politicasSegunTarjeta(super.politicasTienda(), clientePagaConTarjeta());
     }
 
+    /** Aquí no hay a quién pasarle la conversación: lo que ve una persona solo se dice que no se puede confirmar por este chat. */
+    @Override
+    protected String loQueSabeDelNegocio() {
+        return loQueSabeDelNegocio("dile con amabilidad que ese dato no lo puedes confirmar por este chat.");
+    }
+
     String comoComprar() {
         return comoComprar(reglas, APARTAR_DESDE_EL_SITIO);
     }

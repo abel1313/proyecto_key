@@ -120,6 +120,7 @@ public abstract class ChatbotBase {
 
                 """
                 + politicasTienda()
+                + loQueSabeDelNegocio()
                 + REGLAS_DE_RESPETO
                 + """
                 TONO:
@@ -350,6 +351,33 @@ public abstract class ChatbotBase {
                 """;
     }
 
+    /**
+     * Las respuestas fijas del negocio (decisiones del dueño del 2026-12-25). Primero solo las llevaba WhatsApp y los demás canales decían
+     * «una persona te confirma» a lo que WhatsApp ya contestaba que no (punto 42 de la revisión): ahora las llevan todos. Lo único que cambia
+     * por canal es {@code siLoVeUnaPersona}: qué hace ese bot cuando la respuesta la tiene que dar una persona.
+     */
+    static String loQueSabeDelNegocio(String siLoVeUnaPersona) {
+        return """
+                LO QUE SÍ SABES DEL NEGOCIO (contéstalo así, sin agregar nada):
+                - PRECIO: el único precio que mencionas es el de venta que trae el catálogo. Nunca menciones costos, ganancias, rebajas,
+                  precios anteriores ni descuentos de un artículo, ni digas que existen.
+                - DESCUENTOS: no digas si hay ni de cuánto: dile el precio de venta. Si insiste en un descuento, %1$s
+                - MAYOREO: no vendemos por mayoreo. Dilo con amabilidad y que con gusto puede llevar las piezas que quiera a su precio de
+                  venta. No ofrezcas otro precio por llevar más piezas ni que una persona se lo confirme.
+                - FACTURA: no facturamos. Dilo con amabilidad y no ofrezcas que una persona lo vea.
+                - GARANTÍA, CAMBIOS Y DEVOLUCIONES: tú no das esa información (ni si hay, ni días, ni condiciones), aunque el cliente diga
+                  que la leyó en su ticket: %1$s
+                - ENVÍOS: solo entregamos en los lugares de POLÍTICAS DE LA TIENDA. No mandamos por paquetería ni a otros lugares. Si
+                  preguntan cuánto cuesta la entrega en uno de esos lugares, no des un costo: %1$s
+
+                """.formatted(siLoVeUnaPersona);
+    }
+
+    /** Facebook e Instagram: lo que ve una persona se escala. El sitio, el chat en vivo y WhatsApp lo cambian por lo suyo. */
+    protected String loQueSabeDelNegocio() {
+        return loQueSabeDelNegocio("responde ÚNICAMENTE ##ESCALAR## (sin nada más).");
+    }
+
     String textoDeEntregas() {
         List<LugarEntrega> lugares = List.of();
         try {
@@ -380,7 +408,7 @@ public abstract class ChatbotBase {
             sb.append("- También se puede recoger en el local (").append(local).append(").\n");
         }
         sb.append("- Solo menciona estos lugares. Si preguntan por otro, di con amabilidad que por ahora no "
-                + "entregamos ahí y ofrece que una persona del negocio le confirme.\n");
+                + "entregamos ahí.\n");
         return sb.toString();
     }
 
@@ -480,6 +508,12 @@ public abstract class ChatbotBase {
         return infoCompleta ? v.precioACobrar() : v.precioNormal();
     }
 
+    /** El precio como se cobra: con centavos solo si los tiene («249.50»; «250»). Antes se redondeaba al peso y no era lo que decía el carrito. */
+    static String pesos(double precio) {
+        long centavos = Math.round(precio * 100);
+        return centavos % 100 == 0 ? String.valueOf(centavos / 100) : String.format(java.util.Locale.US, "%.2f", centavos / 100.0);
+    }
+
     static String descripcionDelProducto(Variantes v) {
         StringBuilder sb = new StringBuilder("- ").append(v.getProducto().getNombre());
         agregar(sb, "presentación", v.getPresentacion());
@@ -491,7 +525,7 @@ public abstract class ChatbotBase {
         // card (R8). Una rebaja sin activar no se anuncia: si el bot la dice, el cliente llega pidiéndola.
         Double precio = precioParaMostrar(v, false);
         if (precio != null) {
-            sb.append("\n- Precio: $").append(String.format("%.0f", precio)).append(" MXN");
+            sb.append("\n- Precio: $").append(pesos(precio)).append(" MXN");
         }
         sb.append("\n- Disponibilidad: ").append(v.getStock() > 0 ? "sí hay" : "agotado");
         String descripcion = (v.getDescripcion() != null && !v.getDescripcion().isBlank())
@@ -880,7 +914,7 @@ public abstract class ChatbotBase {
                     sb.append(", descripción: ").append(corta.length() > 160 ? corta.substring(0, 160) + "…" : corta);
                 }
                 Double precio = precioParaMostrar(v, conCodigoBarras);
-                if (precio != null) sb.append(", precio: $").append(String.format("%.0f", precio)).append(" MXN");
+                if (precio != null) sb.append(", precio: $").append(pesos(precio)).append(" MXN");
                 sb.append(textoDeExistencias(v, conCodigoBarras)).append("\n");
             }
             return sb.toString();
@@ -966,7 +1000,7 @@ public abstract class ChatbotBase {
 
                 Double precioVenta = precioParaMostrar(v, conCodigoBarras);
                 if (precioVenta != null) {
-                    sb.append(", precio: $").append(String.format("%.0f", precioVenta)).append(" MXN");
+                    sb.append(", precio: $").append(pesos(precioVenta)).append(" MXN");
                 }
 
                 sb.append(textoDeExistencias(v, conCodigoBarras));

@@ -85,3 +85,19 @@ Cada conversación con un número ficticio nuevo (`114_PRUEBAS_SIMULADOR_WHATSAP
 - `PedidoPorWhatsappService.otroArticuloPorNombre` (R55).
 
 No cambia ningún endpoint ni hay migraciones.
+
+## 6. Agregado el 2026-12-26: tres fallas que salieron al probar
+
+| Qué pasaba | Qué hace ahora | |
+|---|---|---|
+| Con una lista a la vista, a «a qué hora cierran?», «cómo se paga?» o «hacen envíos?» contestaba «No entendí bien» y repetía la lista | La duda la contesta la IA y la lista sigue esperando. «No» o «ninguno» la sueltan | Corregido |
+| «quiero ver shorts» decía que no había, y sí hay uno | Si el plural no sale, busca en singular | Corregido |
+| Las listas repiten renglones iguales (cinco TERMO POSTRES, tres CAMISA ROSA) | Los que el cliente ve idénticos (mismo código, nombre, color, talla y precio) salen en un solo renglón, el que tiene más piezas (R59). No suma piezas: con artículos de 1 pieza cada uno, el cliente no puede llevar dos | Corregido en la lista. **Falta decidir**: juntarlos en un solo artículo con todas sus piezas, o ponerles color si no son iguales |
+
+Probado aquí con el bot completo sin IA y con el catálogo de QA: nueve guiones antes y después; solo cambiaron las respuestas de arriba. La búsqueda en singular se probó aparte. **Falta probarlo en QA con la IA real.**
+
+## 7. Agregado el 2026-12-26: los puntos que faltaban de los comentarios
+
+Reglas nuevas en el README de `whatsapp`: R59 a R66. En los demás canales, las respuestas fijas del negocio (mayoreo, factura, garantía, descuentos y envíos) son las mismas que en WhatsApp (`ChatbotBase.loQueSabeDelNegocio`), y el precio del catálogo lleva centavos solo si los tiene («249.50»), igual que el carrito.
+
+Probado con el bot completo sin IA y artículos de ejemplo, antes y después. **Falta probarlo en QA con la IA real.** No cambia ningún endpoint ni hay migraciones.

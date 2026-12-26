@@ -2,7 +2,7 @@
 
 Recibe los mensajes que los clientes escriben al WhatsApp del negocio, los guarda, deja que conteste el
 bot (el mismo cerebro del chatbot de la tienda, con reglas propias de WhatsApp) y permite que una persona
-los conteste a mano desde la pantalla **Sistema → WhatsApp** (`admin/whatsapp`).
+los conteste a mano desde la pantalla **Mensajes de clientes → WhatsApp** (`admin/whatsapp`).
 
 No reemplaza a `botredes` (Facebook e Instagram): `botredes` está hecho para comentarios y mensajes
 directos con una pausa de 30 min; WhatsApp necesita historial, la ventana de 24 h, plantillas y respuesta
@@ -629,3 +629,55 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 ### R55 — «¿Y tienes termos?» con otra lista a la vista (2026-12-25)
 
 - Si pregunta «¿tienes…?» por algo con más de 3 artículos y ninguno está en la lista a la vista, se le enseña lo que pidió (`paginaParaVer`) en vez de repetir la lista anterior.
+
+### R56 — Una duda de la tienda con la lista a la vista la contesta la IA (2026-12-26)
+
+- «¿A qué hora cierran?», «¿dónde están?», «¿cómo se paga?», «¿hacen envíos?», garantía, factura, mayoreo, descuentos, Apartado, Ir pagando o cuánto tiempo se guarda ya no se toman como el nombre de un artículo: las contesta la IA y la lista sigue esperando su número (`LecturaDeCompra.esDudaDeLaTienda`).
+- «Me la apartas» sigue siendo querer un artículo. «¿Qué me recomiendas?» sigue igual (F21).
+- «¿Tienes gorras?» sin resultado contesta «No encontré «gorras»», no «No entendí bien».
+
+### R57 — «No» o «ninguno» sueltan la lista (2026-12-26)
+
+- El mensaje entero («no», «ninguno», «ninguna, gracias», «no quiero ninguno», «no me gustan», «esas no», «ya no», «nada»…) suelta la lista (`LecturaDeCompra.rechazaLaLista`). Con carrito, «no gracias», «nada» y «no» siguen cerrando la compra; «ninguna» solo suelta la lista.
+
+### R58 — Buscar en singular si el plural no sale (2026-12-26)
+
+- Si una palabra en plural no aparece en la descripción, marca, color ni presentación, se busca en singular («shorts» → «short»). Antes decía que no había.
+- También con otra lista a la vista: «quiero ver shorts» enseña los shorts aunque ningún nombre lo diga (`guardian=OTRO_POR_DESCRIPCION`).
+
+### R59 — El orden de la lista, los repetidos y para quién es (2026-12-26)
+
+- **Primero lo que se llama así:** «bolsa» enseña primero lo de la categoría BOLSA y los nombres que empiezan con la palabra («BOLSA GUESS» antes que «ESCURRIDOR BOLSA»). Vive en `OrdenDeLaLista` y `CatalogoParaPedidoJpaAdapter.buscarParaVer`.
+- **Un solo renglón por cada artículo que el cliente ve igual:** mismo código de barras, mismo nombre a la vista (con talla y color) y mismo precio. Se enseña el que tiene más piezas. Con otra talla, otro color u otro precio sale aparte. No suma las piezas: si están repartidas en varios artículos de 1 pieza, el bot solo puede ofrecer 1 por artículo. Para vender varias hay que dejarlas en un solo artículo.
+- **Para quién:** «juguetes para niño» enseña la categoría; «niño», «niña» o «bebé» no se buscan en los nombres. Lo que dice ser para niña no se enseña a quien pidió para niño, ni al revés.
+
+### R60 — Las negritas de WhatsApp llevan un solo asterisco (2026-12-26)
+
+- «**así**» se cambia por «*así*» antes de mandar (`PoliticaDeRespuestaWhatsapp.negritasDeWhatsapp`), aunque la IA no siga la indicación.
+
+### R61 — Preguntar por la foto no es prometerla (2026-12-26)
+
+- «De momento no pude mandarte la foto» solo sale si el bot la prometió («te la mando 📸»). «¿Te mando la foto? 📸» y «si quieres te la mando» no cuentan (`PromesaDeFoto.esPromesa`).
+
+### R62 — «Te lo confirma una persona» también avisa (2026-12-26)
+
+- Amplía R54: si la IA dice que alguien lo revisa o lo confirma («eso te lo confirma una persona», «lo consulto con la encargada», «te aviso en cuanto me confirmen») sin `##HUMANO##`, cuenta como si la hubiera puesto. Preguntarlo u ofrecerlo («¿quieres que…?», «si quieres…») no cuenta.
+- Los correos dicen el menú de hoy: «Mensajes de clientes → WhatsApp».
+
+### R63 — Una duda de la campaña no es pedir la lista (2026-12-26)
+
+- «Ya tengo mi QR, ¿ya me toca el precio?», «¿cuántos me faltan?», «¿cómo funciona?» los contesta la IA con lo que sabe de su avance. La lista de la campaña solo sale si pide verla (`ContextoDeCampana`).
+
+### R64 — La foto por su número o su nombre (2026-12-26)
+
+- «La foto de la 3», «fotos de la 1 y la 4», «foto de la bolsa guess» mandan la foto de ESE renglón de la lista a la vista (o de la última lista numerada que mandó el bot). Hasta 3 fotos de una vez. Si el número no está en la lista, se pregunta de cuál.
+
+### R65 — «¿Cuántas hay de la 2?» y «¿alcanza para 6?» las contesta el sistema (2026-12-26)
+
+- Con el stock leído en ese momento, por número, por nombre o por el «¿Es este?» que espera. Si dijo para cuántas, contesta si alcanza; si no, ofrece las que hay (R45). Queda esperando el «sí» de ese artículo, y «no» regresa a la lista.
+- Sin decir de cuál y con varias a la vista: «¿De cuál te digo cuántas tengo?».
+- «¿Me alcanza con $500?» y «¿ya me alcanza para la campaña?» no son de existencias.
+
+### R66 — Pedir otra cosa con la lista a la vista (2026-12-26)
+
+- «Quiero ver termos», «muéstrame los jeans», «mejor termos» o solo «termos» enseñan eso en vez de repetir la lista. «Otra cosa» la suelta y pregunta qué busca. Amplía R55.

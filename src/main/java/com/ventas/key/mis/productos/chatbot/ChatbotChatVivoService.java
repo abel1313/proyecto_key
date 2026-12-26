@@ -79,6 +79,12 @@ public class ChatbotChatVivoService extends ChatbotBase {
                 ChatbotSitioWebService.clientePagaConTarjeta(reglas));
     }
 
+    /** Lo que ve una persona se le pasa a ella, igual que cuando el cliente la pide. */
+    @Override
+    protected String loQueSabeDelNegocio() {
+        return loQueSabeDelNegocio("contesta SOLO ##HUMANO## (sin nada más).");
+    }
+
     @Override
     protected String promptBase() {
         String base = super.promptBase();

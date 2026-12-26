@@ -60,7 +60,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
                 + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
                 + "<p><strong>Motivo:</strong> " + esc(motivo.descripcion()) + ".</p>"
                 + "<p><strong>Su último mensaje:</strong><br>" + esc(recortar(ultimoMensaje)) + "</p>"
-                + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
+                + "<p>Contéstale desde <strong>Mensajes de clientes → WhatsApp</strong>.</p>";
         String asunto = "WhatsApp: " + paraAsunto(quien) + " necesita a una persona";
         try {
             ejecutor.execute(() -> enviar(asunto, html));
@@ -89,7 +89,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
                         : "")
                 + "<p>El asistente <strong>ya no le contesta</strong> hasta mañana. Si no es spam, atiéndelo tú.</p>"
                 + "<p><strong>Su último mensaje:</strong><br>" + esc(recortar(ultimoMensaje)) + "</p>"
-                + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
+                + "<p>Contéstale desde <strong>Mensajes de clientes → WhatsApp</strong>.</p>";
         String asunto = "WhatsApp: " + paraAsunto(quien) + " llegó al límite de mensajes de hoy";
         try {
             ejecutor.execute(() -> enviar(asunto, html));
@@ -109,7 +109,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
                 + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
                 + "<p>El asistente está en <strong>modo de prueba</strong>: solo lo saludó y no le contesta más. Atiéndelo tú.</p>"
                 + "<p><strong>Su mensaje:</strong><br>" + esc(recortar(mensaje)) + "</p>"
-                + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
+                + "<p>Contéstale desde <strong>Mensajes de clientes → WhatsApp</strong>.</p>";
         String asunto = "WhatsApp: " + paraAsunto(quien) + " escribió (modo de prueba)";
         try {
             ejecutor.execute(() -> enviar(asunto, html));

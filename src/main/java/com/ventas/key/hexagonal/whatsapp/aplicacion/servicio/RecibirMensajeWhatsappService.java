@@ -11,6 +11,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.InfoDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.AvanceDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ContextoDeCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreguntasDeDatos;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PromesaDeFoto;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreguntasDeIdentidad;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.FotoDeArticulo;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.HorarioDeAtencion;
@@ -601,7 +602,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                     envio.enviarTexto(cliente.id(), OrigenMensaje.BOT,
                             "¡Claro! 📸 ¿De cuál artículo quieres la foto? Dime su nombre o su código de barras 💖");
                 } else {
-                    envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, "¡Claro! Te la mando 📸");
+                    envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, cual.size() == 1 ? "¡Claro! Te la mando 📸" : "¡Claro! Te las mando 📸");
                     enviarFotos(cliente, cual, "te mando 📸");
                 }
                 return;
@@ -1166,14 +1167,13 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     private void enviarFotos(ClienteWhatsapp cliente, List<Integer> refs, String textoQueSalio) {
         int mandadas = enviarFotos(cliente, refs);
         // Si el bot prometió una foto («te la mando 📸») y no salió ninguna (no hay foto, el enlace falló…), se le avisa en vez de dejarlo esperando.
-        if (mandadas == 0 && textoQueSalio != null && FOTO_PROMETIDA.matcher(textoQueSalio).find()) {
+        // R61: preguntar u ofrecer («¿te mando la foto?») no es prometer.
+        if (mandadas == 0 && PromesaDeFoto.esPromesa(textoQueSalio)) {
             log.warn("WhatsApp cliente {}: el bot prometió foto pero no salió ninguna (refs={})", cliente.id(), refs);
             envio.enviarTexto(cliente.id(), OrigenMensaje.BOT, TEXTO_NO_SE_PUDO_LA_FOTO);
         }
     }
 
-    private static final java.util.regex.Pattern FOTO_PROMETIDA = java.util.regex.Pattern.compile(
-            "(te (la|las|lo|los)? ?mando|te (la|las|lo|los) env[ií]o|📸)", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final String TEXTO_NO_SE_PUDO_LA_FOTO =
             "De momento no pude mandarte la foto 😕 Dime el nombre o el código de barras y te doy sus datos, o dime si prefieres que te atienda una persona 💖";
 

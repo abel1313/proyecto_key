@@ -38,6 +38,11 @@ si el texto del chatbot trae algo así, no se publica, se contesta "En un moment
 se avisa al admin (`PoliticaDeRespuesta.mencionaAlgoInterno`). La regla de respeto vive en
 `ChatbotBase.REGLAS_DE_RESPETO` y la llevan también el chat del sitio y el chat en vivo.
 
+**R4c — Las respuestas fijas del negocio son las mismas en todos los canales** (2026-12-26). No hay
+mayoreo ni factura, no se habla de descuentos y las entregas son solo en las zonas guardadas
+(`ChatbotBase.loQueSabeDelNegocio`). Garantía, cambios, costo de entrega o insistir en un descuento los ve
+una persona: en Facebook e Instagram, `##ESCALAR##`.
+
 **R5 — Pausa de 30 minutos.** El bot se aparta de una conversación cuando la atiende una persona:
 - cuando **el bot escala** (saluda una vez y manda el correo), o
 - cuando **el admin contesta a mano** desde la app de Facebook o Instagram.
