@@ -165,6 +165,23 @@ public final class PoliticaDeRespuestaWhatsapp {
             + "|\\b(?:se pondrá en contacto|se comunicará|consult\\p{L}*|pregunt\\p{L}*|verific\\p{L}*|acord\\p{L}*|acuerd\\p{L}*)(?: \\p{L}+){0,8} (?:con|a) " + QUIEN + "\\b", CON_ACENTOS);
     private static final Pattern OFRECE = Pattern.compile("\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b", CON_ACENTOS);
 
+    private static final Pattern DEL_QR = Pattern.compile("\\bqr\\b", CON_ACENTOS);
+    private static final Pattern LO_ATIENDE_UNA_PERSONA = Pattern.compile("\\b" + QUIEN + "\\b", CON_ACENTOS);
+    private static final Pattern VALIDARLO = Pattern.compile("\\b(?:valid|ayud|revis|confirm|atiend|atend|asist|apoy|hablar|comun)\\p{L}*", CON_ACENTOS);
+
+    /**
+     * R78: «si ya tienes tu QR, una persona te puede ayudar a validarlo. Escribe «quiero hablar con una persona»»: el QR solo lo valida una
+     * persona y la IA se lo dejó al cliente. Quien llama lo usa cuando el cliente está hablando de su QR; preguntarle si quiere que lo vea una persona no cuenta.
+     */
+    public static boolean diceQueUnaPersonaVeElQr(String cruda) {
+        if (cruda == null) {
+            return false;
+        }
+        String sinPreguntas = PREGUNTA.matcher(cruda.toLowerCase(java.util.Locale.ROOT)).replaceAll(". ");
+        return DEL_QR.matcher(sinPreguntas).find() && java.util.Arrays.stream(sinPreguntas.split("[.!\\n]+"))
+                .anyMatch(frase -> LO_ATIENDE_UNA_PERSONA.matcher(frase).find() && VALIDARLO.matcher(frase).find());
+    }
+
     /** R60: «**así**» no se ve en negritas en WhatsApp (salen los asteriscos): se deja «*así*», aunque la IA no siga la indicación. */
     static String negritasDeWhatsapp(String texto) {
         return texto == null ? null : texto.replaceAll("\\*{2,}[ \\t]*([^*\\n]+?)[ \\t]*\\*{2,}", "*$1*");

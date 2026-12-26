@@ -3307,24 +3307,26 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     || articuloEsperandoCantidad.containsKey(clienteId)) {
                 return Optional.empty();
             }
+            var deVarios = deColorVarios(texto, termino.texto());
+            String dicho = deVarios.map(ConElColorVarios::mensaje).orElse(texto);
             // Ronda QA 2026-12-09 (B): las piezas que dijo («quiero 1 carro de niño») las guarda el SISTEMA, aunque el artículo lo enseñe la IA.
-            recordarPiezasDichas(clienteId, texto, termino);
+            recordarPiezasDichas(clienteId, dicho, termino);
             unoPorUno.remove(clienteId);
             // Hueco 3: «2 de la bolsa cerezas blanca y 1 de la cartera café»: si CADA parte es un solo artículo que se ofrece, el primero se
             // confirma ya y los demás esperan su turno (uno por uno, cada uno con su «¿Es este?»). Si alguna parte es dudosa, sigue lo de siempre.
-            Optional<RespuestaDePedido> varios = variosPorNombre(clienteId, texto);
+            Optional<RespuestaDePedido> varios = deVarios.isPresent() ? Optional.empty() : variosPorNombre(clienteId, texto);
             if (varios.isPresent()) {
                 return varios;
             }
             // Pide un artículo nuevo con un resumen esperando: ese resumen ya no vale (el «sí» de abajo es del artículo, no del resumen).
             borradores.descartar(clienteId);
-            List<ArticuloParaPedido> seOfrecen = buscarPorNombreQueSeOfrece(termino.texto());
+            List<ArticuloParaPedido> seOfrecen = deVarios.map(ConElColorVarios::articulos).orElseGet(() -> buscarPorNombreQueSeOfrece(termino.texto()));
             // C2-02: lo nombra y existe pero hoy no se ofrece (agotado o sin foto): se le dice claro, sin lista de otros ni la IA.
             if (seOfrecen.isEmpty() && !catalogo.nombresQueExistenPeroNoSeOfrecen(termino.texto()).isEmpty()) {
                 log.info("WhatsApp cliente {}: guardian=NO_SE_OFRECE_POR_NOMBRE nombró «{}», que existe pero hoy no se ofrece", clienteId, termino.texto());
                 return Optional.of(new RespuestaDePedido(TextosDePedido.noDisponible(termino.texto(), false), false));
             }
-            return resolverPorNombre(clienteId, termino, seOfrecen, texto);
+            return resolverPorNombre(clienteId, termino, seOfrecen, dicho);
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la búsqueda por nombre ({}); sigue la IA", clienteId, e.toString());
             return Optional.empty();
@@ -3333,6 +3335,35 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
 
     private List<ArticuloParaPedido> buscarPorNombreQueSeOfrece(String termino) {
         return catalogo.buscarPorNombre(termino, 4).stream().filter(ArticuloParaPedido::seOfrece).toList();
+    }
+
+    /** R78: los artículos de color VARIOS que nombró y lo que dijo sin esa palabra, que ya no se lee como una cantidad. */
+    private record ConElColorVarios(String mensaje, List<ArticuloParaPedido> articulos) {
+    }
+
+    /**
+     * R78: «quiero 5 bolsas cartera varios», «de la bolsa cartera varios»: si en la tienda hay una que se llama así, «varios» es su color y no «surtidas».
+     * Vacío si no la hay, si hay muchas o si solo dijo un tipo de artículo («5 carros varios»): entonces «varios» sigue siendo una cantidad.
+     */
+    private Optional<ConElColorVarios> deColorVarios(String texto, String nombre) {
+        var leido = BusquedaDeArticulos.deColorVarios(texto, PiezasSinArticulo.soloElNombre(nombre));
+        if (leido == null) {
+            return Optional.empty();
+        }
+        List<ArticuloParaPedido> son = buscarPorNombreQueSeOfrece(leido.conSuColor()).stream().filter(a -> BusquedaDeArticulos.esDeColorVarios(a.nombre())).toList();
+        boolean soloUnTipo = !leido.nombre().contains(" ");
+        if (son.isEmpty() || son.size() > MAX_UNO_POR_UNO || (soloUnTipo && (son.size() > 1 || leido.nombre().endsWith("s")))) {
+            return Optional.empty();
+        }
+        log.info("WhatsApp: guardian=COLOR_VARIOS «{}» es el nombre de {} artículo(s); «varios» no se lee como cantidad", limpiar(leido.conSuColor(), MAX_NOMBRE), son.size());
+        return Optional.of(new ConElColorVarios(leido.mensaje(), son));
+    }
+
+    /** R78: los que nombró con su color VARIOS; de esos, los que ya tiene a la vista si hay alguno. */
+    private List<ArticuloParaPedido> losDeColorVarios(String texto, String nombre, List<ArticuloParaPedido> aLaVista) {
+        List<ArticuloParaPedido> son = deColorVarios(texto, nombre).map(ConElColorVarios::articulos).orElse(List.of());
+        List<ArticuloParaPedido> losQueVe = son.stream().filter(a -> aLaVista.stream().anyMatch(v -> v.id() == a.id())).toList();
+        return losQueVe.isEmpty() ? son : losQueVe;
     }
 
     // ─────────────── Ronda QA 2026-12-09 (pedido del dueño): flujo guiado ───────────────
@@ -3436,7 +3467,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 LecturaDeCompra.CantidadDicha ahora = LecturaDeCompra.cantidadDicha(texto);
                 if (ahora != null && !ahora.deMas()) {
                     piezas = ahora.piezas();
-                } else if (PiezasSinArticulo.sonDeVarios(texto) || LecturaDeCompra.diceQueNo(texto)) {
+                } else if ((PiezasSinArticulo.sonDeVarios(texto) && deColorVarios(texto, BusquedaDeArticulos.extraer(texto).texto()).isEmpty())
+                        || LecturaDeCompra.diceQueNo(texto)) {
                     olvidarPiezasSinArticulo(clienteId);
                 }
             }
@@ -3475,7 +3507,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
     @Override
     public Optional<RespuestaDePedido> alDecirDeCualArticulo(long clienteId, String texto) {
         try {
-            BusquedaDeArticulos.Termino dicho = !faltaSaberDeCual(clienteId) || hayAlgoPendiente(clienteId) ? null : PiezasSinArticulo.articuloQueDice(texto);
+            if (texto == null || !faltaSaberDeCual(clienteId) || hayAlgoPendiente(clienteId)) {
+                return Optional.empty();
+            }
+            var deVarios = deColorVarios(texto, BusquedaDeArticulos.extraer(texto).texto());
+            BusquedaDeArticulos.Termino dicho = PiezasSinArticulo.articuloQueDice(deVarios.map(ConElColorVarios::mensaje).orElse(texto));
             if (dicho == null) {
                 return Optional.empty();
             }
@@ -3484,7 +3520,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return Optional.empty();
             }
             // Le falta el «quiero» porque contesta a «¿de cuál artículo?»: se resuelve igual que «quiero la bolsa guess» (color, opciones, agotado).
-            String comoPedido = "quiero " + (dicho.cantidad() == null ? "" : dicho.cantidad() + " ") + dicho.texto();
+            String comoPedido = "quiero " + (dicho.cantidad() == null ? "" : dicho.cantidad() + " ") + dicho.texto() + (deVarios.isPresent() ? " varios" : "");
             log.info("WhatsApp cliente {}: guardian=DE_CUAL_ARTICULO dijo «{}» después de decir las piezas; lo busca el sistema", clienteId,
                     limpiar(dicho.texto(), MAX_NOMBRE));
             return alPedirConUnColor(clienteId, comoPedido).or(() -> alBuscarArticuloPorNombre(clienteId, comoPedido));
@@ -4284,6 +4320,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (pregunta.nombre().length() < 3) {
                 return Optional.empty();
             }
+            List<ArticuloParaPedido> deVarios = losDeColorVarios(texto, pregunta.nombre(), lista);
+            if (!deVarios.isEmpty()) {
+                return deVarios.size() == 1 ? decirCuantasHay(clienteId, deVarios.get(0), pregunta.paraCuantas(), lista)
+                        : preguntarDeCual(clienteId, deVarios, pregunta.paraCuantas());
+            }
             List<ArticuloParaPedido> deLaLista = lista.stream()
                     .filter(a -> BusquedaDeArticulos.puntaje(pregunta.nombre(), a.nombre()) >= BusquedaDeArticulos.MINIMO).toList();
             if (deLaLista.size() == 1) {
@@ -4328,8 +4369,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         if (pregunta == null) {
             return Optional.empty();
         }
+        List<ArticuloParaPedido> deVarios = losDeColorVarios(texto, pregunta.nombre(), List.of(este));
         boolean deEste = pregunta.sinDecirCual()
-                || (pregunta.lugar() == null && BusquedaDeArticulos.puntaje(pregunta.nombre(), este.nombre()) >= BusquedaDeArticulos.MINIMO);
+                || (pregunta.lugar() == null && BusquedaDeArticulos.puntaje(pregunta.nombre(), este.nombre()) >= BusquedaDeArticulos.MINIMO
+                        && (deVarios.isEmpty() || deVarios.get(0).id() == este.id()));
         if (deEste) {
             return pregunta.paraCuantas() == null && pregunta.sinDecirCual() ? Optional.empty()
                     : decirCuantasHay(clienteId, este, pregunta.paraCuantas(), lista);
@@ -4396,7 +4439,8 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (termino.texto().length() < 3) {
                 return Optional.empty();
             }
-            List<ArticuloParaPedido> encontrados = buscarPorNombreQueSeOfrece(termino.texto());
+            var deVarios = deColorVarios(texto, termino.texto());
+            List<ArticuloParaPedido> encontrados = deVarios.map(ConElColorVarios::articulos).orElseGet(() -> buscarPorNombreQueSeOfrece(termino.texto()));
             if (encontrados.isEmpty() && (LecturaDeCompra.preguntaSiHay(texto) || quiereVer.pideVer() || LecturaDeCompra.quiereComprar(texto)
                     || LecturaConListaALaVista.soloNombra(texto)) && pareceNombreDeArticulo(termino.texto(), pendiente)) {
                 // R58: «quiero ver shorts» con otra lista a la vista: ningún NOMBRE lo dice, pero un artículo sí es short en su descripción o
@@ -4454,7 +4498,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             log.info("WhatsApp cliente {}: «{}» no era de la elección pendiente; se buscó por nombre", clienteId, termino.texto());
             borradores.descartar(clienteId);
             reintentosDeEleccion.remove(clienteId);
-            return resolverPorNombre(clienteId, termino, encontrados, texto);
+            return resolverPorNombre(clienteId, termino, encontrados, deVarios.map(ConElColorVarios::mensaje).orElse(texto));
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la búsqueda del artículo nuevo ({}); se repiten las opciones", clienteId, e.toString());
             return Optional.empty();

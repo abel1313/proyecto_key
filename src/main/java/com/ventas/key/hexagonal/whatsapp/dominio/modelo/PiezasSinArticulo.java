@@ -21,7 +21,7 @@ public final class PiezasSinArticulo {
             "mayoreo", "mayorista", "mayoristas", "menudeo", "factura", "facturas", "facturan", "facturar", "facturacion", "descuento", "descuentos",
             "rebaja", "rebajas", "rebajan", "dan", "dar", "darias", "darian", "hacen", "haces", "hacer", "harias", "harian", "sale", "salen", "saldria",
             "aplica", "aplican", "barato", "barata", "baratos", "baratas", "mas", "economico", "economica", "comprando", "llevando", "comprar",
-            "comprara", "compre", "llevara", "lleve", "llevarme", "llevaran", "serian", "seria", "son", "modelo", "modelos", "articulo", "articulos",
+            "comprara", "compre", "llevara", "lleve", "llevarme", "llevaran", "serian", "seria", "sean", "sea", "son", "modelo", "modelos", "articulo", "articulos",
             "producto", "productos", "bueno", "entonces", "mejor", "creo", "digamos", "ejemplo", "como", "porfis", "mmm", "okey", "vale", "claro",
             "pza", "pzas", "pzs", "saldrian");
 

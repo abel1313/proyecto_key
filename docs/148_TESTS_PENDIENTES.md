@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: factura, QR de la campaña, «5» al artículo de enfrente y el color VARIOS (R78)
+Dónde vive: `PreguntasDelNegocio` (`FACTURA`, `USAR_EL_QR`, `soloLeFaltaSaberDeLaFactura`, `hablaDeSuQr`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaVeElQr`, `CantidadSuelta`, `BusquedaDeArticulos.deColorVarios`, `PedidoPorWhatsappService.deColorVarios`, `RecibirMensajeWhatsappService`
+
+Debe comprobar:
+- [ ] «hacen factura?», «¿facturan?», «me facturan mi pedido?», «factura?» → «no facturamos», sin correo ni marca, y las piezas que había dicho se conservan.
+- [ ] «si compro 12 piezas me dan factura?» y la IA lo pasa a una persona → «no facturamos». «dan factura y garantía?» → a una persona.
+- [ ] «ya tengo mi QR de la campaña, cómo lo uso?» → el aviso, un solo correo, conversación marcada; con la tienda cerrada, con el horario.
+- [ ] El cliente habla de su QR y la IA dice «una persona del negocio te puede ayudar a validarlo» → el aviso. «para qué sirve el QR?», «no me ha llegado mi QR», «puedo pagar con QR?» → contesta la IA.
+- [ ] El bot enseñó un artículo con su código y preguntó «¿Cuántas quieres?»; «5» → «¿Es este?» 5 × precio, y el «sí» agrega 5. Más de las que hay → lo dice. Con dos artículos o sin la pregunta → la IA.
+- [ ] Con BOLSA CARTERA VARIOS (9) y otras carteras: «quiero 5 bolsas cartera varios», «si compro 5 piezas me das mayoreo?» y luego «de la bolsa cartera varios», «cuántas tienes de la bolsa cartera varios?» y «5» → 5 de esa bolsa.
+- [ ] «quiero varios peluches», «5 bolsas cartera de varios colores», «varios modelos», «surtidas» → como antes.
+
 ### 2026-12-26 WhatsApp: el bot recuerda las piezas que dijo sin artículo (R77)
 Dónde vive: `PiezasSinArticulo`, `PedidoPorWhatsappService` (`recordarPiezasSinArticulo`, `alDecirDeCualArticulo`, `seRevisanYa`), `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo`
 
