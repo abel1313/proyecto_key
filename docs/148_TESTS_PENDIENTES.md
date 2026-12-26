@@ -7,11 +7,24 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: «¿Abren el 1 de enero?» (R72)
+Dónde vive: `PreguntaPorUnDia`, `HorarioDeAtencion.deUnDia`, `PreguntasDelNegocio.leer`, `RecibirMensajeWhatsappService.respuestaDelNegocio`
+
+Horario de los ejemplos: 11:00 a 18:00 de lunes a viernes, 16:00 a 17:00 sábado y domingo. Hoy: sábado 26/12/2026, 00:30.
+
+Debe comprobar:
+- [ ] «¿abren el 1 de enero?», «¿van a cerrar en año nuevo?», «el 1 de enero ¿a qué hora abren?» → «El viernes 1 de enero sí abrimos, de 11:00 a.m. a 6:00 p.m.»; nunca «cerrado», con la tienda abierta o cerrada en ese momento.
+- [ ] «¿abren el 1 de febrero?» (lunes festivo) → lunes y su horario. «¿abren en días festivos?» → el horario completo.
+- [ ] «¿abren mañana?» → «Mañana domingo», de 4:00 a 5:00 p.m.; «¿trabajan los lunes?» → «Los lunes».
+- [ ] El mismo 1 de enero: a las 9:00 → «Hoy sí abrimos» y el horario; a las 14:00 y a las 20:00 → la respuesta de «¿están abiertos ahorita?».
+- [ ] «¿abren el 25 de diciembre?» el 26 → con el año (2027); «29 de febrero» → el siguiente año bisiesto.
+- [ ] «¿abren el 30 de febrero?», «¿abren el 31 y el 1?», «¿abren en la mañana?», «¿abren el sábado y tienen bolsas?», «¿puedo recoger el sábado?», «¿a qué hora abren?» → contesta la IA. Sin horario configurado → contesta la IA.
+
 ### 2026-12-26 WhatsApp: las 6 pruebas que fallaban con la IA real (R67 a R71)
 Dónde vive: `PreguntasDelNegocio`, `LecturaParaVer`, `CategoriasDeLaTienda`, `OrdenDeLaLista.sueleSerPara`, `ContextoDeCampana.explicacionParaCliente`, `GuardianDeRespuestaIa.afirmaAlgoDeSuMeta`, `RecibirMensajeWhatsappService.contestarPreguntaDelNegocio`, `PedidoPorWhatsappService.alQuererVerUnTipo`, `CatalogoParaPedidoJpaAdapter.idsDeLaCategoria`
 
 Debe comprobar:
-- [ ] «¿están abiertos ahorita?» a las 14:00 → sí, hasta qué hora y el horario; a las 23:00 → cerrado y el horario. «¿están abiertos los domingos?» y «¿abren el 1 de enero?» → contesta la IA.
+- [ ] «¿están abiertos ahorita?» a las 14:00 → sí, hasta qué hora y el horario; a las 23:00 → cerrado y el horario. Lo de otro día está en R72, arriba.
 - [ ] «¿cuánto tiempo me guardan el apartado?» → hasta pagarlo, máximo 30 días; «en ir pagando ¿cuánto tengo que dar de abono?» → alrededor del 20%; «¿cada cuándo tengo que abonar?» → las fechas se acuerdan. «¿cuánto debo?» y «¿cuánto sería de abono de la bolsa guess?» → no son de aquí.
 - [ ] «¿dan garantía?» y luego «¿puedo cambiarlo si no me queda?» → el aviso, un solo correo, conversación marcada; nunca días ni condiciones. «puedo cambiarlo por otro color» → no es una devolución.
 - [ ] «explícame la campaña» y «sí» después de «¿Quieres que te la explique?» → monto de la meta y fechas; con descripción del dueño no se repite el monto. Sin campaña vigente → contesta la IA. «ya tengo mi QR, ¿cómo lo uso?» → contesta la IA.

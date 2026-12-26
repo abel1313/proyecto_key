@@ -27,6 +27,7 @@ import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeEntrante;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.MensajeWhatsapp;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.OrigenMensaje;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PoliticaDeRespuestaWhatsapp;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreguntaPorUnDia;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.PreguntasDelNegocio;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.RespuestaDelBot;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.TurnoDeConversacion;
@@ -552,7 +553,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return;
         }
 
-        // R67 a R70 (2026-12-26): «¿están abiertos ahorita?», «¿cuánto tiempo me guardan el apartado?», «¿dan garantía?», «explícame la campaña»:
+        // R67 a R70 y R72 (2026-12-26): «¿están abiertos ahorita?», «¿abren el 1 de enero?», «¿cuánto tiempo me guardan el apartado?», «¿dan garantía?», «explícame la campaña»:
         // el sistema ya sabe la respuesta y la da siempre igual, sin la IA (unas veces daba el dato y otras lo pasaba a una persona).
         if (contestarPreguntaDelNegocio(cliente, mensaje, esPrimeraVez, clave)) {
             return;
@@ -1124,14 +1125,14 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     }
 
     /**
-     * R67 a R70: las preguntas del negocio que el sistema contesta siempre igual. No toca lo que esté esperando (lista, resumen, carrito). Devuelve
+     * R67 a R70 y R72: las preguntas del negocio que el sistema contesta siempre igual. No toca lo que esté esperando (lista, resumen, carrito). Devuelve
      * false si no es una de esas o si falta el dato (sin horario configurado, sin campaña vigente, bot que no toma pedidos): entonces sigue la IA.
      */
     private boolean contestarPreguntaDelNegocio(ClienteWhatsapp cliente, MensajeEntrante mensaje, boolean esPrimeraVez, String clave) {
         Optional<PreguntasDelNegocio.Tema> tema = PreguntasDelNegocio.leer(mensaje.texto());
         String texto;
         try {
-            texto = tema.isPresent() ? respuestaDelNegocio(tema.get()) : explicacionDeLaCampana(cliente, mensaje);
+            texto = tema.isPresent() ? respuestaDelNegocio(tema.get(), mensaje.texto()) : explicacionDeLaCampana(cliente, mensaje);
         } catch (RuntimeException e) {
             log.warn("WhatsApp cliente {}: falló la respuesta fija del negocio ({}); sigue la IA", cliente.id(), e.toString());
             return false;
@@ -1157,10 +1158,11 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     }
 
     /** null si falta el dato, o si es garantía o cambios (R69: el bot nunca da condiciones; siempre sale el mismo aviso y a una persona le llega). */
-    private String respuestaDelNegocio(PreguntasDelNegocio.Tema tema) {
+    private String respuestaDelNegocio(PreguntasDelNegocio.Tema tema, String loQueDijo) {
         boolean conPedidos = pedidos != null && tomaPedidos;
         return switch (tema) {
             case ABIERTO_AHORA -> consultarHorario().map(h -> PreguntasDelNegocio.siEstaAbierto(h, reloj.instant())).orElse(null);
+            case ABIERTO_UN_DIA -> consultarHorario().flatMap(h -> PreguntaPorUnDia.respuesta(loQueDijo, h, reloj.instant())).orElse(null);
             case CUANTO_SE_GUARDA_EL_APARTADO -> conPedidos ? PreguntasDelNegocio.cuantoSeGuardaElApartado() : null;
             case CUANTO_SE_ABONA -> conPedidos ? PreguntasDelNegocio.cuantoSeAbona() : null;
             case CADA_CUANDO_SE_ABONA -> conPedidos ? PreguntasDelNegocio.cadaCuandoSeAbona() : null;
