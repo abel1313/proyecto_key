@@ -7,6 +7,15 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: mensajes enormes y acentos aparte (R75)
+Dónde vive: `LecturaParaVer.meInteresan`, `LecturaConListaALaVista.pideOtraCosa`, `PreguntasDelNegocio`, `PoliticaDeRespuestaWhatsapp`, `CatalogoParaPedidoJpaAdapter.leerCategorias`
+
+Debe comprobar:
+- [ ] «y » repetido hasta 4096 letras → ninguna lectura truena.
+- [ ] «me interesan las bolsas guess» → «bolsas guess»; con más de 3 palabras en el nombre → nada, como antes.
+- [ ] «Ya le avisé a una persona del negocio», con la é en una letra o en dos → el aviso.
+- [ ] «sí» después de «…campaña… ¿Quieres que te la explique?» → la explicación; si la campaña se nombra solo dentro de la pregunta → no.
+
 ### 2026-12-26 WhatsApp: el aviso de descuento y costo de entrega, y no decir cuántas hay (R73, R74)
 Dónde vive: `PreguntasDelNegocio` (`DESCUENTO`, `COSTO_DE_ENTREGA`, `lugarDeLaEntrega`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaLoVe`, `RecibirMensajeWhatsappService.respuestaDelNegocio`, `PedidoPorWhatsappService` (`esZonaDeEntrega`, `decirCuantasHay`, `existenciasConAlgoPorConfirmar`), `TextosDePedido` (`siHayYCuantasQuiere`, `siHayYSiLoQuiere`, `siAlcanza`, `noAlcanzaPara`)
 

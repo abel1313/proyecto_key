@@ -50,7 +50,7 @@ public final class PreguntasDelNegocio {
 
     private static final String ANTES = "(?:(?:hola|holi|buenas|buenos dias|buen dia|buenas tardes|buenas noches|oye|oiga|oigan|disculpa|disculpe|disculpen|perdon|una pregunta"
             + "|pregunta|una duda|tengo una duda|y|e|pero|entonces|ok|okay|bueno|si|aja|ah|dime|me puedes decir|me podrias decir|me dices|quisiera saber|quiero saber"
-            + "|queria saber|sabes|sabes si|quiero saber si|quisiera saber si|me puedes decir si|me podrias decir si|por favor|porfa) )*";
+            + "|queria saber|sabes|sabes si|quiero saber si|quisiera saber si|me puedes decir si|me podrias decir si|por favor|porfa) ){0,22}";   // R75: con tope, un mensaje de miles de «y y y» no desborda la memoria
     private static final String DESPUES = "(?: (?:por favor|porfa|porfavor|plis|gracias|muchas gracias|disculpa|disculpe|oye|amiga|amigo))*";
 
     static Pattern entero(String... formas) {
@@ -241,7 +241,9 @@ public final class PreguntasDelNegocio {
             "\\b(expli\\w+|cuentame|cuentas|contar\\w*|platic\\w+|saber|informacion|info|informes|detalles|funciona|trata|consiste|particip\\w+|(?:que|como) es)\\b");
     private static final Pattern DE_JUGUETES = Pattern.compile("\\bcampana (?:de |con )?(?:los |sus )?juguetes\\b");
 
-    private static final Pattern OFRECE_EXPLICARLA = Pattern.compile("(?s).*campana.*\\bexpli[^.!?]*\\?[^\\p{L}]*");
+    private static final String CAMPANA = "campana";
+    /** Termina preguntando si se la explica. Los «*+» no regresan sobre lo ya leído: un mensaje largo no se atora (R75). */
+    private static final Pattern OFRECE_EXPLICARLA = Pattern.compile("\\bexpli[^.!?]*+\\?[^\\p{L}]*+\\z");
     private static final Set<String> DICE_QUE_SI = Set.of("si", "sip", "simon", "claro", "va", "dale", "sale", "orale", "andale", "ver", "adelante", "obvio", "explicame",
             "explicamela", "explica", "explicala", "expliques", "cuentame", "platicame", "dime", "quiero", "gustaria", "interesa", "funciona", "trata", "consiste", "porfa",
             "favor");
@@ -263,10 +265,16 @@ public final class PreguntasDelNegocio {
                 && Arrays.stream(t.split(" ")).allMatch(CABEN_AL_PEDIR_QUE_LA_EXPLIQUEN::contains);
     }
 
+    /** Nombra la campaña y termina con «¿quieres que te la explique?». */
+    private static boolean ofreceExplicarLaCampana(String ultimoDelBot) {
+        String t = Normalizer.normalize(ultimoDelBot.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        int campana = t.indexOf(CAMPANA);
+        return campana >= 0 && OFRECE_EXPLICARLA.matcher(t).useTransparentBounds(true).region(campana + CAMPANA.length(), t.length()).find();
+    }
+
     /** «Sí», «sí, explícamela», «a ver», justo cuando lo último que dijo el bot fue «¿Quieres que te la explique?». «Ok, gracias» no es un sí. */
     public static boolean aceptaQueSeLaExpliquen(String texto, String ultimoDelBot) {
-        if (texto == null || ultimoDelBot == null
-                || !OFRECE_EXPLICARLA.matcher(Normalizer.normalize(ultimoDelBot.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "")).matches()) {
+        if (texto == null || ultimoDelBot == null || !ofreceExplicarLaCampana(ultimoDelBot)) {
             return false;
         }
         if (LecturaDeCompra.esAfirmacion(texto)) {

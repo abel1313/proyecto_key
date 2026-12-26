@@ -723,3 +723,9 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 
 - «¿Cuántas tienes de la 2?» → «Sí tengo *X* disponible 😊 ¿Cuántas quieres?». «¿Alcanza para 6?» → «¡Sí me alcanza!» o «no me alcanza para 6», sin el total. Aplica con la lista a la vista, con el «¿Es este?» y con la espera de la cantidad. Regresa a lo que ya decía R45: R65 había quedado dando el número.
 - La única excepción sigue siendo la de R45: si PIDE más de las que hay, «de *X* solo tengo 7 piezas, ¿te llevo las 7?».
+
+### R75 — Un mensaje enorme no tumba la lectura (2026-12-26)
+
+- Un mensaje de miles de «y y y» desbordaba la memoria en «me interesan…» y en «otra cosa». Ahora esas repeticiones llevan un tope y, con más de 22 palabras, «me interesan…» ya no se compara.
+- Lo que la IA promete («ya le avisé», «confirmará») se reconoce también cuando el acento llega como una letra aparte.
+- No cambia ninguna respuesta del bot: lo marcó SonarQube en confiabilidad.

@@ -18,9 +18,11 @@ public final class LecturaParaVer {
     }
 
     private static final Pattern ME_INTERESAN = Pattern.compile(
-            "(?:(?:hola|holi|buenas|buenos dias|buen dia|buenas tardes|buenas noches|oye|oiga|disculpa|disculpe|si|ok|bueno|y|pues) )*"
+            "(?:(?:hola|holi|buenas|buenos dias|buen dia|buenas tardes|buenas noches|oye|oiga|disculpa|disculpe|si|ok|bueno|y|pues) ){0,22}"
                     + "(?:a mi )?(?:me|nos) (?:interesan|interesarian|interesa ver|interesaria ver|gustaria ver|gustarian)(?: ver)?(?: (?:mas|mucho|tambien))?"
-                    + "(?: (?:los|las|unos|unas|sus))? ([a-z0-9 ]+?)(?: (?:por favor|porfa|gracias|que tienes|que tienen|que tengas|que vendes|que venden|que manejan))*");
+                    + "(?: (?:los|las|unos|unas|sus))? ([a-z0-9]+(?: [a-z0-9]+){0,2}?)(?: (?:por favor|porfa|gracias|que tienes|que tienen|que tengas|que vendes|que venden|que manejan)){0,22}");
+    /** Con más palabras ya dice otra cosa: ni se compara, así un mensaje enorme no atora nada (R75). */
+    private static final int MAXIMO_DE_PALABRAS = 22;
     /** «Me interesan los dos», «me interesan los de la campaña», «me interesan esos»: señalan algo que ya vio u otra cosa, no un tipo de artículo. */
     private static final Set<String> NO_ES_UN_TIPO = Set.of(
             "campana", "descuento", "descuentos", "promocion", "promociones", "oferta", "ofertas", "precio", "precios", "rifa", "rifas", "boleto", "boletos",
@@ -31,8 +33,9 @@ public final class LecturaParaVer {
 
     /** «Me interesan los jeans» → «jeans»; «me interesan las bolsas guess» → «bolsas guess». Vacío si no es eso o no nombra un tipo de artículo. */
     public static Optional<String> meInteresan(String texto) {
-        Matcher m = ME_INTERESAN.matcher(BusquedaDeArticulos.normalizar(texto));
-        if (!m.matches()) {
+        String t = BusquedaDeArticulos.normalizar(texto);
+        Matcher m = ME_INTERESAN.matcher(t);
+        if (t.split(" ").length > MAXIMO_DE_PALABRAS || !m.matches()) {
             return Optional.empty();
         }
         String nombre = m.group(1).trim();
@@ -42,7 +45,7 @@ public final class LecturaParaVer {
                 return Optional.empty();
             }
         }
-        return palabras.length > 3 || nombre.length() < 3 ? Optional.empty() : Optional.of(nombre);
+        return nombre.length() < 3 ? Optional.empty() : Optional.of(nombre);
     }
 
     /** Un tipo de artículo y para quién lo quiere: («juguetes», «niño»). */
@@ -64,6 +67,9 @@ public final class LecturaParaVer {
      * palabra de la IA dice algo más («pelota», «carros niño») o el cliente no habló de juguetes.
      */
     public static Optional<String> juguetesConSoloParaQuien(String textoDelCliente, String palabraDeLaIa) {
+        if (palabraDeLaIa == null) {
+            return Optional.empty();
+        }
         String palabra = BusquedaDeArticulos.normalizar(palabraDeLaIa);
         boolean soloParaQuien = !palabra.isEmpty() && Arrays.stream(palabra.split(" ")).allMatch(w -> PARA_QUIEN.contains(w) || SOLO_ACOMPANAN.contains(w))
                 && Arrays.stream(palabra.split(" ")).anyMatch(PARA_QUIEN::contains);
