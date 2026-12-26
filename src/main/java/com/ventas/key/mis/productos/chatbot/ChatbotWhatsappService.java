@@ -700,7 +700,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
         String base = hoy + "HORARIO DE ATENCIÓN CON UNA PERSONA: de " + horarioDeAtencion + ". Si preguntan por el horario, "
                 + "dilo así, SIEMPRE con los días tal como vienen en ese texto (nunca solo las horas). Tú contestas a cualquier "
                 + "hora. No inventes otro horario ni otros días. DÍAS FESTIVOS: vale este mismo horario según el día de la semana; "
-                + "nunca digas que un día cerramos por ser festivo.";
+                + "nunca digas que un día cerramos por ser festivo. SI PREGUNTAN POR OTRO DÍA (una fecha, mañana, un domingo, un festivo): "
+                + "di que ese día sí abrimos y su horario según el día de la semana; no contestes con si ahorita está abierto o cerrado.";
         if (hayPersonaAhora) {
             return base + " AHORA MISMO ESTAMOS DENTRO DE ESE HORARIO: si preguntan si está abierto, di que sí y hasta qué hora.\n";
         }

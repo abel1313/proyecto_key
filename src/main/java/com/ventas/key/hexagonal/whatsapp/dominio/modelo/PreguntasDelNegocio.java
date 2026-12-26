@@ -9,10 +9,10 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Preguntas del negocio que el SISTEMA sabe contestar siempre igual (R67 a R70). Java puro: sin Spring ni base.
+ * Preguntas del negocio que el SISTEMA sabe contestar siempre igual (R67 a R70 y R72). Java puro: sin Spring ni base.
  *
  * <p>La IA tenía el dato en sus reglas y aun así unas veces lo decía y otras pasaba la pregunta a una persona. Solo cuenta cuando el mensaje
- * ENTERO es esa pregunta («¿están abiertos ahorita?»); si dice algo más («¿están abiertos los domingos?», «¿cuánto sería de abono de la bolsa
+ * ENTERO es esa pregunta («¿están abiertos ahorita?»); si dice algo más («¿abren el sábado y tienen bolsas?», «¿cuánto sería de abono de la bolsa
  * guess?») no es de aquí y sigue la IA.</p>
  */
 public final class PreguntasDelNegocio {
@@ -21,6 +21,8 @@ public final class PreguntasDelNegocio {
     public enum Tema {
         /** «¿Están abiertos ahorita?», «¿ya cerraron?»: la hora de hoy contra el horario del negocio. */
         ABIERTO_AHORA,
+        /** «¿Abren el 1 de enero?», «¿a qué hora abren mañana?»: el horario de ese día ({@link PreguntaPorUnDia}). */
+        ABIERTO_UN_DIA,
         /** «¿Cuánto tiempo me guardan el apartado?» */
         CUANTO_SE_GUARDA_EL_APARTADO,
         /** «En Ir pagando, ¿cuánto tengo que dar de abono?» */
@@ -41,7 +43,7 @@ public final class PreguntasDelNegocio {
             + "|queria saber|sabes|sabes si|quiero saber si|quisiera saber si|me puedes decir si|me podrias decir si|por favor|porfa) )*";
     private static final String DESPUES = "(?: (?:por favor|porfa|porfavor|plis|gracias|muchas gracias|disculpa|disculpe|oye|amiga|amigo))*";
 
-    private static Pattern entero(String... formas) {
+    static Pattern entero(String... formas) {
         return Pattern.compile(ANTES + "(?:" + String.join("|", formas) + ")" + DESPUES);
     }
 
@@ -114,6 +116,9 @@ public final class PreguntasDelNegocio {
         }
         if (ABIERTO_AHORA.matcher(t).matches()) {
             return Optional.of(Tema.ABIERTO_AHORA);
+        }
+        if (PreguntaPorUnDia.es(t)) {
+            return Optional.of(Tema.ABIERTO_UN_DIA);
         }
         if (GARANTIA_O_CAMBIOS.matcher(t).matches()) {
             return Optional.of(Tema.GARANTIA_O_CAMBIOS);

@@ -50,15 +50,29 @@ public record HorarioDeAtencion(LocalTime apertura, LocalTime cierre,
         return aperturaFinSemana != null && cierreFinSemana != null;
     }
 
+    /** ¿Ese día vale el horario propio de fin de semana? */
+    private boolean conHorarioDeFinDeSemana(DayOfWeek dia) {
+        return (dia == DayOfWeek.SATURDAY || dia == DayOfWeek.SUNDAY) && tieneFinDeSemanaPropio();
+    }
+
+    LocalTime aperturaDe(DayOfWeek dia) {
+        return conHorarioDeFinDeSemana(dia) ? aperturaFinSemana : apertura;
+    }
+
+    private LocalTime cierreDe(DayOfWeek dia) {
+        return conHorarioDeFinDeSemana(dia) ? cierreFinSemana : cierre;
+    }
+
+    /** El horario de un solo día, va después de «de»: «11:00 a.m. a 6:00 p.m.». */
+    String deUnDia(DayOfWeek dia) {
+        return hora12(aperturaDe(dia)) + " a " + hora12(cierreDe(dia));
+    }
+
     /** Lo mismo, a partir de un instante (se convierte a la hora local del negocio). */
     public boolean abiertoEn(Instant instante) {
         java.time.ZonedDateTime local = instante.atZone(ZONA_DEL_NEGOCIO);
         DayOfWeek dia = local.getDayOfWeek();
-        boolean finDeSemana = dia == DayOfWeek.SATURDAY || dia == DayOfWeek.SUNDAY;
-        if (finDeSemana && tieneFinDeSemanaPropio()) {
-            return dentro(local.toLocalTime(), aperturaFinSemana, cierreFinSemana);
-        }
-        return abiertoEn(local.toLocalTime());
+        return dentro(local.toLocalTime(), aperturaDe(dia), cierreDe(dia));
     }
 
     /** Con el horario de entre semana (la hora sola no dice qué día es). */
@@ -90,9 +104,7 @@ public record HorarioDeAtencion(LocalTime apertura, LocalTime cierre,
 
     /** Hasta qué hora está abierto ese día, para decir «hasta las 8:00 p.m.» (o «hasta la 1:00 p.m.»). */
     public String cierreConArticulo(Instant instante) {
-        DayOfWeek dia = instante.atZone(ZONA_DEL_NEGOCIO).getDayOfWeek();
-        boolean finDeSemana = dia == DayOfWeek.SATURDAY || dia == DayOfWeek.SUNDAY;
-        LocalTime hasta = finDeSemana && tieneFinDeSemanaPropio() ? cierreFinSemana : cierre;
+        LocalTime hasta = cierreDe(instante.atZone(ZONA_DEL_NEGOCIO).getDayOfWeek());
         return (hasta.getHour() % 12 == 1 ? "la " : "las ") + hora12(hasta);
     }
 

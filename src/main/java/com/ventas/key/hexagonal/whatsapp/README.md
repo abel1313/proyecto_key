@@ -684,7 +684,7 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 
 ### R67 — «¿Están abiertos ahorita?» la contesta el sistema (2026-12-26)
 
-- Solo si el mensaje entero es esa pregunta («¿ya cerraron?», «¿siguen abiertos?»): sí o no según la hora de México y el horario configurado, y el horario con sus días. Fuera de horario también: antes salía «lo revisa una persona». «¿Abren el domingo?» o «¿a qué hora abren?» siguen con la IA. Vive en `PreguntasDelNegocio`; sin horario configurado sigue la IA.
+- Solo si el mensaje entero es esa pregunta («¿ya cerraron?», «¿siguen abiertos?»): sí o no según la hora de México y el horario configurado, y el horario con sus días. Fuera de horario también: antes salía «lo revisa una persona». «¿Abren el domingo?» es de R72; «¿a qué hora abren?», sin decir el día, sigue con la IA. Vive en `PreguntasDelNegocio`; sin horario configurado sigue la IA.
 
 ### R68 — Cuánto se guarda el Apartado, cuánto y cada cuándo se abona (2026-12-26)
 
@@ -706,3 +706,9 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - El sistema arma la lista con lo que dijo el cliente (`LecturaParaVer`), sin la IA, si hay algo de eso. Si no hay, o espera un «sí» o una cantidad, sigue como antes. Ropa para niño la sigue leyendo la IA.
 - **Juguetes para niño o niña:** sale la categoría de juguetes, primero lo que más se pide para quien dijo (carros, motos, patrulla; muñecas, princesas); lo demás va después y nada se esconde. Si la IA pide la lista solo con «niño», también sale la categoría (antes salían termos «de niño»).
 - **Categorías repetidas:** «BOLSA» y «BOLSAS», «JUGUETES» y «JUGETES» se enseñan juntas (`CategoriasDeLaTienda`). Solo singular, plural y faltas que no cambian la palabra; «CARTERA» y «CARRERA» no.
+
+### R72 — «¿Abren el 1 de enero?» la contesta el sistema (2026-12-26)
+
+- Solo si el mensaje entero pregunta si abren, si cierran o a qué hora, un día: una fecha, «mañana», «los domingos», «el fin de semana», «año nuevo», «días festivos». Contesta que ese día sí se abre y su horario, con el día de la semana que le toca a esa fecha («El viernes 1 de enero sí abrimos, de 11:00 a.m. a 6:00 p.m.»). La IA contestaba con lo de ahorita o decía «ahí está cerrado».
+- Los festivos valen lo mismo que cualquier otro día de esa semana (decisión del dueño, 2026-12-25). Si algún día el negocio cierra en una fecha, hace falta guardarla en la configuración y revisarla aquí.
+- Si el día es hoy y ya abrió o ya cerró, contesta como R67. Dos fechas en un mensaje, una fecha que no existe o que ya pasó, o algo más en la pregunta: sigue la IA. Vive en `PreguntaPorUnDia`.
