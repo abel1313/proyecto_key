@@ -264,6 +264,20 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
             }
         } else {
             enCategoria.stream().filter(seOfrecen::contains).sorted(java.util.Comparator.reverseOrder()).forEach(ids::add);
+            if (soloParaQuien) {
+                // R71: para un niño, primero carros, motos, hot wheels… y después lo demás de la categoría (nada se quita, solo cambia el orden).
+                java.util.Set<Integer> primero = new java.util.HashSet<>();
+                ofrecidas.stream().filter(e -> OrdenDeLaLista.sueleSerPara(palabra, e.nombre())).forEach(e -> primero.add(e.id()));
+                java.util.List<Integer> enOrden = ids.stream().sorted(java.util.Comparator.comparing(id -> primero.contains(id) ? 0 : 1)).toList();
+                ids.clear();
+                ids.addAll(enOrden);
+            }
+        }
+        // R71: pidió «juguetes» y la IA no dijo la categoría: con pocos que se llamen así, se completa con lo demás de JUGUETES.
+        if (enCategoria == null && seLlamaAsi != null && ids.size() < MINIMO_DE_LA_LISTA
+                && terminos.stream().anyMatch(t -> com.ventas.key.hexagonal.whatsapp.dominio.modelo.CategoriasDeLaTienda.esLaMisma(
+                        com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(t).texto(), seLlamaAsi))) {
+            idsDeLaCategoria(seLlamaAsi).stream().filter(seOfrecen::contains).sorted(java.util.Comparator.reverseOrder()).forEach(ids::add);
         }
         // F7 (2026-12-10, QA: «¿tendrás bolsas?» mostraba 1 artículo y había 17 con «bolsa» en el nombre): la categoría trae pocos (los
         // artículos de «bolsa» viven en otras categorías, p. ej. carteras). Si dentro de la categoría salen menos de 5, se completa con lo que
@@ -287,10 +301,17 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
                 .map(this::articulo).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
     }
 
+    /** Lo que tiene la categoría y las que son la misma escritas distinto (R71: «BOLSA» y «BOLSAS», «JUGUETES» y «JUGETES»). */
     private java.util.Set<Integer> idsDeLaCategoria(String categoria) {
+        java.util.LinkedHashSet<String> lasMismas = new java.util.LinkedHashSet<>();
+        lasMismas.add(categoria);
+        categoriasDisponibles().stream().filter(c -> !c.equalsIgnoreCase(categoria)
+                && com.ventas.key.hexagonal.whatsapp.dominio.modelo.CategoriasDeLaTienda.esLaMisma(c, categoria)).forEach(lasMismas::add);
         java.util.Set<Integer> ids = new java.util.HashSet<>();
-        for (Variantes v : variantes.buscarParaChatbotPorCategoria(0, '1', categoria, org.springframework.data.domain.PageRequest.of(0, 1000))) {
-            ids.add(v.getId());
+        for (String c : lasMismas) {
+            for (Variantes v : variantes.buscarParaChatbotPorCategoria(0, '1', c, org.springframework.data.domain.PageRequest.of(0, 1000))) {
+                ids.add(v.getId());
+            }
         }
         return ids;
     }
@@ -301,8 +322,9 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         for (String t : terminos) {
             for (String w : com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.normalizar(t).split(" ")) {
                 for (String c : disponibles) {
-                    if (w.length() >= 4 && com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(w, c) >= 1.0
-                            && com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(c, w) >= 1.0) {
+                    if (w.length() >= 4 && (com.ventas.key.hexagonal.whatsapp.dominio.modelo.CategoriasDeLaTienda.esLaMisma(w, c)
+                            || com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(w, c) >= 1.0
+                            && com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(c, w) >= 1.0)) {
                         return c;
                     }
                 }

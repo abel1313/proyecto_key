@@ -259,6 +259,22 @@ public interface PedidoPorWhatsappCasoUso {
         return null;
     }
 
+    /**
+     * R71: igual, con lo que escribió el cliente. «¿Tienes juguetes para un niño?»: se enseña lo de JUGUETES, sin lo que diga «niña», aunque la IA
+     * haya puesto otra palabra o ninguna.
+     */
+    default RespuestaDePedido alQuererVer(long clienteId, BusquedaPedida busqueda, String textoDelCliente) {
+        return alQuererVer(clienteId, busqueda);
+    }
+
+    /**
+     * R71: «me interesan los jeans» y «¿tienes juguetes para un niño de 5 años?»: el sistema enseña la lista sin la IA. Vacío si el mensaje dice otra
+     * cosa, si no hay nada de eso o si hay una pregunta esperando respuesta (entonces sigue lo de siempre).
+     */
+    default java.util.Optional<RespuestaDePedido> alQuererVerUnTipo(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     /** «Ver más» / «otros» después de una lista que armó el sistema: la página siguiente. Vacío si no hay una búsqueda reciente. */
     /**
      * F13: si la IA escribió ella una lista de artículos (3 o más renglones con precio y código), el sistema busca esos códigos en el catálogo y

@@ -42,6 +42,27 @@ public final class OrdenDeLaLista {
         return paraQuien && palabras(ancla).stream().allMatch(w -> w.equals("anos") || w.equals("ano") || w.equals("meses") || w.equals("para"));
     }
 
+    private static final Set<String> SUELEN_PEDIR_PARA_EL = Set.of("carro", "carros", "carrito", "carritos", "coche", "camioneta", "camionetas", "camion", "camiones",
+            "truck", "trailer", "tractor", "moto", "motos", "motocicleta", "patrulla", "ambulancia", "bomberos", "lancha", "barco", "avion", "helicoptero", "dron", "tren",
+            "pista", "hot", "wheels", "hotwheels", "robot", "dinosaurio", "dinosaurios", "maquina", "construccion", "balon", "nino", "ninos");
+    private static final Set<String> SUELEN_PEDIR_PARA_ELLA = Set.of("muneca", "munecas", "barbie", "princesa", "princesas", "unicornio", "unicornios", "unicorns",
+            "moana", "cocina", "cocinita", "maquillaje", "casita", "nina", "ninas");
+
+    /**
+     * R71: ¿es de lo que más se pide para un niño (o una niña)? Solo sirve para enseñarlo PRIMERO: lo demás de la categoría va después y nada se
+     * esconde. Si pidió para los dos, para bebé o no dijo, no hay preferencia.
+     */
+    public static boolean sueleSerPara(String loQuePidio, String nombre) {
+        List<String> pedido = palabras(loQuePidio);
+        boolean pidioDeEl = pedido.stream().anyMatch(DE_EL::contains);
+        boolean pidioDeElla = pedido.stream().anyMatch(DE_ELLA::contains);
+        if (pidioDeEl == pidioDeElla) {
+            return false;
+        }
+        Set<String> suelen = pidioDeEl ? SUELEN_PEDIR_PARA_EL : SUELEN_PEDIR_PARA_ELLA;
+        return palabras(nombre).stream().anyMatch(suelen::contains);
+    }
+
     /** ¿El artículo dice que es para el otro? Pidió para «niño» y se llama «IRON NIÑA». Si dice los dos («niño y niña») o ninguno, no. */
     public static boolean esParaElOtro(String loQuePidio, String nombre) {
         List<String> pedido = palabras(loQuePidio);

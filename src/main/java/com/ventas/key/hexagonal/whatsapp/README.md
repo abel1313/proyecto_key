@@ -681,3 +681,28 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 ### R66 — Pedir otra cosa con la lista a la vista (2026-12-26)
 
 - «Quiero ver termos», «muéstrame los jeans», «mejor termos» o solo «termos» enseñan eso en vez de repetir la lista. «Otra cosa» la suelta y pregunta qué busca. Amplía R55.
+
+### R67 — «¿Están abiertos ahorita?» la contesta el sistema (2026-12-26)
+
+- Solo si el mensaje entero es esa pregunta («¿ya cerraron?», «¿siguen abiertos?»): sí o no según la hora de México y el horario configurado, y el horario con sus días. Fuera de horario también: antes salía «lo revisa una persona». «¿Abren el domingo?» o «¿a qué hora abren?» siguen con la IA. Vive en `PreguntasDelNegocio`; sin horario configurado sigue la IA.
+
+### R68 — Cuánto se guarda el Apartado, cuánto y cada cuándo se abona (2026-12-26)
+
+- Siempre el mismo dato, sin la IA: el Apartado se guarda hasta que lo termine de pagar, máximo 30 días; los abonos dependen del total (como referencia, alrededor del 20% cada uno); las fechas se acuerdan con una persona. Es lo mismo que dicen las `REGLAS_PEDIDO`: si cambia uno, se cambia el otro.
+- Con un artículo («¿cuánto sería de abono de la bolsa guess?») o sobre su compra («¿cuánto me falta?») no es de aquí.
+
+### R69 — Garantía, cambios y devoluciones: siempre el mismo aviso (2026-12-26)
+
+- «¿Dan garantía?», «¿puedo cambiarlo si no me queda?», «¿aceptan devoluciones?»: el sistema avisa a una persona (correo y marca) y lo dice; nunca da días ni condiciones, ni dice que sí hay o que no hay. «Puedo cambiarlo por otro color» es cambiar el artículo, no una devolución.
+- Amplía R62: «esa información la maneja una persona del equipo» y «te avisaré para que te respondan», escritos por la IA, cuentan como `##HUMANO##`.
+
+### R70 — «Explícame la campaña» la contesta el sistema (2026-12-26)
+
+- Con el monto de la meta, las fechas, qué compras cuentan y para qué sirve el QR (`ContextoDeCampana.explicacionParaCliente`). Si el dueño escribió su descripción, va tal cual y solo se agrega lo que no diga. También con «sí» justo después de «¿Quieres que te la explique?». Cambia R63 en «¿cómo funciona la campaña?»; «ya tengo mi QR, ¿cómo lo uso?» y «¿cuánto llevo?» siguen con la IA.
+- La IA ya puede explicar cómo se llega a la meta («cuando juntas $1,499…»); lo que sigue sin poder decir es cuánto lleva o cuánto le falta a ese cliente.
+
+### R71 — «Me interesan los jeans» y «juguetes para un niño de 5 años» (2026-12-26)
+
+- El sistema arma la lista con lo que dijo el cliente (`LecturaParaVer`), sin la IA, si hay algo de eso. Si no hay, o espera un «sí» o una cantidad, sigue como antes. Ropa para niño la sigue leyendo la IA.
+- **Juguetes para niño o niña:** sale la categoría de juguetes, primero lo que más se pide para quien dijo (carros, motos, patrulla; muñecas, princesas); lo demás va después y nada se esconde. Si la IA pide la lista solo con «niño», también sale la categoría (antes salían termos «de niño»).
+- **Categorías repetidas:** «BOLSA» y «BOLSAS», «JUGUETES» y «JUGETES» se enseñan juntas (`CategoriasDeLaTienda`). Solo singular, plural y faltas que no cambian la palabra; «CARTERA» y «CARRERA» no.
