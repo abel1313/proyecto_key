@@ -2391,6 +2391,11 @@ public final class LecturaDeCompra {
             "haces", "hacen", "quieres", "quiere", "quisiera", "queria", "necesito", "ocupo", "busco", "buscaba", "andaba", "ando", "regalas",
             "regalan", "regala", "pasas", "pasan", "apartas", "apartan", "guardas", "guardan", "dejas", "dejan", "traes", "traen", "consigues",
             "consiguen"));
+    /** ¿Esta palabra (ya normalizada) nunca es el nombre de un artículo? Ver {@link #NO_ES_NOMBRE_DE_ARTICULO}. */
+    static boolean noEsNombreDeArticulo(String palabra) {
+        return NO_ES_NOMBRE_DE_ARTICULO.contains(palabra);
+    }
+
     /** «Quiero que me ayudes…», «necesito que me digas…»: pide que se haga algo, no un artículo. */
     private static final Pattern PIDE_UNA_ACCION = Pattern.compile("\\b(?:quiero|quisiera|queria|necesito|ocupo|me gustaria) que\\b");
     /** «¿Qué tal?», «¿cómo estás?»: saludo, no a qué se refiere (se quita antes de leer lo que pide). */

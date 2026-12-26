@@ -735,3 +735,11 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - A «si compro 12 me das mayoreo?» la IA llegó a ofrecer «te aparto 12 piezas de cualquier artículo», y no de todos hay 12. Ahora dice que no hay mayoreo, que puede llevar varias piezas a su precio de venta y pregunta «¿De cuál artículo? Así reviso si alcanza».
 - Si la IA lo ofrece de todos modos («12 piezas de cualquier artículo», «las piezas que quieras»), `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo` cambia esa oferta por la pregunta. Si la respuesta ya hablaba de un artículo, pregunta cuántas.
 - No se tocan las frases que ya aclaran que depende de cuántas haya, ni las de la campaña. Al decir el artículo, el stock se revisa antes del «sí» como siempre (R45) y el número no se dice (R74).
+
+### R77 — El bot recuerda las piezas que pidió antes de decir de cuál artículo (2026-12-26)
+
+- «Si compro 12 piezas, ¿me das mayoreo?» no nombra ningún artículo y las 12 se perdían: a «de la bolsa guess» contestaba la IA y nadie revisaba si alcanzaban. Ahora `PiezasSinArticulo.leer` saca las 12 (también «una docena» y «12pz») y se guardan en `piezasDichas` sin artículo.
+- «De la bolsa guess», «bolsa guess», «¿y de la guess?» ya cuentan como respuesta: el sistema busca el artículo (`alDecirDeCualArticulo`). Lo mismo si lo pide con «quiero…», con su código o con su número en una lista.
+- Si dijo el artículo tal cual, el stock se revisa ahí mismo: «Me pediste 12, pero de *X* solo tengo 4 piezas» (R45). Si alcanza, sigue «¿Es este?» con las 12. Si el nombre solo se parece o lo puso la IA, primero «¿Es este?» y se revisa con su «sí». Lo que se pide directo («quiero 6 bolsas guess») sigue igual.
+- «Mejor 5» cambia las piezas; si las dice con el artículo («2 bolsas guess») valen esas. Se olvidan con «gracias», «no», «surtidas», al agregar el artículo, al vaciar el pedido y a los 30 minutos sin escribir.
+- Mientras no se revisen, la IA no le dice que puede llevar esas piezas. Si lo dice («puedes llevar 12 piezas a su precio de venta»), el guardián de R76 lo cambia por «¿De cuál artículo? Así reviso si alcanza», o por «¿Estás buscando *X*?» si ya había dicho de cuál.

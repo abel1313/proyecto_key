@@ -341,6 +341,30 @@ public interface PedidoPorWhatsappCasoUso {
     default void recordarPiezasQueDijo(long clienteId, String texto) {
     }
 
+    /**
+     * R77 (2026-12-26): «si compro 12 piezas, ¿me das mayoreo?»: dijo cuántas y no de cuál artículo. El sistema guarda las 12 para revisarlas en
+     * cuanto lo diga. Si ya las había dicho y ahora cambia la cantidad («mejor 5»), guarda la nueva. No contesta nada.
+     */
+    default void recordarPiezasSinArticulo(long clienteId, String texto) {
+    }
+
+    /** R77: dio las gracias o dijo que no: las piezas que dijo sin artículo ya no se usan en lo que pida después. */
+    default void olvidarPiezasSinArticulo(long clienteId) {
+    }
+
+    /** R77: las piezas que dijo y que el sistema todavía no revisa con el stock, con lo que pidió (vacío si no ha dicho de cuál); null si no hay. */
+    default com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.Termino piezasPorRevisar(long clienteId) {
+        return null;
+    }
+
+    /**
+     * R77: ya dijo cuántas y ahora solo dice el artículo («de la bolsa guess»): el sistema lo busca y revisa si alcanzan esas piezas. Vacío si no
+     * había dicho piezas sin artículo, si no nombra uno o si no está en la tienda (sigue la IA).
+     */
+    default java.util.Optional<RespuestaDePedido> alDecirDeCualArticulo(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     /** R2-B (ajuste 3): «el 2» tras «¿qué otro te gustaría?» elige el 2 de la última lista numerada que el sistema le mandó ({@code listaDelSistema}). */
     default java.util.Optional<RespuestaDePedido> alElegirDeLaListaNumerada(long clienteId, String texto, String ultimoDelBot, String listaDelSistema) {
         return java.util.Optional.empty();
