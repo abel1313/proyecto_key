@@ -1587,11 +1587,16 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             if (existencias.isPresent()) {
                 return existencias;
             }
-            // F20: «¿cuántas piezas tienes?» con «¿Es este?» esperando: el sistema dice el stock y la confirmación sigue viva.
+            // F20 y R74: «¿cuántas piezas tienes?» con «¿Es este?» esperando: el sistema dice que sí hay (no cuántas) y la confirmación sigue viva.
             if (sinCodigo && LecturaDeCompra.preguntaCuantasHay(texto)) {
                 log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} con su «¿Es este?» esperando", clienteId, elDeLaConfirmacion.id());
-                return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasHayYSiLoQuiere(limpiar(porConfirmar.articulo().nombre(), MAX_NOMBRE),
-                        elDeLaConfirmacion.stock()), false));
+                ArticuloParaPedido deHoy = leerArticulo(elDeLaConfirmacion.id()).orElse(elDeLaConfirmacion);
+                if (!deHoy.seOfrece()) {
+                    return Optional.of(conArticuloElegido(clienteId, deHoy, null));   // se acabó mientras tanto: lo explica, como siempre
+                }
+                Integer yaDijo = porConfirmar.cantidad();
+                return Optional.of(new RespuestaDePedido(yaDijo != null && yaDijo <= deHoy.stock() ? TextosDePedido.siAlcanza(nombreConfirmado, yaDijo)
+                        : TextosDePedido.siHayYSiLoQuiere(nombreConfirmado), false));
             }
             // O3 (caso 2): con «¿Es este?» esperando, una pregunta de OTRA cosa («¿y si compro 5 me la dejas más barata?», «dime cuántas hay
             // exactamente», «¿cuánto cuesta el envío?») la contesta la IA y la confirmación SIGUE viva: no cuenta como intento ni se vuelve a
@@ -2078,11 +2083,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             soltarEsperaDeCantidad(clienteId);
             return Optional.empty();
         }
-        // F20: «¿cuántas piezas tienes?» la contesta el sistema con el stock real y la espera de cantidad SIGUE (antes se perdía).
+        // F20 y R74: «¿cuántas piezas tienes?» la contesta el sistema (sí hay, sin decir cuántas) y la espera de cantidad SIGUE (antes se perdía).
         if (sinCodigo && LecturaDeCompra.preguntaCuantasHay(texto)) {
-            log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} esperando sus piezas; se le dice el stock", clienteId, esperando);
+            log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} esperando sus piezas; se le dice si hay", clienteId, esperando);
             reintentosDeCantidad.remove(clienteId);
-            return Optional.of(new RespuestaDePedido(TextosDePedido.cuantasHayYCuantasQuiere(nombre, a.stock()), false));
+            if (!a.seOfrece()) {
+                soltarEsperaDeCantidad(clienteId);
+                return Optional.of(conArticuloElegido(clienteId, a, null));
+            }
+            return Optional.of(new RespuestaDePedido(TextosDePedido.siHayYCuantasQuiere(nombre), false));
         }
         LecturaDeCompra.CantidadDicha dicha = sinCodigo ? LecturaDeCompra.cantidadDicha(texto) : null;
         if (dicha != null) {
@@ -4135,12 +4144,13 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return dichos.isEmpty() || dichos.stream().anyMatch(d -> opciones.stream().noneMatch(o -> esSuPrecio(pc, o, cantidad, d)));
     }
 
-    // ─────────────── R65 (2026-12-26): cuántas hay ───────────────
+    // ─────────────── R65 y R74 (2026-12-26): cuántas hay ───────────────
 
     /**
      * Preguntó cuántas hay o si alcanza para N, con una lista a la vista ({@code enLista}) o sin ella: el sistema busca de cuál habla (su número,
-     * su nombre en la lista o su nombre en la tienda), le dice el stock real y deja ese artículo esperando su «sí». Si no dijo de cuál y hay
-     * varias a la vista, se le pregunta y la lista sigue. Vacío si no pregunta eso o si no se sabe de qué artículo (sigue lo de siempre).
+     * su nombre en la lista o su nombre en la tienda), le dice si hay y si le alcanza (nunca cuántas hay, R74) y deja ese artículo esperando su
+     * «sí». Si no dijo de cuál y hay varias a la vista, se le pregunta y la lista sigue. Vacío si no pregunta eso o si no se sabe de qué artículo
+     * (sigue lo de siempre).
      */
     private Optional<RespuestaDePedido> alPreguntarExistencias(long clienteId, String texto, EleccionPendiente enLista) {
         try {
@@ -4151,7 +4161,7 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             List<String> nombres = lista.stream().map(ArticuloParaPedido::nombre).toList();
             Optional<LecturaConListaALaVista.PreguntaDeExistencias> leida = LecturaConListaALaVista.preguntaExistencias(texto);
             if (leida.isEmpty()) {
-                // Se le preguntó «¿de cuál te digo cuántas tengo?» y contesta con el número o el nombre.
+                // Se le preguntó «¿de cuál quieres saber?» y contesta con el número o el nombre.
                 int i = enLista != null && enLista.preguntoCuantas() ? LecturaDeCompra.eleccion(texto, nombres) : -1;
                 return i < 0 ? Optional.empty() : decirCuantasHay(clienteId, lista.get(i), enLista.cantidad(), lista);
             }
@@ -4204,11 +4214,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             reintentosDeConfirmacion.remove(clienteId);
             return Optional.of(conArticuloElegido(clienteId, lista.get(elegido - 1), null));
         }
+        ArticuloParaPedido este = porConfirmar.articulo();
+        Integer yParaCuantas = LecturaConListaALaVista.yParaCuantas(texto);
+        if (yParaCuantas != null) {
+            return decirCuantasHay(clienteId, este, yParaCuantas, lista);   // «¿y para 2?» después de «no me alcanza para 6»
+        }
         var pregunta = LecturaConListaALaVista.preguntaExistencias(texto).orElse(null);
         if (pregunta == null) {
             return Optional.empty();
         }
-        ArticuloParaPedido este = porConfirmar.articulo();
         boolean deEste = pregunta.sinDecirCual()
                 || (pregunta.lugar() == null && BusquedaDeArticulos.puntaje(pregunta.nombre(), este.nombre()) >= BusquedaDeArticulos.MINIMO);
         if (deEste) {
@@ -4218,7 +4232,10 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return alPreguntarExistencias(clienteId, texto, lista.isEmpty() ? null : new EleccionPendiente(lista, null));
     }
 
-    /** R65: el stock real de ESE artículo (leído ahora) y, si dijo para cuántas, si alcanza. Queda esperando su «sí». */
+    /**
+     * R65: si hay de ESE artículo (leído ahora) y, si dijo para cuántas, si alcanza. Queda esperando su «sí» o su número. R74: preguntar no
+     * enseña cuántas hay; solo si PIDE más de las que hay se le dice «solo tengo N» ({@link #siNoAlcanza}).
+     */
     private Optional<RespuestaDePedido> decirCuantasHay(long clienteId, ArticuloParaPedido articulo, Integer paraCuantas, List<ArticuloParaPedido> lista) {
         ArticuloParaPedido a = leerArticulo(articulo.id()).orElse(articulo);
         borradores.descartar(clienteId);   // el «sí» que sigue es de este artículo, no de un resumen anterior
@@ -4227,29 +4244,24 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         unoPorUno.remove(clienteId);
         reintentosDeEleccion.remove(clienteId);
         reintentosDeConfirmacion.remove(clienteId);
-        log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} (para {}); se le dice el stock real", clienteId, a.id(), paraCuantas);
+        log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} (para {}); se le dice si hay y si alcanza", clienteId, a.id(), paraCuantas);
         if (!a.seOfrece() || (paraCuantas != null && paraCuantas > ValidadorDeSolicitud.MAX_CANTIDAD)) {
             return Optional.of(conArticuloElegido(clienteId, a, paraCuantas));   // explica por qué no se puede, como siempre
         }
-        if (paraCuantas != null) {
-            Optional<RespuestaDePedido> soloHay = siNoAlcanza(clienteId, a, paraCuantas);
-            if (soloHay.isPresent()) {
-                return soloHay;
-            }
-        }
+        boolean alcanza = paraCuantas != null && paraCuantas <= a.stock();
         precioOPiezas.remove(clienteId);
         ofertaDeStock.remove(clienteId);
-        confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(a, paraCuantas, lista.size() > 1 ? new ArrayList<>(lista) : null));
+        confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(a, alcanza ? paraCuantas : null, lista.size() > 1 ? new ArrayList<>(lista) : null));
         String nombre = limpiar(a.nombre(), MAX_NOMBRE);
-        return Optional.of(new RespuestaDePedido(paraCuantas == null ? TextosDePedido.cuantasHayYSiLoQuiere(nombre, a.stock())
-                : TextosDePedido.siAlcanza(nombre, a.stock(), paraCuantas), false));
+        return Optional.of(new RespuestaDePedido(paraCuantas == null ? TextosDePedido.siHayYSiLoQuiere(nombre)
+                : alcanza ? TextosDePedido.siAlcanza(nombre, paraCuantas) : TextosDePedido.noAlcanzaPara(nombre, paraCuantas), false));
     }
 
     private Optional<RespuestaDePedido> preguntarDeCual(long clienteId, List<ArticuloParaPedido> lista, Integer paraCuantas) {
         soltarEsperaDeCantidad(clienteId);
         confirmacionPendiente.remove(clienteId);
         eleccionPendiente.put(clienteId, new EleccionPendiente(new ArrayList<>(lista), paraCuantas, true));
-        return Optional.of(new RespuestaDePedido(TextosDePedido.deCualLeDigoCuantasHay(renglonesDe(clienteId, lista)), false));
+        return Optional.of(new RespuestaDePedido(TextosDePedido.deCualQuiereSaberSiHay(renglonesDe(clienteId, lista)), false));
     }
 
     /** «NOMBRE — $precio — código: X» de cada opción, como en las listas del sistema. */
@@ -5518,6 +5530,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    @Override
+    public boolean esZonaDeEntrega(String lugar) {
+        LugarDeEntrega l = buscarLugar(leerLugares(), lugar);
+        return l != null && !l.recogerEnLocal();
     }
 
     private static LugarDeEntrega buscarLugar(List<LugarDeEntrega> todos, String dicho) {

@@ -553,7 +553,8 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             return;
         }
 
-        // R67 a R70 y R72 (2026-12-26): «¿están abiertos ahorita?», «¿abren el 1 de enero?», «¿cuánto tiempo me guardan el apartado?», «¿dan garantía?», «explícame la campaña»:
+        // R67 a R70, R72 y R73 (2026-12-26): «¿están abiertos ahorita?», «¿abren el 1 de enero?», «¿cuánto tiempo me guardan el apartado?», «¿dan garantía?»,
+        // «¿me haces un descuento?», «¿cuánto cobran por llevarlo a Tejupilco?», «explícame la campaña»:
         // el sistema ya sabe la respuesta y la da siempre igual, sin la IA (unas veces daba el dato y otras lo pasaba a una persona).
         if (contestarPreguntaDelNegocio(cliente, mensaje, esPrimeraVez, clave)) {
             return;
@@ -1125,7 +1126,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
     }
 
     /**
-     * R67 a R70 y R72: las preguntas del negocio que el sistema contesta siempre igual. No toca lo que esté esperando (lista, resumen, carrito). Devuelve
+     * R67 a R70, R72 y R73: las preguntas del negocio que el sistema contesta siempre igual. No toca lo que esté esperando (lista, resumen, carrito). Devuelve
      * false si no es una de esas o si falta el dato (sin horario configurado, sin campaña vigente, bot que no toma pedidos): entonces sigue la IA.
      */
     private boolean contestarPreguntaDelNegocio(ClienteWhatsapp cliente, MensajeEntrante mensaje, boolean esPrimeraVez, String clave) {
@@ -1137,7 +1138,10 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             log.warn("WhatsApp cliente {}: falló la respuesta fija del negocio ({}); sigue la IA", cliente.id(), e.toString());
             return false;
         }
-        boolean loVeUnaPersona = tema.isPresent() && tema.get() == PreguntasDelNegocio.Tema.GARANTIA_O_CAMBIOS;
+        boolean loVeUnaPersona = tema.isPresent() && tema.get().loVeUnaPersona();
+        if (tema.isPresent() && tema.get() == PreguntasDelNegocio.Tema.COSTO_DE_ENTREGA && !seLlevaA(PreguntasDelNegocio.lugarDeLaEntrega(mensaje.texto()))) {
+            return false;   // «¿cuánto cobran por llevarlo a Toluca?»: ahí no se entrega (o no se sabe qué lugar es); eso lo dice la IA con las zonas
+        }
         if (texto == null && !loVeUnaPersona) {
             return false;
         }
@@ -1157,7 +1161,12 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         return true;
     }
 
-    /** null si falta el dato, o si es garantía o cambios (R69: el bot nunca da condiciones; siempre sale el mismo aviso y a una persona le llega). */
+    /** R73: sin lugar, o con uno que sí es de las zonas de entrega. */
+    private boolean seLlevaA(Optional<String> lugar) {
+        return lugar.isEmpty() || (pedidos != null && pedidos.esZonaDeEntrega(lugar.get()));
+    }
+
+    /** null si falta el dato, o si lo ve una persona (R69 garantía y cambios, R73 descuento y costo de la entrega: siempre sale el mismo aviso y a una persona le llega). */
     private String respuestaDelNegocio(PreguntasDelNegocio.Tema tema, String loQueDijo) {
         boolean conPedidos = pedidos != null && tomaPedidos;
         return switch (tema) {
@@ -1166,7 +1175,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
             case CUANTO_SE_GUARDA_EL_APARTADO -> conPedidos ? PreguntasDelNegocio.cuantoSeGuardaElApartado() : null;
             case CUANTO_SE_ABONA -> conPedidos ? PreguntasDelNegocio.cuantoSeAbona() : null;
             case CADA_CUANDO_SE_ABONA -> conPedidos ? PreguntasDelNegocio.cadaCuandoSeAbona() : null;
-            case GARANTIA_O_CAMBIOS -> null;
+            case GARANTIA_O_CAMBIOS, DESCUENTO, COSTO_DE_ENTREGA -> null;
         };
     }
 
@@ -1863,7 +1872,7 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
         mandarElAvisoDeQueLoRevisaUnaPersona(cliente, esPrimeraVez, ultimoMensaje);
     }
 
-    /** El aviso, la marca y el correo de arriba, sin decir quién lo decidió: también lo usa el sistema con la garantía y los cambios (R69). */
+    /** El aviso, la marca y el correo de arriba, sin decir quién lo decidió: también lo usa el sistema con la garantía y los cambios (R69), el descuento y el costo de la entrega (R73). */
     private void mandarElAvisoDeQueLoRevisaUnaPersona(ClienteWhatsapp cliente, boolean esPrimeraVez, String ultimoMensaje) {
         Optional<HorarioDeAtencion> h = consultarHorario();
         boolean fueraDeHorario = h.isPresent() && !h.get().abiertoEn(reloj.instant());

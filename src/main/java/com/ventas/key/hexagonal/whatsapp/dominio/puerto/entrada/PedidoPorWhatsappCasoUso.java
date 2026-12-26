@@ -124,6 +124,11 @@ public interface PedidoPorWhatsappCasoUso {
     /** Lo que lleva y «¿Quieres algo más?»; vacío si no lleva nada. */
     java.util.Optional<RespuestaDePedido> preguntarSiQuiereAlgoMas(long clienteId);
 
+    /** R73: ¿ese lugar, como lo escribió el cliente, es una de las zonas a las que se lleva? (el local no cuenta). Por omisión, no. */
+    default boolean esZonaDeEntrega(String lugar) {
+        return false;
+    }
+
     /** El cliente confirmó un artículo: se valida contra la base y se guarda en su venta en curso (R24). NO descuenta stock. */
     RespuestaDePedido agregarArticulo(long clienteId, LineaSolicitada articulo);
 
