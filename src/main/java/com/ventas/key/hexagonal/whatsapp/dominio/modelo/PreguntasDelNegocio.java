@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Preguntas del negocio que el SISTEMA sabe contestar siempre igual (R67 a R70, R72 y R73). Java puro: sin Spring ni base.
+ * Preguntas del negocio que el SISTEMA sabe contestar siempre igual (R67 a R70, R72, R73 y R78). Java puro: sin Spring ni base.
  *
  * <p>La IA tenía el dato en sus reglas y aun así unas veces lo decía y otras pasaba la pregunta a una persona. Solo cuenta cuando el mensaje
  * ENTERO es esa pregunta («¿están abiertos ahorita?»); si dice algo más («¿abren el sábado y tienen bolsas?», «¿cuánto sería de abono de la bolsa
@@ -35,11 +35,15 @@ public final class PreguntasDelNegocio {
         /** «¿Me haces un descuento en la bolsa guess?»: solo lo ve una persona. */
         DESCUENTO,
         /** «¿Cuánto cobran por llevarlo a Tejupilco?»: el bot no tiene ese costo; {@link #lugarDeLaEntrega} dice a dónde. */
-        COSTO_DE_ENTREGA;
+        COSTO_DE_ENTREGA,
+        /** «¿Hacen factura?»: no se factura, y eso ya es la respuesta; no la ve una persona. */
+        FACTURA,
+        /** «Ya tengo mi QR de la campaña, ¿cómo lo uso?»: lo valida una persona. */
+        USAR_EL_QR;
 
         /** El bot no tiene la respuesta: siempre sale el aviso de «eso lo revisa y te lo confirma una persona» y a una persona le llega. */
         public boolean loVeUnaPersona() {
-            return this == GARANTIA_O_CAMBIOS || this == DESCUENTO || this == COSTO_DE_ENTREGA;
+            return this == GARANTIA_O_CAMBIOS || this == DESCUENTO || this == COSTO_DE_ENTREGA || this == USAR_EL_QR;
         }
     }
 
@@ -159,6 +163,59 @@ public final class PreguntasDelNegocio {
         return m.matches() && (m.group(LUGAR) == null || !PREGUNTA_ALGO_MAS.matcher(m.group(LUGAR)).find());
     }
 
+    // ─────────────── R78: factura y QR de la campaña ───────────────
+
+    private static final String UNA_FACTURA = "(?:(?:la|una|las|alguna|algun tipo de|mi|con|de) )*(?:facturas?|facturacion|(?:comprobantes?|recibos?) fiscal(?:es)?)(?: (?:electronicas?|fiscal|fiscales|del sat))?";
+    /** «De mi compra», «si compro algo». Con un artículo o con piezas («si compro 12 piezas») dice algo más y sigue la IA. */
+    private static final String SI_COMPRO = "si (?:les |te |le )?(?:compro|llevo|pido|hago (?:un|mi) pedido|hago (?:una|mi) compra)(?: (?:algo|ahi|aqui|alli|hoy|con ustedes|contigo|en la tienda|en linea|por aqui"
+            + "|por whatsapp|un articulo|varias cosas))*";
+    private static final String DE_SU_COMPRA = "(?: (?:(?:de|en|por|para|con|del) )?(?:(?:el|la|los|las|mi|mis|un|una|su|sus|lo|que|este|esta|ese|esa|todo|toda|todos|todas) )*"
+            + "(?:compras?|pedidos?|productos?|articulos?|ventas?|cosas?|eso|esto|todo|apartados?|compre|compro|tienda|negocio))?(?: " + SI_COMPRO + ")?";
+    private static final String QUIENES = "(?:" + SI_COMPRO + " )?(?:(?:me|nos|se|ustedes|la tienda|el negocio|aqui|ahi|tambien|no|si|les|te) )*";
+    private static final String FACTURAR = "(?:facturar(?:me|nos|lo|la|melo|mela)?|(?:hacer|dar|emitir|pedir|solicitar|sacar|tener|obtener|generar|mandar|enviar|expedir|extender)(?:me|nos|les|te)? " + UNA_FACTURA + ")";
+    private static final Pattern FACTURA = entero(
+            QUIENES + "(?:hacen|haces|hace|dan|das|da|darian|emiten|emites|emite|tienen|tienes|tiene|manejan|manejas|maneja|expiden|expide|entregan|entregas|entrega|sacan|sacas|ofrecen|ofreces|generan"
+                    + "|mandan|extienden|incluyen|incluye|hay|viene|vienen|trae|traen|cuentan|cuenta) " + UNA_FACTURA + DE_SU_COMPRA,
+            QUIENES + "(?:facturan|facturas|factura|facturarian|facturarias|facturaria)" + DE_SU_COMPRA,
+            QUIENES + "(?:puedes|pueden|puede|puedo|podemos|podrias|podrian|podria|podran|podra|es posible|hay forma de|hay manera de|como puedo|como le hago para|como hago para|que necesito para|que ocupo para"
+                    + "|que datos necesitan para|que se necesita para)(?: (?:que|me|nos|les|te))* " + FACTURAR + DE_SU_COMPRA,
+            "como (?:pido|solicito|saco|obtengo) " + UNA_FACTURA + DE_SU_COMPRA,
+            "(?:quiero|quisiera|necesito|necesitaria|ocupo|requiero|me gustaria|voy a (?:necesitar|querer|ocupar|requerir))(?: que me (?:den|des|hagan|hagas|manden|mandes|emitan))? (?:" + UNA_FACTURA + "|" + FACTURAR
+                    + "|que me (?:facturen|factures|lo facturen|la facturen))" + DE_SU_COMPRA,
+            UNA_FACTURA + DE_SU_COMPRA);
+    private static final Pattern NOMBRA_LA_FACTURA = Pattern.compile("\\bfactur\\w*");
+    /** Junto con la factura preguntó algo que sí ve una persona (o el pago, su pedido…): el aviso de la IA puede ser por eso. */
+    private static final Pattern ADEMAS_DE_LA_FACTURA = Pattern.compile("\\b(?:garant\\w*|cambi\\w*|devol\\w*|reembols\\w*|descuent\\w*|rebaj\\w*|envi\\w*|entreg\\w*|llev(?:an|as|ar\\w*)|domicilio|qr|pedidos?|apartad\\w*"
+            + "|abon\\w*|pag\\w*|transfer\\w*|persona|encargad[oa]|asesor\\w*|duen[oa]|medidas?|tallas?|material|original\\w*)\\b");
+
+    /** «Si compro 12 piezas, ¿dan factura?»: nombra la factura y nada que tenga que ver una persona. */
+    public static boolean soloLeFaltaSaberDeLaFactura(String texto) {
+        String t = normal(texto);
+        return NOMBRA_LA_FACTURA.matcher(t).find() && !ADEMAS_DE_LA_FACTURA.matcher(t).find();
+    }
+
+    public static String noFacturamos() {
+        return "Una disculpa, no facturamos 😊 ¿Te ayudo con algo más? 💖";
+    }
+
+    private static final String EL_QR = "(?:(?:mi|el|un|este|ese) )*(?:codigo )?qr(?: (?:(?:de|del|en|por|para|al|la|el|mi|esta|esa|su|dia|los) )*(?:campana|reyes|navidad|meta|promocion|juguetes|correo|email|compras?))*";
+    private static final String USARLO = "(?:us|utili|present|ensen|muestr|mostr|valid|aplic|canje|escane|activ|registr|hag|hac)\\w*";
+    private static final String COMO_SE_USA = "(?:como|donde|en donde|a donde|cuando|a quien|con quien|que)(?: (?:se|lo|le|les|me|puedo|debo|deberia|podria|tengo|tendria|hay|que|es que))* " + USARLO;
+    private static final String CON_EL = "(?: (?:con (?:el|eso|ese|ello)|en la tienda|ahi|aqui|para (?:usarlo|validarlo|que valga)))*";
+    private static final Pattern USAR_EL_QR = entero(
+            "(?:(?:ya|aqui|ahi|pues|yo) )*(?:tengo|traigo|recibi|cuento con|me (?:llego|mandaron|enviaron|dieron|aparecio|salio))(?: ya| aqui)? " + EL_QR
+                    + "(?:(?: (?:y|pero|entonces|ahora|luego))* (?:(?:no se |quiero saber |dime )?" + COMO_SE_USA + CON_EL + "|que (?:hago|sigue|procede)|como funciona|quiero " + USARLO + "|puedo " + USARLO + "))?",
+            COMO_SE_USA + "(?: con)? " + EL_QR + "(?: en la tienda| ahi| aqui)?",
+            "(?:(?:me|les|te) )*(?:quiero|quisiera|puedo|podria|necesito|me gustaria|vengo a|voy a|deseo|puedes|pueden|podrias|podrian|ayudas a|ayudan a|ayudame a)(?: (?:ayudar a|me|les|te))* " + USARLO + " " + EL_QR);
+    private static final Pattern NOMBRA_EL_QR = Pattern.compile("\\bqr\\b");
+    private static final Pattern COMO_LO_USO = entero(COMO_SE_USA + CON_EL);
+
+    /** ¿El cliente está hablando de su QR? También «¿y cómo lo uso?»: de qué habla lo dice la respuesta de la IA. */
+    public static boolean hablaDeSuQr(String texto) {
+        String t = normal(texto);
+        return NOMBRA_EL_QR.matcher(t).find() || (!esLargo(t) && COMO_LO_USO.matcher(t).matches());
+    }
+
     private static String normal(String texto) {
         return TextosDePedido.clave(texto);
     }
@@ -188,6 +245,12 @@ public final class PreguntasDelNegocio {
         }
         if (preguntaElCostoDeEntrega(t)) {
             return Optional.of(Tema.COSTO_DE_ENTREGA);
+        }
+        if (FACTURA.matcher(t).matches()) {
+            return Optional.of(Tema.FACTURA);
+        }
+        if (USAR_EL_QR.matcher(t).matches()) {
+            return Optional.of(Tema.USAR_EL_QR);
         }
         if (CADA_CUANDO_SE_ABONA.matcher(t).matches()) {
             return Optional.of(Tema.CADA_CUANDO_SE_ABONA);
