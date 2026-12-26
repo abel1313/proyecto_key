@@ -674,8 +674,8 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 
 ### R65 — «¿Cuántas hay de la 2?» y «¿alcanza para 6?» las contesta el sistema (2026-12-26)
 
-- Con el stock leído en ese momento, por número, por nombre o por el «¿Es este?» que espera. Si dijo para cuántas, contesta si alcanza; si no, ofrece las que hay (R45). Queda esperando el «sí» de ese artículo, y «no» regresa a la lista.
-- Sin decir de cuál y con varias a la vista: «¿De cuál te digo cuántas tengo?».
+- Con el stock leído en ese momento, por número, por nombre o por el «¿Es este?» que espera. Si dijo para cuántas, contesta si alcanza o no; si no, que sí hay y cuántas quiere. Nunca dice cuántas hay (R74). Queda esperando el «sí» o el número de ese artículo, y «no» regresa a la lista.
+- Sin decir de cuál y con varias a la vista: «¿De cuál quieres saber?».
 - «¿Me alcanza con $500?» y «¿ya me alcanza para la campaña?» no son de existencias.
 
 ### R66 — Pedir otra cosa con la lista a la vista (2026-12-26)
@@ -712,3 +712,14 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - Solo si el mensaje entero pregunta si abren, si cierran o a qué hora, un día: una fecha, «mañana», «los domingos», «el fin de semana», «año nuevo», «días festivos». Contesta que ese día sí se abre y su horario, con el día de la semana que le toca a esa fecha («El viernes 1 de enero sí abrimos, de 11:00 a.m. a 6:00 p.m.»). La IA contestaba con lo de ahorita o decía «ahí está cerrado».
 - Los festivos valen lo mismo que cualquier otro día de esa semana (decisión del dueño, 2026-12-25). Si algún día el negocio cierra en una fecha, hace falta guardarla en la configuración y revisarla aquí.
 - Si el día es hoy y ya abrió o ya cerró, contesta como R67. Dos fechas en un mensaje, una fecha que no existe o que ya pasó, o algo más en la pregunta: sigue la IA. Vive en `PreguntaPorUnDia`.
+
+### R73 — Descuento y costo de la entrega: siempre sale el aviso (2026-12-26)
+
+- «¿Me haces un descuento en la bolsa guess?» y «¿cuánto cobran por llevarlo a Tejupilco?»: el sistema avisa a una persona (correo y marca) y lo dice, como R69. La IA lo contestaba distinto cada vez y a veces prometía que alguien lo vería sin que a nadie le llegara. Lo que estaba esperando (un «sí», una cantidad) no se pierde.
+- No son de aquí y siguen con la IA: descuento por varias piezas (no hay mayoreo), el de la campaña o de un código, y el costo a un lugar que no es zona de entrega («no llegamos ahí» no necesita a nadie).
+- Amplía R62 y R69: «solo lo puede ver una persona», «una persona te confirma el costo» y «no tengo ese dato, pero una persona se pone en contacto contigo», escritos por la IA, cuentan como `##HUMANO##`. Ofrecerlo («¿quieres que…?») y los pasos normales del pedido («una persona se pone en contacto para acordar la entrega») no cuentan.
+
+### R74 — A «¿cuántas hay?» nunca se contesta con el número (2026-12-26)
+
+- «¿Cuántas tienes de la 2?» → «Sí tengo *X* disponible 😊 ¿Cuántas quieres?». «¿Alcanza para 6?» → «¡Sí me alcanza!» o «no me alcanza para 6», sin el total. Aplica con la lista a la vista, con el «¿Es este?» y con la espera de la cantidad. Regresa a lo que ya decía R45: R65 había quedado dando el número.
+- La única excepción sigue siendo la de R45: si PIDE más de las que hay, «de *X* solo tengo 7 piezas, ¿te llevo las 7?».

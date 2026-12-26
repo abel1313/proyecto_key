@@ -7,6 +7,18 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: el aviso de descuento y costo de entrega, y no decir cuántas hay (R73, R74)
+Dónde vive: `PreguntasDelNegocio` (`DESCUENTO`, `COSTO_DE_ENTREGA`, `lugarDeLaEntrega`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaLoVe`, `RecibirMensajeWhatsappService.respuestaDelNegocio`, `PedidoPorWhatsappService` (`esZonaDeEntrega`, `decirCuantasHay`, `existenciasConAlgoPorConfirmar`), `TextosDePedido` (`siHayYCuantasQuiere`, `siHayYSiLoQuiere`, `siAlcanza`, `noAlcanzaPara`)
+
+Debe comprobar:
+- [ ] «¿me haces un descuento en la bolsa guess?», «hazme una rebaja» → el aviso, un solo correo, conversación marcada. «¿me das descuento por 12 piezas?», «el descuento de la campaña» → contesta la IA.
+- [ ] «¿cuánto cobran por llevarlo a Tejupilco?», «¿tiene costo la entrega?» → el aviso. A un lugar que no es zona («a Toluca») → contesta la IA. «¿cuánto cuesta esa para llevar?», «¿hacen entregas a domicilio?» → no son de aquí.
+- [ ] IA sin marca: «eso solo lo puede ver una persona del equipo», «una persona te confirma el costo de la entrega», «no tengo ese dato, pero al hacer tu pedido una persona se pone en contacto contigo» → conversación marcada y aviso.
+- [ ] IA: «una persona se pone en contacto contigo para acordar la entrega», «¿quieres que lo revise una persona?» → sin aviso.
+- [ ] Con un «¿Es este?» o un «¿cuántas piezas?» pendiente + descuento o costo de entrega → el aviso, y después «sí» o el número siguen con ese artículo.
+- [ ] Artículo con 2 piezas: «¿cuántas tienes?» → que sí hay, sin el 2; «¿alcanza para 6?» → no alcanza para 6, sin el 2; luego «¿y para 2?» → sí alcanza, y «sí» agrega 2.
+- [ ] El mismo artículo: «quiero 5» → «solo tengo 2 piezas» (R45, no cambia). Agotado → no disponible.
+
 ### 2026-12-26 WhatsApp: «¿Abren el 1 de enero?» (R72)
 Dónde vive: `PreguntaPorUnDia`, `HorarioDeAtencion.deUnDia`, `PreguntasDelNegocio.leer`, `RecibirMensajeWhatsappService.respuestaDelNegocio`
 
@@ -45,7 +57,7 @@ Debe comprobar:
 - [ ] IA sin marca: «eso te lo confirma una persona del equipo» → conversación marcada y aviso; «¿quieres que te lo confirme una persona?» → no.
 - [ ] Con campaña: «ya tengo mi QR, ¿ya me toca?», «¿cuántos me faltan?» → contesta la IA; «¿qué juguetes entran en la campaña?» → la lista.
 - [ ] Lista a la vista + «foto de la 3» → foto del renglón 3; «fotos de la 1 y la 4» → dos fotos; «foto de la 9» → «¿De cuál artículo quieres la foto?».
-- [ ] Lista a la vista + «¿cuántas hay de la 2?» → el stock de hoy y espera su «sí»; «no» → regresa a la lista; «¿alcanza para 6?» → «¿De cuál te digo cuántas tengo?».
+- [ ] Lista a la vista + «¿cuántas hay de la 2?» → que sí hay, sin decir cuántas (R74), y espera su «sí»; «no» → regresa a la lista; «¿alcanza para 6?» → «¿De cuál quieres saber?».
 - [ ] Lista de bolsas + «quiero ver termos» o «termos» → los termos; «otra cosa» → suelta la lista.
 - [ ] Una conversación guardada antes de este cambio (elección o «¿Es este?» pendiente) se lee sin error.
 - [ ] Precio 249.50 en el catálogo que lee la IA → «$249.50»; 250 → «$250».

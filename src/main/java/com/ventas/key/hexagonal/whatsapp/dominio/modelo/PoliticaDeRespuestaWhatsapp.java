@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.whatsapp.dominio.modelo;
 
 import com.ventas.key.hexagonal.botredes.dominio.modelo.PoliticaDeRespuesta;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -84,8 +85,31 @@ public final class PoliticaDeRespuestaWhatsapp {
      */
     private static boolean diceQueUnaPersonaLoVe(String enMinusculas) {
         String sinPreguntas = PREGUNTA.matcher(enMinusculas).replaceAll(". ");
+        boolean noLoSabe = false;
+        boolean lePasaAUnaPersona = false;
         for (String frase : sinPreguntas.split("[.!\\n]+")) {
             if (LO_VE_UNA_PERSONA.matcher(frase).find() && !SOLO_LO_OFRECE.matcher(frase).find()) {
+                return true;
+            }
+            // R73: «un descuento solo lo puede ver una persona», «una persona te confirma el costo». El día, el pago y los abonos sí se acuerdan
+            // con una persona: ahí eso es la respuesta.
+            if (LO_DECIDE_UNA_PERSONA.matcher(frase).find() && !OFRECE.matcher(frase).find()
+                    && (DE_DINERO.matcher(frase).find() || (!SE_ACUERDA.matcher(frase).find() && !AL_HACER_SU_PEDIDO.matcher(frase).find()))) {
+                return true;
+            }
+            noLoSabe |= diceQueNoLoSabe(frase);
+            lePasaAUnaPersona |= UNA_PERSONA_LE_ESCRIBE.matcher(frase).find() && !OFRECE.matcher(frase).find();
+        }
+        // R73: «no tengo el costo de la entrega. Pero si haces tu pedido, una persona se pondrá en contacto»: lo que no supo no lo ve nadie.
+        return noLoSabe && lePasaAUnaPersona;
+    }
+
+    /** «No tengo información del costo de entrega», «no cuento con ese dato». El día y la hora se acuerdan al hacer su pedido: eso no es un dato que falte. */
+    private static boolean diceQueNoLoSabe(String frase) {
+        Matcher m = NO_LO_SABE.matcher(frase);
+        while (m.find()) {
+            String loQueNoSabe = frase.substring(m.start()).split("[,;:]| pero | aunque ")[0];
+            if (!NO_LO_SABE_Y_ES_LA_RESPUESTA.matcher(loQueNoSabe).find() && (DE_DINERO.matcher(loQueNoSabe).find() || !DEL_DIA.matcher(loQueNoSabe).find())) {
                 return true;
             }
         }
@@ -110,6 +134,34 @@ public final class PoliticaDeRespuestaWhatsapp {
             + "|\\bpuedes? (?:consultar|preguntar|confirmar|verificar)"
             // R68: que las fechas de los abonos se acuerdan con una persona es la respuesta, no un pendiente.
             + "|\\bfechas\\b[^.]*\\babonos?\\b|\\babonos?\\b[^.]*\\bfechas\\b|\\bcantidad\\b[^.]*\\bfechas\\b", Pattern.UNICODE_CHARACTER_CLASS);
+
+    private static final String QUIEN_ES = QUIEN + "(?: del (?:equipo|negocio)| de la tienda)?";
+    /** R73: lo que solo puede ver, dar o confirmar una persona. */
+    private static final Pattern LO_DECIDE_UNA_PERSONA = Pattern.compile(
+            "\\bl[oa]s? (?:puede|pueden|podría|podrían|tiene que|tienen que|debe) (?:ver|dar|autorizar|confirmar|revisar|decidir|hacer|aplicar|ofrecer|checar|decir|resolver|aprobar|responder|contestar)(?:te|le)? "
+                    + "(?:solo |solamente |únicamente )?" + QUIEN + "\\b"
+            + "|\\b" + QUIEN_ES + " (?:te )?(?:puede|podrá|podría|pueden|debe|tiene que) (?:confirmar|autorizar|revisar|decir|dar|ver|resolver|precisar|informar|aprobar)\\p{L}*\\b"
+            + "|\\b" + QUIEN_ES + " te (?:confirma|confirmará|va a confirmar|dice|dirá|va a decir|informa|informará|indica|indicará|da|dará|precisa|precisará) (?:el|la|los|las|si|cuánto|cuál|cuáles|qué|ese|esa|eso|esos|esas)\\b",
+            Pattern.UNICODE_CHARACTER_CLASS);
+    /** El día, el pago, la entrega y los abonos se acuerdan con una persona: decirlo es la respuesta. */
+    private static final Pattern SE_ACUERDA = Pattern.compile("\\b(?:días?|horas?|horario|fechas?|cuándo|abonos?|datos|cuenta|transferencia|pagos?|pagar|entregas?|pedido|cita)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern DEL_DIA = Pattern.compile("\\b(?:días?|horas?|horario|fechas?|cuándo)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern DE_DINERO = Pattern.compile("\\b(?:costos?|cuánto (?:cuesta|cobr|sale)\\p{L}*|cobr\\p{L}*|tarifas?|descuentos?|rebajas?)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern AL_HACER_SU_PEDIDO = Pattern.compile(
+            "\\b(?:al|cuando|después de|en cuanto|si) (?:hacer|hagas|haces|confirmar|confirmes|terminar|termines) (?:tu|el|su|un) (?:pedido|compra)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern NO_LO_SABE = Pattern.compile(
+            "\\bno (?:tengo|tenemos|cuento con|contamos con|manejo|manejamos|dispongo de|disponemos de|me aparece|me aparecen|encuentro|veo)(?: \\p{L}+){0,3} (?:información|info|datos?|detalles?)\\b"
+            + "|\\bno (?:tengo|tenemos|cuento con|contamos con|manejo|dispongo de|me aparece|me aparecen|encuentro|veo)(?: \\p{L}+){0,2} (?:el|los|un|la|las) (?:costos?|precios?|tarifas?|medidas?)\\b"
+            + "|\\bno (?:sé|sabemos|sabría|conozco|conocemos)\\b|\\b(?:desconozco|desconocemos)\\b"
+            + "|\\bno (?:puedo|podría|podemos|me es posible) (?:confirmar|decir|indicar|informar|precisar)\\p{L}*\\b"
+            + "|\\bno (?:puedo|podría|podemos|me es posible) dar\\p{L}*(?: \\p{L}+){0,2} (?:información|info|datos?|detalles?|costos?|respuesta)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    /** No decir cuántas piezas hay ni los datos de otra persona ES la respuesta: ahí no falta nada. */
+    private static final Pattern NO_LO_SABE_Y_ES_LA_RESPUESTA = Pattern.compile("\\b(?:cuántas|piezas|existencias|unidades|cantidad exacta|otras? personas?|otros clientes|privacidad)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern UNA_PERSONA_LE_ESCRIBE = Pattern.compile(
+            "\\b" + QUIEN_ES + " (?:también )?(?:se (?:pone|pondrá|va a poner|pondría|comunica|comunicará|va a comunicar)"
+                    + "|(?:te |l[oa]s? )+(?:contacta|contactará|va a contactar|escribe|escribirá|llama|llamará|confirma|confirmará|va a confirmar|dice|dirá|da|dará|informa|informará|avisa|avisará|responde|responderá|ayuda|ayudará|revisa|revisará))\\b"
+            + "|\\b(?:se pondrá en contacto|se comunicará|consult\\p{L}*|pregunt\\p{L}*|verific\\p{L}*|acord\\p{L}*|acuerd\\p{L}*)(?: \\p{L}+){0,8} (?:con|a) " + QUIEN + "\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern OFRECE = Pattern.compile("\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b", Pattern.UNICODE_CHARACTER_CLASS);
 
     /** R60: «**así**» no se ve en negritas en WhatsApp (salen los asteriscos): se deja «*así*», aunque la IA no siga la indicación. */
     static String negritasDeWhatsapp(String texto) {

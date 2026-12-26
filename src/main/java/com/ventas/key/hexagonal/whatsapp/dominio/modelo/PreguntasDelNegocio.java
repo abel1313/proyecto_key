@@ -6,10 +6,11 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Preguntas del negocio que el SISTEMA sabe contestar siempre igual (R67 a R70 y R72). Java puro: sin Spring ni base.
+ * Preguntas del negocio que el SISTEMA sabe contestar siempre igual (R67 a R70, R72 y R73). Java puro: sin Spring ni base.
  *
  * <p>La IA tenía el dato en sus reglas y aun así unas veces lo decía y otras pasaba la pregunta a una persona. Solo cuenta cuando el mensaje
  * ENTERO es esa pregunta («¿están abiertos ahorita?»); si dice algo más («¿abren el sábado y tienen bolsas?», «¿cuánto sería de abono de la bolsa
@@ -30,7 +31,16 @@ public final class PreguntasDelNegocio {
         /** «¿Cada cuándo tengo que abonar?» */
         CADA_CUANDO_SE_ABONA,
         /** «¿Dan garantía?», «¿puedo cambiarlo si no me queda?»: el bot no da esa información, la da una persona. */
-        GARANTIA_O_CAMBIOS
+        GARANTIA_O_CAMBIOS,
+        /** «¿Me haces un descuento en la bolsa guess?»: solo lo ve una persona. */
+        DESCUENTO,
+        /** «¿Cuánto cobran por llevarlo a Tejupilco?»: el bot no tiene ese costo; {@link #lugarDeLaEntrega} dice a dónde. */
+        COSTO_DE_ENTREGA;
+
+        /** El bot no tiene la respuesta: siempre sale el aviso de «eso lo revisa y te lo confirma una persona» y a una persona le llega. */
+        public boolean loVeUnaPersona() {
+            return this == GARANTIA_O_CAMBIOS || this == DESCUENTO || this == COSTO_DE_ENTREGA;
+        }
     }
 
     private PreguntasDelNegocio() {
@@ -104,6 +114,49 @@ public final class PreguntasDelNegocio {
             "(?:y )?" + SI_NO_LE_QUEDA + " (?:que pasa|que hago|que puedo hacer)",
             "(?:l[oa]s? )?(?:puedo|podria|se puede|se pueden|puede uno) (?:devolver|regresar)(?:l[oa]s?)?(?: (?:despues|luego|una compra|un articulo|un producto|mi compra|la compra|las compras))?");
 
+    // ─────────────── R73: descuento y costo de la entrega ───────────────
+
+    private static final String UN_DESCUENTO = "(?: (?:un|una|el|algun|alguna|mas|tantito|un poco de|poquito|un poquito de|buen|pequeno|pequena))* (?:descuentos?|descuentitos?|rebaja|rebajita)";
+    /** «En la bolsa guess», «del great jeans talla 9». Con piezas es mayoreo, y la campaña, la meta y los códigos son otra cosa: eso no es de aquí. */
+    private static final String EN_QUE_ARTICULO = "(?: (?:en|de|del|por|para|a|con)(?: (?:talla \\d{1,2}|(?!(?:campana|reyes|navidad|meta|premio|rifa|qr|codigos?|cupon|cupones|promocion|promociones"
+            + "|promo|mayoreo|mayor|si|llevo|llevar|llevando|compro|comprar|comprando|cantidad|piezas?|varias|varios|dos|tres|cuatro|cinco|seis|diez|docena|cada|y|e|o|pero|cuanto|cuanta|cuantos"
+            + "|cuantas|que|foto|envio|entrega)\\b)[a-z]+)){1,8})?";
+    private static final Pattern DESCUENTO = entero(
+            "(?:no )?(?:me |nos )?(?:puedes|pueden|podrias|podrian|podras|podran|puede|podria) (?:hacer|dar|dejar|ofrecer|conseguir|aplicar)(?:me|nos)?" + UN_DESCUENTO + EN_QUE_ARTICULO,
+            "(?:no )?(?:me|nos) (?:haces|hacen|hace|harias|harian|das|dan|da|darias|darian|ofreces|ofrecen|consigues)" + UN_DESCUENTO + EN_QUE_ARTICULO,
+            "(?:hazme|haganme|dame|denme|quiero|quisiera|necesito|se puede|se podria|habra forma de|hay forma de|es posible)(?: (?:hacer|dar|tener|que me hagan|que me hagas|que me des|que me den))?"
+                    + UN_DESCUENTO + EN_QUE_ARTICULO);
+
+    private static final String LLEVARLO = "(?:llevar|traer|mandar|enviar|entregar|dejar)(?:l[oa]s?|mel[oa]s?|me|noslo|nosla)?(?: (?:el pedido|mi pedido|las cosas|los productos|el producto|todo))?";
+    private static final String LA_ENTREGA = "(?:(?:el|la|los|las|un|su|sus|de|del|por|hacer) )*(?:envios?|entregas?|flete|servicio a domicilio|servicio de entrega|entrega a domicilio|envio a domicilio|" + LLEVARLO
+            + "|que (?:me |nos )?l[oa]s? (?:lleven|traigan|manden|envien|entreguen)|ir a dejarl[oa]s?)";
+    private static final String CUESTA = "(?:cobran|cobras|cobra|cobrarian|cobraria|cobrarias|cuesta|cuestan|costaria|sale|saldria|seria|es|vale|sale mas o menos|pagaria|tengo que pagar|hay que pagar|se paga)";
+    private static final String DE_MAS = "(?: (?:extra|adicional|aparte|mas o menos|aproximadamente|aprox|algo|por))*";
+    /** A dónde: lo que siga a «a», «hasta», «en»… No se adivina aquí si es una de las zonas. */
+    private static final String A_DONDE = "(?: a domicilio)?(?: (?:a|hasta|en|para|hacia|aqui en|aca en|alla en|ahi en) (?<lugar>[a-z][a-z0-9 ]{1,45}?))?";
+    private static final Pattern COSTO_DE_ENTREGA = Pattern.compile(ANTES + "(?:"
+            + "(?:en |a |como )?(?:cuanto|que precio|que costo)(?: (?:me|nos|te|se|mas|es lo que))*(?: " + CUESTA + ")" + DE_MAS + " " + LA_ENTREGA
+            + "|(?:cual es |que |cuanto es |saber )?(?:(?:el|su) )?(?:costo|costos|precio|cargo)(?: (?:extra|adicional))? (?:(?:tiene|tienen|de|del|por|seria|para) )+" + LA_ENTREGA
+            + "|" + LA_ENTREGA + "(?: a domicilio)? (?:(?:tiene|tienen|lleva|llevan|genera|trae|es con|con) (?:(?:algun|un|algo de) )?(?:costo|cargo)(?: (?:extra|adicional|aparte))?|es gratis|es gratuit[oa]|sale gratis"
+            + "|se cobra(?: aparte)?|lo cobran|la cobran|cuanto (?:cuesta|cuestan|sale|es|seria|cobran|vale|costaria))"
+            + "|(?:me |nos |se |lo |la )?(?:cobran|cobras|cobra|cobrarian|cuesta|hay que pagar|se paga)" + DE_MAS + " " + LA_ENTREGA
+            + "|(?:hay|tienen|tiene|lleva) (?:(?:algun|un) )?(?:costo|cargo)(?: (?:extra|adicional))? (?:(?:de|por|del) )?" + LA_ENTREGA
+            + ")" + DE_MAS + A_DONDE + DE_MAS + DESPUES);
+    /** «A mi casa», «aquí»: no dijo un lugar que se pueda buscar en las zonas. */
+    private static final Pattern SIN_LUGAR = Pattern.compile("(?:mi|la|una|tu) (?:casa|domicilio|trabajo|direccion|colonia|pueblo|comunidad)|domicilio|casa|aca|aqui|alla|ahi");
+    private static final Pattern PREGUNTA_ALGO_MAS = Pattern.compile("\\b(?:y|e|o|u|pero|si|que|cuanto|cuando|como|aceptan|tienen|hay)\\b");
+
+    /** A dónde preguntó cuánto cuesta llevarlo, tal como lo dijo («tejupilco»). Vacío si no dijo un lugar. */
+    public static Optional<String> lugarDeLaEntrega(String texto) {
+        Matcher m = COSTO_DE_ENTREGA.matcher(normal(texto));
+        return !m.matches() || m.group("lugar") == null || SIN_LUGAR.matcher(m.group("lugar").trim()).matches() ? Optional.empty() : Optional.of(m.group("lugar").trim());
+    }
+
+    private static boolean preguntaElCostoDeEntrega(String t) {
+        Matcher m = COSTO_DE_ENTREGA.matcher(t);
+        return m.matches() && (m.group("lugar") == null || !PREGUNTA_ALGO_MAS.matcher(m.group("lugar")).find());
+    }
+
     private static String normal(String texto) {
         return TextosDePedido.clave(texto);
     }
@@ -122,6 +175,12 @@ public final class PreguntasDelNegocio {
         }
         if (GARANTIA_O_CAMBIOS.matcher(t).matches()) {
             return Optional.of(Tema.GARANTIA_O_CAMBIOS);
+        }
+        if (DESCUENTO.matcher(t).matches()) {
+            return Optional.of(Tema.DESCUENTO);
+        }
+        if (preguntaElCostoDeEntrega(t)) {
+            return Optional.of(Tema.COSTO_DE_ENTREGA);
         }
         if (CADA_CUANDO_SE_ABONA.matcher(t).matches()) {
             return Optional.of(Tema.CADA_CUANDO_SE_ABONA);

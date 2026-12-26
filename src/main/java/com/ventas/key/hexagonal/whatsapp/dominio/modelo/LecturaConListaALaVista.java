@@ -166,6 +166,15 @@ public final class LecturaConListaALaVista {
         return m.matches() ? lugar(m.group(1)) : null;
     }
 
+    private static final Pattern Y_PARA_CUANTAS = Pattern.compile("(?:(?:y|e|oye|pero|entonces|bueno|a ver|ok) )*para (?:las |los |unas |unos |mis )?" + CANTIDAD
+            + "(?: (?:piezas?|pzas?))?");
+
+    /** «¿Y para 2?» con un artículo esperando: pregunta si alcanza para esas (R74). Null si no. */
+    public static Integer yParaCuantas(String texto) {
+        Matcher m = Y_PARA_CUANTAS.matcher(BusquedaDeArticulos.normalizar(texto));
+        return m.matches() ? cantidad(m.group(1)) : null;
+    }
+
     // ─────────────── R66: quiere ver otra cosa ───────────────
 
     private static final Set<String> PIDE_VER = Set.of(
