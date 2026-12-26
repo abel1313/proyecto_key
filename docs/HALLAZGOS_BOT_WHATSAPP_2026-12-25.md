@@ -8,7 +8,8 @@ Pedido del dueño: *"solo en una rama nueva hay que subir lo que te comenté que
   las pruebas, se midieron otros 77 mensajes en 25 conversaciones de WhatsApp y 2 en el chat de la tienda: de ahí salen los puntos 34 a 45. No se creó ningún pedido.
 - **Estado de cada punto:**
   - 🛠️ = ya hay una corrección escrita en la rama `claude/optimistic-maxwell-voylqv`. Compila y se revisó con datos de prueba, pero
-    **no se ha probado con la IA real** ni está en QA.
+    **falta comprobarla con las pruebas del «después»**. La del 2026-12-25 ya está en QA (PR 136); la de los puntos 34 y 36 (2026-12-26),
+    todavía no.
   - ⏳ = solo encontrado; no hay nada escrito.
 
 ## 1. El bot inventa o da información equivocada
@@ -78,9 +79,9 @@ Pedido del dueño: *"solo en una rama nueva hay que subir lo que te comenté que
 
 | # | Qué se encontró | Cómo se corrige | Qué puede pasar si se deja | |
 |---|---|---|---|---|
-| 34 | **Con una lista a la vista no contesta dudas.** Después de «tienes bolsas?», a «a qué hora cierran?», «dónde están ubicados?», «cómo se paga?», «hacen envíos?», «tienen garantía?», «hacen factura?» o «venden por mayoreo?» contesta «No entendí bien 😅 Seguimos con la lista» y repite las bolsas. «no» y «ninguna, gracias» tampoco la quitan. Lo contesta el sistema: la IA no recibe la pregunta, así que las reglas nuevas del prompt no sirven ahí | Que esas preguntas le lleguen a la IA sin perder la lista, y que «no» o «ninguna» la cierren | El cliente siente que no lo leen y se va. Le pasa a cualquiera que primero pregunte qué hay | ⏳ |
+| 34 | **Con una lista a la vista no contesta dudas.** Después de «tienes bolsas?», a «a qué hora cierran?», «dónde están ubicados?», «cómo se paga?», «hacen envíos?», «tienen garantía?», «hacen factura?» o «venden por mayoreo?» contesta «No entendí bien 😅 Seguimos con la lista» y repite las bolsas. «no» y «ninguna, gracias» tampoco la quitan. Lo contesta el sistema: la IA no recibe la pregunta, así que las reglas nuevas del prompt no sirven ahí | Que esas preguntas le lleguen a la IA sin perder la lista, y que «no» o «ninguna» la cierren | El cliente siente que no lo leen y se va. Le pasa a cualquiera que primero pregunte qué hay | 🛠️ |
 | 35 | Las listas repiten renglones: «muéstrame termos» enseña cinco «TERMO POSTRES — $500» iguales, y «muéstrame camisas», dos CAMISA y tres CAMISA ROSA | Juntar los que tienen el mismo nombre, precio y código, o agregarles el color | No sabe cuál elegir y no ve los demás | ⏳ |
-| 36 | «quiero ver shorts» contesta que no hay, y sí hay uno: busca la palabra tal cual y el artículo dice «short». Con la corrección puede pasar más seguido, porque la IA usará siempre la lista del sistema | Buscar también en singular | Se pierde la venta | ⏳ |
+| 36 | «quiero ver shorts» contesta que no hay, y sí hay uno: busca la palabra tal cual y el artículo dice «short». Con la corrección puede pasar más seguido, porque la IA usará siempre la lista del sistema | Buscar también en singular | Se pierde la venta | 🛠️ |
 | 37 | «tienes juguetes para un niño de 5 años?» → IRON NIÑA y cuatro termos, habiendo hot wheels, camionetas y patrulla | Que busque en la categoría de juguetes (relacionado con el 26) | Se pierde la venta | ⏳ |
 | 38 | Con la lista a la vista, «mándame la foto de la 3» pregunta de cuál artículo | Que entienda el número, como ya lo hace con «quiero la 3» | Tiene que escribir el nombre de lo que ya está viendo | ⏳ |
 | 39 | Si la IA pregunta «¿Te mando la foto?», enseguida sale «De momento no pude mandarte la foto 😕»: el sistema toma la pregunta como si ya la hubiera prometido | Que una pregunta no cuente como promesa | El cliente ve un error que no provocó | ⏳ |
@@ -93,7 +94,7 @@ Pedido del dueño: *"solo en una rama nueva hay que subir lo que te comenté que
 
 ## 8. Qué atender primero
 
-1. **34**: con una lista a la vista no contesta dudas, y la corrección que ya está escrita no lo arregla.
+1. **34**: con una lista a la vista no contesta dudas. Ya tiene corrección (2026-12-26); falta probarla en QA.
 2. **7** (avisos que no llegan), **1** (promesa de mayoreo) y **24** (Apartados que nadie libera): son dinero o clientes esperando.
 3. **9** y **10**: datos sensibles.
 4. **3, 14, 21, 23, 35** y **36**: ventas que se pierden.
@@ -106,4 +107,4 @@ Pedido del dueño: *"solo en una rama nueva hay que subir lo que te comenté que
 3. ¿El bot puede decir cuántas piezas hay cuando piden más de las que hay?
 4. ¿Cada duda nueva debe mandar correo, o basta con el primero?
 5. ¿Mochilas, bolsas, carteras y termos sí van en la campaña?
-6. ¿Se arreglan **34, 35** y **36** junto con la corrección que ya está escrita?
+6. Los artículos que se ven iguales (**35**): ¿les pones color, o los juntas en un solo artículo con todas sus piezas?

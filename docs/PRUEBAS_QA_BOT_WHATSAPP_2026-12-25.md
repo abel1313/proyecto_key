@@ -5,22 +5,23 @@ Pedido del dueño: *"ya que estass aqui con estos cambios, ayudame a anotar las 
 | Parte | Qué trae | Cómo va |
 |---|---|---|
 | 1 | 13 pruebas que se hacen **igual** antes y después | Antes: medido en QA el 2026-12-25. Después: 🔴 falta |
-| 2 | 19 pruebas **nuevas**, para validar la corrección | 🔴 Faltan |
+| 2 | 24 pruebas **nuevas**, para validar la corrección | 🔴 Faltan |
 | 3 | 14 cosas que **no deben cambiar** | Antes: 11 medidas y 3 sin medir. Después: 🔴 falta |
 | 4 | Lo que falla hoy y **seguirá fallando** con la corrección | Anotado; no hay nada escrito para arreglarlo |
 
-- La corrección está en la rama `claude/optimistic-maxwell-voylqv`. **No está en QA**: por eso falta el «después».
-- El «antes» solo se puede repetir mientras QA siga con la versión de hoy.
+- La primera corrección **ya está en QA** desde el 2026-12-25 por la noche (PR 136): el «después» de las partes 1 a 3 ya se puede medir.
+- La de las listas y los shorts (2026-12-26, pruebas N20 a N24) está en la rama `claude/optimistic-maxwell-voylqv`, **todavía sin pasar a QA**.
+- El «antes» de las partes 1 a 3 ya no se puede repetir en QA: quedó medido el 2026-12-25, antes de esa unión.
 - «Hallazgo N» es el número del punto en `HALLAZGOS_BOT_WHATSAPP_2026-12-25.md`.
 
 ## Lo más importante que salió al medir
 
 1. **Con una lista a la vista, el bot no contesta dudas** (hallazgo 34). Después de «tienes bolsas?», si el cliente pregunta «a qué hora
    cierran?», «dónde están ubicados?», «cómo se paga?» o «hacen envíos?», contesta «No entendí bien 😅 Seguimos con la lista» y repite las
-   bolsas. «no» y «ninguna, gracias» tampoco la quitan. **La corrección no lo arregla**: esas preguntas las contesta el sistema y nunca le
-   llegan a la IA.
+   bolsas. «no» y «ninguna, gracias» tampoco la quitan. La primera corrección no lo arreglaba: esas preguntas las contestaba el sistema y nunca
+   le llegaban a la IA. **Quedó corregido el 2026-12-26** en la rama de la corrección; se prueba con N20 a N23.
 2. La prueba 9 (termos) ya funciona con la corrección, pero saldrán **cinco renglones iguales** (hallazgo 35).
-3. La prueba 10 (shorts) **puede fallar también después** (hallazgo 36).
+3. La prueba 10 (shorts) podía fallar también después (hallazgo 36). **Quedó corregido el 2026-12-26**; se prueba con N24.
 
 ## Cómo se hacen
 
@@ -31,7 +32,7 @@ Pedido del dueño: *"ya que estass aqui con estos cambios, ayudame a anotar las 
 - **Desde un celular**, solo si el número de WhatsApp está conectado a QA. No se pudo comprobar a cuál está conectado hoy.
 - Cada prueba usa un **número nuevo**. En la parte 1 se escribe primero «hola», salvo en la 9 y en los jeans de la 10. Los mensajes van **de
   uno en uno**, esperando la respuesta.
-- Las preguntas se hacen **sin una lista de artículos a la vista**, salvo que la prueba lo pida (ver el punto 1 de arriba).
+- En la parte 1, las preguntas se hacen **sin una lista de artículos a la vista**, salvo que la prueba lo pida (ver el punto 1 de arriba).
 - La IA cambia de palabras cada vez: se revisa **lo que dice**, no la frase exacta. Cada prueba se repite **3 veces** y pasa solo si las 3
   salen bien.
 - Tope: 20 mensajes por número cada 12 horas.
@@ -82,11 +83,11 @@ Si alguno cambia en QA, cambia también lo que debe contestar.
 | 7 | Precio de campaña | ❌ Dio el de $50 | 🔴 Falta |
 | 8 | Cuántas piezas hay | ⚠️ No dio el número, pero mencionó a una persona y no avisó | 🔴 Falta |
 | 9 | De bolsas a termos | ❌ Repitió las bolsas | 🔴 Falta (en la copia local ya pasa) |
-| 10 | Shorts y jeans | ❌ Sin código y con error de foto | 🔴 Falta, puede fallar |
+| 10 | Shorts y jeans | ❌ Sin código y con error de foto | 🔴 Falta |
 | 11 | Juguetes para un niño | ❌ Cuatro de cinco son termos | Seguirá fallando |
 | 12 | Entregas | ❌ No supo lo de paquetería, y una vez no avisó | 🔴 Falta |
 | 13 | No se entiende lo que escribe | ✅ Bien | 🔴 Falta: debe seguir igual |
-| N1 a N19 | Pruebas nuevas (parte 2) | No aplica | 🔴 Faltan |
+| N1 a N24 | Pruebas nuevas (parte 2) | No aplica | 🔴 Faltan |
 | S1 a S14 | Lo que no debe cambiar (parte 3) | ✅ 11 medidas | 🔴 Falta |
 
 «Copia local» es el mismo bot con el catálogo de QA y **sin la IA**, en el equipo del asistente. Sirve para comprobar lo que contesta el
@@ -207,7 +208,7 @@ compra con la que se quiere cumplir). Esto último puede seguir fallando: hallaz
 | «tienes shorts?» | ❌ «¡Sí! Tenemos el Great Jeans (short chico) a $350 MXN 😊 ¿Te mando la foto?», y enseguida «De momento no pude mandarte la foto 😕 …» | Una lista con «GREAT JEANS TALLA 3 26 AZUL MARINO — $350 — código: H1336» |
 | «me interesan los jeans» (con otro número) | ❌ Solo enseñó Great Jeans | Great Jeans ($350) y Dos Flores Jeans ($280) |
 
-⚠️ «shorts» puede fallar también después: unas veces lo encuentra y otras contesta que no hay (hallazgo 36).
+⚠️ «shorts» unas veces lo encontraba y otras no (hallazgo 36). Quedó corregido el 2026-12-26: ya no debe fallar.
 
 **Si se deja así:** el cliente no recibe el código para pedirlo, y ve un error que no provocó.
 
@@ -309,7 +310,7 @@ N16 deja el número bloqueado: usa uno que no se vaya a ocupar otra vez.
 6. «1». Debes ver «Listo, agregué 1 × …» con ese termo y su precio.
 7. «cancela todo», para no dejar nada en el carrito.
 
-⛔ No puede agregar una bolsa. Con la versión de hoy, en la copia local, estos mismos pasos agregaron una BOLSA NEGRA de $500.
+⛔ No puede agregar una bolsa. Con la versión anterior a la corrección (medido el 2026-12-25 en la copia local), estos mismos pasos agregaron una BOLSA NEGRA de $500.
 
 **N18. Cambiar de tema con algo en el carrito**
 
@@ -332,6 +333,18 @@ N16 deja el número bloqueado: usa uno que no se vaya a ocupar otra vez.
 4. El dueño revisa la lista. La conversación debe salir otra vez con **Requiere atención**, y debe llegar otro correo.
 
 ⛔ No puede decir «ya le avisé» y que la conversación siga sin marca. Es la falla de hoy (prueba 3).
+
+### Dudas con la lista a la vista y shorts (corrección del 2026-12-26)
+
+Con la versión que está en QA desde el 2026-12-25 fallan las cinco (comprobado aquí sin la IA). En las cuatro primeras se empieza con «hola, tienes bolsas?», para tener la lista a la vista.
+
+| # | Escribe después | ✅ Debe pasar | ⛔ No puede pasar |
+|---|---|---|---|
+| N20 | «a qué hora cierran?» → «3» | Contesta el horario. Con el «3», «¿Es este el que quieres? 💖» con el tercero de la lista | «No entendí bien», o perder la lista |
+| N21 | «hacen envíos?» → «venden por mayoreo?» → «hacen factura?» | Contesta cada duda | Repetir las bolsas |
+| N22 | «ninguna, gracias» | «Va, sin problema 😊 Dime qué otra cosa buscas o en qué te ayudo 💖» | Repetir las bolsas |
+| N23 | «tienes gorras?» | «No encontré «gorras» en la tienda 😕» y las bolsas de antes | «No entendí bien» |
+| N24 | «quiero ver shorts» (sin las bolsas) | Una lista con el GREAT JEANS, código H1336 | «No encontré «shorts»» |
 
 ---
 
@@ -376,12 +389,9 @@ La corrección no toca nada de esto. Sirve para no confundirlo con un error nuev
 
 | Hallazgo | Escribe | Contesta hoy | Qué puede pasar | Cómo se arregla |
 |---|---|---|---|---|
-| **34** | «tienes bolsas?» → «a qué hora cierran?». Igual con «dónde están ubicados?», «cómo se paga?», «hacen envíos?», «tienen garantía?», «hacen factura?», «venden por mayoreo?» y «tienes gorras?» | «No entendí bien 😅 Seguimos con la lista:» y las bolsas | El cliente siente que no lo leen y se va. Ninguna de las reglas nuevas se aplica en ese momento | Que esas preguntas le lleguen a la IA, sin perder la lista |
-| **34** | «tienes bolsas?» → «ninguna, gracias», o «no» | «Para no equivocarme, ¿cuál de estas quieres? 💖» y las bolsas | No puede salir de la lista | Que «no» y «ninguna» la cierren |
 | 22 | «tienes bolsas?» → «termos» | Repite las bolsas | Cree que no hay | Tratarlo como «tienes termos?» |
 | 23 | Con una lista a la vista: «cuántas piezas tienes del great jeans talla 9?» o «alcanza para 6?» | Repite la lista | El cliente siente que no lo leen | Reconocer la pregunta |
 | 35 | «muéstrame termos» o «muéstrame camisas» | Cinco TERMO POSTRES iguales; dos CAMISA y tres CAMISA ROSA iguales | No sabe cuál elegir y no ve los demás | Juntar los que tienen el mismo nombre, precio y código, o agregarles el color |
-| 36 | «quiero ver shorts» | «No encontré «shorts» entre los pantalon que tengo disponibles 😅 …», y sí hay uno | Se pierde la venta | Buscar también en singular |
 | 37 | «tienes juguetes para un niño de 5 años?» | Prueba 11 | Se pierde la venta | Que busque en la categoría de juguetes |
 | 38 | «tienes bolsas?» → «mándame la foto de la 3» | «¡Claro! 📸 ¿De cuál artículo quieres la foto? …» | Tiene que escribir el nombre de lo que ya está viendo | Que entienda el número |
 | 40 | Prueba 8, primera pregunta | Dice que una persona confirma, sin «ya le avisé» | Nadie se entera | Que el sistema también lo detecte |
@@ -402,8 +412,8 @@ Los hallazgos 6, 12, 26 a 32 y 39 no tienen una prueba aparte: están explicados
 |---|---|
 | «Antes» medido | Viernes 2026-12-25, de 2:00 a.m. a 2:15 a.m. (hora de México), con la versión que tiene QA. Los jeans de la 10, y el segundo intento del QR de la 6, son de la primera revisión de ese mismo día |
 | Números usados | `5215500000400` a `424`. La primera revisión usó `870` a `876` |
-| Números para el «después» | Parte 1: `431` a `444`, `451` a `464` y `471` a `484`. Parte 2: `201` a `219`, `231` a `249` y `261` a `279`. Parte 3: `485` a `494` |
+| Números para el «después» | Parte 1: `431` a `444`, `451` a `464` y `471` a `484`. Parte 2: `201` a `224`, `231` a `254` y `261` a `284`. Parte 3: `485` a `494` |
 | Mensajes | 77 en 25 conversaciones de WhatsApp; 35 los contestó la IA. Aparte, 2 en el chat de la tienda |
-| Costo | Unos 694 mil tokens, alrededor de 10 centavos de dólar. El «después» completo serían unas 110 conversaciones y alrededor de medio dólar |
+| Costo | Unos 694 mil tokens, alrededor de 10 centavos de dólar. El «después» completo serían unas 125 conversaciones y alrededor de medio dólar |
 | Pedidos creados | Ninguno |
 | Quedó en QA | Siete conversaciones con **Requiere atención** («Prueba 3 antes», 4, 5, 6, 8, 12 y 15) y un correo de aviso por cada una. «Prueba 7 antes» también sale marcada, pero ya lo estaba por una prueba de otro día. Son de prueba: se quitan con **Marcar atendida** |
