@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.whatsapp.infraestructura.salida.pedido;
 
 import com.ventas.key.hexagonal.articulo.dominio.modelo.ArticuloAVender;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.OrdenDeLaLista;
 import com.ventas.key.hexagonal.whatsapp.dominio.puerto.salida.CatalogoParaPedidoPort;
 import com.ventas.key.mis.productos.entity.Producto;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
@@ -66,7 +67,7 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
                 return Optional.of(todos.get(0));
             }
             if (todos.size() > 1) {
-                java.util.List<ArticuloParaPedido> aVenta = todos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+                java.util.List<ArticuloParaPedido> aVenta = sinRepetidos(todos.stream().filter(ArticuloParaPedido::seOfrece).toList());
                 if (aVenta.size() == 1) {
                     return Optional.of(aVenta.get(0));
                 }
@@ -94,7 +95,7 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
             if (todos.isEmpty()) {
                 continue;
             }
-            java.util.List<ArticuloParaPedido> aVenta = todos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+            java.util.List<ArticuloParaPedido> aVenta = sinRepetidos(todos.stream().filter(ArticuloParaPedido::seOfrece).toList());
             if (aVenta.size() > 1) {
                 log.info("WhatsApp: el código de barras {} tiene {} opciones a la venta: el sistema pregunta cuál", intento, aVenta.size());
             }
@@ -105,15 +106,47 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
             java.util.List<ArticuloParaPedido> parecidos = variantes.findByProductoCodigoBarrasCodigoBarrasStartingWith(limpio).stream()
                     .map(this::aArticulo).filter(a -> a.habilitado() && !a.esCatalogoInterno()).toList();
             if (!parecidos.isEmpty() && parecidos.stream().map(ArticuloParaPedido::codigoBarras).distinct().count() == 1) {
-                java.util.List<ArticuloParaPedido> aVenta = parecidos.stream().filter(ArticuloParaPedido::seOfrece).toList();
+                java.util.List<ArticuloParaPedido> aVenta = sinRepetidos(parecidos.stream().filter(ArticuloParaPedido::seOfrece).toList());
                 return aVenta.isEmpty() ? java.util.List.of(parecidos.get(0)) : aVenta;
             }
         }
         return java.util.List.of();
     }
 
-    /** Un artículo que se ofrece, con su nombre tal como lo ve el cliente. */
-    private record Entrada(int id, String nombre) {
+    /**
+     * Un artículo que se ofrece, con su nombre tal como lo ve el cliente. {@code igualA}: lo que comparten dos que el cliente ve idénticos.
+     * {@code piezas}: de los idénticos se enseña el que tiene más.
+     */
+    private record Entrada(int id, String nombre, String igualA, int piezas) {
+    }
+
+    private static Entrada entrada(Variantes v) {
+        String nombre = ArticuloAVender.nombreVisible(v.getProducto() == null ? null : v.getProducto().getNombre(), v.getTalla(), v.getColor());
+        // El código de barras es del producto: mismo producto, mismo nombre a la vista y mismo precio = el mismo renglón repetido.
+        String igualA = (v.getProducto() == null ? "" : v.getProducto().getId()) + "|"
+                + com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.normalizar(nombre) + "|" + v.precioACobrar();
+        return new Entrada(v.getId(), nombre, igualA, v.getStock());
+    }
+
+    /** R59: de los artículos que el cliente ve idénticos, el que tiene más piezas (con el mismo número, el más nuevo): {@code igualA} → id. */
+    private static java.util.Map<String, Integer> elDeMasPiezas(java.util.List<Entrada> entradas) {
+        java.util.Map<String, Entrada> mejor = new java.util.HashMap<>();
+        for (Entrada e : entradas) {
+            mejor.merge(e.igualA(), e, (a, b) -> b.piezas() > a.piezas() || b.piezas() == a.piezas() && b.id() > a.id() ? b : a);
+        }
+        java.util.Map<String, Integer> ids = new java.util.HashMap<>();
+        mejor.forEach((k, e) -> ids.put(k, e.id()));
+        return ids;
+    }
+
+    /** R59: los del mismo código que el cliente vería idénticos (mismo nombre y mismo precio) quedan en uno, el que tiene más piezas. */
+    private static java.util.List<ArticuloParaPedido> sinRepetidos(java.util.List<ArticuloParaPedido> delMismoCodigo) {
+        java.util.Map<String, ArticuloParaPedido> mejor = new java.util.LinkedHashMap<>();
+        for (ArticuloParaPedido a : delMismoCodigo) {
+            mejor.merge(com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.normalizar(a.nombre()) + "|" + a.precioACobrar(), a,
+                    (x, y) -> y.stock() > x.stock() ? y : x);
+        }
+        return java.util.List.copyOf(mejor.values());
     }
 
     /** El listado de lo que se ofrece se guarda 2 minutos: la búsqueda no lee toda la tienda en cada mensaje. Cada resultado se vuelve a validar contra la base. */
@@ -124,10 +157,7 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
     private java.util.List<Entrada> ofrecidas() {
         long ahora = System.currentTimeMillis();
         if (listadoCargadoEn == 0 || ahora - listadoCargadoEn > VIGENCIA_DEL_LISTADO_MS) {
-            listado = variantes.ofrecidasParaBuscarPorNombre().stream()
-                    .map(v -> new Entrada(v.getId(), ArticuloAVender.nombreVisible(v.getProducto() == null ? null : v.getProducto().getNombre(),
-                            v.getTalla(), v.getColor())))
-                    .toList();
+            listado = variantes.ofrecidasParaBuscarPorNombre().stream().map(CatalogoParaPedidoJpaAdapter::entrada).toList();
             listadoCargadoEn = ahora;
         }
         return listado;
@@ -141,7 +171,8 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         }
         record Puntuado(Entrada e, double p) {
         }
-        java.util.List<Puntuado> coinciden = ofrecidas().stream()
+        java.util.List<Entrada> ofrecidas = ofrecidas();
+        java.util.List<Puntuado> coinciden = ofrecidas.stream()
                 .map(e -> new Puntuado(e, com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(termino, e.nombre())))
                 .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
                 .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.e().id()))
@@ -150,8 +181,10 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
             return java.util.List.of();
         }
         double mejor = coinciden.get(0).p();
-        return coinciden.stream().filter(x -> x.p() >= mejor - 0.05).limit(Math.max(1, max))
-                .map(x -> articulo(x.e().id())).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
+        // R59: dos artículos que el cliente vería idénticos (mismo nombre, precio y código) cuentan como uno.
+        java.util.Map<String, Integer> elQueSeEnsena = elDeMasPiezas(ofrecidas);
+        return coinciden.stream().filter(x -> x.p() >= mejor - 0.05).map(x -> elQueSeEnsena.get(x.e().igualA())).distinct().limit(Math.max(1, max))
+                .map(this::articulo).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
     }
 
     private volatile java.util.List<Entrada> noOfrecidas = java.util.List.of();
@@ -160,10 +193,7 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
     private java.util.List<Entrada> noOfrecidas() {
         long ahora = System.currentTimeMillis();
         if (noOfrecidasCargadasEn == 0 || ahora - noOfrecidasCargadasEn > VIGENCIA_DEL_LISTADO_MS) {
-            noOfrecidas = variantes.existentesQueNoSeOfrecen().stream()
-                    .map(v -> new Entrada(v.getId(), ArticuloAVender.nombreVisible(v.getProducto() == null ? null : v.getProducto().getNombre(),
-                            v.getTalla(), v.getColor())))
-                    .toList();
+            noOfrecidas = variantes.existentesQueNoSeOfrecen().stream().map(CatalogoParaPedidoJpaAdapter::entrada).toList();
             noOfrecidasCargadasEn = ahora;
         }
         return noOfrecidas;
@@ -211,15 +241,24 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         java.util.List<Entrada> ofrecidas = ofrecidas();
         java.util.Set<Integer> seOfrecen = new java.util.HashSet<>();
         ofrecidas.forEach(e -> seOfrecen.add(e.id()));
-        java.util.Set<Integer> enCategoria = null;
-        if (categoria != null) {
-            enCategoria = new java.util.HashSet<>();
-            for (Variantes v : variantes.buscarParaChatbotPorCategoria(0, '1', categoria, org.springframework.data.domain.PageRequest.of(0, 1000))) {
-                enCategoria.add(v.getId());
-            }
+        // R59: «niño» (o «niña», «bebé») solo dice para quién es: no se busca en los nombres, se enseña lo de la categoría (la que dijo la IA o la
+        // que se llama como lo que pidió, «juguetes para niño»).
+        boolean soloParaQuien = hayPalabra && terminos.stream().allMatch(OrdenDeLaLista::soloDiceParaQuien);
+        String seLlamaAsi = categoria == null ? categoriaQueSeLlamaAsi(terminos) : null;
+        if (soloParaQuien && categoria == null) {
+            categoria = seLlamaAsi;
         }
+        soloParaQuien = soloParaQuien && categoria != null;
+        java.util.Set<Integer> enCategoria = categoria == null ? null : idsDeLaCategoria(categoria);
         java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
-        if (hayPalabra) {
+        if (hayPalabra && !soloParaQuien) {
+            if (enCategoria == null && seLlamaAsi != null) {
+                // R59: «bolsa»: primero lo de la categoría BOLSA y después lo demás que la nombre.
+                java.util.Set<Integer> primero = idsDeLaCategoria(seLlamaAsi);
+                for (String t : terminos) {
+                    agregarPorPalabra(ids, ofrecidas, seOfrecen, t, primero);
+                }
+            }
             for (String t : terminos) {
                 agregarPorPalabra(ids, ofrecidas, seOfrecen, t, enCategoria);
             }
@@ -231,13 +270,45 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
         // se llame o describa igual en TODO lo que se ofrece (misma palabra, mismo filtro: stock, foto, habilitado). Primero lo de la categoría.
         java.util.List<String> anclas = hayPalabra ? terminos
                 : categoria != null && categoria.trim().length() >= 3 ? java.util.List.of(categoria.trim()) : java.util.List.of();
-        if (enCategoria != null && ids.size() < MINIMO_DE_LA_LISTA) {
+        if (enCategoria != null && !soloParaQuien && ids.size() < MINIMO_DE_LA_LISTA) {
             for (String ancla : anclas) {
                 agregarPorPalabra(ids, ofrecidas, seOfrecen, ancla, null);
             }
         }
-        return ids.stream().skip(Math.max(0, desde)).limit(Math.max(1, max))
+        // R59: los que el cliente vería idénticos (mismo nombre, precio y código) salen en un solo renglón, y lo que dice ser para niña no se
+        // enseña a quien pidió para niño (ni al revés). Se quitan ANTES de cortar la página, así «ver más» sigue donde se quedó.
+        java.util.Map<Integer, Entrada> porId = new java.util.HashMap<>();
+        ofrecidas.forEach(e -> porId.put(e.id(), e));
+        java.util.Map<String, Integer> elQueSeEnsena = elDeMasPiezas(ofrecidas);
+        return ids.stream()
+                .filter(id -> !hayPalabra || !OrdenDeLaLista.esParaElOtro(palabra, porId.get(id).nombre()))
+                .map(id -> elQueSeEnsena.get(porId.get(id).igualA())).distinct()
+                .skip(Math.max(0, desde)).limit(Math.max(1, max))
                 .map(this::articulo).flatMap(Optional::stream).filter(ArticuloParaPedido::seOfrece).toList();
+    }
+
+    private java.util.Set<Integer> idsDeLaCategoria(String categoria) {
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        for (Variantes v : variantes.buscarParaChatbotPorCategoria(0, '1', categoria, org.springframework.data.domain.PageRequest.of(0, 1000))) {
+            ids.add(v.getId());
+        }
+        return ids;
+    }
+
+    /** R59: la categoría de la tienda que se llama como lo que pidió («bolsas» → BOLSA, «juguete niño» → JUGUETE); null si ninguna. */
+    private String categoriaQueSeLlamaAsi(java.util.List<String> terminos) {
+        java.util.List<String> disponibles = terminos.isEmpty() ? java.util.List.of() : categoriasDisponibles();
+        for (String t : terminos) {
+            for (String w : com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.normalizar(t).split(" ")) {
+                for (String c : disponibles) {
+                    if (w.length() >= 4 && com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(w, c) >= 1.0
+                            && com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(c, w) >= 1.0) {
+                        return c;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** F7: con menos artículos que estos en la categoría, la lista se completa buscando la misma palabra en todo lo que se ofrece. */
@@ -249,13 +320,15 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
      */
     private void agregarPorPalabra(java.util.LinkedHashSet<Integer> ids, java.util.List<Entrada> ofrecidas, java.util.Set<Integer> seOfrecen,
                                    String palabra, java.util.Set<Integer> soloEn) {
-        record Puntuado(int id, double p) {
+        record Puntuado(int id, double p, boolean seLlamaAsi) {
         }
         ofrecidas.stream()
                 .filter(e -> soloEn == null || soloEn.contains(e.id()))
-                .map(e -> new Puntuado(e.id(), com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(palabra, e.nombre())))
+                .map(e -> new Puntuado(e.id(), com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.puntaje(palabra, e.nombre()),
+                        OrdenDeLaLista.empiezaConEso(palabra, e.nombre())))
                 .filter(x -> x.p() >= com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.MINIMO)
-                .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> -x.id()))
+                // R59: «BOLSA GUESS» antes que «ESCURRIDOR BOLSA»
+                .sorted(java.util.Comparator.comparingDouble(Puntuado::p).reversed().thenComparing(x -> x.seLlamaAsi() ? 0 : 1).thenComparing(x -> -x.id()))
                 .forEach(x -> ids.add(x.id()));
         if (!agregarPorTexto(ids, seOfrecen, palabra.trim(), soloEn)) {
             // R58 (2026-12-26): «shorts» no está escrito así en ningún lado y «short» sí: se prueba en singular.

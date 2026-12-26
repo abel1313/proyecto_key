@@ -51,7 +51,7 @@ public final class PoliticaDeRespuestaWhatsapp {
                 || prometeAvisarSinLaMarca(cruda);
         // Las marcas del pedido ({@code ##PEDIDO{..}##}, {@code ##CANCELAR[..]##}) y las «ref» del catálogo nunca llegan al
         // cliente, aunque el bot no tome pedidos (regla R16).
-        String limpia = MARCAS.matcher(InterpreteDeMarcas.limpiar(cruda)).replaceAll("").trim();
+        String limpia = negritasDeWhatsapp(MARCAS.matcher(InterpreteDeMarcas.limpiar(cruda)).replaceAll("").trim());
 
         if (pideUnaPersona) {
             boolean sirve = !limpia.isBlank() && limpia.length() <= MAX_LARGO_AL_ESCALAR
@@ -74,7 +74,40 @@ public final class PoliticaDeRespuestaWhatsapp {
      */
     static boolean prometeAvisarSinLaMarca(String cruda) {
         String texto = cruda.toLowerCase(java.util.Locale.ROOT);
-        return texto.contains(MARCA_LO_REVISA_UNA_PERSONA) || YA_AVISO.matcher(texto).find();
+        return texto.contains(MARCA_LO_REVISA_UNA_PERSONA) || YA_AVISO.matcher(texto).find() || diceQueUnaPersonaLoVe(texto);
+    }
+
+    /**
+     * R62: «eso te lo confirma una persona», «lo voy a consultar con la encargada y te aviso»: también se le prometió que alguien lo ve, y sin
+     * ##HUMANO## nadie se enteraba. No cuenta preguntarlo u ofrecerlo («¿quieres que te lo confirme una persona?», «si quieres…») ni explicar
+     * que al hacer su pedido una persona acuerda la entrega.
+     */
+    private static boolean diceQueUnaPersonaLoVe(String enMinusculas) {
+        String sinPreguntas = PREGUNTA.matcher(enMinusculas).replaceAll(". ");
+        for (String frase : sinPreguntas.split("[.!\\n]+")) {
+            if (LO_VE_UNA_PERSONA.matcher(frase).find() && !SOLO_LO_OFRECE.matcher(frase).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final Pattern PREGUNTA = Pattern.compile("(¿[^?]*|[^.!?¿\\n]*)\\?");
+    private static final String QUIEN = "(?:una persona|alguien|la encargada|el encargado|la dueña|el dueño|el equipo|un administrador|una administradora|un asesor|una asesora|mis compañer[oa]s)";
+    private static final Pattern LO_VE_UNA_PERSONA = Pattern.compile(
+            "\\b(?:te|se) l[oa]s? (?:confirma|confirmará|confirmaría|va a confirmar|revisa|revisará|va a revisar|resuelve|resolverá|responde|responderá|contesta|contestará) " + QUIEN + "\\b"
+            + "|\\b" + QUIEN + "(?: del (?:equipo|negocio)| de la tienda)? (?:te )?l[oa]s? (?:confirma|confirmará|va a confirmar|revisa|revisará|va a revisar|checa|checará)\\b"
+            + "|\\b(?:consult|pregunt|verific|cheq|chec|confirm|revis)\\p{L}*(?: \\p{L}+){0,3} con " + QUIEN + "\\b"
+            + "|\\b(?:le|les) (?:pregunto|voy a preguntar|aviso|voy a avisar|consulto) a " + QUIEN + "\\b"
+            + "|\\ben un momento (?:te|le) (?:atendemos|atienden|atiende|atenderá|atenderán)\\b"
+            + "|\\bte aviso en cuanto (?:me |lo |te )*(?:confirm|digan|respond|contest)\\p{L}*", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern SOLO_LO_OFRECE = Pattern.compile(
+            "\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b|\\b(?:al|cuando|después de|en cuanto) (?:hacer|hagas|confirmar|confirmes|terminar|termines) (?:tu|el|su) (?:pedido|compra)\\b"
+            + "|\\bpuedes? (?:consultar|preguntar|confirmar|verificar)", Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** R60: «**así**» no se ve en negritas en WhatsApp (salen los asteriscos): se deja «*así*», aunque la IA no siga la indicación. */
+    static String negritasDeWhatsapp(String texto) {
+        return texto == null ? null : texto.replaceAll("\\*{2,}[ \\t]*([^*\\n]+?)[ \\t]*\\*{2,}", "*$1*");
     }
 
     private static final Pattern YA_AVISO = Pattern.compile("\\bya (?:le |les )?avisé\\b", Pattern.UNICODE_CHARACTER_CLASS);

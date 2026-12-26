@@ -311,13 +311,10 @@ public class ChatbotWhatsappService extends ChatbotBase {
 
             """;
 
-    /** Frase de la base que, para una zona que no está en la lista, ofrecía que una persona confirmara: por WhatsApp la respuesta es no. */
-    static final String OTRA_ZONA_DE_LA_BASE = "entregamos ahí y ofrece que una persona del negocio le confirme.";
-
-    /** Solo se entrega en las zonas guardadas (decisión del dueño, 2026-12-25). */
+    /** WhatsApp trae las suyas en REGLAS_WHATSAPP («LO QUE SÍ SABES DEL NEGOCIO»), con lo de los apartados: no se repiten las comunes. */
     @Override
-    protected String politicasTienda() {
-        return super.politicasTienda().replace(OTRA_ZONA_DE_LA_BASE, "entregamos ahí.");
+    protected String loQueSabeDelNegocio() {
+        return "";
     }
 
     /** Título del bloque de ##FAREWELL## de la base; en WhatsApp se cambia completo por {@link #MENSAJES_RAROS}. */

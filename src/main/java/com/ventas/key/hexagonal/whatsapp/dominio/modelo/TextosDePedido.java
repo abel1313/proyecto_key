@@ -311,6 +311,21 @@ public final class TextosDePedido {
         return "De *" + producto(corto(nombre, 80)) + "* " + hay + " 😊 Escribe *sí* para agregarlo (o dime cuántas quieres) o *no* si es otro.";
     }
 
+    /** R65: preguntó si alcanza para {@code piezas} y sí alcanza: se le dice cuántas hay y se espera su sí por esas piezas. */
+    public static String siAlcanza(String nombre, int stock, int piezas) {
+        return "¡Sí alcanza! De *" + producto(corto(nombre, 80)) + "* tengo " + stock + (stock == 1 ? " pieza" : " piezas")
+                + " 😊 Escribe *sí* para agregarte " + piezas + " o *no* si es otro.";
+    }
+
+    /** R65: preguntó cuántas hay (o si alcanza) sin decir de cuál, con varias a la vista: se le pregunta de cuál, con la misma numeración. */
+    public static String deCualLeDigoCuantasHay(java.util.List<String> renglones) {
+        StringBuilder sb = new StringBuilder("¿De cuál te digo cuántas tengo? 😊\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("Dime el número 💖").toString();
+    }
+
     /** R57: no quiso ninguno de la lista. */
     public static String sinElegirNinguno(boolean llevaAlgoEnElCarrito) {
         return llevaAlgoEnElCarrito

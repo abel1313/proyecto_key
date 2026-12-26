@@ -1419,6 +1419,7 @@ public final class LecturaDeCompra {
             + "|garantia|devolucion(?:es)?|reembolso|(?:hacen|aceptan|dan) cambios|puedo cambiarl[oa]|facturan?|facturacion"
             + "|mayoreo|descuentos?|rebajas?|promocion(?:es)?"
             + "|(?:como|cuanto|cuando|hasta|manejan|tienen)\\b.*\\b(?:apartado|apartan|ir pagando|abonos?|anticipo)"
+            + "|(?:cuantos?|hasta)\\b.*\\b(?:guardan|guardas|guardarian|guardarias)"
             + ")\\b");
 
     /**
@@ -1431,7 +1432,9 @@ public final class LecturaDeCompra {
 
     private static final Pattern RECHAZA_LA_LISTA = Pattern.compile(
             "^(?:no|nel|no gracias|(?:no )?ningun[oa](?: de (?:esos|esas|estos|estas|ellos|ellas))?(?: me (?:gusta|sirve|interesa|convence))?(?: gracias)?"
-                    + "|no (?:me (?:gusta|sirve|interesa|convence)|quiero) ningun[oa](?: gracias)?)$");
+                    + "|no (?:me (?:gusta|sirve|interesa|convence)|quiero) ningun[oa](?: gracias)?"
+                    + "|no me (?:gusta|gusto|gustan|gustaron|sirven|interesan|convencen)(?: (?:esos|esas))?(?: gracias)?|es[ao]s no(?: gracias)?"
+                    + "|(?:ya no|nada|(?:ya )?no quiero nada)(?: gracias)?)$");
 
     /** R57 (2026-12-26): «no», «ninguno», «ninguna, gracias» ante una lista: no quiere ninguno. Solo el mensaje entero. */
     public static boolean rechazaLaLista(String texto) {

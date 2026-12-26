@@ -225,6 +225,12 @@ public final class ContextoDeCampana {
     private static final java.util.regex.Pattern PIDE_VER = java.util.regex.Pattern.compile(
             "(muestra|mostrar|ensena|ver|cuales|lista|dame|pasame|manda|que|tienes|hay)");
 
+    private static final java.util.regex.Pattern DUDA_DE_LA_CAMPANA = java.util.regex.Pattern.compile(
+            "\\b(qr|(ya |si |no )?(me|nos) toca|cuentan? para|sirven? para|(me|nos) faltan?|(la|mi) meta|como (funciona|participo|le hago|gano|obtengo|consigo)"
+            + "|si (ya )?(me )?(llevo|compro|junto|pago|gasto|aparto)|cuanto (hay|tengo) que|a partir de cuanto|hasta cuando|cuando (termina|acaba|empieza|vence))\\b");
+    private static final java.util.regex.Pattern PIDE_LA_LISTA = java.util.regex.Pattern.compile(
+            "\\b(muestra(me)?|muestrame|mostrar(me)?|ensena(me)?|quiero ver|(para|a) ver|ver (los|las|que)|cuales|lista|que juguetes)\\b");
+
     private static String sinAcentosMin(String s) {
         return java.text.Normalizer.normalize(s.toLowerCase(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");
     }
@@ -235,6 +241,11 @@ public final class ContextoDeCampana {
             return false;
         }
         String n = sinAcentosMin(texto);
+        // R63: «ya tengo mi QR, ¿ya me toca el precio de campaña?», «¿hay descuento si llevo 5?» preguntan cómo le toca, no piden la lista: se le
+        // enseñaban 10 artículos y nadie le contestaba.
+        if (DUDA_DE_LA_CAMPANA.matcher(n).find() && !PIDE_LA_LISTA.matcher(n).find()) {
+            return false;
+        }
         // «los juguetes de la campaña día de reyes», «qué juguetes hay en la campaña»: también los arma el sistema (10 por página).
         if (n.contains("juguete") && (n.contains("campana") || n.contains("campa a"))) {
             return true;

@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.whatsapp.aplicacion.servicio;
 
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.ArticuloParaPedido;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos;
+import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaConListaALaVista;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaDeCompra;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.AvanceEnCampana;
 import com.ventas.key.hexagonal.whatsapp.dominio.modelo.DatosDelPedido;
@@ -432,6 +433,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     return java.util.List.of(o.get(0).id());
                 }
             }
+            // R64: «la foto de la 3», «fotos de la 1 y la 4»: el número es el de la lista que tiene a la vista, igual que «quiero la 3».
+            Optional<java.util.List<Integer>> deLaLista = fotosDeLaLista(clienteId, texto, textosDelBot);
+            if (deLaLista.isPresent()) {
+                return deLaLista.get();
+            }
             ConfirmacionPendiente c = confirmacionPendiente.get(clienteId);
             if (c != null) {
                 log.info("WhatsApp cliente {}: FOTO elegida por su «¿Es este?» pendiente → artículo {}", clienteId, c.articulo().id());
@@ -455,6 +461,44 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
             log.warn("WhatsApp cliente {}: no se pudo saber de qué artículo quería la foto ({})", clienteId, e.toString());
         }
         return java.util.List.of();
+    }
+
+    /**
+     * R64: los artículos de la lista a la vista que pidió en foto, por su número («la foto de la 3») o por su nombre («foto de la bolsa guess»).
+     * La lista es la que espera su elección o, si ya no espera ninguna, la última numerada que le mandó el bot. Presente y vacía = dijo un número
+     * que no está en la lista (se le pregunta de cuál); vacío = no habló de la lista (sigue lo de siempre).
+     */
+    private Optional<java.util.List<Integer>> fotosDeLaLista(long clienteId, String texto, java.util.List<String> textosDelBot) {
+        EleccionPendiente enLista = eleccionPendiente.get(clienteId);
+        java.util.List<Integer> lugares = LecturaConListaALaVista.lugaresParaLaFoto(texto);
+        if (lugares.isEmpty()) {
+            int porNombre = enLista == null ? -1 : LecturaDeCompra.eleccionPorNombre(texto, enLista.opciones().stream().map(ArticuloParaPedido::nombre).toList());
+            if (porNombre < 0) {
+                return Optional.empty();
+            }
+            int id = enLista.opciones().get(porNombre).id();
+            log.info("WhatsApp cliente {}: FOTO elegida por el nombre de una opción de la lista a la vista → artículo {}", clienteId, id);
+            return Optional.of(java.util.List.of(id));
+        }
+        java.util.List<Integer> ids = new ArrayList<>();
+        if (enLista != null) {
+            enLista.opciones().forEach(o -> ids.add(o.id()));
+        } else {
+            for (int k = textosDelBot.size() - 1; k >= 0 && ids.isEmpty(); k--) {
+                for (LecturaDeCompra.EnLaLista renglon : LecturaDeCompra.renglonesNumerados(textosDelBot.get(k))) {
+                    List<ArticuloParaPedido> o = leerOpcionesPorCodigo(renglon.codigo());
+                    ArticuloParaPedido a = o.size() == 1 ? o.get(0) : o.isEmpty() ? null : unaSolaOpcion(renglon.detalle(), o);
+                    ids.add(a == null ? null : a.id());
+                }
+            }
+            if (ids.isEmpty()) {
+                return Optional.empty();   // no ha visto ninguna lista: el número no es de aquí
+            }
+        }
+        java.util.List<Integer> pedidas = lugares.stream().filter(n -> n >= 1 && n <= ids.size()).map(n -> ids.get(n - 1))
+                .filter(java.util.Objects::nonNull).distinct().limit(LecturaConListaALaVista.MAXIMO_DE_FOTOS).toList();
+        log.info("WhatsApp cliente {}: guardian=FOTO_POR_NUMERO pidió la foto de {} de la lista → artículos {}", clienteId, lugares, pedidas);
+        return Optional.of(pedidas);
     }
 
     @Override
@@ -1538,6 +1582,11 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 ofertaDeStock.remove(clienteId);
                 oferta = null;
             }
+            // R65: «¿alcanza para 6?», «¿y de la 2?», «¿cuántas hay del great jeans?» con el «¿Es este?» de otro esperando.
+            Optional<RespuestaDePedido> existencias = sinCodigo ? existenciasConAlgoPorConfirmar(clienteId, texto, porConfirmar) : Optional.empty();
+            if (existencias.isPresent()) {
+                return existencias;
+            }
             // F20: «¿cuántas piezas tienes?» con «¿Es este?» esperando: el sistema dice el stock y la confirmación sigue viva.
             if (sinCodigo && LecturaDeCompra.preguntaCuantasHay(texto)) {
                 log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} con su «¿Es este?» esperando", clienteId, elDeLaConfirmacion.id());
@@ -1615,6 +1664,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 confirmacionPendiente.remove(clienteId);
                 ofertaDeStock.remove(clienteId);
                 colaPorNombre.remove(clienteId);
+                if (porConfirmar.lista() != null && porConfirmar.lista().size() > 1) {
+                    // R65: preguntó cuántas hay de uno de la lista y no era ese: se regresa a la lista que estaba viendo.
+                    eleccionPendiente.put(clienteId, new EleccionPendiente(porConfirmar.lista(), null));
+                    return Optional.of(new RespuestaDePedido(TextosDePedido.noAgregueElAnterior(nombreConfirmado) + "\n\n"
+                            + TextosDePedido.repiteOpciones(renglonesDe(clienteId, porConfirmar.lista())), false));
+                }
                 // Pedido del dueño (2026-12-11): el «no» avisa QUÉ no se agregó y luego pregunta qué otro quiere. El texto lleva entoncesCual() completo
                 // porque otras compuertas reconocen «qué otro te gustaría» en el último mensaje del bot.
                 return Optional.of(new RespuestaDePedido(TextosDePedido.noAgregueElAnterior(nombreConfirmado) + "\n\n" + TextosDePedido.entoncesCual(), false));
@@ -1772,7 +1827,19 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         }
         // R34: el cliente está contestando cuál de varias opciones (tallas o colores del mismo código) quiere.
         EleccionPendiente pendiente = eleccionPendiente.remove(clienteId);
+        // R65: «¿cuántas hay de la 1?», «¿cuántas piezas tienes del great jeans talla 9?», «¿alcanza para 6?»: lo dice el sistema con el stock real.
+        Optional<RespuestaDePedido> cuantasHay = alPreguntarExistencias(clienteId, texto, pendiente);
+        if (cuantasHay.isPresent()) {
+            return cuantasHay;
+        }
         if (pendiente != null) {
+            // R66: «otra cosa», «mejor otra cosa»: ya no quiere nada de esa lista; se suelta y se le pregunta qué busca.
+            if (LecturaConListaALaVista.pideOtraCosa(texto)) {
+                reintentosDeEleccion.remove(clienteId);
+                ultimaBusqueda.remove(clienteId);
+                log.info("WhatsApp cliente {}: guardian=OTRA_COSA no quiere nada de la lista; se suelta y se le pregunta qué busca", clienteId);
+                return Optional.of(new RespuestaDePedido(TextosDePedido.estaBienDimeQueBuscas(), false));
+            }
             // «quiero 1» ¿es la opción 1 o 1 pieza? No se adivina: se pregunta una cosa a la vez (máximo 2 veces, como las demás repeticiones).
             Integer ambiguo = LecturaDeCompra.numeroAmbiguoEnEleccion(texto);
             Integer vecesAmbiguo = reintentosDeEleccion.get(clienteId);
@@ -2365,8 +2432,16 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 precioQueSeCobra(preciosDe(clienteId), a), a.codigoBarras()), false));
     }
 
-    /** R34: el cliente dio el código y varias opciones lo comparten; esperando a que diga cuál (con la cantidad que ya dijo, o null). */
-    record EleccionPendiente(List<ArticuloParaPedido> opciones, Integer cantidad) {
+    /**
+     * R34: el cliente dio el código y varias opciones lo comparten; esperando a que diga cuál (con la cantidad que ya dijo, o null).
+     * R65: {@code preguntoCuantas} = preguntó cuántas hay sin decir de cuál: el número que diga ahora es para contestarle eso (con las piezas que
+     * necesita en {@code cantidad}, si las dijo). Falta en lo guardado antes de este cambio = false.
+     */
+    record EleccionPendiente(List<ArticuloParaPedido> opciones, Integer cantidad, boolean preguntoCuantas) {
+
+        EleccionPendiente(List<ArticuloParaPedido> opciones, Integer cantidad) {
+            this(opciones, cantidad, false);
+        }
     }
 
     private final EstadoPorCliente<EleccionPendiente> eleccionPendiente;
@@ -2527,8 +2602,15 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return o.codigoBarras() == null || o.codigoBarras().isBlank() ? "" : " — código: " + o.codigoBarras();
     }
 
-    /** Artículo que se le confirmó al cliente («¿Es este?») y la cantidad que ya dijo (o null). */
-    record ConfirmacionPendiente(ArticuloParaPedido articulo, Integer cantidad) {
+    /**
+     * Artículo que se le confirmó al cliente («¿Es este?») y la cantidad que ya dijo (o null).
+     * R65: {@code lista} = la que estaba viendo cuando preguntó cuántas hay de este («¿y de la 2?» y «no» regresan a ella); null en lo demás.
+     */
+    record ConfirmacionPendiente(ArticuloParaPedido articulo, Integer cantidad, List<ArticuloParaPedido> lista) {
+
+        ConfirmacionPendiente(ArticuloParaPedido articulo, Integer cantidad) {
+            this(articulo, cantidad, null);
+        }
     }
 
     private final EstadoPorCliente<ConfirmacionPendiente> confirmacionPendiente;
@@ -4003,6 +4085,129 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
         return dichos.isEmpty() || dichos.stream().anyMatch(d -> opciones.stream().noneMatch(o -> esSuPrecio(pc, o, cantidad, d)));
     }
 
+    // ─────────────── R65 (2026-12-26): cuántas hay ───────────────
+
+    /**
+     * Preguntó cuántas hay o si alcanza para N, con una lista a la vista ({@code enLista}) o sin ella: el sistema busca de cuál habla (su número,
+     * su nombre en la lista o su nombre en la tienda), le dice el stock real y deja ese artículo esperando su «sí». Si no dijo de cuál y hay
+     * varias a la vista, se le pregunta y la lista sigue. Vacío si no pregunta eso o si no se sabe de qué artículo (sigue lo de siempre).
+     */
+    private Optional<RespuestaDePedido> alPreguntarExistencias(long clienteId, String texto, EleccionPendiente enLista) {
+        try {
+            if (!LecturaDeCompra.candidatosDeCodigo(texto).isEmpty()) {
+                return Optional.empty();
+            }
+            List<ArticuloParaPedido> lista = enLista == null ? List.of() : enLista.opciones();
+            List<String> nombres = lista.stream().map(ArticuloParaPedido::nombre).toList();
+            Optional<LecturaConListaALaVista.PreguntaDeExistencias> leida = LecturaConListaALaVista.preguntaExistencias(texto);
+            if (leida.isEmpty()) {
+                // Se le preguntó «¿de cuál te digo cuántas tengo?» y contesta con el número o el nombre.
+                int i = enLista != null && enLista.preguntoCuantas() ? LecturaDeCompra.eleccion(texto, nombres) : -1;
+                return i < 0 ? Optional.empty() : decirCuantasHay(clienteId, lista.get(i), enLista.cantidad(), lista);
+            }
+            var pregunta = leida.get();
+            if (pregunta.lugar() != null && pregunta.lugar() >= 1 && pregunta.lugar() <= lista.size()) {
+                return decirCuantasHay(clienteId, lista.get(pregunta.lugar() - 1), pregunta.paraCuantas(), lista);
+            }
+            if (pregunta.sinDecirCual()) {
+                if (lista.isEmpty()) {
+                    return Optional.empty();   // sin nada a la vista: lo que esté esperando piezas, o la IA
+                }
+                return lista.size() == 1 ? decirCuantasHay(clienteId, lista.get(0), pregunta.paraCuantas(), lista)
+                        : preguntarDeCual(clienteId, lista, pregunta.paraCuantas());
+            }
+            if (pregunta.nombre().length() < 3) {
+                return Optional.empty();
+            }
+            List<ArticuloParaPedido> deLaLista = lista.stream()
+                    .filter(a -> BusquedaDeArticulos.puntaje(pregunta.nombre(), a.nombre()) >= BusquedaDeArticulos.MINIMO).toList();
+            if (deLaLista.size() == 1) {
+                return decirCuantasHay(clienteId, deLaLista.get(0), pregunta.paraCuantas(), lista);
+            }
+            if (deLaLista.size() > 1) {
+                int i = LecturaDeCompra.eleccionPorNombre(texto, nombres);
+                return i >= 0 ? decirCuantasHay(clienteId, lista.get(i), pregunta.paraCuantas(), lista)
+                        : preguntarDeCual(clienteId, lista, pregunta.paraCuantas());
+            }
+            List<ArticuloParaPedido> enLaTienda = buscarPorNombreQueSeOfrece(pregunta.nombre());
+            if (enLaTienda.size() == 1) {
+                return decirCuantasHay(clienteId, enLaTienda.get(0), pregunta.paraCuantas(), lista);
+            }
+            // Dos o tres con ese nombre: de cuál. Más de tres es un tipo de artículo («¿cuántas bolsas tienes?»): sigue lo de siempre.
+            return enLaTienda.isEmpty() || enLaTienda.size() > 3 ? Optional.empty() : preguntarDeCual(clienteId, enLaTienda, pregunta.paraCuantas());
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: no se pudo contestar cuántas hay ({}); sigue lo de siempre", clienteId, e.toString());
+            return Optional.empty();
+        }
+    }
+
+    /** R65: lo mismo con el «¿Es este?» de un artículo esperando. «¿Cuántas hay?» a secas es de ESE y lo contesta F20. */
+    private Optional<RespuestaDePedido> existenciasConAlgoPorConfirmar(long clienteId, String texto, ConfirmacionPendiente porConfirmar) {
+        List<ArticuloParaPedido> lista = porConfirmar.lista() == null ? List.of() : porConfirmar.lista();
+        Integer lugar = LecturaConListaALaVista.yDeOtroLugar(texto);
+        if (lugar != null && lugar >= 1 && lugar <= lista.size()) {
+            return decirCuantasHay(clienteId, lista.get(lugar - 1), null, lista);
+        }
+        Integer elegido = lista.size() > 1 ? LecturaDeCompra.numeroEnLaLista(texto) : null;
+        if (elegido != null && elegido >= 1 && elegido <= lista.size()) {
+            // «mejor la 2», «no, la 3»: el número de la lista que estaba viendo; se le propone ese.
+            reintentosDeConfirmacion.remove(clienteId);
+            return Optional.of(conArticuloElegido(clienteId, lista.get(elegido - 1), null));
+        }
+        var pregunta = LecturaConListaALaVista.preguntaExistencias(texto).orElse(null);
+        if (pregunta == null) {
+            return Optional.empty();
+        }
+        ArticuloParaPedido este = porConfirmar.articulo();
+        boolean deEste = pregunta.sinDecirCual()
+                || (pregunta.lugar() == null && BusquedaDeArticulos.puntaje(pregunta.nombre(), este.nombre()) >= BusquedaDeArticulos.MINIMO);
+        if (deEste) {
+            return pregunta.paraCuantas() == null && pregunta.sinDecirCual() ? Optional.empty()
+                    : decirCuantasHay(clienteId, este, pregunta.paraCuantas(), lista);
+        }
+        return alPreguntarExistencias(clienteId, texto, lista.isEmpty() ? null : new EleccionPendiente(lista, null));
+    }
+
+    /** R65: el stock real de ESE artículo (leído ahora) y, si dijo para cuántas, si alcanza. Queda esperando su «sí». */
+    private Optional<RespuestaDePedido> decirCuantasHay(long clienteId, ArticuloParaPedido articulo, Integer paraCuantas, List<ArticuloParaPedido> lista) {
+        ArticuloParaPedido a = leerArticulo(articulo.id()).orElse(articulo);
+        borradores.descartar(clienteId);   // el «sí» que sigue es de este artículo, no de un resumen anterior
+        soltarEsperaDeCantidad(clienteId);
+        quitarPendiente.remove(clienteId);
+        unoPorUno.remove(clienteId);
+        reintentosDeEleccion.remove(clienteId);
+        reintentosDeConfirmacion.remove(clienteId);
+        log.info("WhatsApp cliente {}: guardian=CUANTAS_HAY preguntó cuántas hay del artículo {} (para {}); se le dice el stock real", clienteId, a.id(), paraCuantas);
+        if (!a.seOfrece() || (paraCuantas != null && paraCuantas > ValidadorDeSolicitud.MAX_CANTIDAD)) {
+            return Optional.of(conArticuloElegido(clienteId, a, paraCuantas));   // explica por qué no se puede, como siempre
+        }
+        if (paraCuantas != null) {
+            Optional<RespuestaDePedido> soloHay = siNoAlcanza(clienteId, a, paraCuantas);
+            if (soloHay.isPresent()) {
+                return soloHay;
+            }
+        }
+        precioOPiezas.remove(clienteId);
+        ofertaDeStock.remove(clienteId);
+        confirmacionPendiente.put(clienteId, new ConfirmacionPendiente(a, paraCuantas, lista.size() > 1 ? new ArrayList<>(lista) : null));
+        String nombre = limpiar(a.nombre(), MAX_NOMBRE);
+        return Optional.of(new RespuestaDePedido(paraCuantas == null ? TextosDePedido.cuantasHayYSiLoQuiere(nombre, a.stock())
+                : TextosDePedido.siAlcanza(nombre, a.stock(), paraCuantas), false));
+    }
+
+    private Optional<RespuestaDePedido> preguntarDeCual(long clienteId, List<ArticuloParaPedido> lista, Integer paraCuantas) {
+        soltarEsperaDeCantidad(clienteId);
+        confirmacionPendiente.remove(clienteId);
+        eleccionPendiente.put(clienteId, new EleccionPendiente(new ArrayList<>(lista), paraCuantas, true));
+        return Optional.of(new RespuestaDePedido(TextosDePedido.deCualLeDigoCuantasHay(renglonesDe(clienteId, lista)), false));
+    }
+
+    /** «NOMBRE — $precio — código: X» de cada opción, como en las listas del sistema. */
+    private List<String> renglonesDe(long clienteId, List<ArticuloParaPedido> opciones) {
+        Optional<PreciosDeCampana> pc = preciosDe(clienteId);
+        return opciones.stream().map(o -> TextosDePedido.producto(limpiar(o.nombre(), MAX_NOMBRE)) + " — " + precioTexto(pc, o) + codigoEnOpcion(o)).toList();
+    }
+
     /**
      * Había una elección esperando y el cliente escribió el NOMBRE DE OTRO artículo («camioneta friccion» con la LANCHA CARROS esperando):
      * no se le repiten las opciones, se busca el artículo nuevo. Si lo que escribió no es un nombre claro («sí», «ese», «cualquiera») o es
@@ -4017,11 +4222,27 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                     return porColor;
                 }
             }
-            var termino = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(texto);
+            var leido = com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.extraer(texto);
+            // R66: «quiero ver termos», «muéstrame los jeans», «mejor termos»: se busca «termos», no «ver termos».
+            var quiereVer = LecturaConListaALaVista.loQueQuiereVer(leido.texto(), texto);
+            var termino = new BusquedaDeArticulos.Termino(quiereVer.nombre(), leido.cantidad());
             if (termino.texto().length() < 3) {
                 return Optional.empty();
             }
             List<ArticuloParaPedido> encontrados = buscarPorNombreQueSeOfrece(termino.texto());
+            if (encontrados.isEmpty() && (LecturaDeCompra.preguntaSiHay(texto) || quiereVer.pideVer() || LecturaDeCompra.quiereComprar(texto)
+                    || LecturaConListaALaVista.soloNombra(texto)) && pareceNombreDeArticulo(termino.texto(), pendiente)) {
+                // R58: «quiero ver shorts» con otra lista a la vista: ningún NOMBRE lo dice, pero un artículo sí es short en su descripción o
+                // presentación. Se enseña, igual que sin lista, en vez de decir que no hay.
+                java.util.Set<Integer> yaLosVe = pendiente.opciones().stream().map(ArticuloParaPedido::id).collect(java.util.stream.Collectors.toSet());
+                List<ArticuloParaPedido> porDescripcion = catalogo.buscarParaVer(null, termino.texto(), 0, TAMANO_DE_LISTA);
+                if (!porDescripcion.isEmpty() && porDescripcion.stream().noneMatch(a -> yaLosVe.contains(a.id()))) {
+                    recordarPiezasDichas(clienteId, texto, termino);
+                    log.info("WhatsApp cliente {}: guardian=OTRO_POR_DESCRIPCION «{}» no está en ningún nombre y sí en la descripción de {} artículos",
+                            clienteId, limpiar(termino.texto(), MAX_NOMBRE), porDescripcion.size());
+                    return Optional.of(paginaParaVer(clienteId, null, termino.texto(), 0));
+                }
+            }
             if (encontrados.isEmpty()) {
                 // O6a: nombró algo que no está (ni en las opciones ni en la tienda): se dice que no se encontró, sin inventar, y la elección
                 // anterior sigue viva (se repiten sus opciones). Lo que no parece un nombre («cualquiera», «cuánto cuesta») sigue lo de siempre.
@@ -4046,7 +4267,12 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 // otra cosa. Antes se le repetían las bolsas; ahora se le enseñan los termos.
                 java.util.Set<Integer> aLaVista = pendiente.opciones().stream().map(ArticuloParaPedido::id)
                         .collect(java.util.stream.Collectors.toSet());
-                if (LecturaDeCompra.preguntaSiHay(texto) && encontrados.stream().noneMatch(a -> aLaVista.contains(a.id()))) {
+                // R66: igual si lo pide («quiero ver termos», «muéstrame los jeans», «quiero un termo») o si solo escribe el nombre («termos»).
+                boolean loPide = LecturaDeCompra.preguntaSiHay(texto) || quiereVer.pideVer()
+                        || ((LecturaDeCompra.quiereComprar(texto) || LecturaConListaALaVista.soloNombra(texto))
+                                && pareceNombreDeArticulo(termino.texto(), pendiente));
+                if (loPide && encontrados.stream().noneMatch(a -> aLaVista.contains(a.id()))) {
+                    recordarPiezasDichas(clienteId, texto, termino);   // «quiero un termo»: esa pieza vale para el que elija de la lista nueva
                     log.info("WhatsApp cliente {}: guardian=PREGUNTA_POR_OTRO_TIPO «{}» no es de la lista a la vista; se le enseña lo que pidió",
                             clienteId, limpiar(termino.texto(), MAX_NOMBRE));
                     return Optional.of(paginaParaVer(clienteId, null, termino.texto(), 0));

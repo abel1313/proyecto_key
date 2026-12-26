@@ -7,6 +7,23 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: listas, fotos, existencias, avisos y precios (R59 a R66)
+Dónde vive: `LecturaConListaALaVista`, `OrdenDeLaLista`, `PromesaDeFoto`, `PoliticaDeRespuestaWhatsapp`, `ContextoDeCampana`, `PedidoPorWhatsappService` (`fotosDeLaLista`, `alPreguntarExistencias`, `otroArticuloPorNombre`), `CatalogoParaPedidoJpaAdapter`, `ChatbotBase` (`loQueSabeDelNegocio`, `pesos`)
+
+Debe comprobar:
+- [ ] «bolsas» → primero la categoría BOLSA; «ESCURRIDOR BOLSA» al final. «juguetes para niño» → la categoría, sin lo que dice «niña».
+- [ ] Tres artículos con el mismo código, nombre y precio → un renglón, el de más piezas; con otro color u otro precio → aparte. «Ver más» no repite ni se salta ninguno. Lo mismo al dar el código.
+- [ ] «**Bolsa Guess**» de la IA → «*Bolsa Guess*»; «*así*» y «2*3» no cambian.
+- [ ] Sin foto: «¿Te mando la foto? 📸» y «si quieres te la mando» → no sale «no pude mandarte la foto»; «te la mando 📸» → sí sale.
+- [ ] IA sin marca: «eso te lo confirma una persona del equipo» → conversación marcada y aviso; «¿quieres que te lo confirme una persona?» → no.
+- [ ] Con campaña: «ya tengo mi QR, ¿ya me toca?», «¿cuántos me faltan?» → contesta la IA; «¿qué juguetes entran en la campaña?» → la lista.
+- [ ] Lista a la vista + «foto de la 3» → foto del renglón 3; «fotos de la 1 y la 4» → dos fotos; «foto de la 9» → «¿De cuál artículo quieres la foto?».
+- [ ] Lista a la vista + «¿cuántas hay de la 2?» → el stock de hoy y espera su «sí»; «no» → regresa a la lista; «¿alcanza para 6?» → «¿De cuál te digo cuántas tengo?».
+- [ ] Lista de bolsas + «quiero ver termos» o «termos» → los termos; «otra cosa» → suelta la lista.
+- [ ] Una conversación guardada antes de este cambio (elección o «¿Es este?» pendiente) se lee sin error.
+- [ ] Precio 249.50 en el catálogo que lee la IA → «$249.50»; 250 → «$250».
+- [ ] Facebook, Instagram, chat en vivo y sitio: «¿venden por mayoreo?», «¿facturan?» → que no; «¿tienen garantía?» → en redes `##ESCALAR##`, en el chat en vivo `##HUMANO##`.
+
 ### 2026-12-26 WhatsApp: dudas con la lista a la vista, «no» y «ninguno», y plural
 Dónde vive: `LecturaDeCompra.esDudaDeLaTienda` y `rechazaLaLista`, `PedidoPorWhatsappService` (elección pendiente y `otroArticuloPorNombre`), `TextosDePedido.sinElegirNinguno`, `BusquedaDeArticulos.sinPlural`, `CatalogoParaPedidoJpaAdapter.agregarPorPalabra`
 
