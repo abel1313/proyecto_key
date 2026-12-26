@@ -7,6 +7,24 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: no se ofrecen piezas de cualquier artículo (R76)
+Dónde vive: `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo`, `RecibirMensajeWhatsappService`, el prompt de `ChatbotWhatsappService` (MAYOREO y MUCHAS PIEZAS)
+
+Debe comprobar:
+- [ ] «No manejamos mayoreo, pero te puedo apartar 12 piezas de cualquier artículo. ¿Te gustaría ver opciones?» → sin la oferta, con «¿De cuál artículo? Así reviso si alcanza» y una sola pregunta.
+- [ ] «Puedes llevar las piezas que quieras de la *Bolsa Guess*: $350» → pregunta cuántas, no de cuál.
+- [ ] «Dime las piezas que quieras», «¿Cuántas piezas quieres?», «siempre que haya», la meta de la campaña → igual.
+- [ ] Con la IA real: «si compro 12 piezas me das precio de mayoreo?» → no hay mayoreo y pregunta de cuál; al decirlo, revisa si alcanza para 12.
+
+### 2026-12-26 WhatsApp: mensajes enormes y acentos aparte (R75)
+Dónde vive: `LecturaParaVer.meInteresan`, `LecturaConListaALaVista.pideOtraCosa`, `PreguntasDelNegocio`, `PoliticaDeRespuestaWhatsapp`, `CatalogoParaPedidoJpaAdapter.leerCategorias`
+
+Debe comprobar:
+- [ ] «y » repetido hasta 4096 letras → ninguna lectura truena.
+- [ ] «me interesan las bolsas guess» → «bolsas guess»; con más de 3 palabras en el nombre → nada, como antes.
+- [ ] «Ya le avisé a una persona del negocio», con la é en una letra o en dos → el aviso.
+- [ ] «sí» después de «…campaña… ¿Quieres que te la explique?» → la explicación; si la campaña se nombra solo dentro de la pregunta → no.
+
 ### 2026-12-26 WhatsApp: el aviso de descuento y costo de entrega, y no decir cuántas hay (R73, R74)
 Dónde vive: `PreguntasDelNegocio` (`DESCUENTO`, `COSTO_DE_ENTREGA`, `lugarDeLaEntrega`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaLoVe`, `RecibirMensajeWhatsappService.respuestaDelNegocio`, `PedidoPorWhatsappService` (`esZonaDeEntrega`, `decirCuantasHay`, `existenciasConAlgoPorConfirmar`), `TextosDePedido` (`siHayYCuantasQuiere`, `siHayYSiLoQuiere`, `siAlcanza`, `noAlcanzaPara`)
 

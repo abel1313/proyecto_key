@@ -182,7 +182,7 @@ public final class LecturaConListaALaVista {
             "ensename", "enseneme", "ensenar", "ensenarme", "interesa", "interesan", "interesaria", "interesarian", "mejor", "prefiero", "preferiria");
     private static final Set<String> TAMPOCO_ES_EL_NOMBRE = Set.of("cosa", "cosas", "oye", "entonces", "bueno", "mas", "algunas", "algunos", "opciones", "modelos");
     private static final Pattern OTRA_COSA = Pattern.compile(
-            "(?:(?:no|mejor|quiero|quisiera|busco|ver|muestrame|ensename|tienes|dame|y|pero|ninguna|ninguno|estoy buscando) )*"
+            "(?:(?:no|mejor|quiero|quisiera|busco|ver|muestrame|ensename|tienes|dame|y|pero|ninguna|ninguno|estoy buscando) ){0,12}"
                     + "(?:otra cosa|otras cosas|otro tipo de cosas?|algo diferente|algo distinto|otros? (?:productos?|articulos?)|cosas diferentes|cosas distintas)"
                     + "(?: (?:por favor|porfa|gracias))?");
 

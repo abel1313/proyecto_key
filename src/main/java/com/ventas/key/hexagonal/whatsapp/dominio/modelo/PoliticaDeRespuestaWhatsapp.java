@@ -116,6 +116,8 @@ public final class PoliticaDeRespuestaWhatsapp {
         return false;
     }
 
+    /** R75: «confirmará» se reconoce igual si la á llega como una sola letra o como «a» más el acento aparte. */
+    private static final int CON_ACENTOS = Pattern.UNICODE_CHARACTER_CLASS | Pattern.CANON_EQ;
     private static final Pattern PREGUNTA = Pattern.compile("(¿[^?]*|[^.!?¿\\n]*)\\?");
     private static final String QUIEN = "(?:una persona|alguien|la encargada|el encargado|la dueña|el dueño|el equipo|un administrador|una administradora|un asesor|una asesora|mis compañer[oa]s)";
     private static final Pattern LO_VE_UNA_PERSONA = Pattern.compile(
@@ -125,15 +127,15 @@ public final class PoliticaDeRespuestaWhatsapp {
             + "|\\b(?:le|les) (?:pregunto|voy a preguntar|aviso|voy a avisar|consulto) a " + QUIEN + "\\b"
             // R69: «esa información la maneja una persona del equipo», «los cambios los ve la encargada», «te avisaré para que te respondan»
             + "|\\b(?:l[oa]s? |esa información |ese dato |eso )(?:maneja|manejan|ve|ven|atiende|atienden) " + QUIEN + "\\b"
-            + "|\\b(?:te|les|le) (?:avisaré|voy a avisar|aviso) para que (?:te |le |lo |la )*(?:responda|contesten|contest|confirm|atiend|ayud|respondan)\\p{L}*"
+            + "|\\b(?:te|les|le) (?:avisaré|voy a avisar|aviso) para que (?:te |le |lo |la ){0,3}(?:responda|contesten|contest|confirm|atiend|ayud|respondan)\\p{L}*"
             + "|\\b(?:ya )?(?:quedó|quedo|está|queda) avisad[oa]\\b"
             + "|\\ben un momento (?:te|le) (?:atendemos|atienden|atiende|atenderá|atenderán)\\b"
-            + "|\\bte aviso en cuanto (?:me |lo |te )*(?:confirm|digan|respond|contest)\\p{L}*", Pattern.UNICODE_CHARACTER_CLASS);
+            + "|\\bte aviso en cuanto (?:me |lo |te ){0,3}(?:confirm|digan|respond|contest)\\p{L}*", CON_ACENTOS);
     private static final Pattern SOLO_LO_OFRECE = Pattern.compile(
             "\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b|\\b(?:al|cuando|después de|en cuanto) (?:hacer|hagas|confirmar|confirmes|terminar|termines) (?:tu|el|su) (?:pedido|compra)\\b"
             + "|\\bpuedes? (?:consultar|preguntar|confirmar|verificar)"
             // R68: que las fechas de los abonos se acuerdan con una persona es la respuesta, no un pendiente.
-            + "|\\bfechas\\b[^.]*\\babonos?\\b|\\babonos?\\b[^.]*\\bfechas\\b|\\bcantidad\\b[^.]*\\bfechas\\b", Pattern.UNICODE_CHARACTER_CLASS);
+            + "|\\bfechas\\b[^.]*\\babonos?\\b|\\babonos?\\b[^.]*\\bfechas\\b|\\bcantidad\\b[^.]*\\bfechas\\b", CON_ACENTOS);
 
     private static final String QUIEN_ES = QUIEN + "(?: del (?:equipo|negocio)| de la tienda)?";
     /** R73: lo que solo puede ver, dar o confirmar una persona. */
@@ -142,33 +144,33 @@ public final class PoliticaDeRespuestaWhatsapp {
                     + "(?:solo |solamente |únicamente )?" + QUIEN + "\\b"
             + "|\\b" + QUIEN_ES + " (?:te )?(?:puede|podrá|podría|pueden|debe|tiene que) (?:confirmar|autorizar|revisar|decir|dar|ver|resolver|precisar|informar|aprobar)\\p{L}*\\b"
             + "|\\b" + QUIEN_ES + " te (?:confirma|confirmará|va a confirmar|dice|dirá|va a decir|informa|informará|indica|indicará|da|dará|precisa|precisará) (?:el|la|los|las|si|cuánto|cuál|cuáles|qué|ese|esa|eso|esos|esas)\\b",
-            Pattern.UNICODE_CHARACTER_CLASS);
+            CON_ACENTOS);
     /** El día, el pago, la entrega y los abonos se acuerdan con una persona: decirlo es la respuesta. */
-    private static final Pattern SE_ACUERDA = Pattern.compile("\\b(?:días?|horas?|horario|fechas?|cuándo|abonos?|datos|cuenta|transferencia|pagos?|pagar|entregas?|pedido|cita)\\b", Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern DEL_DIA = Pattern.compile("\\b(?:días?|horas?|horario|fechas?|cuándo)\\b", Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern DE_DINERO = Pattern.compile("\\b(?:costos?|cuánto (?:cuesta|cobr|sale)\\p{L}*|cobr\\p{L}*|tarifas?|descuentos?|rebajas?)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern SE_ACUERDA = Pattern.compile("\\b(?:días?|horas?|horario|fechas?|cuándo|abonos?|datos|cuenta|transferencia|pagos?|pagar|entregas?|pedido|cita)\\b", CON_ACENTOS);
+    private static final Pattern DEL_DIA = Pattern.compile("\\b(?:días?|horas?|horario|fechas?|cuándo)\\b", CON_ACENTOS);
+    private static final Pattern DE_DINERO = Pattern.compile("\\b(?:costos?|cuánto (?:cuesta|cobr|sale)\\p{L}*|cobr\\p{L}*|tarifas?|descuentos?|rebajas?)\\b", CON_ACENTOS);
     private static final Pattern AL_HACER_SU_PEDIDO = Pattern.compile(
-            "\\b(?:al|cuando|después de|en cuanto|si) (?:hacer|hagas|haces|confirmar|confirmes|terminar|termines) (?:tu|el|su|un) (?:pedido|compra)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+            "\\b(?:al|cuando|después de|en cuanto|si) (?:hacer|hagas|haces|confirmar|confirmes|terminar|termines) (?:tu|el|su|un) (?:pedido|compra)\\b", CON_ACENTOS);
     private static final Pattern NO_LO_SABE = Pattern.compile(
             "\\bno (?:tengo|tenemos|cuento con|contamos con|manejo|manejamos|dispongo de|disponemos de|me aparece|me aparecen|encuentro|veo)(?: \\p{L}+){0,3} (?:información|info|datos?|detalles?)\\b"
             + "|\\bno (?:tengo|tenemos|cuento con|contamos con|manejo|dispongo de|me aparece|me aparecen|encuentro|veo)(?: \\p{L}+){0,2} (?:el|los|un|la|las) (?:costos?|precios?|tarifas?|medidas?)\\b"
             + "|\\bno (?:sé|sabemos|sabría|conozco|conocemos)\\b|\\b(?:desconozco|desconocemos)\\b"
             + "|\\bno (?:puedo|podría|podemos|me es posible) (?:confirmar|decir|indicar|informar|precisar)\\p{L}*\\b"
-            + "|\\bno (?:puedo|podría|podemos|me es posible) dar\\p{L}*(?: \\p{L}+){0,2} (?:información|info|datos?|detalles?|costos?|respuesta)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+            + "|\\bno (?:puedo|podría|podemos|me es posible) dar\\p{L}*(?: \\p{L}+){0,2} (?:información|info|datos?|detalles?|costos?|respuesta)\\b", CON_ACENTOS);
     /** No decir cuántas piezas hay ni los datos de otra persona ES la respuesta: ahí no falta nada. */
-    private static final Pattern NO_LO_SABE_Y_ES_LA_RESPUESTA = Pattern.compile("\\b(?:cuántas|piezas|existencias|unidades|cantidad exacta|otras? personas?|otros clientes|privacidad)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern NO_LO_SABE_Y_ES_LA_RESPUESTA = Pattern.compile("\\b(?:cuántas|piezas|existencias|unidades|cantidad exacta|otras? personas?|otros clientes|privacidad)\\b", CON_ACENTOS);
     private static final Pattern UNA_PERSONA_LE_ESCRIBE = Pattern.compile(
             "\\b" + QUIEN_ES + " (?:también )?(?:se (?:pone|pondrá|va a poner|pondría|comunica|comunicará|va a comunicar)"
-                    + "|(?:te |l[oa]s? )+(?:contacta|contactará|va a contactar|escribe|escribirá|llama|llamará|confirma|confirmará|va a confirmar|dice|dirá|da|dará|informa|informará|avisa|avisará|responde|responderá|ayuda|ayudará|revisa|revisará))\\b"
-            + "|\\b(?:se pondrá en contacto|se comunicará|consult\\p{L}*|pregunt\\p{L}*|verific\\p{L}*|acord\\p{L}*|acuerd\\p{L}*)(?: \\p{L}+){0,8} (?:con|a) " + QUIEN + "\\b", Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern OFRECE = Pattern.compile("\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b", Pattern.UNICODE_CHARACTER_CLASS);
+                    + "|(?:te |l[oa]s? ){1,3}(?:contacta|contactará|va a contactar|escribe|escribirá|llama|llamará|confirma|confirmará|va a confirmar|dice|dirá|da|dará|informa|informará|avisa|avisará|responde|responderá|ayuda|ayudará|revisa|revisará))\\b"
+            + "|\\b(?:se pondrá en contacto|se comunicará|consult\\p{L}*|pregunt\\p{L}*|verific\\p{L}*|acord\\p{L}*|acuerd\\p{L}*)(?: \\p{L}+){0,8} (?:con|a) " + QUIEN + "\\b", CON_ACENTOS);
+    private static final Pattern OFRECE = Pattern.compile("\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b", CON_ACENTOS);
 
     /** R60: «**así**» no se ve en negritas en WhatsApp (salen los asteriscos): se deja «*así*», aunque la IA no siga la indicación. */
     static String negritasDeWhatsapp(String texto) {
         return texto == null ? null : texto.replaceAll("\\*{2,}[ \\t]*([^*\\n]+?)[ \\t]*\\*{2,}", "*$1*");
     }
 
-    private static final Pattern YA_AVISO = Pattern.compile("\\bya (?:le |les )?avisé\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern YA_AVISO = Pattern.compile("\\bya (?:le |les )?avisé\\b", CON_ACENTOS);
 
     public static String saludoEscalado(boolean esPrimeraVez) {
         return saludo(esPrimeraVez) + "En un momento te atendemos por aquí mismo 😊";

@@ -1021,6 +1021,13 @@ public class RecibirMensajeWhatsappService implements RecibirMensajeWhatsappCaso
                         textoBot = sinMeta.isBlank() ? TEXTO_PEDIR_QUE_LO_REPITA : sinMeta;
                         TrazaDeTurno.marcar("IA_RETOCADA:sin_meta_ni_campana");
                     }
+                    // R76: «te aparto 12 piezas de cualquier artículo»: no de todos hay 12. Primero se pregunta de cuál y el sistema revisa si alcanza.
+                    String sinPrometerPiezas = GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo(textoBot);
+                    if (!java.util.Objects.equals(sinPrometerPiezas, textoBot)) {
+                        log.info("WhatsApp cliente {}: guardian=PIEZAS_DE_CUALQUIERA la IA ofreció piezas sin saber de cuál artículo; se le pregunta", cliente.id());
+                        textoBot = sinPrometerPiezas;
+                        TrazaDeTurno.marcar("IA_RETOCADA:sin_piezas_de_cualquier_articulo");
+                    }
                 } catch (RuntimeException e) {
                     log.warn("WhatsApp cliente {}: falló el guardián de la IA ({}); sigue el resto de filtros", cliente.id(), e.toString());
                 }

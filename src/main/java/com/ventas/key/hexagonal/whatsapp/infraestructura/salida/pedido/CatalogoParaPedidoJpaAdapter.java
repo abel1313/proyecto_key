@@ -221,6 +221,11 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
     @Override
     @Transactional(readOnly = true)
     public java.util.List<String> categoriasDisponibles() {
+        return leerCategorias();
+    }
+
+    /** Lo mismo, para usarlo dentro de esta clase: quien llama ya trae su transacción de lectura. */
+    private java.util.List<String> leerCategorias() {
         try {
             return variantes.findCategoriasDisponiblesPublico().stream().filter(c -> c != null && !c.isBlank()).map(String::toUpperCase).distinct().toList();
         } catch (RuntimeException e) {
@@ -305,7 +310,7 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
     private java.util.Set<Integer> idsDeLaCategoria(String categoria) {
         java.util.LinkedHashSet<String> lasMismas = new java.util.LinkedHashSet<>();
         lasMismas.add(categoria);
-        categoriasDisponibles().stream().filter(c -> !c.equalsIgnoreCase(categoria)
+        leerCategorias().stream().filter(c -> !c.equalsIgnoreCase(categoria)
                 && com.ventas.key.hexagonal.whatsapp.dominio.modelo.CategoriasDeLaTienda.esLaMisma(c, categoria)).forEach(lasMismas::add);
         java.util.Set<Integer> ids = new java.util.HashSet<>();
         for (String c : lasMismas) {
@@ -318,7 +323,7 @@ public class CatalogoParaPedidoJpaAdapter implements CatalogoParaPedidoPort {
 
     /** R59: la categoría de la tienda que se llama como lo que pidió («bolsas» → BOLSA, «juguete niño» → JUGUETE); null si ninguna. */
     private String categoriaQueSeLlamaAsi(java.util.List<String> terminos) {
-        java.util.List<String> disponibles = terminos.isEmpty() ? java.util.List.of() : categoriasDisponibles();
+        java.util.List<String> disponibles = terminos.isEmpty() ? java.util.List.of() : leerCategorias();
         for (String t : terminos) {
             for (String w : com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.normalizar(t).split(" ")) {
                 for (String c : disponibles) {

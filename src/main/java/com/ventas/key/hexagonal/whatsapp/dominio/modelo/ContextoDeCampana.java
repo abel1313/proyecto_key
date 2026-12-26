@@ -264,7 +264,7 @@ public final class ContextoDeCampana {
             "\\b(qr|(ya |si |no )?(me|nos) toca|cuentan? para|sirven? para|(me|nos) faltan?|(la|mi) meta|como (funciona|participo|le hago|gano|obtengo|consigo)"
             + "|si (ya )?(me )?(llevo|compro|junto|pago|gasto|aparto)|cuanto (hay|tengo) que|a partir de cuanto|hasta cuando|cuando (termina|acaba|empieza|vence))\\b");
     private static final java.util.regex.Pattern PIDE_LA_LISTA = java.util.regex.Pattern.compile(
-            "\\b(muestra(me)?|muestrame|mostrar(me)?|ensena(me)?|quiero ver|(para|a) ver|ver (los|las|que)|cuales|lista|que juguetes)\\b");
+            "\\b(muestra(me)?|mostrar(me)?|ensena(me)?|quiero ver|(para|a) ver|ver (los|las|que)|cuales|lista|que juguetes)\\b");
 
     private static String sinAcentosMin(String s) {
         return java.text.Normalizer.normalize(s.toLowerCase(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9 ]", " ").trim().replaceAll("\\s+", " ");

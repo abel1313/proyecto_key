@@ -723,3 +723,15 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 
 - «¿Cuántas tienes de la 2?» → «Sí tengo *X* disponible 😊 ¿Cuántas quieres?». «¿Alcanza para 6?» → «¡Sí me alcanza!» o «no me alcanza para 6», sin el total. Aplica con la lista a la vista, con el «¿Es este?» y con la espera de la cantidad. Regresa a lo que ya decía R45: R65 había quedado dando el número.
 - La única excepción sigue siendo la de R45: si PIDE más de las que hay, «de *X* solo tengo 7 piezas, ¿te llevo las 7?».
+
+### R75 — Un mensaje enorme no tumba la lectura (2026-12-26)
+
+- Un mensaje de miles de «y y y» desbordaba la memoria en «me interesan…» y en «otra cosa». Ahora esas repeticiones llevan un tope y, con más de 22 palabras, «me interesan…» ya no se compara.
+- Lo que la IA promete («ya le avisé», «confirmará») se reconoce también cuando el acento llega como una letra aparte.
+- No cambia ninguna respuesta del bot: lo marcó SonarQube en confiabilidad.
+
+### R76 — El bot no ofrece piezas «de cualquier artículo» (2026-12-26)
+
+- A «si compro 12 me das mayoreo?» la IA llegó a ofrecer «te aparto 12 piezas de cualquier artículo», y no de todos hay 12. Ahora dice que no hay mayoreo, que puede llevar varias piezas a su precio de venta y pregunta «¿De cuál artículo? Así reviso si alcanza».
+- Si la IA lo ofrece de todos modos («12 piezas de cualquier artículo», «las piezas que quieras»), `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo` cambia esa oferta por la pregunta. Si la respuesta ya hablaba de un artículo, pregunta cuántas.
+- No se tocan las frases que ya aclaran que depende de cuántas haya, ni las de la campaña. Al decir el artículo, el stock se revisa antes del «sí» como siempre (R45) y el número no se dice (R74).
