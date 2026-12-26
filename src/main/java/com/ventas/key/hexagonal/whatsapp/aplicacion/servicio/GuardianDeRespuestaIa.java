@@ -28,6 +28,19 @@ final class GuardianDeRespuestaIa {
             "cumpliste|ya cumpl\\w+ (la |tu )?meta|alcanzaste|ya llegaste a (la |tu )?meta|te falta[n]? \\$|te faltan? \\d|acumulado|"
                     + "tu avance|ya tienes el descuento|ya tienes tu descuento|llevas \\$");
 
+    /** R70: «cuando juntas $1,499 en compras, ya cumpliste la meta», «al llegar a la meta…», «si compras…»: explica cómo es, no dice cómo va él. */
+    private static final Pattern EXPLICA_COMO_ES = Pattern.compile(
+            "\\b(cuando|si|al|una vez que|en cuanto|quien|para que|hasta que) (?:\\w+ ){0,4}?(junt\\w+|lleg\\w+|cumpl\\w+|alcan\\w+|sum\\w+|complet\\w+|compr\\w+|acumul\\w+)\\b");
+    /** Lo que solo se puede decir de ESTE cliente: su avance, lo que lleva o lo que le falta. Eso nunca lo dice la IA. */
+    private static final Pattern HABLA_DE_SU_AVANCE = Pattern.compile(
+            "te faltan? (\\$|\\d)|\\bllevas \\$|tu (avance|acumulado)|\\bya (cumpliste|alcanzaste|llegaste)\\b(?!.{0,40}\\bmeta\\b)|\\$[\\d,.]+ mas\\b|\\bfelicidades\\b");
+
+    /** ¿La oración dice algo de la meta que la IA no puede decir? Explicar cómo funciona la campaña sí puede. */
+    private static boolean afirmaAlgoDeSuMeta(String oracion) {
+        String t = sinAcentos(oracion);
+        return DICE_META.matcher(t).find() && (HABLA_DE_SU_AVANCE.matcher(t).find() || !EXPLICA_COMO_ES.matcher(t).find());
+    }
+
     static String sinAcentos(String t) {
         return Normalizer.normalize(t == null ? "" : t.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
@@ -109,7 +122,7 @@ final class GuardianDeRespuestaIa {
     private static String quitarOraciones(String linea) {
         StringBuilder sb = new StringBuilder();
         for (String oracion : linea.split("(?<=[.!?¡])\\s+")) {
-            if (!DICE_META.matcher(sinAcentos(oracion)).find()) {
+            if (!afirmaAlgoDeSuMeta(oracion)) {
                 if (sb.length() > 0) {
                     sb.append(' ');
                 }

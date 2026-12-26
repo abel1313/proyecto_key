@@ -99,11 +99,17 @@ public final class PoliticaDeRespuestaWhatsapp {
             + "|\\b" + QUIEN + "(?: del (?:equipo|negocio)| de la tienda)? (?:te )?l[oa]s? (?:confirma|confirmará|va a confirmar|revisa|revisará|va a revisar|checa|checará)\\b"
             + "|\\b(?:consult|pregunt|verific|cheq|chec|confirm|revis)\\p{L}*(?: \\p{L}+){0,3} con " + QUIEN + "\\b"
             + "|\\b(?:le|les) (?:pregunto|voy a preguntar|aviso|voy a avisar|consulto) a " + QUIEN + "\\b"
+            // R69: «esa información la maneja una persona del equipo», «los cambios los ve la encargada», «te avisaré para que te respondan»
+            + "|\\b(?:l[oa]s? |esa información |ese dato |eso )(?:maneja|manejan|ve|ven|atiende|atienden) " + QUIEN + "\\b"
+            + "|\\b(?:te|les|le) (?:avisaré|voy a avisar|aviso) para que (?:te |le |lo |la )*(?:responda|contesten|contest|confirm|atiend|ayud|respondan)\\p{L}*"
+            + "|\\b(?:ya )?(?:quedó|quedo|está|queda) avisad[oa]\\b"
             + "|\\ben un momento (?:te|le) (?:atendemos|atienden|atiende|atenderá|atenderán)\\b"
             + "|\\bte aviso en cuanto (?:me |lo |te )*(?:confirm|digan|respond|contest)\\p{L}*", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern SOLO_LO_OFRECE = Pattern.compile(
             "\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b|\\b(?:al|cuando|después de|en cuanto) (?:hacer|hagas|confirmar|confirmes|terminar|termines) (?:tu|el|su) (?:pedido|compra)\\b"
-            + "|\\bpuedes? (?:consultar|preguntar|confirmar|verificar)", Pattern.UNICODE_CHARACTER_CLASS);
+            + "|\\bpuedes? (?:consultar|preguntar|confirmar|verificar)"
+            // R68: que las fechas de los abonos se acuerdan con una persona es la respuesta, no un pendiente.
+            + "|\\bfechas\\b[^.]*\\babonos?\\b|\\babonos?\\b[^.]*\\bfechas\\b|\\bcantidad\\b[^.]*\\bfechas\\b", Pattern.UNICODE_CHARACTER_CLASS);
 
     /** R60: «**así**» no se ve en negritas en WhatsApp (salen los asteriscos): se deja «*así*», aunque la IA no siga la indicación. */
     static String negritasDeWhatsapp(String texto) {

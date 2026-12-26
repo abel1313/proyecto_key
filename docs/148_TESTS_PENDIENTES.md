@@ -7,6 +7,20 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: las 6 pruebas que fallaban con la IA real (R67 a R71)
+Dónde vive: `PreguntasDelNegocio`, `LecturaParaVer`, `CategoriasDeLaTienda`, `OrdenDeLaLista.sueleSerPara`, `ContextoDeCampana.explicacionParaCliente`, `GuardianDeRespuestaIa.afirmaAlgoDeSuMeta`, `RecibirMensajeWhatsappService.contestarPreguntaDelNegocio`, `PedidoPorWhatsappService.alQuererVerUnTipo`, `CatalogoParaPedidoJpaAdapter.idsDeLaCategoria`
+
+Debe comprobar:
+- [ ] «¿están abiertos ahorita?» a las 14:00 → sí, hasta qué hora y el horario; a las 23:00 → cerrado y el horario. «¿están abiertos los domingos?» y «¿abren el 1 de enero?» → contesta la IA.
+- [ ] «¿cuánto tiempo me guardan el apartado?» → hasta pagarlo, máximo 30 días; «en ir pagando ¿cuánto tengo que dar de abono?» → alrededor del 20%; «¿cada cuándo tengo que abonar?» → las fechas se acuerdan. «¿cuánto debo?» y «¿cuánto sería de abono de la bolsa guess?» → no son de aquí.
+- [ ] «¿dan garantía?» y luego «¿puedo cambiarlo si no me queda?» → el aviso, un solo correo, conversación marcada; nunca días ni condiciones. «puedo cambiarlo por otro color» → no es una devolución.
+- [ ] «explícame la campaña» y «sí» después de «¿Quieres que te la explique?» → monto de la meta y fechas; con descripción del dueño no se repite el monto. Sin campaña vigente → contesta la IA. «ya tengo mi QR, ¿cómo lo uso?» → contesta la IA.
+- [ ] IA: «cuando juntas $1,499 ya cumpliste la meta» se queda; «llevas $900» y «te faltan $300» se quitan.
+- [ ] «me interesan los jeans» → la lista de jeans; «me interesan los dos», «me interesan los de la campaña» → no.
+- [ ] «¿tienes juguetes para un niño de 5 años?» → primero carros, patrulla y lancha; sin lo que dice «niña» y sin termos. Igual si la IA pide `##LISTAR{"palabra":"niño"}##`.
+- [ ] Categorías JUGUETES y JUGETES, BOLSA y BOLSAS → una sola lista, sin repetir ni saltarse renglones con «ver más». CAMIONES y CAMISONES → no se juntan.
+- [ ] Con un «¿Es este?» o un «¿cuántas piezas?» pendiente, cualquiera de estas preguntas se contesta y el pendiente sigue.
+
 ### 2026-12-26 WhatsApp: listas, fotos, existencias, avisos y precios (R59 a R66)
 Dónde vive: `LecturaConListaALaVista`, `OrdenDeLaLista`, `PromesaDeFoto`, `PoliticaDeRespuestaWhatsapp`, `ContextoDeCampana`, `PedidoPorWhatsappService` (`fotosDeLaLista`, `alPreguntarExistencias`, `otroArticuloPorNombre`), `CatalogoParaPedidoJpaAdapter`, `ChatbotBase` (`loQueSabeDelNegocio`, `pesos`)
 

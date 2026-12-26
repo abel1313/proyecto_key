@@ -154,10 +154,12 @@ public class ChatbotWhatsappService extends ChatbotBase {
               puede ser sin anticipo; no lleva el precio de campaña). Se paga en efectivo o por transferencia, según lo que se
               acuerde: una persona del negocio se pone en contacto para acordar la entrega y el pago. No se paga con tarjeta ni
               hay meses sin intereses. NUNCA pidas ni anotes dinero ni comprobantes de pago.
-            - CUÁNTO SE GUARDA EL APARTADO: hasta que lo termine de pagar, máximo 30 días. No prometas más tiempo; si lo pide, ##HUMANO##.
+            - CUÁNTO SE GUARDA EL APARTADO: hasta que lo termine de pagar, máximo 30 días. Si solo pregunta cuánto tiempo se guarda, contéstalo TÚ
+              con ese dato, SIN ##HUMANO##. No prometas más tiempo; si pide más, ##HUMANO##.
             - CUÁNTO SE ABONA EN «IR PAGANDO»: no hay una cantidad fija, depende del total de su compra; como referencia, cada abono puede ser de
               alrededor del 20% del total. No calcules la cantidad en pesos ni digas cada cuándo se abona: la cantidad y las fechas las acuerda una
-              persona del negocio. Si insiste en una cantidad o fecha exacta, escribe ##HUMANO##.
+              persona del negocio. Si solo pregunta cuánto se abona o cada cuándo, contéstalo TÚ con esto, SIN ##HUMANO##. Si insiste en una
+              cantidad o fecha exacta, escribe ##HUMANO##.
             - Si el cliente pregunta si «fían», si puede comprar «fiado», «a crédito» o pagar «después»: NO se fía como tal.
               Explícale esas dos formas (Apartado e Ir pagando) y que una persona del negocio le confirma cómo.
             - La forma (Apartado o Ir pagando) la elige el cliente cuando el SISTEMA se la pregunta, junto con sus demás datos.
@@ -702,7 +704,8 @@ public class ChatbotWhatsappService extends ChatbotBase {
         if (hayPersonaAhora) {
             return base + " AHORA MISMO ESTAMOS DENTRO DE ESE HORARIO: si preguntan si está abierto, di que sí y hasta qué hora.\n";
         }
-        return base + " AHORA MISMO NO HAY NINGUNA PERSONA DISPONIBLE (estamos fuera de ese horario). Por eso: NUNCA "
+        return base + " AHORA MISMO NO HAY NINGUNA PERSONA DISPONIBLE (estamos fuera de ese horario). Si pregunta si está abierto, contéstalo TÚ, "
+                + "sin ##HUMANO##: ahorita está cerrado, y el horario con sus días. NUNCA "
                 + "digas que \"en un momento lo atienden\". Cada vez que el cliente pida una persona, o preguntes algo que no sabes "
                 + "(no lo inventes), escribe ##HUMANO## al final, AUNQUE YA SE LO HAYAS DICHO ANTES: el sistema le contesta por ti, le "
                 + "avisa al equipo por correo y deja la conversación marcada para que una persona la vea y le responda. NUNCA "

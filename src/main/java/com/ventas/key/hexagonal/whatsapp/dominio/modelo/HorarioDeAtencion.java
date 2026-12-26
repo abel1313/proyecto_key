@@ -88,6 +88,14 @@ public record HorarioDeAtencion(LocalTime apertura, LocalTime cierre,
                 + " sábados y domingos";
     }
 
+    /** Hasta qué hora está abierto ese día, para decir «hasta las 8:00 p.m.» (o «hasta la 1:00 p.m.»). */
+    public String cierreConArticulo(Instant instante) {
+        DayOfWeek dia = instante.atZone(ZONA_DEL_NEGOCIO).getDayOfWeek();
+        boolean finDeSemana = dia == DayOfWeek.SATURDAY || dia == DayOfWeek.SUNDAY;
+        LocalTime hasta = finDeSemana && tieneFinDeSemanaPropio() ? cierreFinSemana : cierre;
+        return (hasta.getHour() % 12 == 1 ? "la " : "las ") + hora12(hasta);
+    }
+
     /** Solo la hora de apertura, «10:00 a.m.». */
     public String apertura12() {
         return hora12(apertura);

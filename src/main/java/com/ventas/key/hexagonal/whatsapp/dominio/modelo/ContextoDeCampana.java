@@ -171,6 +171,41 @@ public final class ContextoDeCampana {
         return r.replaceAll("(?i)#NOMBRE", java.util.regex.Matcher.quoteReplacement(limpio(c.nombre())));
     }
 
+    private static final java.time.format.DateTimeFormatter DIA = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /**
+     * R70: la explicación de la campaña cuando el cliente la pide. La escribe el SISTEMA con los mismos datos que lee la IA (la IA unas veces la
+     * daba sin el monto de la meta y otras decía que los juguetes nunca cuentan). Si el dueño escribió su descripción, va tal cual.
+     */
+    public static String explicacionParaCliente(InfoDeCampana c, boolean tomaPedidos) {
+        boolean tieneMeta = c.meta() != null && c.meta().signum() > 0;
+        String fechas = "del " + c.inicio().format(DIA) + " al " + c.fin().format(DIA);
+        String delDueno = c.descripcion() == null ? "" : conMarcadores(c.descripcion().trim(), c);
+        StringBuilder sb = new StringBuilder("🎁 La campaña «").append(limpio(c.nombre())).append("» va ").append(fechas).append(".");
+        if (!delDueno.isBlank()) {
+            sb.append("\n\n").append(delDueno);
+        }
+        if (tieneMeta) {
+            String meta = TextosDePedido.dinero(c.meta().doubleValue());
+            // Si el dueño ya dijo el monto o para qué es el QR, no se le dice dos veces al cliente.
+            if (!delDueno.contains(meta)) {
+                sb.append("\n\nJunta ").append(meta).append(" en compras ").append(fechas)
+                        .append(" y los juguetes de la campaña te salen a precio especial. Cuenta lo que ya hayas pagado de cualquier producto de la "
+                                + "tienda, de contado o en abonos. Lo único que no cuenta son los juguetes de la misma compra con la que quieras llegar a la meta.");
+            }
+            if (tomaPedidos && !delDueno.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\bqr\\b.*")) {
+                sb.append("\n\nCon tu primer pedido te llega a tu correo un QR: sirve para ir sumando tus compras hacia la meta. El QR por sí solo no da el "
+                        + "precio especial, ese se aplica cuando cumplas la meta.");
+            }
+        } else if (delDueno.isBlank()) {
+            sb.append(" Son juguetes a precio especial.");
+        }
+        if (!c.juguetes().isEmpty()) {
+            sb.append("\n\nSi quieres verlos, escribe «ver juguetes de la campaña» 😊");
+        }
+        return sb.toString();
+    }
+
     private static String limpio(String t) {
         if (t == null) {
             return "";

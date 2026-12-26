@@ -2473,7 +2473,57 @@ public class PedidoPorWhatsappService implements PedidoPorWhatsappCasoUso {
                 return c;
             }
         }
+        // R71: la escribió en singular, en plural o sin una letra («JUGUETE», «JUGETES»): es la misma.
+        for (String c : categoriasParaLaIa()) {
+            if (com.ventas.key.hexagonal.whatsapp.dominio.modelo.CategoriasDeLaTienda.esLaMisma(c, dicha)) {
+                return c;
+            }
+        }
         return null;
+    }
+
+    /** R71: la categoría de juguetes si el cliente solo pidió juguetes y dijo para quién; null en cualquier otro caso. */
+    private String juguetesPara(Optional<com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaParaVer.TipoParaAlguien> pedido) {
+        return pedido.isPresent() && com.ventas.key.hexagonal.whatsapp.dominio.modelo.CategoriasDeLaTienda.esDeJuguetes(pedido.get().tipo())
+                ? categoriaReal(pedido.get().tipo()) : null;
+    }
+
+    @Override
+    public RespuestaDePedido alQuererVer(long clienteId, com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaPedida busqueda, String textoDelCliente) {
+        var pedido = com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaParaVer.tipoParaAlguien(textoDelCliente);
+        String juguetes = juguetesPara(pedido);
+        String paraQuien = juguetes == null ? null : pedido.get().paraQuien();
+        if (juguetes == null && categoriaReal(busqueda.categoria()) == null && busqueda.palabras().isEmpty()) {
+            paraQuien = com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaParaVer.juguetesConSoloParaQuien(textoDelCliente, busqueda.palabra()).orElse(null);
+            juguetes = paraQuien == null ? null : categoriaReal("juguetes");
+        }
+        if (juguetes == null) {
+            return alQuererVer(clienteId, busqueda);
+        }
+        log.info("WhatsApp cliente {}: guardian=JUGUETES_PARA la IA entendió categoría={} palabra={}; el cliente pidió juguetes para {}", clienteId,
+                busqueda.categoria(), busqueda.palabra(), paraQuien);
+        return paginaParaVer(clienteId, juguetes, paraQuien, 0);
+    }
+
+    @Override
+    public Optional<RespuestaDePedido> alQuererVerUnTipo(long clienteId, String texto) {
+        if (texto == null || confirmacionPendiente.containsKey(clienteId) || articuloEsperandoCantidad.containsKey(clienteId)) {
+            return Optional.empty();
+        }
+        try {
+            var pedido = com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaParaVer.tipoParaAlguien(texto);
+            String categoria = juguetesPara(pedido);
+            String palabra = categoria != null ? pedido.get().paraQuien()
+                    : com.ventas.key.hexagonal.whatsapp.dominio.modelo.LecturaParaVer.meInteresan(texto).orElse(null);
+            if (palabra == null || catalogo.buscarParaVer(categoria, palabra, 0, 1).isEmpty()) {
+                return Optional.empty();   // no es de aquí, o no hay nada de eso: la IA puede proponer algo parecido
+            }
+            log.info("WhatsApp cliente {}: guardian=QUIERE_VER_UN_TIPO categoría={} palabra={}; el sistema arma la lista sin la IA", clienteId, categoria, palabra);
+            return Optional.of(paginaParaVer(clienteId, categoria, palabra, 0));
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp cliente {}: falló «quiere ver un tipo» ({}); sigue la IA", clienteId, e.toString());
+            return Optional.empty();
+        }
     }
 
     @Override
