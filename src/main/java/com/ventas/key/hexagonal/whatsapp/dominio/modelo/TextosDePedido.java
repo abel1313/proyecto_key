@@ -299,16 +299,41 @@ public final class TextosDePedido {
                 + "O dime qué artículo quieres ver y seguimos 💖";
     }
 
-    /** F20: preguntó cuántas hay del artículo que espera sus piezas: se le dice el stock real y se vuelve a preguntar cuántas quiere. */
-    public static String cuantasHayYCuantasQuiere(String nombre, int stock) {
-        String hay = stock == 1 ? "solo tengo 1 pieza" : "tengo " + stock + " piezas";
-        return "De *" + producto(corto(nombre, 80)) + "* " + hay + " 😊 ¿Cuántas quieres? Escríbeme solo el número.";
+    /** F20 y R74: preguntó cuántas hay del artículo que espera sus piezas: se le dice que sí hay (nunca cuántas) y se vuelve a preguntar cuántas quiere. */
+    public static String siHayYCuantasQuiere(String nombre) {
+        return "Sí tengo *" + producto(corto(nombre, 80)) + "* disponible 😊 ¿Cuántas quieres? Escríbeme solo el número y te digo si me alcanza.";
     }
 
-    /** F20: lo mismo con el «¿Es este?» esperando: se dice el stock y se sigue esperando su sí. */
-    public static String cuantasHayYSiLoQuiere(String nombre, int stock) {
-        String hay = stock == 1 ? "solo tengo 1 pieza" : "tengo " + stock + " piezas";
-        return "De *" + producto(corto(nombre, 80)) + "* " + hay + " 😊 Escribe *sí* para agregarlo (o dime cuántas quieres) o *no* si es otro.";
+    /** F20 y R74: lo mismo con el «¿Es este?» esperando: se dice que sí hay y se sigue esperando su «sí», su número o su «no». */
+    public static String siHayYSiLoQuiere(String nombre) {
+        return "Sí tengo *" + producto(corto(nombre, 80)) + "* disponible 😊 ¿Cuántas quieres? Escríbeme el número y te digo si me alcanza, o *no* si es otro.";
+    }
+
+    /** R65 y R74: sí alcanza para las {@code piezas} que necesita: se le dice eso, sin el total que hay, y se espera su «sí» por esas piezas. */
+    public static String siAlcanza(String nombre, int piezas) {
+        return "¡Sí me alcanza! 😊 Escribe *sí* para agregarte " + piezas + " × *" + producto(corto(nombre, 80)) + "* o *no* si es otro.";
+    }
+
+    /** R74: preguntó si alcanza para {@code piezas} y no alcanza: se le dice eso, sin decir cuántas hay (si las PIDE, contesta {@link #soloTengo}). */
+    public static String noAlcanzaPara(String nombre, int piezas) {
+        return "De *" + producto(corto(nombre, 80)) + "* no me alcanza para " + piezas
+                + " 😕 ¿Cuántas quieres? Escríbeme otro número y te digo si me alcanza, o *no* si es otro.";
+    }
+
+    /** R65: preguntó cuántas hay (o si alcanza) sin decir de cuál, con varias a la vista: se le pregunta de cuál, con la misma numeración. */
+    public static String deCualQuiereSaberSiHay(java.util.List<String> renglones) {
+        StringBuilder sb = new StringBuilder("¿De cuál quieres saber? 😊\n");
+        for (int i = 0; i < renglones.size(); i++) {
+            sb.append(i + 1).append(") ").append(renglones.get(i)).append('\n');
+        }
+        return sb.append("Dime el número 💖").toString();
+    }
+
+    /** R57: no quiso ninguno de la lista. */
+    public static String sinElegirNinguno(boolean llevaAlgoEnElCarrito) {
+        return llevaAlgoEnElCarrito
+                ? "Va, no agrego ninguno 😊 ¿Buscas algo más? Si ya es todo, escríbeme *es todo* 💖"
+                : "Va, sin problema 😊 Dime qué otra cosa buscas o en qué te ayudo 💖";
     }
 
     /** F21: con una lista a la vista dijo una pregunta o comentario (no un nombre): no se busca como producto; se recuerda el paso y las salidas. */
@@ -526,8 +551,8 @@ public final class TextosDePedido {
     }
 
     /**
-     * Nunca se dice cuántas piezas hay (regla de todos los canales: así no se sondea el inventario). Única excepción: {@link #soloTengo} (O3,
-     * 2026-12-04), cuando pidió más piezas de las que hay de un solo artículo.
+     * Nunca se dice cuántas piezas hay (regla de todos los canales: así no se sondea el inventario), tampoco a «¿cuántas tienes?» (R74). Única
+     * excepción: {@link #soloTengo} (O3, 2026-12-04), cuando pidió más piezas de las que hay de un solo artículo.
      */
     public static String noDisponible(String nombre, boolean hayAlgo) {
         if (!hayAlgo) {

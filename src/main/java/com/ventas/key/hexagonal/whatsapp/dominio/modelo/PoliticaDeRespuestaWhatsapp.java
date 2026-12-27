@@ -2,6 +2,7 @@ package com.ventas.key.hexagonal.whatsapp.dominio.modelo;
 
 import com.ventas.key.hexagonal.botredes.dominio.modelo.PoliticaDeRespuesta;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -47,10 +48,11 @@ public final class PoliticaDeRespuestaWhatsapp {
 
     public static RespuestaDelBot interpretar(String respuestaCruda, boolean esPrimeraVez) {
         String cruda = respuestaCruda == null ? "" : respuestaCruda;
-        boolean pideUnaPersona = cruda.contains("##HUMANO##") || cruda.contains("##ESCALAR##");
+        boolean pideUnaPersona = cruda.contains("##HUMANO##") || cruda.contains("##ESCALAR##")
+                || prometeAvisarSinLaMarca(cruda);
         // Las marcas del pedido ({@code ##PEDIDO{..}##}, {@code ##CANCELAR[..]##}) y las «ref» del catálogo nunca llegan al
         // cliente, aunque el bot no tome pedidos (regla R16).
-        String limpia = MARCAS.matcher(InterpreteDeMarcas.limpiar(cruda)).replaceAll("").trim();
+        String limpia = negritasDeWhatsapp(MARCAS.matcher(InterpreteDeMarcas.limpiar(cruda)).replaceAll("").trim());
 
         if (pideUnaPersona) {
             boolean sirve = !limpia.isBlank() && limpia.length() <= MAX_LARGO_AL_ESCALAR
@@ -66,6 +68,126 @@ public final class PoliticaDeRespuestaWhatsapp {
         }
         return new RespuestaDelBot.Contestar(limpia);
     }
+
+    /**
+     * R54 (2026-12-25): la IA copió del historial «lo revisa y te lo confirma una persona… ya le avisé» SIN escribir ##HUMANO##: el cliente lo
+     * leía y no salía ningún aviso. Esas frases son del sistema; si la IA las escribe, cuenta como si hubiera puesto la marca.
+     */
+    static boolean prometeAvisarSinLaMarca(String cruda) {
+        String texto = cruda.toLowerCase(java.util.Locale.ROOT);
+        return texto.contains(MARCA_LO_REVISA_UNA_PERSONA) || YA_AVISO.matcher(texto).find() || diceQueUnaPersonaLoVe(texto);
+    }
+
+    /**
+     * R62: «eso te lo confirma una persona», «lo voy a consultar con la encargada y te aviso»: también se le prometió que alguien lo ve, y sin
+     * ##HUMANO## nadie se enteraba. No cuenta preguntarlo u ofrecerlo («¿quieres que te lo confirme una persona?», «si quieres…») ni explicar
+     * que al hacer su pedido una persona acuerda la entrega.
+     */
+    private static boolean diceQueUnaPersonaLoVe(String enMinusculas) {
+        String sinPreguntas = PREGUNTA.matcher(enMinusculas).replaceAll(". ");
+        boolean noLoSabe = false;
+        boolean lePasaAUnaPersona = false;
+        for (String frase : sinPreguntas.split("[.!\\n]+")) {
+            if (LO_VE_UNA_PERSONA.matcher(frase).find() && !SOLO_LO_OFRECE.matcher(frase).find()) {
+                return true;
+            }
+            // R73: «un descuento solo lo puede ver una persona», «una persona te confirma el costo». El día, el pago y los abonos sí se acuerdan
+            // con una persona: ahí eso es la respuesta.
+            if (LO_DECIDE_UNA_PERSONA.matcher(frase).find() && !OFRECE.matcher(frase).find()
+                    && (DE_DINERO.matcher(frase).find() || (!SE_ACUERDA.matcher(frase).find() && !AL_HACER_SU_PEDIDO.matcher(frase).find()))) {
+                return true;
+            }
+            noLoSabe |= diceQueNoLoSabe(frase);
+            lePasaAUnaPersona |= UNA_PERSONA_LE_ESCRIBE.matcher(frase).find() && !OFRECE.matcher(frase).find();
+        }
+        // R73: «no tengo el costo de la entrega. Pero si haces tu pedido, una persona se pondrá en contacto»: lo que no supo no lo ve nadie.
+        return noLoSabe && lePasaAUnaPersona;
+    }
+
+    /** «No tengo información del costo de entrega», «no cuento con ese dato». El día y la hora se acuerdan al hacer su pedido: eso no es un dato que falte. */
+    private static boolean diceQueNoLoSabe(String frase) {
+        Matcher m = NO_LO_SABE.matcher(frase);
+        while (m.find()) {
+            String loQueNoSabe = frase.substring(m.start()).split("[,;:]| pero | aunque ")[0];
+            if (!NO_LO_SABE_Y_ES_LA_RESPUESTA.matcher(loQueNoSabe).find() && (DE_DINERO.matcher(loQueNoSabe).find() || !DEL_DIA.matcher(loQueNoSabe).find())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** R75: «confirmará» se reconoce igual si la á llega como una sola letra o como «a» más el acento aparte. */
+    private static final int CON_ACENTOS = Pattern.UNICODE_CHARACTER_CLASS | Pattern.CANON_EQ;
+    private static final Pattern PREGUNTA = Pattern.compile("(¿[^?]*|[^.!?¿\\n]*)\\?");
+    private static final String QUIEN = "(?:una persona|alguien|la encargada|el encargado|la dueña|el dueño|el equipo|un administrador|una administradora|un asesor|una asesora|mis compañer[oa]s)";
+    private static final Pattern LO_VE_UNA_PERSONA = Pattern.compile(
+            "\\b(?:te|se) l[oa]s? (?:confirma|confirmará|confirmaría|va a confirmar|revisa|revisará|va a revisar|resuelve|resolverá|responde|responderá|contesta|contestará) " + QUIEN + "\\b"
+            + "|\\b" + QUIEN + "(?: del (?:equipo|negocio)| de la tienda)? (?:te )?l[oa]s? (?:confirma|confirmará|va a confirmar|revisa|revisará|va a revisar|checa|checará)\\b"
+            + "|\\b(?:consult|pregunt|verific|cheq|chec|confirm|revis)\\p{L}*(?: \\p{L}+){0,3} con " + QUIEN + "\\b"
+            + "|\\b(?:le|les) (?:pregunto|voy a preguntar|aviso|voy a avisar|consulto) a " + QUIEN + "\\b"
+            // R69: «esa información la maneja una persona del equipo», «los cambios los ve la encargada», «te avisaré para que te respondan»
+            + "|\\b(?:l[oa]s? |esa información |ese dato |eso )(?:maneja|manejan|ve|ven|atiende|atienden) " + QUIEN + "\\b"
+            + "|\\b(?:te|les|le) (?:avisaré|voy a avisar|aviso) para que (?:te |le |lo |la ){0,3}(?:responda|contesten|contest|confirm|atiend|ayud|respondan)\\p{L}*"
+            + "|\\b(?:ya )?(?:quedó|quedo|está|queda) avisad[oa]\\b"
+            + "|\\ben un momento (?:te|le) (?:atendemos|atienden|atiende|atenderá|atenderán)\\b"
+            + "|\\bte aviso en cuanto (?:me |lo |te ){0,3}(?:confirm|digan|respond|contest)\\p{L}*", CON_ACENTOS);
+    private static final Pattern SOLO_LO_OFRECE = Pattern.compile(
+            "\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b|\\b(?:al|cuando|después de|en cuanto) (?:hacer|hagas|confirmar|confirmes|terminar|termines) (?:tu|el|su) (?:pedido|compra)\\b"
+            + "|\\bpuedes? (?:consultar|preguntar|confirmar|verificar)"
+            // R68: que las fechas de los abonos se acuerdan con una persona es la respuesta, no un pendiente.
+            + "|\\bfechas\\b[^.]*\\babonos?\\b|\\babonos?\\b[^.]*\\bfechas\\b|\\bcantidad\\b[^.]*\\bfechas\\b", CON_ACENTOS);
+
+    private static final String QUIEN_ES = QUIEN + "(?: del (?:equipo|negocio)| de la tienda)?";
+    /** R73: lo que solo puede ver, dar o confirmar una persona. */
+    private static final Pattern LO_DECIDE_UNA_PERSONA = Pattern.compile(
+            "\\bl[oa]s? (?:puede|pueden|podría|podrían|tiene que|tienen que|debe) (?:ver|dar|autorizar|confirmar|revisar|decidir|hacer|aplicar|ofrecer|checar|decir|resolver|aprobar|responder|contestar)(?:te|le)? "
+                    + "(?:solo |solamente |únicamente )?" + QUIEN + "\\b"
+            + "|\\b" + QUIEN_ES + " (?:te )?(?:puede|podrá|podría|pueden|debe|tiene que) (?:confirmar|autorizar|revisar|decir|dar|ver|resolver|precisar|informar|aprobar)\\p{L}*\\b"
+            + "|\\b" + QUIEN_ES + " te (?:confirma|confirmará|va a confirmar|dice|dirá|va a decir|informa|informará|indica|indicará|da|dará|precisa|precisará) (?:el|la|los|las|si|cuánto|cuál|cuáles|qué|ese|esa|eso|esos|esas)\\b",
+            CON_ACENTOS);
+    /** El día, el pago, la entrega y los abonos se acuerdan con una persona: decirlo es la respuesta. */
+    private static final Pattern SE_ACUERDA = Pattern.compile("\\b(?:días?|horas?|horario|fechas?|cuándo|abonos?|datos|cuenta|transferencia|pagos?|pagar|entregas?|pedido|cita)\\b", CON_ACENTOS);
+    private static final Pattern DEL_DIA = Pattern.compile("\\b(?:días?|horas?|horario|fechas?|cuándo)\\b", CON_ACENTOS);
+    private static final Pattern DE_DINERO = Pattern.compile("\\b(?:costos?|cuánto (?:cuesta|cobr|sale)\\p{L}*|cobr\\p{L}*|tarifas?|descuentos?|rebajas?)\\b", CON_ACENTOS);
+    private static final Pattern AL_HACER_SU_PEDIDO = Pattern.compile(
+            "\\b(?:al|cuando|después de|en cuanto|si) (?:hacer|hagas|haces|confirmar|confirmes|terminar|termines) (?:tu|el|su|un) (?:pedido|compra)\\b", CON_ACENTOS);
+    private static final Pattern NO_LO_SABE = Pattern.compile(
+            "\\bno (?:tengo|tenemos|cuento con|contamos con|manejo|manejamos|dispongo de|disponemos de|me aparece|me aparecen|encuentro|veo)(?: \\p{L}+){0,3} (?:información|info|datos?|detalles?)\\b"
+            + "|\\bno (?:tengo|tenemos|cuento con|contamos con|manejo|dispongo de|me aparece|me aparecen|encuentro|veo)(?: \\p{L}+){0,2} (?:el|los|un|la|las) (?:costos?|precios?|tarifas?|medidas?)\\b"
+            + "|\\bno (?:sé|sabemos|sabría|conozco|conocemos)\\b|\\b(?:desconozco|desconocemos)\\b"
+            + "|\\bno (?:puedo|podría|podemos|me es posible) (?:confirmar|decir|indicar|informar|precisar)\\p{L}*\\b"
+            + "|\\bno (?:puedo|podría|podemos|me es posible) dar\\p{L}*(?: \\p{L}+){0,2} (?:información|info|datos?|detalles?|costos?|respuesta)\\b", CON_ACENTOS);
+    /** No decir cuántas piezas hay ni los datos de otra persona ES la respuesta: ahí no falta nada. */
+    private static final Pattern NO_LO_SABE_Y_ES_LA_RESPUESTA = Pattern.compile("\\b(?:cuántas|piezas|existencias|unidades|cantidad exacta|otras? personas?|otros clientes|privacidad)\\b", CON_ACENTOS);
+    private static final Pattern UNA_PERSONA_LE_ESCRIBE = Pattern.compile(
+            "\\b" + QUIEN_ES + " (?:también )?(?:se (?:pone|pondrá|va a poner|pondría|comunica|comunicará|va a comunicar)"
+                    + "|(?:te |l[oa]s? ){1,3}(?:contacta|contactará|va a contactar|escribe|escribirá|llama|llamará|confirma|confirmará|va a confirmar|dice|dirá|da|dará|informa|informará|avisa|avisará|responde|responderá|ayuda|ayudará|revisa|revisará))\\b"
+            + "|\\b(?:se pondrá en contacto|se comunicará|consult\\p{L}*|pregunt\\p{L}*|verific\\p{L}*|acord\\p{L}*|acuerd\\p{L}*)(?: \\p{L}+){0,8} (?:con|a) " + QUIEN + "\\b", CON_ACENTOS);
+    private static final Pattern OFRECE = Pattern.compile("\\bsi (?:quieres|gustas|prefieres|lo deseas|te parece|necesitas)\\b", CON_ACENTOS);
+
+    private static final Pattern DEL_QR = Pattern.compile("\\bqr\\b", CON_ACENTOS);
+    private static final Pattern LO_ATIENDE_UNA_PERSONA = Pattern.compile("\\b" + QUIEN + "\\b", CON_ACENTOS);
+    private static final Pattern VALIDARLO = Pattern.compile("\\b(?:valid|ayud|revis|confirm|atiend|atend|asist|apoy|hablar|comun)\\p{L}*", CON_ACENTOS);
+
+    /**
+     * R78: «si ya tienes tu QR, una persona te puede ayudar a validarlo. Escribe «quiero hablar con una persona»»: el QR solo lo valida una
+     * persona y la IA se lo dejó al cliente. Quien llama lo usa cuando el cliente está hablando de su QR; preguntarle si quiere que lo vea una persona no cuenta.
+     */
+    public static boolean diceQueUnaPersonaVeElQr(String cruda) {
+        if (cruda == null) {
+            return false;
+        }
+        String sinPreguntas = PREGUNTA.matcher(cruda.toLowerCase(java.util.Locale.ROOT)).replaceAll(". ");
+        return DEL_QR.matcher(sinPreguntas).find() && java.util.Arrays.stream(sinPreguntas.split("[.!\\n]+"))
+                .anyMatch(frase -> LO_ATIENDE_UNA_PERSONA.matcher(frase).find() && VALIDARLO.matcher(frase).find());
+    }
+
+    /** R60: «**así**» no se ve en negritas en WhatsApp (salen los asteriscos): se deja «*así*», aunque la IA no siga la indicación. */
+    static String negritasDeWhatsapp(String texto) {
+        return texto == null ? null : texto.replaceAll("\\*{2,}[ \\t]*([^*\\n]+?)[ \\t]*\\*{2,}", "*$1*");
+    }
+
+    private static final Pattern YA_AVISO = Pattern.compile("\\bya (?:le |les )?avisé\\b", CON_ACENTOS);
 
     public static String saludoEscalado(boolean esPrimeraVez) {
         return saludo(esPrimeraVez) + "En un momento te atendemos por aquí mismo 😊";

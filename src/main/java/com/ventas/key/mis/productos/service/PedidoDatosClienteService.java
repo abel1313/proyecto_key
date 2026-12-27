@@ -5,6 +5,7 @@ import com.ventas.key.hexagonal.campana.dominio.puerto.entrada.ParticiparEnCampa
 import com.ventas.key.mis.productos.dto.ClienteSinRegistroDto;
 import com.ventas.key.mis.productos.entity.ClienteSinRegistro;
 import com.ventas.key.mis.productos.entity.Pedido;
+import com.ventas.key.mis.productos.entity.Venta;
 import com.ventas.key.mis.productos.models.pedidos.DatosClientePedidoRequest;
 import com.ventas.key.mis.productos.repository.IPedidoRepository;
 import com.ventas.key.mis.productos.repository.IVentaRepository;
@@ -97,11 +98,8 @@ public class PedidoDatosClienteService {
         pedido.setCliente(null);
         pedido.setClienteSinRegistro(csr);
         pedidos.save(pedido);
-        ventas.findByPedidoId(pedidoId).ifPresent(v -> {
-            v.setCliente(null);
-            v.setClienteSinRegistro(csr);
-            ventas.save(v);
-        });
+        ventas.findByPedidoId(pedidoId).ifPresent(v -> ponerCliente(v, csr));
+        ventas.ventasRepetidasDelPedido(pedidoId).forEach(v -> ponerCliente(v, csr));
         if (campanas != null) {
             try {
                 campanas.ligarClienteSinRegistroALaPersonaDelPedido(pedidoId, csr.getId());
@@ -111,6 +109,12 @@ public class PedidoDatosClienteService {
         }
         log.info("Pedido {}: se agregaron los datos del cliente (cliente sin registro {})", pedidoId, csr.getId());
         return csr;
+    }
+
+    private void ponerCliente(Venta venta, ClienteSinRegistro csr) {
+        venta.setCliente(null);
+        venta.setClienteSinRegistro(csr);
+        ventas.save(venta);
     }
 
     /** El pedido ya tiene un cliente sin registro (solo con nombre): se le completan el correo y el telefono, sin crear otro cliente. */

@@ -4,10 +4,10 @@ El dinero de los reportes cuenta **el día que entra**, no el día que se liquid
 `docs/162_VENTAS_Y_PEDIDOS_COMO_FUNCIONA.md`). **Solo lee.**
 
 ## Reglas
-- **D1 — Ventas de contado:** una venta que no es de un Apartado o Ir pagando cuenta el día de la venta, con su forma de pago
+- **D1 — Ventas de contado:** una venta de un pedido sin abonos (o sin pedido) cuenta el día de la venta, con su forma de pago
   (y su comisión de terminal, como hoy). Las ventas «Devuelta» no cuentan, salvo que al cancelar quedó anotado qué pasó con su
   dinero (D4): entonces el dinero sí entró ese día y lo resta la salida.
-- **D2 — Abonos:** cada abono de un Apartado o Ir pagando cuenta el día de su `fecha_pago`, con su forma de pago (efectivo,
+- **D2 — Abonos:** cada abono de un pedido cuenta el día de su `fecha_pago`, con su forma de pago (efectivo,
   transferencia) y sin comisión, aunque el pedido no se haya terminado de pagar. Los pagos con **saldo a favor** no cuentan: ese
   dinero ya entró cuando se pagó el pedido de donde salió el saldo. La venta que se crea al liquidar **no** se cuenta otra vez.
 - **D3 — Ventas de crédito viejas sin abonos:** si un Apartado o Ir pagando tiene venta pero ningún abono registrado (datos
@@ -21,6 +21,9 @@ El dinero de los reportes cuenta **el día que entra**, no el día que se liquid
   completa el día que se liquida (decisión del dueño, 2026-12-18).
 - **D8 — Contado pagado con saldo a favor (R12 de dinerodevuelto, 2026-12-20):** a la venta se le resta lo que salió del saldo
   (movimientos `PAGO` menos `PAGO_ANULADO` del pedido): ese dinero ya entró el día que se pagó el pedido que se canceló.
+- **D9 — Contado que se pagó con abonos (2026-12-25):** un Ir pagando o Apartado que se terminó de pagar y pasó a contado cuenta
+  por sus abonos, cada uno el día que entró; su venta no se cuenta otra vez. Manda que el pedido tenga abonos, no el tipo que tiene
+  hoy. Un pedido `Pendiente` con abonos de antes (un contado regresado a «Falta pagar») no cuenta: no está cobrado.
 - **D7 — Ambiente sin la migración #29** (`salida_dinero`, `saldo_a_favor_movimiento`): no hay salidas y ningún cancelado cuenta.
 
 ## Quién lo usa

@@ -182,7 +182,8 @@ public class UnirPedidosService implements UnirPedidosCasoUso {
                 .map(PedidoDelGrupo::pedidoId).toList();
         List<AbonoRegistrado> abonos = grupo.esDeCredito() ? abonosDelGrupo.abonosDe(vivos) : List.of();
 
-        PlanDeSeparacion plan = Separacion.planear(grupo, abonos, salen, reparto, nuevoTitular);
+        Map<Integer, Long> yaSacado = grupo.esDeCredito() ? abonosDelGrupo.centavosYaSacadosDe(vivos) : Map.of();
+        PlanDeSeparacion plan = Separacion.planear(grupo, abonos, yaSacado, salen, reparto, nuevoTitular);
 
         if (!plan.objetivos().isEmpty()) {
             String nota = "Reparto al separar el grupo #" + grupoId;

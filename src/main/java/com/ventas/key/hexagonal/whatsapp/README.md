@@ -2,7 +2,7 @@
 
 Recibe los mensajes que los clientes escriben al WhatsApp del negocio, los guarda, deja que conteste el
 bot (el mismo cerebro del chatbot de la tienda, con reglas propias de WhatsApp) y permite que una persona
-los conteste a mano desde la pantalla **Sistema → WhatsApp** (`admin/whatsapp`).
+los conteste a mano desde la pantalla **Mensajes de clientes → WhatsApp** (`admin/whatsapp`).
 
 No reemplaza a `botredes` (Facebook e Instagram): `botredes` está hecho para comentarios y mensajes
 directos con una pausa de 30 min; WhatsApp necesita historial, la ventana de 24 h, plantillas y respuesta
@@ -619,3 +619,134 @@ el «sí» lo atiende `alResponder` como siempre. La IA ya no pide ni escribe na
 - **A2 — `##LISTAR{"categoria","palabra","palabras":[…]}##`:** `palabras` (opcional, máx. 8, de 3 a 30 letras) son nombres de artículos que resuelven una NECESIDAD («algo que guarde el agua caliente» → termo, botella, vaso térmico). El sistema las busca todas (cualquiera sirve) en nombre, descripción, marca, color y presentación (`buscarParaVer`, varias palabras separadas por «|»), dentro de la categoría y completando en todo lo que se ofrece si salen menos de 5. La IA no escribe artículos ni precios. No se agregó la descripción al catálogo compacto (costaría hasta ≈15 mil tokens por turno).
 - **F13 — guardián de listas (`listaDelSistemaEnLugarDeLaDeLaIa`):** si la IA contesta SIN marca y escribe una lista (3 o más renglones con viñeta o número, con «$» y código de barras), el sistema lee los códigos, los busca en el catálogo y manda su propia lista con los datos reales (hasta 5, con elección por número). Un resumen de carrito o una lista de menos de 3 renglones no se toca. No cubre listas sin código.
 
+
+### R54 — «Ya le avisé» siempre avisa (2026-12-25)
+
+- Solo el sistema dice «lo revisa y te lo confirma una persona del equipo» o «ya le avisé». Si la IA lo escribe sin `##HUMANO##` (lo copiaba del historial), cuenta como si la hubiera puesto: se marca la conversación y sale el aviso (`PoliticaDeRespuestaWhatsapp.prometeAvisarSinLaMarca`).
+- A la IA no le viaja lo que tiene prohibido decir: ni el número de piezas (`textoDeExistencias`) ni el precio de campaña (`ContextoDeCampana.bloque`).
+- Datos fijos que sí contesta: no hay mayoreo, no se factura, Apartado hasta 30 días, abonos de alrededor del 20%, entregas solo en las zonas guardadas. Garantía, cambios y descuentos los ve una persona. Detalle: `docs/REVISION_PROMPT_WHATSAPP_2026-12-25.md`.
+
+### R55 — «¿Y tienes termos?» con otra lista a la vista (2026-12-25)
+
+- Si pregunta «¿tienes…?» por algo con más de 3 artículos y ninguno está en la lista a la vista, se le enseña lo que pidió (`paginaParaVer`) en vez de repetir la lista anterior.
+
+### R56 — Una duda de la tienda con la lista a la vista la contesta la IA (2026-12-26)
+
+- «¿A qué hora cierran?», «¿dónde están?», «¿cómo se paga?», «¿hacen envíos?», garantía, factura, mayoreo, descuentos, Apartado, Ir pagando o cuánto tiempo se guarda ya no se toman como el nombre de un artículo: las contesta la IA y la lista sigue esperando su número (`LecturaDeCompra.esDudaDeLaTienda`).
+- «Me la apartas» sigue siendo querer un artículo. «¿Qué me recomiendas?» sigue igual (F21).
+- «¿Tienes gorras?» sin resultado contesta «No encontré «gorras»», no «No entendí bien».
+
+### R57 — «No» o «ninguno» sueltan la lista (2026-12-26)
+
+- El mensaje entero («no», «ninguno», «ninguna, gracias», «no quiero ninguno», «no me gustan», «esas no», «ya no», «nada»…) suelta la lista (`LecturaDeCompra.rechazaLaLista`). Con carrito, «no gracias», «nada» y «no» siguen cerrando la compra; «ninguna» solo suelta la lista.
+
+### R58 — Buscar en singular si el plural no sale (2026-12-26)
+
+- Si una palabra en plural no aparece en la descripción, marca, color ni presentación, se busca en singular («shorts» → «short»). Antes decía que no había.
+- También con otra lista a la vista: «quiero ver shorts» enseña los shorts aunque ningún nombre lo diga (`guardian=OTRO_POR_DESCRIPCION`).
+
+### R59 — El orden de la lista, los repetidos y para quién es (2026-12-26)
+
+- **Primero lo que se llama así:** «bolsa» enseña primero lo de la categoría BOLSA y los nombres que empiezan con la palabra («BOLSA GUESS» antes que «ESCURRIDOR BOLSA»). Vive en `OrdenDeLaLista` y `CatalogoParaPedidoJpaAdapter.buscarParaVer`.
+- **Un solo renglón por cada artículo que el cliente ve igual:** mismo código de barras, mismo nombre a la vista (con talla y color) y mismo precio. Se enseña el que tiene más piezas. Con otra talla, otro color u otro precio sale aparte. No suma las piezas: si están repartidas en varios artículos de 1 pieza, el bot solo puede ofrecer 1 por artículo. Para vender varias hay que dejarlas en un solo artículo.
+- **Para quién:** «juguetes para niño» enseña la categoría; «niño», «niña» o «bebé» no se buscan en los nombres. Lo que dice ser para niña no se enseña a quien pidió para niño, ni al revés.
+
+### R60 — Las negritas de WhatsApp llevan un solo asterisco (2026-12-26)
+
+- «**así**» se cambia por «*así*» antes de mandar (`PoliticaDeRespuestaWhatsapp.negritasDeWhatsapp`), aunque la IA no siga la indicación.
+
+### R61 — Preguntar por la foto no es prometerla (2026-12-26)
+
+- «De momento no pude mandarte la foto» solo sale si el bot la prometió («te la mando 📸»). «¿Te mando la foto? 📸» y «si quieres te la mando» no cuentan (`PromesaDeFoto.esPromesa`).
+
+### R62 — «Te lo confirma una persona» también avisa (2026-12-26)
+
+- Amplía R54: si la IA dice que alguien lo revisa o lo confirma («eso te lo confirma una persona», «lo consulto con la encargada», «te aviso en cuanto me confirmen») sin `##HUMANO##`, cuenta como si la hubiera puesto. Preguntarlo u ofrecerlo («¿quieres que…?», «si quieres…») no cuenta.
+- Los correos dicen el menú de hoy: «Mensajes de clientes → WhatsApp».
+
+### R63 — Una duda de la campaña no es pedir la lista (2026-12-26)
+
+- «Ya tengo mi QR, ¿ya me toca el precio?», «¿cuántos me faltan?», «¿cómo funciona?» los contesta la IA con lo que sabe de su avance. La lista de la campaña solo sale si pide verla (`ContextoDeCampana`).
+
+### R64 — La foto por su número o su nombre (2026-12-26)
+
+- «La foto de la 3», «fotos de la 1 y la 4», «foto de la bolsa guess» mandan la foto de ESE renglón de la lista a la vista (o de la última lista numerada que mandó el bot). Hasta 3 fotos de una vez. Si el número no está en la lista, se pregunta de cuál.
+
+### R65 — «¿Cuántas hay de la 2?» y «¿alcanza para 6?» las contesta el sistema (2026-12-26)
+
+- Con el stock leído en ese momento, por número, por nombre o por el «¿Es este?» que espera. Si dijo para cuántas, contesta si alcanza o no; si no, que sí hay y cuántas quiere. Nunca dice cuántas hay (R74). Queda esperando el «sí» o el número de ese artículo, y «no» regresa a la lista.
+- Sin decir de cuál y con varias a la vista: «¿De cuál quieres saber?».
+- «¿Me alcanza con $500?» y «¿ya me alcanza para la campaña?» no son de existencias.
+
+### R66 — Pedir otra cosa con la lista a la vista (2026-12-26)
+
+- «Quiero ver termos», «muéstrame los jeans», «mejor termos» o solo «termos» enseñan eso en vez de repetir la lista. «Otra cosa» la suelta y pregunta qué busca. Amplía R55.
+
+### R67 — «¿Están abiertos ahorita?» la contesta el sistema (2026-12-26)
+
+- Solo si el mensaje entero es esa pregunta («¿ya cerraron?», «¿siguen abiertos?»): sí o no según la hora de México y el horario configurado, y el horario con sus días. Fuera de horario también: antes salía «lo revisa una persona». «¿Abren el domingo?» es de R72; «¿a qué hora abren?», sin decir el día, sigue con la IA. Vive en `PreguntasDelNegocio`; sin horario configurado sigue la IA.
+
+### R68 — Cuánto se guarda el Apartado, cuánto y cada cuándo se abona (2026-12-26)
+
+- Siempre el mismo dato, sin la IA: el Apartado se guarda hasta que lo termine de pagar, máximo 30 días; los abonos dependen del total (como referencia, alrededor del 20% cada uno); las fechas se acuerdan con una persona. Es lo mismo que dicen las `REGLAS_PEDIDO`: si cambia uno, se cambia el otro.
+- Con un artículo («¿cuánto sería de abono de la bolsa guess?») o sobre su compra («¿cuánto me falta?») no es de aquí.
+
+### R69 — Garantía, cambios y devoluciones: siempre el mismo aviso (2026-12-26)
+
+- «¿Dan garantía?», «¿puedo cambiarlo si no me queda?», «¿aceptan devoluciones?»: el sistema avisa a una persona (correo y marca) y lo dice; nunca da días ni condiciones, ni dice que sí hay o que no hay. «Puedo cambiarlo por otro color» es cambiar el artículo, no una devolución.
+- Amplía R62: «esa información la maneja una persona del equipo» y «te avisaré para que te respondan», escritos por la IA, cuentan como `##HUMANO##`.
+
+### R70 — «Explícame la campaña» la contesta el sistema (2026-12-26)
+
+- Con el monto de la meta, las fechas, qué compras cuentan y para qué sirve el QR (`ContextoDeCampana.explicacionParaCliente`). Si el dueño escribió su descripción, va tal cual y solo se agrega lo que no diga. También con «sí» justo después de «¿Quieres que te la explique?». Cambia R63 en «¿cómo funciona la campaña?»; «ya tengo mi QR, ¿cómo lo uso?» y «¿cuánto llevo?» siguen con la IA.
+- La IA ya puede explicar cómo se llega a la meta («cuando juntas $1,499…»); lo que sigue sin poder decir es cuánto lleva o cuánto le falta a ese cliente.
+
+### R71 — «Me interesan los jeans» y «juguetes para un niño de 5 años» (2026-12-26)
+
+- El sistema arma la lista con lo que dijo el cliente (`LecturaParaVer`), sin la IA, si hay algo de eso. Si no hay, o espera un «sí» o una cantidad, sigue como antes. Ropa para niño la sigue leyendo la IA.
+- **Juguetes para niño o niña:** sale la categoría de juguetes, primero lo que más se pide para quien dijo (carros, motos, patrulla; muñecas, princesas); lo demás va después y nada se esconde. Si la IA pide la lista solo con «niño», también sale la categoría (antes salían termos «de niño»).
+- **Categorías repetidas:** «BOLSA» y «BOLSAS», «JUGUETES» y «JUGETES» se enseñan juntas (`CategoriasDeLaTienda`). Solo singular, plural y faltas que no cambian la palabra; «CARTERA» y «CARRERA» no.
+
+### R72 — «¿Abren el 1 de enero?» la contesta el sistema (2026-12-26)
+
+- Solo si el mensaje entero pregunta si abren, si cierran o a qué hora, un día: una fecha, «mañana», «los domingos», «el fin de semana», «año nuevo», «días festivos». Contesta que ese día sí se abre y su horario, con el día de la semana que le toca a esa fecha («El viernes 1 de enero sí abrimos, de 11:00 a.m. a 6:00 p.m.»). La IA contestaba con lo de ahorita o decía «ahí está cerrado».
+- Los festivos valen lo mismo que cualquier otro día de esa semana (decisión del dueño, 2026-12-25). Si algún día el negocio cierra en una fecha, hace falta guardarla en la configuración y revisarla aquí.
+- Si el día es hoy y ya abrió o ya cerró, contesta como R67. Dos fechas en un mensaje, una fecha que no existe o que ya pasó, o algo más en la pregunta: sigue la IA. Vive en `PreguntaPorUnDia`.
+
+### R73 — Descuento y costo de la entrega: siempre sale el aviso (2026-12-26)
+
+- «¿Me haces un descuento en la bolsa guess?» y «¿cuánto cobran por llevarlo a Tejupilco?»: el sistema avisa a una persona (correo y marca) y lo dice, como R69. La IA lo contestaba distinto cada vez y a veces prometía que alguien lo vería sin que a nadie le llegara. Lo que estaba esperando (un «sí», una cantidad) no se pierde.
+- No son de aquí y siguen con la IA: descuento por varias piezas (no hay mayoreo), el de la campaña o de un código, y el costo a un lugar que no es zona de entrega («no llegamos ahí» no necesita a nadie).
+- Amplía R62 y R69: «solo lo puede ver una persona», «una persona te confirma el costo» y «no tengo ese dato, pero una persona se pone en contacto contigo», escritos por la IA, cuentan como `##HUMANO##`. Ofrecerlo («¿quieres que…?») y los pasos normales del pedido («una persona se pone en contacto para acordar la entrega») no cuentan.
+
+### R74 — A «¿cuántas hay?» nunca se contesta con el número (2026-12-26)
+
+- «¿Cuántas tienes de la 2?» → «Sí tengo *X* disponible 😊 ¿Cuántas quieres?». «¿Alcanza para 6?» → «¡Sí me alcanza!» o «no me alcanza para 6», sin el total. Aplica con la lista a la vista, con el «¿Es este?» y con la espera de la cantidad. Regresa a lo que ya decía R45: R65 había quedado dando el número.
+- La única excepción sigue siendo la de R45: si PIDE más de las que hay, «de *X* solo tengo 7 piezas, ¿te llevo las 7?».
+
+### R75 — Un mensaje enorme no tumba la lectura (2026-12-26)
+
+- Un mensaje de miles de «y y y» desbordaba la memoria en «me interesan…» y en «otra cosa». Ahora esas repeticiones llevan un tope y, con más de 22 palabras, «me interesan…» ya no se compara.
+- Lo que la IA promete («ya le avisé», «confirmará») se reconoce también cuando el acento llega como una letra aparte.
+- No cambia ninguna respuesta del bot: lo marcó SonarQube en confiabilidad.
+
+### R76 — El bot no ofrece piezas «de cualquier artículo» (2026-12-26)
+
+- A «si compro 12 me das mayoreo?» la IA llegó a ofrecer «te aparto 12 piezas de cualquier artículo», y no de todos hay 12. Ahora dice que no hay mayoreo, que puede llevar varias piezas a su precio de venta y pregunta «¿De cuál artículo? Así reviso si alcanza».
+- Si la IA lo ofrece de todos modos («12 piezas de cualquier artículo», «las piezas que quieras»), `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo` cambia esa oferta por la pregunta. Si la respuesta ya hablaba de un artículo, pregunta cuántas.
+- No se tocan las frases que ya aclaran que depende de cuántas haya, ni las de la campaña. Al decir el artículo, el stock se revisa antes del «sí» como siempre (R45) y el número no se dice (R74).
+
+### R77 — El bot recuerda las piezas que pidió antes de decir de cuál artículo (2026-12-26)
+
+- «Si compro 12 piezas, ¿me das mayoreo?» no nombra ningún artículo y las 12 se perdían: a «de la bolsa guess» contestaba la IA y nadie revisaba si alcanzaban. Ahora `PiezasSinArticulo.leer` saca las 12 (también «una docena» y «12pz») y se guardan en `piezasDichas` sin artículo.
+- «De la bolsa guess», «bolsa guess», «¿y de la guess?» ya cuentan como respuesta: el sistema busca el artículo (`alDecirDeCualArticulo`). Lo mismo si lo pide con «quiero…», con su código o con su número en una lista.
+- Si dijo el artículo tal cual, el stock se revisa ahí mismo: «Me pediste 12, pero de *X* solo tengo 4 piezas» (R45). Si alcanza, sigue «¿Es este?» con las 12. Si el nombre solo se parece o lo puso la IA, primero «¿Es este?» y se revisa con su «sí». Lo que se pide directo («quiero 6 bolsas guess») sigue igual.
+- «Mejor 5» cambia las piezas; si las dice con el artículo («2 bolsas guess») valen esas. Se olvidan con «gracias», «no», «surtidas», al agregar el artículo, al vaciar el pedido y a los 30 minutos sin escribir.
+- Mientras no se revisen, la IA no le dice que puede llevar esas piezas. Si lo dice («puedes llevar 12 piezas a su precio de venta»), el guardián de R76 lo cambia por «¿De cuál artículo? Así reviso si alcanza», o por «¿Estás buscando *X*?» si ya había dicho de cuál.
+
+### R78 — Factura, QR de la campaña, y la cantidad del artículo que tiene enfrente (2026-12-26)
+
+- «¿Hacen factura?» la contesta el sistema: «Una disculpa, no facturamos». Antes a veces la IA lo pasaba a una persona. Con algo más en el mensaje («si compro 12 piezas, ¿dan factura?») sigue la IA; si aun así lo pasa a una persona y lo único pendiente era la factura, sale el mismo texto (`soloLeFaltaSaberDeLaFactura`). «¿Dan factura y garantía?» sí va a una persona.
+- «Ya tengo mi QR de la campaña, ¿cómo lo uso?» manda siempre el aviso a una persona, que es quien lo valida (`Tema.USAR_EL_QR`). Si el cliente habla de su QR con otras palabras y la IA contesta que una persona lo valida, el aviso también sale (`diceQueUnaPersonaVeElQr`). «¿Para qué sirve el QR?» y ofrecerle una persona como pregunta no avisan.
+- Si el bot enseñó UN artículo con su código y preguntó cuántas quiere, «5» son las piezas de ese artículo: «¿Es este?» con las 5, o «solo tengo N» si no alcanza (R45). Con dos artículos a la vista, o si no preguntó, no se adivina. Lo lee `CantidadSuelta`.
+- «Varios» también es un color («BOLSA CARTERA VARIOS»). En «quiero 5 bolsas cartera varios» y «de la bolsa cartera varios» va justo después del nombre y hay un artículo que se llama así: es ese artículo y las 5 se conservan. En «varios peluches», «de varios colores» o «varios modelos» sigue siendo «surtidas» (`BusquedaDeArticulos.deColorVarios`).

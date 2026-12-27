@@ -1,5 +1,7 @@
 # Prompt completo del bot de WhatsApp (Novedades Jade)
 
+> ⚠️ **Copia atrasada:** el prompt cambió el 2026-12-23 y el 2026-12-25 (ver `REVISION_PROMPT_WHATSAPP_2026-12-25.md`). Lo que vale es el código.
+>
 > **Pasada de texto del 2026-12-03 (sin subir):** FAREWELL, «no aparece ≠ agotado», línea sobre lo que escribe el cliente, foto sin datos repetidos, cantidad total, 10 por respuesta vs 10 por pedido. Las secciones 1, 3, 4 y 5 ya lo reflejan.
 > Generado el 2026-12-03 copiando cada bloque tal cual del código (`ChatbotWhatsappService` y `ChatbotBase`); no se reescribió ni se resumió nada de los textos.
 > Los `{{TIENDA}}` se reemplazan por la dirección de la tienda del ambiente. Las comillas escapadas de Java (`\"`) son comillas normales.

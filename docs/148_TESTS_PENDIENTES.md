@@ -7,6 +7,129 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: factura, QR de la campaña, «5» al artículo de enfrente y el color VARIOS (R78)
+Dónde vive: `PreguntasDelNegocio` (`FACTURA`, `USAR_EL_QR`, `soloLeFaltaSaberDeLaFactura`, `hablaDeSuQr`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaVeElQr`, `CantidadSuelta`, `BusquedaDeArticulos.deColorVarios`, `PedidoPorWhatsappService.deColorVarios`, `RecibirMensajeWhatsappService`
+
+Debe comprobar:
+- [ ] «hacen factura?», «¿facturan?», «me facturan mi pedido?», «factura?» → «no facturamos», sin correo ni marca, y las piezas que había dicho se conservan.
+- [ ] «si compro 12 piezas me dan factura?» y la IA lo pasa a una persona → «no facturamos». «dan factura y garantía?» → a una persona.
+- [ ] «ya tengo mi QR de la campaña, cómo lo uso?» → el aviso, un solo correo, conversación marcada; con la tienda cerrada, con el horario.
+- [ ] El cliente habla de su QR y la IA dice «una persona del negocio te puede ayudar a validarlo» → el aviso. «para qué sirve el QR?», «no me ha llegado mi QR», «puedo pagar con QR?» → contesta la IA.
+- [ ] El bot enseñó un artículo con su código y preguntó «¿Cuántas quieres?»; «5» → «¿Es este?» 5 × precio, y el «sí» agrega 5. Más de las que hay → lo dice. Con dos artículos o sin la pregunta → la IA.
+- [ ] Con BOLSA CARTERA VARIOS (9) y otras carteras: «quiero 5 bolsas cartera varios», «si compro 5 piezas me das mayoreo?» y luego «de la bolsa cartera varios», «cuántas tienes de la bolsa cartera varios?» y «5» → 5 de esa bolsa.
+- [ ] «quiero varios peluches», «5 bolsas cartera de varios colores», «varios modelos», «surtidas» → como antes.
+
+### 2026-12-26 WhatsApp: el bot recuerda las piezas que dijo sin artículo (R77)
+Dónde vive: `PiezasSinArticulo`, `PedidoPorWhatsappService` (`recordarPiezasSinArticulo`, `alDecirDeCualArticulo`, `seRevisanYa`), `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo`
+
+Debe comprobar:
+- [ ] «si compro 12 piezas me das mayoreo? y dan factura?» y luego «de la bolsa guess» (hay 4) → «Me pediste 12, pero… solo tengo 4 piezas», sin pasar por la IA.
+- [ ] Igual con «bolsa guess», «¿y de la bolsa guess?», «quiero la bolsa guess», su código de barras y su número en una lista.
+- [ ] Con un artículo del que sí hay 12 → «¿Es este?» con 12 piezas, y el «sí» agrega las 12.
+- [ ] «mejor 5» → se revisan 5; «2 bolsas guess» → 2; «gracias», «no» o «surtidas» → se olvidan.
+- [ ] «el set trae 12 piezas?», «a partir de 12 piezas es mayoreo?», «quiero 2 cosas», «quiero -3», «¿abren a las 12?» → no se guarda nada.
+- [ ] La IA dice «puedes llevar 12 piezas a su precio de venta» → «¿De cuál artículo? Así reviso si alcanza»; si ya había dicho de cuál, «¿Estás buscando *X*?».
+- [ ] «quiero 6 bolsas guess» de entrada → primero «¿Es este?», como antes.
+- [ ] «compro una docena de bolsas guess» hoy se lee como 1 pieza (ya pasaba antes): decidir si debe leer 12.
+
+### 2026-12-26 WhatsApp: no se ofrecen piezas de cualquier artículo (R76)
+Dónde vive: `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo`, `RecibirMensajeWhatsappService`, el prompt de `ChatbotWhatsappService` (MAYOREO y MUCHAS PIEZAS)
+
+Debe comprobar:
+- [ ] «No manejamos mayoreo, pero te puedo apartar 12 piezas de cualquier artículo. ¿Te gustaría ver opciones?» → sin la oferta, con «¿De cuál artículo? Así reviso si alcanza» y una sola pregunta.
+- [ ] «Puedes llevar las piezas que quieras de la *Bolsa Guess*: $350» → pregunta cuántas, no de cuál.
+- [ ] «Dime las piezas que quieras», «¿Cuántas piezas quieres?», «siempre que haya», la meta de la campaña → igual.
+- [ ] Con la IA real: «si compro 12 piezas me das precio de mayoreo?» → no hay mayoreo y pregunta de cuál; al decirlo, revisa si alcanza para 12.
+
+### 2026-12-26 WhatsApp: mensajes enormes y acentos aparte (R75)
+Dónde vive: `LecturaParaVer.meInteresan`, `LecturaConListaALaVista.pideOtraCosa`, `PreguntasDelNegocio`, `PoliticaDeRespuestaWhatsapp`, `CatalogoParaPedidoJpaAdapter.leerCategorias`
+
+Debe comprobar:
+- [ ] «y » repetido hasta 4096 letras → ninguna lectura truena.
+- [ ] «me interesan las bolsas guess» → «bolsas guess»; con más de 3 palabras en el nombre → nada, como antes.
+- [ ] «Ya le avisé a una persona del negocio», con la é en una letra o en dos → el aviso.
+- [ ] «sí» después de «…campaña… ¿Quieres que te la explique?» → la explicación; si la campaña se nombra solo dentro de la pregunta → no.
+
+### 2026-12-26 WhatsApp: el aviso de descuento y costo de entrega, y no decir cuántas hay (R73, R74)
+Dónde vive: `PreguntasDelNegocio` (`DESCUENTO`, `COSTO_DE_ENTREGA`, `lugarDeLaEntrega`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaLoVe`, `RecibirMensajeWhatsappService.respuestaDelNegocio`, `PedidoPorWhatsappService` (`esZonaDeEntrega`, `decirCuantasHay`, `existenciasConAlgoPorConfirmar`), `TextosDePedido` (`siHayYCuantasQuiere`, `siHayYSiLoQuiere`, `siAlcanza`, `noAlcanzaPara`)
+
+Debe comprobar:
+- [ ] «¿me haces un descuento en la bolsa guess?», «hazme una rebaja» → el aviso, un solo correo, conversación marcada. «¿me das descuento por 12 piezas?», «el descuento de la campaña» → contesta la IA.
+- [ ] «¿cuánto cobran por llevarlo a Tejupilco?», «¿tiene costo la entrega?» → el aviso. A un lugar que no es zona («a Toluca») → contesta la IA. «¿cuánto cuesta esa para llevar?», «¿hacen entregas a domicilio?» → no son de aquí.
+- [ ] IA sin marca: «eso solo lo puede ver una persona del equipo», «una persona te confirma el costo de la entrega», «no tengo ese dato, pero al hacer tu pedido una persona se pone en contacto contigo» → conversación marcada y aviso.
+- [ ] IA: «una persona se pone en contacto contigo para acordar la entrega», «¿quieres que lo revise una persona?» → sin aviso.
+- [ ] Con un «¿Es este?» o un «¿cuántas piezas?» pendiente + descuento o costo de entrega → el aviso, y después «sí» o el número siguen con ese artículo.
+- [ ] Artículo con 2 piezas: «¿cuántas tienes?» → que sí hay, sin el 2; «¿alcanza para 6?» → no alcanza para 6, sin el 2; luego «¿y para 2?» → sí alcanza, y «sí» agrega 2.
+- [ ] El mismo artículo: «quiero 5» → «solo tengo 2 piezas» (R45, no cambia). Agotado → no disponible.
+
+### 2026-12-26 WhatsApp: «¿Abren el 1 de enero?» (R72)
+Dónde vive: `PreguntaPorUnDia`, `HorarioDeAtencion.deUnDia`, `PreguntasDelNegocio.leer`, `RecibirMensajeWhatsappService.respuestaDelNegocio`
+
+Horario de los ejemplos: 11:00 a 18:00 de lunes a viernes, 16:00 a 17:00 sábado y domingo. Hoy: sábado 26/12/2026, 00:30.
+
+Debe comprobar:
+- [ ] «¿abren el 1 de enero?», «¿van a cerrar en año nuevo?», «el 1 de enero ¿a qué hora abren?» → «El viernes 1 de enero sí abrimos, de 11:00 a.m. a 6:00 p.m.»; nunca «cerrado», con la tienda abierta o cerrada en ese momento.
+- [ ] «¿abren el 1 de febrero?» (lunes festivo) → lunes y su horario. «¿abren en días festivos?» → el horario completo.
+- [ ] «¿abren mañana?» → «Mañana domingo», de 4:00 a 5:00 p.m.; «¿trabajan los lunes?» → «Los lunes».
+- [ ] El mismo 1 de enero: a las 9:00 → «Hoy sí abrimos» y el horario; a las 14:00 y a las 20:00 → la respuesta de «¿están abiertos ahorita?».
+- [ ] «¿abren el 25 de diciembre?» el 26 → con el año (2027); «29 de febrero» → el siguiente año bisiesto.
+- [ ] «¿abren el 30 de febrero?», «¿abren el 31 y el 1?», «¿abren en la mañana?», «¿abren el sábado y tienen bolsas?», «¿puedo recoger el sábado?», «¿a qué hora abren?» → contesta la IA. Sin horario configurado → contesta la IA.
+
+### 2026-12-26 WhatsApp: las 6 pruebas que fallaban con la IA real (R67 a R71)
+Dónde vive: `PreguntasDelNegocio`, `LecturaParaVer`, `CategoriasDeLaTienda`, `OrdenDeLaLista.sueleSerPara`, `ContextoDeCampana.explicacionParaCliente`, `GuardianDeRespuestaIa.afirmaAlgoDeSuMeta`, `RecibirMensajeWhatsappService.contestarPreguntaDelNegocio`, `PedidoPorWhatsappService.alQuererVerUnTipo`, `CatalogoParaPedidoJpaAdapter.idsDeLaCategoria`
+
+Debe comprobar:
+- [ ] «¿están abiertos ahorita?» a las 14:00 → sí, hasta qué hora y el horario; a las 23:00 → cerrado y el horario. Lo de otro día está en R72, arriba.
+- [ ] «¿cuánto tiempo me guardan el apartado?» → hasta pagarlo, máximo 30 días; «en ir pagando ¿cuánto tengo que dar de abono?» → alrededor del 20%; «¿cada cuándo tengo que abonar?» → las fechas se acuerdan. «¿cuánto debo?» y «¿cuánto sería de abono de la bolsa guess?» → no son de aquí.
+- [ ] «¿dan garantía?» y luego «¿puedo cambiarlo si no me queda?» → el aviso, un solo correo, conversación marcada; nunca días ni condiciones. «puedo cambiarlo por otro color» → no es una devolución.
+- [ ] «explícame la campaña» y «sí» después de «¿Quieres que te la explique?» → monto de la meta y fechas; con descripción del dueño no se repite el monto. Sin campaña vigente → contesta la IA. «ya tengo mi QR, ¿cómo lo uso?» → contesta la IA.
+- [ ] IA: «cuando juntas $1,499 ya cumpliste la meta» se queda; «llevas $900» y «te faltan $300» se quitan.
+- [ ] «me interesan los jeans» → la lista de jeans; «me interesan los dos», «me interesan los de la campaña» → no.
+- [ ] «¿tienes juguetes para un niño de 5 años?» → primero carros, patrulla y lancha; sin lo que dice «niña» y sin termos. Igual si la IA pide `##LISTAR{"palabra":"niño"}##`.
+- [ ] Categorías JUGUETES y JUGETES, BOLSA y BOLSAS → una sola lista, sin repetir ni saltarse renglones con «ver más». CAMIONES y CAMISONES → no se juntan.
+- [ ] Con un «¿Es este?» o un «¿cuántas piezas?» pendiente, cualquiera de estas preguntas se contesta y el pendiente sigue.
+
+### 2026-12-26 WhatsApp: listas, fotos, existencias, avisos y precios (R59 a R66)
+Dónde vive: `LecturaConListaALaVista`, `OrdenDeLaLista`, `PromesaDeFoto`, `PoliticaDeRespuestaWhatsapp`, `ContextoDeCampana`, `PedidoPorWhatsappService` (`fotosDeLaLista`, `alPreguntarExistencias`, `otroArticuloPorNombre`), `CatalogoParaPedidoJpaAdapter`, `ChatbotBase` (`loQueSabeDelNegocio`, `pesos`)
+
+Debe comprobar:
+- [ ] «bolsas» → primero la categoría BOLSA; «ESCURRIDOR BOLSA» al final. «juguetes para niño» → la categoría, sin lo que dice «niña».
+- [ ] Tres artículos con el mismo código, nombre y precio → un renglón, el de más piezas; con otro color u otro precio → aparte. «Ver más» no repite ni se salta ninguno. Lo mismo al dar el código.
+- [ ] «**Bolsa Guess**» de la IA → «*Bolsa Guess*»; «*así*» y «2*3» no cambian.
+- [ ] Sin foto: «¿Te mando la foto? 📸» y «si quieres te la mando» → no sale «no pude mandarte la foto»; «te la mando 📸» → sí sale.
+- [ ] IA sin marca: «eso te lo confirma una persona del equipo» → conversación marcada y aviso; «¿quieres que te lo confirme una persona?» → no.
+- [ ] Con campaña: «ya tengo mi QR, ¿ya me toca?», «¿cuántos me faltan?» → contesta la IA; «¿qué juguetes entran en la campaña?» → la lista.
+- [ ] Lista a la vista + «foto de la 3» → foto del renglón 3; «fotos de la 1 y la 4» → dos fotos; «foto de la 9» → «¿De cuál artículo quieres la foto?».
+- [ ] Lista a la vista + «¿cuántas hay de la 2?» → que sí hay, sin decir cuántas (R74), y espera su «sí»; «no» → regresa a la lista; «¿alcanza para 6?» → «¿De cuál quieres saber?».
+- [ ] Lista de bolsas + «quiero ver termos» o «termos» → los termos; «otra cosa» → suelta la lista.
+- [ ] Una conversación guardada antes de este cambio (elección o «¿Es este?» pendiente) se lee sin error.
+- [ ] Precio 249.50 en el catálogo que lee la IA → «$249.50»; 250 → «$250».
+- [ ] Facebook, Instagram, chat en vivo y sitio: «¿venden por mayoreo?», «¿facturan?» → que no; «¿tienen garantía?» → en redes `##ESCALAR##`, en el chat en vivo `##HUMANO##`.
+
+### 2026-12-26 WhatsApp: dudas con la lista a la vista, «no» y «ninguno», y plural
+Dónde vive: `LecturaDeCompra.esDudaDeLaTienda` y `rechazaLaLista`, `PedidoPorWhatsappService` (elección pendiente y `otroArticuloPorNombre`), `TextosDePedido.sinElegirNinguno`, `BusquedaDeArticulos.sinPlural`, `CatalogoParaPedidoJpaAdapter.agregarPorPalabra`
+
+Debe comprobar:
+- [ ] Lista de bolsas a la vista + «a qué hora cierran?», «dónde están ubicados?», «cómo se paga?», «hacen envíos?», «tienen garantía?», «hacen factura?», «venden por mayoreo?», «cuánto tiempo me guardan el apartado?» → contesta la IA; después «3» → «¿Es este?» con el renglón 3.
+- [ ] Lista a la vista + «me la apartas?» → «¿cuál de estas quieres?»; + «con lo que te dije de mi hija, ¿qué me recomiendas?» → «No entendí bien».
+- [ ] Lista a la vista + «tienes gorras?» → «No encontré «gorras»» y la lista.
+- [ ] Lista a la vista, sin carrito + «no» o «ninguna, gracias» → «Va, sin problema»; después «3» ya no elige.
+- [ ] Con carrito y lista + «ninguna» → «no agrego ninguno… es todo» y el carrito igual; + «no gracias» → resumen de la compra.
+- [ ] `buscarParaVer("pantalon", "shorts", …)` con «short» solo en la presentación → lo encuentra; «gorras» sin nada → vacío.
+
+### 2026-12-25 WhatsApp: el prompt no inventa, no lleva datos que no debe decir y «ya le avisé» siempre avisa
+Dónde vive: `ChatbotWhatsappService` (`REGLAS_WHATSAPP`, `REGLAS_PEDIDO`, `MENSAJES_RAROS`, `seccionHorario`, `politicasTienda`, `textoDeExistencias`), `ContextoDeCampana.bloque`, `PoliticaDeRespuestaWhatsapp.prometeAvisarSinLaMarca` y `PedidoPorWhatsappService.otroArticuloPorNombre`. Detalle: `REVISION_PROMPT_WHATSAPP_2026-12-25.md`.
+
+Debe comprobar:
+- [ ] Artículo con 37 piezas → el prompt de WhatsApp dice «disponible» y no trae «37» ni «existencias: »; el del administrador en el sitio sí trae «existencias: 37».
+- [ ] Juguete de $60 con precio de campaña $41 → `bloque` trae $60 y no $41; con meta de $1,500 trae «Junta $1,500 en compras del…» y `GuardianDeRespuestaIa.sinAfirmacionesDeMeta` no quita esa frase.
+- [ ] Campaña sin meta → no trae «SIEMPRE di la meta».
+- [ ] El prompt trae «no vendemos por mayoreo», «no facturamos», «máximo 30 días», «20% del total»; ya no trae «Jeans Short Especial» ni «MANEJO DE MENSAJES NO COMPRENSIBLES» (el del sitio sí conserva este último).
+- [ ] `seccionHorario` con viernes 25/12/2026 13:05 y persona disponible → «HOY ES viernes 25 de diciembre de 2026, 13:05» y «DENTRO DE ESE HORARIO»; sin persona → no dice «DENTRO DE ESE HORARIO»; sin horario → trae la fecha y no da horario.
+- [ ] `interpretar("Eso lo revisa y te lo confirma una persona del equipo, ya le avisé", false)` → `Escalar` con `PIDIO_UNA_PERSONA`; «No vendemos por mayoreo 😊» → `Contestar`; null → no truena.
+- [ ] Lista de bolsas a la vista + «y tienes termos?» (4 termos o más) → lista de termos; + «tienes bolsas?» → repite las opciones; + «2» → elige la 2.
+- [ ] Política de zonas: con zonas guardadas dice «por ahora no entregamos ahí.» sin ofrecer que una persona confirme; los demás bots siguen ofreciéndolo.
+
 ### 2026-12-24 WhatsApp: la lista de conversaciones va del mensaje más reciente al más viejo
 Dónde vive: `IWhatsappClienteRepository.findAllByOrderByUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Pedido del dueño: «si alguien acaba de mandar mensaje tiene que estar como primero», aunque la atienda una persona. Reemplaza el orden del 2026-12-21 (primero las que piden atención). Para que no se pierdan las marcadas viejas, el front ahora tiene «Ver más conversaciones».
 
@@ -19,6 +142,16 @@ Debe comprobar:
 - [ ] `GET /v1/whatsapp/pendientes` sigue contando todas las marcadas (no cambia).
 - [ ] Test viejo: la entrada del 2026-12-21 de este archivo ya no aplica (pedía las marcadas primero).
 
+### 2026-12-25 Campañas: el código enviado desde un pedido queda ligado a su cliente, 422 por teléfono ajeno y elegir clientes no gasta intentos
+Archivos: `ParticiparEnCampanaService` (`enviarCodigoDePedido`, `acumuladoDelCliente`), `PersonasCampanaJpaAdapter.completarClienteDelPedido`, `CampanaReporteController.reenviar`. Puntos B19, B20 y B21 de `docs/163` (rama `claude/eager-rubin-qnhoqn`).
+Debe comprobar:
+- Cliente con cuenta y dos pedidos pagados ($900 y $700) dentro de la campaña → se manda su código desde el segundo: la persona queda con `cliente_id` y el reporte le cuenta $1,600.
+- Persona creada antes sin cliente → al reenviar su código desde un pedido suyo se le anota el cliente; si ya tenía uno, no se cambia.
+- Venta de mostrador con cliente sin registro → se anota `cliente_sin_registro_id` y nunca la cuenta de quien vendió. Venta sin datos del cliente (cuenta con perfil distinto de `ROLE_USUARIO`) → no se anota ninguno.
+- Teléfono que ya es de otra persona con otro correo → 422 con el mismo mensaje; sin campaña vigente → sigue siendo 409.
+- Elegir 20 clientes en 10 minutos → los 20 muestran su avance; después se puede escanear un código. 16 códigos en 10 minutos → el 16 contesta 429.
+- En Venta directa se elige como cliente la cuenta de quien está vendiendo → `acumulado` contesta `NO_EXISTE` (sin avance ni precio de campaña) y la venta se cobra al precio que muestra la pantalla. Con la cuenta de otra persona sigue igual que antes.
+
 ### 2026-12-24 Promociones: no se activa una promoción vencida
 Archivos: `PromocionServiceImpl.cambiarActivo`, `rechazarSiYaVencio`.
 Pedido del dueño en QA: se podía activar una promoción vencida; quedaba activa pero la tienda no la muestra.
@@ -27,6 +160,54 @@ Debe comprobar:
 - Activar una con `fechaVencimiento` de mañana → 200 y `activo` = true.
 - Desactivar una vencida y activa → 200 y `activo` = false (apagar siempre se puede).
 - Id que no existe → 404 como antes.
+
+### 2026-12-25 Cobros: un pedido no se cobra dos veces ni por menos de lo que cuesta
+Archivos: `PedidoServiceImpl` (`updatePedido`, `exigirQueNoEstePagado`, `usuarioQueCobra`, `cambiarTipo`, `dejarCobradoDeContado`, `regresarContadoASusAbonos`, `reabrirContadoComoCredito`, `regresarContadoAFaltaPagar`), `VentaServiceImpl.exigirQueLoRecibidoAlcance`, `AbonoServiceImpl.registrarAbono`.
+Puntos B2, B3, B5, B6, B8, B11, B13 y B15 de `docs/163` (rama `claude/eager-rubin-qnhoqn`).
+Debe comprobar:
+- Ir pagando de $400 pagado en dos abonos → se pasa a contado: queda `estado_pedido = Entregado`, con su misma venta y sus dos abonos; `entregado` no cambia.
+- Cobrar ese pedido desde Mis pedidos → 409 «ya está pagado: no se cobra otra vez» y sigue habiendo una sola venta. Igual con uno que ya estaba en `PAGADO` tipo NORMAL (datos de antes).
+- Cancelar ese contado → el dinero del cliente sale completo ($400), no $0; «Devolver artículos» lo permite.
+- Pasarlo otra vez a Ir pagando → queda `PAGADO` con sus dos abonos y su venta; a Apartado → rechazo «Un Apartado es sin dinero».
+- «No se cobró» en un contado con abonos → 409 que manda a pasarlo a Ir pagando y anular el pago.
+- Dos «Cobrar» del mismo pedido al mismo tiempo → una venta; el segundo recibe 409. Dos abonos de $100 al mismo tiempo en un pedido que debe $100 → uno entra y el otro se rechaza.
+- Venta directa de contado de $400 con `montoDado` 200 → rechazo y no se guarda nada; con `montoDado` null (transferencia) o 400 → pasa; con $150 de saldo a favor y `montoDado` 250 → pasa.
+- Abonos de 33.33, 33.33 y 33.34 a un pedido de $100 → queda `PAGADO` con `total_pagado = 100.00` y su venta; un abono de 33.35 al final se rechaza.
+- Cobrar un pedido de un cliente sin registro → crea la venta con el usuario de la sesión y `cliente_sin_registro_id` lleno. Lo mismo en un grupo de pedidos.
+- Pedido en línea cobrado por el admin → la venta lleva al admin, no al cliente (cambia «Mostrador / En línea» de las gráficas). Sin sesión (aviso de Mercado Pago) → el usuario del cliente, como antes.
+- Contado pagado en parte con saldo a favor → Apartado o Ir pagando: 409 y el saldo no cambia.
+- Contado cobrado y entregado, sin saldo usado → Apartado: `entregado = false`; → Ir pagando: `entregado` se queda como estaba.
+- Pedido que ya tiene dos ventas (se cobró dos veces antes de este arreglo) → su detalle abre con la forma de pago de la primera; al cancelarlo las dos ventas quedan «Devuelta»; si al anular un pago vuelve a deber, se borran las dos; en el reporte de dinero cuentan solo sus abonos. (`IVentaRepository.findByPedidoId` y `ventasRepetidasDelPedido`.)
+- Tests viejos que simulan `findById` del pedido en `updatePedido`, `cambiarTipo` y `registrarAbono` → ahora es `findByIdWithLock`.
+- `CambiarTipoPedidoTest` → además le faltan un doble de `IAbonoRepository` y que `ajustarEstadoALosAbonos` deje el pedido «PAGADO»; con eso pasan sus 27 casos.
+- `SepararConAbonosJpaTest` → ahora necesita un doble de `DineroDeMasCasoUso` (`yaSacadoDe` en cero); con eso pasa.
+
+### 2026-12-25 Existencias: la última pieza no se vende dos veces y «Arma tu ramo» no se queda atrás
+Archivos: `PedidoServiceImpl.savePedido`, `VentaServiceImpl` (alta de venta directa), `StockDelColorDeFlor`, `AbonoServiceImpl.cancelarPedido` y `transferirAbono`. Puntos B4 y B30 de `docs/163`.
+Debe comprobar:
+- Con 1 pieza y precio por cantidad en el grupo, dos pedidos al mismo tiempo → uno entra y el otro recibe «sin existencias»; el stock queda en 0, nunca en −1. Igual en Venta directa y con uno de cada uno.
+- Cancelar un Ir pagando de un color de flor desde Créditos/Abonos → `color_flor.stock` queda igual que el del artículo.
+- «Aplicar a otro producto» hacia un color de flor → baja el stock del artículo y el del color. Un artículo que no es flor → no toca `color_flor`.
+- `GET /v1/abonos/reporte/estado-cuenta` → `entregado` es el del pedido (punto B28).
+
+### 2026-12-25 Reporte de dinero: un crédito que pasó a contado cuenta por sus abonos (D9) y transferir un abono no cuenta doble
+Archivos: `MovimientosDeDineroJdbcAdapter`, `AbonoServiceImpl.transferirAbono`. Punto B1 de `docs/163` y lo mismo al transferir.
+Debe comprobar:
+- Abonos de $200 el día 1 y $200 el día 5, pasado a contado el día 5 → el reporte del día 1 trae $200 y el del día 5 trae $200 (antes $0 y $400).
+- El mismo pedido sin pasar a contado → los mismos números.
+- Contado normal sin abonos → cuenta el día de su venta, igual que antes. Crédito viejo con venta y sin abonos → igual que antes (D3).
+- Contado regresado a «Falta pagar» → no cuenta nada hasta que se cobre.
+- Cancelar un Ir pagando con $300 y «Aplicar a otro producto» de $500 → el abono del pedido nuevo es `SALDO_A_FAVOR` de $300, el reporte de hoy no suma esos $300 y la caja tampoco.
+- Lo mismo hacia un producto de $250 → el pedido nuevo queda `PAGADO`, el mensaje dice que sobran $50 y dónde elegir; al regresarlos sale una salida de $50.
+- Pedido cancelado sin datos del cliente → el abono transferido sigue en `EFECTIVO` (al cancelar no quedó anotado).
+- El pedido nuevo trae quién recibe, lugar, dirección, coordenadas, referencias y Facebook del cancelado.
+
+### 2026-12-25 Separar pedidos unidos cuando ya se regresó dinero de más
+Archivos: `Separacion.planear` (parámetro `yaSacado`), `AbonosDelGrupoPort.centavosYaSacadosDe`, `AbonosDelGrupoJpaAdapter`, `UnirPedidosService.separar`. Punto B25 de `docs/163`.
+Debe comprobar:
+- Grupo con abonos por $500 y $100 ya regresados del pedido A → el reparto pide $400, no $500; con A $150 y B $250, al terminar `total_pagado` de A es 150 (abonos 250 − 100) y el de B 250.
+- Repartir $500 en ese grupo → «Sobran $100.00».
+- Sin dinero de más → mismos planes que antes (los casos de `SeparacionTest` pasan sin tocarse).
 
 ### 2026-12-24 Publicar en redes: el video tiene que ser video de verdad
 Archivos: `PublicacionSocialService` (`rechazarSiNoEsVideo`, llamado en los cuatro métodos de video), `Utils/ArchivoDeVideo.esVideoAceptado`.
