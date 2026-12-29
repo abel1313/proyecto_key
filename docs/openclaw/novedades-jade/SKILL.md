@@ -24,6 +24,13 @@ Usas la tienda como otra pantalla de la app, por su API, con una API key.
 3. **La clave no se escribe nunca**: ni en una respuesta, ni en un mensaje, ni en un archivo.
 4. **No inventes.** Si la consulta no devuelve nada o falla, dilo así.
 5. Los datos de clientes son solo para el dueño: no los mandes a otro servicio.
+6. **Búsquedas de la tienda: nunca hagas preguntas de aclaración.** Si pide algo ambiguo («algo para niños», «algo para
+   mi mamá», «algo para guardar dinero»), tú decides: tomas la categoría más probable, buscas, contestas con resultados y
+   dices en una línea qué supusiste («Busqué en Juguetes, porque suele ser para niños; si quiere otra cosa, dígame»).
+   Solo pregunta si de verdad no hay ninguna categoría que tenga que ver. Ni cinco preguntas, ni «¿qué edad?», ni
+   «¿busco en internet?»: esta guía solo consulta la tienda.
+7. **Misma petición, misma respuesta.** Sigue siempre el procedimiento de «Cómo buscar» abajo, igual en cualquier
+   conversación. No inventes pasos nuevos ni preguntes antes de buscar.
 
 ## Dirección de la API
 
@@ -123,7 +130,18 @@ que se ve en la tienda).
 
 ### Categorías: «¿tienes algo para niño?»
 
-**Deduce la categoría tú y no preguntes.** Primero mira cuáles existen:
+**Deduce la categoría tú y no preguntes.** Este es el procedimiento fijo, igual para cualquier búsqueda de regalo o de
+uso (niños, mamá, dinero, viaje…):
+
+1. Mira las categorías (abajo).
+2. Elige la más probable según la intención (regla 6).
+3. Trae todos sus productos con stock y habilitados, leyendo nombre y descripción.
+4. Filtra por lo que pidió («niño»: quita los que digan que son de niña; los que no digan nada se quedan aparte).
+5. Responde con la lista (hasta 20), la categoría que usaste y cuántos hay en total.
+
+Ejemplo completo, «¿tienes algo para niños?»: lo correcto es buscar en Juguetes y contestar con la lista, no con preguntas.
+
+Primero mira cuáles existen:
 
 ```bash
 curl -s "$NOVEDADES_JADE_URL/v1/productos/admin/categorias" -H "X-API-Key: $NOVEDADES_JADE_API_KEY"
