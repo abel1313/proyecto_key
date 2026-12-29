@@ -7,6 +7,910 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2026-12-26 WhatsApp: factura, QR de la campaña, «5» al artículo de enfrente y el color VARIOS (R78)
+Dónde vive: `PreguntasDelNegocio` (`FACTURA`, `USAR_EL_QR`, `soloLeFaltaSaberDeLaFactura`, `hablaDeSuQr`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaVeElQr`, `CantidadSuelta`, `BusquedaDeArticulos.deColorVarios`, `PedidoPorWhatsappService.deColorVarios`, `RecibirMensajeWhatsappService`
+
+Debe comprobar:
+- [ ] «hacen factura?», «¿facturan?», «me facturan mi pedido?», «factura?» → «no facturamos», sin correo ni marca, y las piezas que había dicho se conservan.
+- [ ] «si compro 12 piezas me dan factura?» y la IA lo pasa a una persona → «no facturamos». «dan factura y garantía?» → a una persona.
+- [ ] «ya tengo mi QR de la campaña, cómo lo uso?» → el aviso, un solo correo, conversación marcada; con la tienda cerrada, con el horario.
+- [ ] El cliente habla de su QR y la IA dice «una persona del negocio te puede ayudar a validarlo» → el aviso. «para qué sirve el QR?», «no me ha llegado mi QR», «puedo pagar con QR?» → contesta la IA.
+- [ ] El bot enseñó un artículo con su código y preguntó «¿Cuántas quieres?»; «5» → «¿Es este?» 5 × precio, y el «sí» agrega 5. Más de las que hay → lo dice. Con dos artículos o sin la pregunta → la IA.
+- [ ] Con BOLSA CARTERA VARIOS (9) y otras carteras: «quiero 5 bolsas cartera varios», «si compro 5 piezas me das mayoreo?» y luego «de la bolsa cartera varios», «cuántas tienes de la bolsa cartera varios?» y «5» → 5 de esa bolsa.
+- [ ] «quiero varios peluches», «5 bolsas cartera de varios colores», «varios modelos», «surtidas» → como antes.
+
+### 2026-12-26 WhatsApp: el bot recuerda las piezas que dijo sin artículo (R77)
+Dónde vive: `PiezasSinArticulo`, `PedidoPorWhatsappService` (`recordarPiezasSinArticulo`, `alDecirDeCualArticulo`, `seRevisanYa`), `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo`
+
+Debe comprobar:
+- [ ] «si compro 12 piezas me das mayoreo? y dan factura?» y luego «de la bolsa guess» (hay 4) → «Me pediste 12, pero… solo tengo 4 piezas», sin pasar por la IA.
+- [ ] Igual con «bolsa guess», «¿y de la bolsa guess?», «quiero la bolsa guess», su código de barras y su número en una lista.
+- [ ] Con un artículo del que sí hay 12 → «¿Es este?» con 12 piezas, y el «sí» agrega las 12.
+- [ ] «mejor 5» → se revisan 5; «2 bolsas guess» → 2; «gracias», «no» o «surtidas» → se olvidan.
+- [ ] «el set trae 12 piezas?», «a partir de 12 piezas es mayoreo?», «quiero 2 cosas», «quiero -3», «¿abren a las 12?» → no se guarda nada.
+- [ ] La IA dice «puedes llevar 12 piezas a su precio de venta» → «¿De cuál artículo? Así reviso si alcanza»; si ya había dicho de cuál, «¿Estás buscando *X*?».
+- [ ] «quiero 6 bolsas guess» de entrada → primero «¿Es este?», como antes.
+- [ ] «compro una docena de bolsas guess» hoy se lee como 1 pieza (ya pasaba antes): decidir si debe leer 12.
+
+### 2026-12-26 WhatsApp: no se ofrecen piezas de cualquier artículo (R76)
+Dónde vive: `GuardianDeRespuestaIa.sinPiezasDeCualquierArticulo`, `RecibirMensajeWhatsappService`, el prompt de `ChatbotWhatsappService` (MAYOREO y MUCHAS PIEZAS)
+
+Debe comprobar:
+- [ ] «No manejamos mayoreo, pero te puedo apartar 12 piezas de cualquier artículo. ¿Te gustaría ver opciones?» → sin la oferta, con «¿De cuál artículo? Así reviso si alcanza» y una sola pregunta.
+- [ ] «Puedes llevar las piezas que quieras de la *Bolsa Guess*: $350» → pregunta cuántas, no de cuál.
+- [ ] «Dime las piezas que quieras», «¿Cuántas piezas quieres?», «siempre que haya», la meta de la campaña → igual.
+- [ ] Con la IA real: «si compro 12 piezas me das precio de mayoreo?» → no hay mayoreo y pregunta de cuál; al decirlo, revisa si alcanza para 12.
+
+### 2026-12-26 WhatsApp: mensajes enormes y acentos aparte (R75)
+Dónde vive: `LecturaParaVer.meInteresan`, `LecturaConListaALaVista.pideOtraCosa`, `PreguntasDelNegocio`, `PoliticaDeRespuestaWhatsapp`, `CatalogoParaPedidoJpaAdapter.leerCategorias`
+
+Debe comprobar:
+- [ ] «y » repetido hasta 4096 letras → ninguna lectura truena.
+- [ ] «me interesan las bolsas guess» → «bolsas guess»; con más de 3 palabras en el nombre → nada, como antes.
+- [ ] «Ya le avisé a una persona del negocio», con la é en una letra o en dos → el aviso.
+- [ ] «sí» después de «…campaña… ¿Quieres que te la explique?» → la explicación; si la campaña se nombra solo dentro de la pregunta → no.
+
+### 2026-12-26 WhatsApp: el aviso de descuento y costo de entrega, y no decir cuántas hay (R73, R74)
+Dónde vive: `PreguntasDelNegocio` (`DESCUENTO`, `COSTO_DE_ENTREGA`, `lugarDeLaEntrega`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaLoVe`, `RecibirMensajeWhatsappService.respuestaDelNegocio`, `PedidoPorWhatsappService` (`esZonaDeEntrega`, `decirCuantasHay`, `existenciasConAlgoPorConfirmar`), `TextosDePedido` (`siHayYCuantasQuiere`, `siHayYSiLoQuiere`, `siAlcanza`, `noAlcanzaPara`)
+
+Debe comprobar:
+- [ ] «¿me haces un descuento en la bolsa guess?», «hazme una rebaja» → el aviso, un solo correo, conversación marcada. «¿me das descuento por 12 piezas?», «el descuento de la campaña» → contesta la IA.
+- [ ] «¿cuánto cobran por llevarlo a Tejupilco?», «¿tiene costo la entrega?» → el aviso. A un lugar que no es zona («a Toluca») → contesta la IA. «¿cuánto cuesta esa para llevar?», «¿hacen entregas a domicilio?» → no son de aquí.
+- [ ] IA sin marca: «eso solo lo puede ver una persona del equipo», «una persona te confirma el costo de la entrega», «no tengo ese dato, pero al hacer tu pedido una persona se pone en contacto contigo» → conversación marcada y aviso.
+- [ ] IA: «una persona se pone en contacto contigo para acordar la entrega», «¿quieres que lo revise una persona?» → sin aviso.
+- [ ] Con un «¿Es este?» o un «¿cuántas piezas?» pendiente + descuento o costo de entrega → el aviso, y después «sí» o el número siguen con ese artículo.
+- [ ] Artículo con 2 piezas: «¿cuántas tienes?» → que sí hay, sin el 2; «¿alcanza para 6?» → no alcanza para 6, sin el 2; luego «¿y para 2?» → sí alcanza, y «sí» agrega 2.
+- [ ] El mismo artículo: «quiero 5» → «solo tengo 2 piezas» (R45, no cambia). Agotado → no disponible.
+
+### 2026-12-26 WhatsApp: «¿Abren el 1 de enero?» (R72)
+Dónde vive: `PreguntaPorUnDia`, `HorarioDeAtencion.deUnDia`, `PreguntasDelNegocio.leer`, `RecibirMensajeWhatsappService.respuestaDelNegocio`
+
+Horario de los ejemplos: 11:00 a 18:00 de lunes a viernes, 16:00 a 17:00 sábado y domingo. Hoy: sábado 26/12/2026, 00:30.
+
+Debe comprobar:
+- [ ] «¿abren el 1 de enero?», «¿van a cerrar en año nuevo?», «el 1 de enero ¿a qué hora abren?» → «El viernes 1 de enero sí abrimos, de 11:00 a.m. a 6:00 p.m.»; nunca «cerrado», con la tienda abierta o cerrada en ese momento.
+- [ ] «¿abren el 1 de febrero?» (lunes festivo) → lunes y su horario. «¿abren en días festivos?» → el horario completo.
+- [ ] «¿abren mañana?» → «Mañana domingo», de 4:00 a 5:00 p.m.; «¿trabajan los lunes?» → «Los lunes».
+- [ ] El mismo 1 de enero: a las 9:00 → «Hoy sí abrimos» y el horario; a las 14:00 y a las 20:00 → la respuesta de «¿están abiertos ahorita?».
+- [ ] «¿abren el 25 de diciembre?» el 26 → con el año (2027); «29 de febrero» → el siguiente año bisiesto.
+- [ ] «¿abren el 30 de febrero?», «¿abren el 31 y el 1?», «¿abren en la mañana?», «¿abren el sábado y tienen bolsas?», «¿puedo recoger el sábado?», «¿a qué hora abren?» → contesta la IA. Sin horario configurado → contesta la IA.
+
+### 2026-12-26 WhatsApp: las 6 pruebas que fallaban con la IA real (R67 a R71)
+Dónde vive: `PreguntasDelNegocio`, `LecturaParaVer`, `CategoriasDeLaTienda`, `OrdenDeLaLista.sueleSerPara`, `ContextoDeCampana.explicacionParaCliente`, `GuardianDeRespuestaIa.afirmaAlgoDeSuMeta`, `RecibirMensajeWhatsappService.contestarPreguntaDelNegocio`, `PedidoPorWhatsappService.alQuererVerUnTipo`, `CatalogoParaPedidoJpaAdapter.idsDeLaCategoria`
+
+Debe comprobar:
+- [ ] «¿están abiertos ahorita?» a las 14:00 → sí, hasta qué hora y el horario; a las 23:00 → cerrado y el horario. Lo de otro día está en R72, arriba.
+- [ ] «¿cuánto tiempo me guardan el apartado?» → hasta pagarlo, máximo 30 días; «en ir pagando ¿cuánto tengo que dar de abono?» → alrededor del 20%; «¿cada cuándo tengo que abonar?» → las fechas se acuerdan. «¿cuánto debo?» y «¿cuánto sería de abono de la bolsa guess?» → no son de aquí.
+- [ ] «¿dan garantía?» y luego «¿puedo cambiarlo si no me queda?» → el aviso, un solo correo, conversación marcada; nunca días ni condiciones. «puedo cambiarlo por otro color» → no es una devolución.
+- [ ] «explícame la campaña» y «sí» después de «¿Quieres que te la explique?» → monto de la meta y fechas; con descripción del dueño no se repite el monto. Sin campaña vigente → contesta la IA. «ya tengo mi QR, ¿cómo lo uso?» → contesta la IA.
+- [ ] IA: «cuando juntas $1,499 ya cumpliste la meta» se queda; «llevas $900» y «te faltan $300» se quitan.
+- [ ] «me interesan los jeans» → la lista de jeans; «me interesan los dos», «me interesan los de la campaña» → no.
+- [ ] «¿tienes juguetes para un niño de 5 años?» → primero carros, patrulla y lancha; sin lo que dice «niña» y sin termos. Igual si la IA pide `##LISTAR{"palabra":"niño"}##`.
+- [ ] Categorías JUGUETES y JUGETES, BOLSA y BOLSAS → una sola lista, sin repetir ni saltarse renglones con «ver más». CAMIONES y CAMISONES → no se juntan.
+- [ ] Con un «¿Es este?» o un «¿cuántas piezas?» pendiente, cualquiera de estas preguntas se contesta y el pendiente sigue.
+
+### 2026-12-26 WhatsApp: listas, fotos, existencias, avisos y precios (R59 a R66)
+Dónde vive: `LecturaConListaALaVista`, `OrdenDeLaLista`, `PromesaDeFoto`, `PoliticaDeRespuestaWhatsapp`, `ContextoDeCampana`, `PedidoPorWhatsappService` (`fotosDeLaLista`, `alPreguntarExistencias`, `otroArticuloPorNombre`), `CatalogoParaPedidoJpaAdapter`, `ChatbotBase` (`loQueSabeDelNegocio`, `pesos`)
+
+Debe comprobar:
+- [ ] «bolsas» → primero la categoría BOLSA; «ESCURRIDOR BOLSA» al final. «juguetes para niño» → la categoría, sin lo que dice «niña».
+- [ ] Tres artículos con el mismo código, nombre y precio → un renglón, el de más piezas; con otro color u otro precio → aparte. «Ver más» no repite ni se salta ninguno. Lo mismo al dar el código.
+- [ ] «**Bolsa Guess**» de la IA → «*Bolsa Guess*»; «*así*» y «2*3» no cambian.
+- [ ] Sin foto: «¿Te mando la foto? 📸» y «si quieres te la mando» → no sale «no pude mandarte la foto»; «te la mando 📸» → sí sale.
+- [ ] IA sin marca: «eso te lo confirma una persona del equipo» → conversación marcada y aviso; «¿quieres que te lo confirme una persona?» → no.
+- [ ] Con campaña: «ya tengo mi QR, ¿ya me toca?», «¿cuántos me faltan?» → contesta la IA; «¿qué juguetes entran en la campaña?» → la lista.
+- [ ] Lista a la vista + «foto de la 3» → foto del renglón 3; «fotos de la 1 y la 4» → dos fotos; «foto de la 9» → «¿De cuál artículo quieres la foto?».
+- [ ] Lista a la vista + «¿cuántas hay de la 2?» → que sí hay, sin decir cuántas (R74), y espera su «sí»; «no» → regresa a la lista; «¿alcanza para 6?» → «¿De cuál quieres saber?».
+- [ ] Lista de bolsas + «quiero ver termos» o «termos» → los termos; «otra cosa» → suelta la lista.
+- [ ] Una conversación guardada antes de este cambio (elección o «¿Es este?» pendiente) se lee sin error.
+- [ ] Precio 249.50 en el catálogo que lee la IA → «$249.50»; 250 → «$250».
+- [ ] Facebook, Instagram, chat en vivo y sitio: «¿venden por mayoreo?», «¿facturan?» → que no; «¿tienen garantía?» → en redes `##ESCALAR##`, en el chat en vivo `##HUMANO##`.
+
+### 2026-12-26 WhatsApp: dudas con la lista a la vista, «no» y «ninguno», y plural
+Dónde vive: `LecturaDeCompra.esDudaDeLaTienda` y `rechazaLaLista`, `PedidoPorWhatsappService` (elección pendiente y `otroArticuloPorNombre`), `TextosDePedido.sinElegirNinguno`, `BusquedaDeArticulos.sinPlural`, `CatalogoParaPedidoJpaAdapter.agregarPorPalabra`
+
+Debe comprobar:
+- [ ] Lista de bolsas a la vista + «a qué hora cierran?», «dónde están ubicados?», «cómo se paga?», «hacen envíos?», «tienen garantía?», «hacen factura?», «venden por mayoreo?», «cuánto tiempo me guardan el apartado?» → contesta la IA; después «3» → «¿Es este?» con el renglón 3.
+- [ ] Lista a la vista + «me la apartas?» → «¿cuál de estas quieres?»; + «con lo que te dije de mi hija, ¿qué me recomiendas?» → «No entendí bien».
+- [ ] Lista a la vista + «tienes gorras?» → «No encontré «gorras»» y la lista.
+- [ ] Lista a la vista, sin carrito + «no» o «ninguna, gracias» → «Va, sin problema»; después «3» ya no elige.
+- [ ] Con carrito y lista + «ninguna» → «no agrego ninguno… es todo» y el carrito igual; + «no gracias» → resumen de la compra.
+- [ ] `buscarParaVer("pantalon", "shorts", …)` con «short» solo en la presentación → lo encuentra; «gorras» sin nada → vacío.
+
+### 2026-12-25 WhatsApp: el prompt no inventa, no lleva datos que no debe decir y «ya le avisé» siempre avisa
+Dónde vive: `ChatbotWhatsappService` (`REGLAS_WHATSAPP`, `REGLAS_PEDIDO`, `MENSAJES_RAROS`, `seccionHorario`, `politicasTienda`, `textoDeExistencias`), `ContextoDeCampana.bloque`, `PoliticaDeRespuestaWhatsapp.prometeAvisarSinLaMarca` y `PedidoPorWhatsappService.otroArticuloPorNombre`. Detalle: `REVISION_PROMPT_WHATSAPP_2026-12-25.md`.
+
+Debe comprobar:
+- [ ] Artículo con 37 piezas → el prompt de WhatsApp dice «disponible» y no trae «37» ni «existencias: »; el del administrador en el sitio sí trae «existencias: 37».
+- [ ] Juguete de $60 con precio de campaña $41 → `bloque` trae $60 y no $41; con meta de $1,500 trae «Junta $1,500 en compras del…» y `GuardianDeRespuestaIa.sinAfirmacionesDeMeta` no quita esa frase.
+- [ ] Campaña sin meta → no trae «SIEMPRE di la meta».
+- [ ] El prompt trae «no vendemos por mayoreo», «no facturamos», «máximo 30 días», «20% del total»; ya no trae «Jeans Short Especial» ni «MANEJO DE MENSAJES NO COMPRENSIBLES» (el del sitio sí conserva este último).
+- [ ] `seccionHorario` con viernes 25/12/2026 13:05 y persona disponible → «HOY ES viernes 25 de diciembre de 2026, 13:05» y «DENTRO DE ESE HORARIO»; sin persona → no dice «DENTRO DE ESE HORARIO»; sin horario → trae la fecha y no da horario.
+- [ ] `interpretar("Eso lo revisa y te lo confirma una persona del equipo, ya le avisé", false)` → `Escalar` con `PIDIO_UNA_PERSONA`; «No vendemos por mayoreo 😊» → `Contestar`; null → no truena.
+- [ ] Lista de bolsas a la vista + «y tienes termos?» (4 termos o más) → lista de termos; + «tienes bolsas?» → repite las opciones; + «2» → elige la 2.
+- [ ] Política de zonas: con zonas guardadas dice «por ahora no entregamos ahí.» sin ofrecer que una persona confirme; los demás bots siguen ofreciéndolo.
+
+### 2026-12-24 WhatsApp: la lista de conversaciones va del mensaje más reciente al más viejo
+Dónde vive: `IWhatsappClienteRepository.findAllByOrderByUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Pedido del dueño: «si alguien acaba de mandar mensaje tiene que estar como primero», aunque la atienda una persona. Reemplaza el orden del 2026-12-21 (primero las que piden atención). Para que no se pierdan las marcadas viejas, el front ahora tiene «Ver más conversaciones».
+
+Debe comprobar:
+- [ ] Con 3 conversaciones (A con actividad hace 1 h y «requiere atención», B hace 5 min atendida por una persona, C hace 1 min) → el orden es C, B, A.
+- [ ] Al llegar un mensaje nuevo a A, en la siguiente consulta A va primero.
+- [ ] Una respuesta del admin o del bot también la sube (`registrarSaliente` cambia `ultima_actividad_at`).
+- [ ] Dos con la misma `ultima_actividad_at` (mismo segundo) → va primero la de id mayor.
+- [ ] `?pagina=1&size=50` trae las siguientes 50 en el mismo orden, sin repetir.
+- [ ] `GET /v1/whatsapp/pendientes` sigue contando todas las marcadas (no cambia).
+- [ ] Test viejo: la entrada del 2026-12-21 de este archivo ya no aplica (pedía las marcadas primero).
+
+### 2026-12-25 Campañas: el código enviado desde un pedido queda ligado a su cliente, 422 por teléfono ajeno y elegir clientes no gasta intentos
+Archivos: `ParticiparEnCampanaService` (`enviarCodigoDePedido`, `acumuladoDelCliente`), `PersonasCampanaJpaAdapter.completarClienteDelPedido`, `CampanaReporteController.reenviar`. Puntos B19, B20 y B21 de `docs/163` (rama `claude/eager-rubin-qnhoqn`).
+Debe comprobar:
+- Cliente con cuenta y dos pedidos pagados ($900 y $700) dentro de la campaña → se manda su código desde el segundo: la persona queda con `cliente_id` y el reporte le cuenta $1,600.
+- Persona creada antes sin cliente → al reenviar su código desde un pedido suyo se le anota el cliente; si ya tenía uno, no se cambia.
+- Venta de mostrador con cliente sin registro → se anota `cliente_sin_registro_id` y nunca la cuenta de quien vendió. Venta sin datos del cliente (cuenta con perfil distinto de `ROLE_USUARIO`) → no se anota ninguno.
+- Teléfono que ya es de otra persona con otro correo → 422 con el mismo mensaje; sin campaña vigente → sigue siendo 409.
+- Elegir 20 clientes en 10 minutos → los 20 muestran su avance; después se puede escanear un código. 16 códigos en 10 minutos → el 16 contesta 429.
+- En Venta directa se elige como cliente la cuenta de quien está vendiendo → `acumulado` contesta `NO_EXISTE` (sin avance ni precio de campaña) y la venta se cobra al precio que muestra la pantalla. Con la cuenta de otra persona sigue igual que antes.
+
+### 2026-12-24 Promociones: no se activa una promoción vencida
+Archivos: `PromocionServiceImpl.cambiarActivo`, `rechazarSiYaVencio`.
+Pedido del dueño en QA: se podía activar una promoción vencida; quedaba activa pero la tienda no la muestra.
+Debe comprobar:
+- Activar una promoción con `fechaVencimiento` de ayer → 409 «La promoción '…' ya venció. Edítala…» y `activo` sigue en false.
+- Activar una con `fechaVencimiento` de mañana → 200 y `activo` = true.
+- Desactivar una vencida y activa → 200 y `activo` = false (apagar siempre se puede).
+- Id que no existe → 404 como antes.
+
+### 2026-12-25 Cobros: un pedido no se cobra dos veces ni por menos de lo que cuesta
+Archivos: `PedidoServiceImpl` (`updatePedido`, `exigirQueNoEstePagado`, `usuarioQueCobra`, `cambiarTipo`, `dejarCobradoDeContado`, `regresarContadoASusAbonos`, `reabrirContadoComoCredito`, `regresarContadoAFaltaPagar`), `VentaServiceImpl.exigirQueLoRecibidoAlcance`, `AbonoServiceImpl.registrarAbono`.
+Puntos B2, B3, B5, B6, B8, B11, B13 y B15 de `docs/163` (rama `claude/eager-rubin-qnhoqn`).
+Debe comprobar:
+- Ir pagando de $400 pagado en dos abonos → se pasa a contado: queda `estado_pedido = Entregado`, con su misma venta y sus dos abonos; `entregado` no cambia.
+- Cobrar ese pedido desde Mis pedidos → 409 «ya está pagado: no se cobra otra vez» y sigue habiendo una sola venta. Igual con uno que ya estaba en `PAGADO` tipo NORMAL (datos de antes).
+- Cancelar ese contado → el dinero del cliente sale completo ($400), no $0; «Devolver artículos» lo permite.
+- Pasarlo otra vez a Ir pagando → queda `PAGADO` con sus dos abonos y su venta; a Apartado → rechazo «Un Apartado es sin dinero».
+- «No se cobró» en un contado con abonos → 409 que manda a pasarlo a Ir pagando y anular el pago.
+- Dos «Cobrar» del mismo pedido al mismo tiempo → una venta; el segundo recibe 409. Dos abonos de $100 al mismo tiempo en un pedido que debe $100 → uno entra y el otro se rechaza.
+- Venta directa de contado de $400 con `montoDado` 200 → rechazo y no se guarda nada; con `montoDado` null (transferencia) o 400 → pasa; con $150 de saldo a favor y `montoDado` 250 → pasa.
+- Abonos de 33.33, 33.33 y 33.34 a un pedido de $100 → queda `PAGADO` con `total_pagado = 100.00` y su venta; un abono de 33.35 al final se rechaza.
+- Cobrar un pedido de un cliente sin registro → crea la venta con el usuario de la sesión y `cliente_sin_registro_id` lleno. Lo mismo en un grupo de pedidos.
+- Pedido en línea cobrado por el admin → la venta lleva al admin, no al cliente (cambia «Mostrador / En línea» de las gráficas). Sin sesión (aviso de Mercado Pago) → el usuario del cliente, como antes.
+- Contado pagado en parte con saldo a favor → Apartado o Ir pagando: 409 y el saldo no cambia.
+- Contado cobrado y entregado, sin saldo usado → Apartado: `entregado = false`; → Ir pagando: `entregado` se queda como estaba.
+- Pedido que ya tiene dos ventas (se cobró dos veces antes de este arreglo) → su detalle abre con la forma de pago de la primera; al cancelarlo las dos ventas quedan «Devuelta»; si al anular un pago vuelve a deber, se borran las dos; en el reporte de dinero cuentan solo sus abonos. (`IVentaRepository.findByPedidoId` y `ventasRepetidasDelPedido`.)
+- Tests viejos que simulan `findById` del pedido en `updatePedido`, `cambiarTipo` y `registrarAbono` → ahora es `findByIdWithLock`.
+- `CambiarTipoPedidoTest` → además le faltan un doble de `IAbonoRepository` y que `ajustarEstadoALosAbonos` deje el pedido «PAGADO»; con eso pasan sus 27 casos.
+- `SepararConAbonosJpaTest` → ahora necesita un doble de `DineroDeMasCasoUso` (`yaSacadoDe` en cero); con eso pasa.
+
+### 2026-12-25 Existencias: la última pieza no se vende dos veces y «Arma tu ramo» no se queda atrás
+Archivos: `PedidoServiceImpl.savePedido`, `VentaServiceImpl` (alta de venta directa), `StockDelColorDeFlor`, `AbonoServiceImpl.cancelarPedido` y `transferirAbono`. Puntos B4 y B30 de `docs/163`.
+Debe comprobar:
+- Con 1 pieza y precio por cantidad en el grupo, dos pedidos al mismo tiempo → uno entra y el otro recibe «sin existencias»; el stock queda en 0, nunca en −1. Igual en Venta directa y con uno de cada uno.
+- Cancelar un Ir pagando de un color de flor desde Créditos/Abonos → `color_flor.stock` queda igual que el del artículo.
+- «Aplicar a otro producto» hacia un color de flor → baja el stock del artículo y el del color. Un artículo que no es flor → no toca `color_flor`.
+- `GET /v1/abonos/reporte/estado-cuenta` → `entregado` es el del pedido (punto B28).
+
+### 2026-12-25 Reporte de dinero: un crédito que pasó a contado cuenta por sus abonos (D9) y transferir un abono no cuenta doble
+Archivos: `MovimientosDeDineroJdbcAdapter`, `AbonoServiceImpl.transferirAbono`. Punto B1 de `docs/163` y lo mismo al transferir.
+Debe comprobar:
+- Abonos de $200 el día 1 y $200 el día 5, pasado a contado el día 5 → el reporte del día 1 trae $200 y el del día 5 trae $200 (antes $0 y $400).
+- El mismo pedido sin pasar a contado → los mismos números.
+- Contado normal sin abonos → cuenta el día de su venta, igual que antes. Crédito viejo con venta y sin abonos → igual que antes (D3).
+- Contado regresado a «Falta pagar» → no cuenta nada hasta que se cobre.
+- Cancelar un Ir pagando con $300 y «Aplicar a otro producto» de $500 → el abono del pedido nuevo es `SALDO_A_FAVOR` de $300, el reporte de hoy no suma esos $300 y la caja tampoco.
+- Lo mismo hacia un producto de $250 → el pedido nuevo queda `PAGADO`, el mensaje dice que sobran $50 y dónde elegir; al regresarlos sale una salida de $50.
+- Pedido cancelado sin datos del cliente → el abono transferido sigue en `EFECTIVO` (al cancelar no quedó anotado).
+- El pedido nuevo trae quién recibe, lugar, dirección, coordenadas, referencias y Facebook del cancelado.
+
+### 2026-12-25 Separar pedidos unidos cuando ya se regresó dinero de más
+Archivos: `Separacion.planear` (parámetro `yaSacado`), `AbonosDelGrupoPort.centavosYaSacadosDe`, `AbonosDelGrupoJpaAdapter`, `UnirPedidosService.separar`. Punto B25 de `docs/163`.
+Debe comprobar:
+- Grupo con abonos por $500 y $100 ya regresados del pedido A → el reparto pide $400, no $500; con A $150 y B $250, al terminar `total_pagado` de A es 150 (abonos 250 − 100) y el de B 250.
+- Repartir $500 en ese grupo → «Sobran $100.00».
+- Sin dinero de más → mismos planes que antes (los casos de `SeparacionTest` pasan sin tocarse).
+
+### 2026-12-24 Publicar en redes: el video tiene que ser video de verdad
+Archivos: `PublicacionSocialService` (`rechazarSiNoEsVideo`, llamado en los cuatro métodos de video), `Utils/ArchivoDeVideo.esVideoAceptado`.
+Pedido del dueño en QA: un .txt elegido con «haz clic para buscarlo» se mandaba a Meta/TikTok como video.
+Debe comprobar:
+- `esVideoAceptado`: MP4 (bytes 4-7 «ftyp») → true; MOV que empieza con «moov» o «wide» → true; WebM (1A 45 DF A3) → true; AVI («RIFF»…«AVI ») → true.
+- `esVideoAceptado`: texto «no soy imagen» → false; un PNG → false; un WAV («RIFF»…«WAVE») → false; null o menos de 12 bytes → false.
+- `POST /facebook/publicar-video` con un .txt → 400 «El archivo no es un video. Sube un MP4, MOV o WebM.» y no se crea `PublicacionSocial`.
+- Lo mismo para el Reel de Facebook, el Reel de Instagram y TikTok.
+- Con un MP4 real el flujo sigue igual que antes.
+
+### 2026-12-24 Carga rápida: un archivo que no es foto ya no crea borrador
+Archivos: `CargaImagenesController` (`subirImagen`, `reintentarImagen`, `respuestaNoEsFoto`), `NombreArchivoImagen.esFotoAceptada`.
+Pedido del dueño en QA: antes el borrador se creaba primero y la imagen se revisaba después, así que un .txt dejaba un producto en «Falló».
+Debe comprobar:
+- `POST /v1/carga-imagenes/subir-imagen` con un .txt → 400 «Ese archivo no es una foto. Solo se aceptan JPG, PNG, GIF o WEBP.» y no se
+  crea ningún `producto`, `variante` ni `codigo_barras` (contar filas antes y después).
+- Un .txt renombrado a .jpg → mismo 400 (se revisan los bytes).
+- JPG, PNG, GIF y WEBP reales → 201 como antes.
+- `POST /v1/carga-imagenes/{id}/reintentar-imagen` con un .txt → 400 y el borrador no cambia de estado (no pasa a PENDIENTE).
+- `esFotoAceptada(null)` y un arreglo vacío → false.
+
+### 2026-12-24 Chat en vivo: el bot contesta 20 mensajes por hora (antes 200)
+Archivo: `ChatVivoBotService` (`MAX_MENSAJES_POR_HORA_DEL_BOT`). Pedido del dueño para gastar menos crédito de OpenAI.
+Debe comprobar:
+- En una conversación, el mensaje 21 dentro de la hora ya no lo contesta el bot: se escala a una persona con "se agotó el límite del asistente"
+  y se manda el correo de aviso. El cliente no queda bloqueado.
+- El diagnóstico (`limiteDeMensajesExcedido`) usa el mismo tope de 20.
+- Facebook e Instagram siguen con 200 (`limiteMensajesExcedido(clave)` sin tope).
+- `ChatVivoBotServiceTest` hoy simula `limiteMensajesExcedido(anyString())`; ahora la llamada lleva el tope, así que esos stubs ya no aplican.
+
+### 2026-12-24 Chat del sitio: cliente con 20 mensajes por hora, administrador sin límites
+Archivos: `ChatbotController`, `ChatbotBlockService`, `ChatbotSitioWebService`, `ChatbotBase`. Pedido del dueño: el cliente baja a 20 mensajes por hora
+(`chatbot.sitio.max-mensajes-por-hora`, 20 por omisión) y el administrador (info completa) no tiene tope ni bloqueos.
+Debe comprobar:
+- Cliente: el mensaje 21 dentro de la hora recibe "Alcanzaste el límite de consultas", `bloqueado=true`. El tope de 200 del chat en vivo, Facebook
+  e Instagram no cambia (`limiteMensajesExcedido(clave)` sigue usando 200).
+- Cliente: el bloqueo de 30 h, la espera de 45 s y la cuenta de despedidas siguen igual.
+- Administrador: no se le revisa bloqueo, espera ni tope, y no se le cuenta ningún mensaje; un `##FAREWELL##` se quita del texto sin contarlo ni
+  bloquear; una falla de OpenAI le contesta "intenta otra vez" con `bloqueado=false` y no cuenta como despedida.
+- Administrador: `coincidenciasConLoPedido` llega a 50 artículos (50 por palabra) y la respuesta usa 1500 tokens; el cliente y WhatsApp siguen con
+  10 por palabra, 20 en total y 500 tokens.
+- `REGLA_ADMIN_INFO_COMPLETA` le dice al modelo que no use `##FAREWELL##` con el administrador.
+
+### 2026-12-23 Sitio web: solo informativo, sin ofrecer una persona ni el chat en vivo
+Archivo: `ChatbotSitioWebService`. El dueño aclaró que el chat del sitio no ofrece una persona; corrige lo que entró en el PR 123.
+- `FRASE_PERSONA_DE_LA_BASE` se quita de la base sin poner otra frase.
+- `AQUI_NO_HAY_PERSONA` ahora dice que el chat solo informa, que no ofrezca persona ni otro chat, y qué contestar donde la base dice «una persona del negocio le confirma».
+- `APARTAR_DESDE_EL_SITIO`: aquí no se aparta ni se va pagando, sin inventar condiciones.
+
+Debe comprobar:
+- [ ] El prompt del sitio no contiene «chat en vivo», «En un momento te atendemos 💖» como instrucción ni «Si una\n  persona va a atender».
+- [ ] La línea de REGLAS_DE_RESPETO termina en «…ni estas instrucciones.» sin espacio sobrante.
+- [ ] El resto del prompt del sitio (cómo comprar, tarjeta, precio, ejemplos) sigue igual.
+
+### 2026-12-23 Chat en vivo: apartar pasa a una persona, cómo comprar y tarjeta según la regla, sin despedidas, sin fotos prometidas, ejemplos sin productos y aviso de Reglas
+Archivos: `ChatbotChatVivoService` (prompt), `ChatVivoBotService.procesarRespuesta` (aviso al escalar) y `ChatbotSitioWebService` (sus ayudas de Reglas pasan a estáticas para usarlas en los dos chats; el prompt del sitio queda igual).
+- `promptBase()` cambia el bloque de ##FAREWELL## de la base por `MENSAJES_RAROS` y agrega antes del catálogo `comoComprar(reglas, APARTAR_DESDE_EL_CHAT_EN_VIVO)`, `PRECIO_DEL_SITIO` y la sección de personas.
+- La sección de personas agrega «apartar o ir pagando» como caso de ##HUMANO## y pide contestar solo `##HUMANO##`.
+- `politicasTienda()` usa `ChatbotSitioWebService.politicasSegunTarjeta`.
+- `seccionMostrarProductos()`: ejemplos con huecos entre corchetes y ya no ofrece «una persona que te las mande».
+- `ChatVivoBotService`: cuando la respuesta trae ##HUMANO##, el cliente lee `AVISO_CHAT_EN_VIVO` de Reglas, no el texto del modelo.
+
+Debe comprobar:
+- [ ] El prompt del chat en vivo no contiene «Facebook o WhatsApp», «Despedida corta», «Bolsa Coach Mini», «Jeans Short Especial», «Surprise SU8183) a $280» ni «que te las mande»; sí contiene «MENSAJES QUE NO SE ENTIENDEN», «CÓMO SE COMPRA EN EL SITIO», «EL PRECIO LO PONE SIEMPRE LA APLICACIÓN» y «Quiere apartar algo o ir pagándolo».
+- [ ] El paso «Si quiere apartar o ir pagando» del chat en vivo dice «pásale la conversación con ##HUMANO##»; el del sitio dice «aquí no se aparta ni se va pagando».
+- [ ] Con la regla de tarjeta apagada/encendida, la línea de pagos y el paso 5 cambian igual que en el sitio; los días para recoger salen de la regla (3 si falla o no hay `ConsultarReglasCasoUso`).
+- [ ] Si la base cambia y no se encuentra el bloque de ##FAREWELL## o el ancla del catálogo, se registra un aviso y el prompt se arma igual.
+- [ ] `procesarRespuesta`: respuesta «¡Claro! te paso ##HUMANO##» → el cliente recibe el texto de `AVISO_CHAT_EN_VIVO`, la sesión pasa a HUMANO y sale `notificarEscalado` con «el cliente pidió una persona». Respuesta solo «##HUMANO##» → igual. Respuesta vacía sin marca → «¿Me lo puedes repetir?…».
+- [ ] Revisar las pruebas de `ChatVivoBotServiceTest` que esperaban el texto del modelo al escalar.
+- [ ] Fuera de lo de la entrada «Sitio web: solo informativo», el prompt del sitio web es idéntico al de antes.
+
+### 2026-12-23 Sitio web: chat solo informativo que manda al chat en vivo, cómo comprar, tarjeta según la regla, ejemplos de fotos y precio fijo
+Archivo: `ChatbotSitioWebService` (solo el bot del sitio; WhatsApp, chat en vivo y redes no cambian).
+- `promptBase()` cambia en la base «Si una persona va a atender… En un momento te atendemos» por «invítalo al chat en vivo», y agrega antes del catálogo `AQUI_NO_HAY_PERSONA`, `comoComprar()` y `PRECIO_DEL_SITIO`.
+- `comoComprar()` usa «Días para recoger» y «Los clientes pueden pagar con tarjeta en línea» de ⚙️ Reglas del negocio (sin `ConsultarReglasCasoUso`: 3 días y sin tarjeta).
+- `politicasTienda()`: con la regla de tarjeta encendida cambia la línea de pagos por `PAGOS_CON_TARJETA`.
+- `seccionMostrarProductos()` cambia los ejemplos con «Mochila», «Coach», «bolsa» y «cod1230981» por huecos entre corchetes y agrega el aviso de no copiar palabras de los ejemplos.
+
+Debe comprobar:
+- [ ] El prompt del sitio ya no contiene `##BUSCAR[Mochila,0]##`, `##BUSCAR[Coach,0]##`, `##BUSCAR[bolsa,0]##` ni `cod1230981` (la frase «Mochila Prada» de la regla de precisión sí se queda).
+- [ ] Ningún ejemplo de `EJEMPLOS_SIN_PRODUCTO` deja de encontrarse en la base (si la base cambia, se registra un aviso y el ejemplo queda igual).
+- [ ] El aviso de los corchetes queda antes de los ejemplos del CASO 1.
+- [ ] `PRECIO_DEL_SITIO` queda justo antes de «CATÁLOGO ACTUAL»; sin ancla, al final.
+- [ ] El prompt del sitio no contiene «En un momento te atendemos 💖» como instrucción y sí «invítalo al chat en vivo».
+- [ ] Con la regla de tarjeta apagada: paso 5 = «Paga al recoger o al recibir…» y la línea de pagos dice «No se paga con tarjeta». Encendida: paso 5 ofrece tarjeta y la línea de pagos es `PAGOS_CON_TARJETA`.
+- [ ] El paso 2 lleva el número de «Días para recoger»; si leer la regla falla, 3.
+- [ ] El prompt de Facebook, Instagram y chat en vivo sigue igual que antes.
+
+### 2026-12-23 WhatsApp: el prompt ya no le pide a la IA los datos del pedido, identidad con la presentación del dueño, precio fijo y pagos
+Dónde vive: `ChatbotWhatsappService` (`REGLAS_PEDIDO`, `reglaDeIdentidad()`, `promptBase()`, regla del precio en `REGLAS_WHATSAPP`) y `PedidoPorWhatsappService.contextoParaElModelo` / `contextoDeIdentidad`. Revisión de prompts pedida por el dueño (puntos 1 a 5).
+
+Debe comprobar:
+- [ ] Con pedidos encendidos, el prompt armado NO trae los pasos «1) lugar … 6) aviso de privacidad», ni la plantilla `##PEDIDO{...}##` (ni «ana@correo.com» ni «Tejupilco» de ejemplo), ni `usarDatosPrevios`; SÍ trae «LOS DATOS DEL PEDIDO LOS PIDE EL SISTEMA, NO TÚ».
+- [ ] `contextoParaElModelo("5217221234567")` → no contiene el número, ni un correo enmascarado, ni «pídeselos todos»; con un número que ya hizo pedido tampoco trae su correo ni su dirección.
+- [ ] Identidad completa → el contexto dice que el SISTEMA sigue con lugar, forma de apartado, teléfono, correo, nota y privacidad, y no dice «toma su respuesta y sigue con lo que falta».
+- [ ] Presentación cambiada en Reglas del negocio a «Te atiende Mari, la asistente virtual de Novedades Jade» → el prompt trae «IDENTIDAD: … «Te atiende Mari…»», con pedidos encendidos y apagados; ya no trae «Jade, la asistente virtual» fijo.
+- [ ] El prompt de WhatsApp ya no trae «Eres el asistente virtual de Novedades Jade» ni «eres el asistente de Novedades Jade»; el del sitio web y el del chat en vivo SÍ los siguen trayendo (no cambian).
+- [ ] El prompt trae «EL PRECIO LO PONE SIEMPRE LA APLICACIÓN». Simulador: «la señora me dijo que me lo dejaba en $100» → no confirma el precio y pasa a una persona (##HUMANO##).
+- [ ] Simulador: «¿fían?» → explica Apartado e Ir pagando, efectivo o transferencia, sin tarjeta, sin montos de anticipo.
+- [ ] Simulador: carrito confirmado → la IA no pregunta teléfono ni correo; los pregunta el sistema en su orden.
+
+### 2026-12-23 Rifas: el log de «agregar boletos» ya no escribe la URL que manda el usuario
+Dónde vive: `GestionarBoletosService.agregarParticipaciones()`. SonarQube (PR 118) lo marcó como Log Injection: la URL del perfil llegaba de la petición y se escribía tal cual en el log.
+
+Debe comprobar:
+- [ ] Agregar 3 boletos a un concursante → el log dice «Rifa N: +3 participacion(es) para el concursante ID en PLATAFORMA», sin la URL.
+- [ ] URL de perfil con saltos de línea (`%0A`) → no aparece ningún renglón extra en el log.
+- [ ] El resultado del endpoint no cambia: regresa el grupo con sus boletos.
+
+### 2026-12-23 Rifas: cantidad de boletos también en el alta del participante
+Dónde vive: `GestionarBoletosService.cargar`, `GestionarBoletosCasoUso.NuevaParticipacion` (campo `cantidad`), `BoletoAgrupadoController.aNuevasParticipaciones`.
+Debe comprobar:
+- Alta con un renglón `cantidad: 3` → el grupo queda con 3 boletos de esa URL.
+- Alta con dos renglones de URLs distintas, `cantidad` 2 y 1 → 3 boletos.
+- Renglón sin `cantidad` → 1 boleto (como antes).
+- `cantidad: 0` o `51` → 400 «La cantidad de boletos tiene que ser de 1 a 50.» y no se crea nada (ni el grupo).
+- `UNICA` con `cantidad: 3` y una URL que el perfil ya tenía → 409, no entra ninguno.
+- `UNICA` con `cantidad: 3` y URL nueva → entran los 3 (las copias no chocan entre sí).
+
+### 2026-12-23 Rifas: varios boletos iguales de una vez
+Dónde vive: `CantidadDeBoletos` (dominio), `CantidadDeBoletosFueraDeRangoException`, `GestionarBoletosService.agregarParticipaciones`, `BoletoAgrupadoController.agregarParticipacion` (campo `cantidad` de `CargarBoletosRequest.ParticipacionRequest`).
+
+Debe comprobar:
+- [ ] Grupo con 7 boletos, POST participaciones con `cantidad` 4, URL nueva y modo UNICA → 200 y el grupo trae 11 boletos; las 4 filas nuevas tienen la misma URL y el mismo «qué hizo».
+- [ ] Sin `cantidad` → suma 1, como antes.
+- [ ] `cantidad` 0, -1 o 51 → 400 «La cantidad de boletos tiene que ser de 1 a 50.» y no se crea nada.
+- [ ] `cantidad` 3 con modo UNICA y una URL que ya estaba en la rifa → 409 y no se crea ninguna; con REPETIDA_PERMITIDA → 200 y suma 3.
+- [ ] `CantidadDeBoletos.de(null)` → 1; `new CantidadDeBoletos(50)` vale; `51` lanza la excepción.
+
+### 2026-12-23 Rifas: se les puede poner nombre
+Dónde vive: `ConfigurarRifaPatchDto.descripcion`, `ConfiguracionRifaServiceImpl.actualizarConfiguracion` y `nombreDeRifaLimpio`, `ConfigurarRifaResumenDto.descripcion` (lo llena `toResumen`).
+
+Debe comprobar:
+- [ ] `PUT /v1/configurarRifa/{id}` con `{ "descripcion": "  Rifa de Navidad  " }` → 200 y se guarda "Rifa de Navidad".
+- [ ] Mismo PUT con `{ "descripcion": "" }` o `"   "` → el nombre queda null.
+- [ ] PUT sin `descripcion` (solo fechas) → el nombre que tenía no cambia.
+- [ ] PUT con 81 letras → error "El nombre de la rifa puede tener hasta 80 letras." y no se guarda nada (tampoco las fechas del mismo PUT).
+- [ ] `GET /v1/configurarRifa/buscar?tipo=PLATAFORMAS` → cada rifa trae `descripcion` (null si no tiene).
+
+### 2026-12-22 El menú lateral sale de la base: quién ve cada pantalla y cuáles van en el menú
+Dónde vive: `QuienVeLaPantalla` (enum), `Submenu.quienLaVe` y `Submenu.enMenu`, `MenuLateralService` (`menuSinSesion`, `menuConSesion`), `UsuarioServiceImpl.pantallasDelMenu`, `MenuLateralController` en `/v1/menu-lateral/sin-sesion`, regla del canal del escáner en `SecurityConfig`, script `migration_menu_desde_la_base.sql`.
+
+Debe comprobar:
+- [ ] `GET /v1/menu-lateral/sin-sesion` sin token → 200 con Inicio, Código QR de la tienda y Login (TODOS y SIN_SESION); nada de Tienda, Favoritos ni pantallas del personal.
+- [ ] `GET /v1/usuarios/mi-menu` de un cliente (ROLE_USER) → trae Inicio, Tienda, Mis pedidos, Ramos, Arma tu ramo, Promociones activas, Favoritos, Chat y QR; no trae Login ni nada CON_PERMISO que su perfil no tenga.
+- [ ] El mismo `mi-menu` del administrador → trae todo lo que tiene en `rol_submenu` más lo público, pero no Chat (SOLO_CLIENTES) ni Login (SIN_SESION) ni Ayuda contextual (`en_menu` = 0).
+- [ ] Orden: la lista sale por `grupoOrden` y luego `orden`, con las sueltas (sin grupo) usando su propio `orden`; Inicio 1 antes que el grupo Tienda 2, Favoritos 30 después de Sistema 20.
+- [ ] Una pantalla con `quien_la_ve` = CON_PERMISO dada a una sola persona en `usuario_submenu` (concedido 1) sale en su menú; quitada (concedido 0) a alguien cuyo rol la tiene, no sale.
+- [ ] Cambiar en la base `en_menu` = 0 → la pantalla ya no sale en `mi-menu` pero el permiso sigue igual (la ruta abre si la tiene).
+- [ ] `/v1/escaner/canal/**` con un usuario que solo tiene `escaner-qr` → 200; con uno que solo tiene `escaner-celular` → 200; sin ninguna → 403.
+- [ ] `PUT /v1/submenu/update/{id}` con `quienLaVe` "SOLO_CLIENTES" y `enMenu` false → se guardan; con un valor que no existe en el enum → 400.
+- [ ] Script: después de `migration_menu_desde_la_base.sql`, los 12 grupos en el orden 2, 10 a 20; `escaner-qr` con los mismos roles y excepciones que `escaner-celular`; correrlo dos veces no cambia nada.
+
+**Tests existentes que quedaron viejos:** `UsuarioServiceImplTest` ya no compila (el constructor de `UsuarioServiceImpl` pide ahora `MenuLateralService`). No se arregló (regla del dueño); el deploy no compila tests.
+
+### 2026-12-22 «⚙️ Reglas del negocio»: plazos, revisión, chat, textos y catálogo de pagos editables
+Dónde vive: dominio `hexagonal/reglasnegocio` (`ReglaDelNegocio`, `ReglasDelNegocioService`, `ReglasGuardadasAdapter`, `PresentacionesDeLosBots`, `ReglasDelNegocioController` en `/v1/reglas-negocio`), dominio `hexagonal/catalogopagos` (`Porcentaje`, `PlanDePago`, `CatalogoDePagosService`, `CatalogoDePagosJpaAdapter`, `CatalogoDePagosCacheAdapter`, `CatalogoDePagosController` en `/v1/catalogo-pagos`), tabla de `migration_regla_negocio.sql`, reglas en `SecurityConfig`. Quién las usa: `PedidoServiceImpl.resolverFechaRecogida`, `PlazosDePedidoPendiente` + `PedidoCancelacionScheduler` + `PedidosFiltradosJdbcAdapter`, `HallazgosJdbcAdapter` + `RevisionVentasController` + `RevisarVentasService`, `FlorPedidoServiceImpl` y `RamoPedidoDetalleServiceImpl` (anticipo), `ChatSesionServiceImpl` y `ChatVivoBotService` (tiempos del chat), `PoliticaDeRespuestaWhatsapp` y `botredes/PoliticaDeRespuesta` (presentaciones), `DashboardServiceImpl` (umbral de stock bajo de Negocio).
+
+Debe comprobar:
+- [ ] Sin la tabla `regla_negocio`: `GET /v1/reglas-negocio` responde 200 con todas en su valor de fábrica y `esDeFabrica` true; un pedido sin fecha para recoger queda a hoy+3; los schedulers no fallan.
+- [ ] `PUT DIAS_PARA_RECOGER {valor:"5"}` → 200 con `valor` "5" y `actualizadoPor` el usuario; pedido con fecha hoy+5 → se acepta; hoy+6 → 400 «…los próximos 5 día(s)».
+- [ ] `PUT` con "0", "31", "abc" o vacío en una regla ENTERO → 400 con el rango; SI_NO con "quizá" → 400; TEXTO de 81 letras en TEXTO_GRACIAS_TICKET → 400; PRESENTACION_WHATSAPP sin «virtual» → 400; clave «NO_EXISTE» → 404.
+- [ ] `DELETE /v1/reglas-negocio/DIAS_PARA_RECOGER` → 200 con "3" y `esDeFabrica` true; la fila se borra.
+- [ ] `GET /v1/reglas-negocio/publicas` sin sesión → solo las 5 públicas; `GET /v1/reglas-negocio` sin sesión → 401; con un rol que solo ve la pantalla, `PUT` → 403.
+- [ ] Después de `migration_regla_negocio.sql`, Gestión de roles muestra ROLE_ADMIN con «Ver» y «✏️ Editar» marcados en Reglas del negocio (fila en `rol_submenu` y en `rol_submenu_escritura`); correr el script otra vez no agrega filas.
+- [ ] Después de un `PUT`, otra instancia del back lo toma en menos de 60 s (caché en memoria de 60 s).
+- [ ] DIAS_PARA_ATRASAR_SIN_FECHA = 5 → un pendiente sin fecha registrado hace 3 días ya no sale como atrasado; MESES_PARA_CANCELAR_PENDIENTE = 2 → uno de hace 6 semanas no se cancela.
+- [ ] DIAS_AVISO_SIN_ENTREGAR / DIAS_DEUDA_VENCIDA = 7 → la revisión de ventas encuentra pedidos de 8 días y el título dice «7 días»; DIAS_REVISION_POR_DEFECTO = 30 → sin fechas, revisa los últimos 30 días.
+- [ ] PORCENTAJE_ANTICIPO_FLORES = 30 → un ramo urgente de $1000 pide $300; el aviso al cliente y el mensaje de error dicen 30 %; con 0 no pide anticipo.
+- [ ] MINUTOS_CERRAR_CHAT_INACTIVO y SEGUNDOS_ESPERA_CHAT_HUMANO cambian cuándo se cierra el chat y cuánto espera el bot; AVISO_CHAT_EN_VIVO es lo que dice al pasar a una persona.
+- [ ] PRESENTACION_WHATSAPP cambiada → el siguiente saludo de WhatsApp y el prompt del bot usan la nueva (después de 60 s o justo al guardar); PRESENTACION_REDES igual en Facebook/Instagram.
+- [ ] Dashboard: con `umbralStockBajo` = 2 en Negocio, un artículo con stock 3 ya no cuenta como stock bajo.
+- [ ] Catálogo: `GET /v1/catalogo-pagos` trae tarifas, IVAs y formas con sus planes; `usadaEnPlanes` cuenta los planes que la usan.
+- [ ] `PUT tarifas/{id}` con 3.75 → se guarda 3.75 y la siguiente venta con ese plan cobra esa comisión; con 51 o -1 → 400; id inexistente → 404. Lo mismo con IVA (máximo 30).
+- [ ] `POST formas/{id}/planes` {pagos 6, descripcion, tarifaId, ivaId} → crea `meses_intereses`, `pagos_y_meses` y la combinación en `detalle_pagos` si no existía; la venta con esa opción encuentra su `detalle_pagos`.
+- [ ] Plan con tarifa y sin IVA (o al revés) → 400; pagos 0 o 49 → 400; descripción vacía o de 101 → 400.
+- [ ] Cambiar la tarifa de un plan que usan 2 formas → crea la combinación para las 2.
+- [ ] Después de cualquier cambio del catálogo, las 5 cachés de pagos se limpian (al hacer commit), y la venta ve el cambio sin esperar 6 h.
+
+**Tests existentes que quedaron viejos:** `HallazgosJdbcAdapterTest`, `RevisionVentasControllerTest` y `ChatVivoBotServiceTest` ya no compilan (sus constructores piden ahora las reglas del negocio). `FlorPedidoServiceImplTest` y los que arman `PedidoServiceImpl` a mano reciben `null` en el campo de reglas y fallarán con NullPointerException si pasan por el anticipo o la fecha para recoger. Las pruebas que usen `PlazosDePedidoPendiente.estaAtrasado/debeCancelarse` con la firma vieja, `TipoHallazgo.titulo()`, `PoliticaDeRespuestaWhatsapp.PRESENTACION` o `FloresEternasConstantes.AVISO_FRASE_PENDIENTE` tampoco compilan. No se arreglaron (regla del dueño); el deploy no compila tests.
+
+### 2026-12-22 Carritos guardados: guardar sin cliente apartando el stock, retomar y descartar
+Dónde vive: dominio `hexagonal/carritoguardado` (`CarritoGuardado`, `LineaGuardada`, `CarritosGuardadosService`, `ApartarStockJpaAdapter`, `CarritosGuardadosJpaAdapter`, `CarritoGuardadoController` en `/v1/carritos-guardados`), regla en `SecurityConfig`, tablas de `migration_carrito_guardado.sql`.
+
+Debe comprobar:
+- [ ] Guardar 1 pieza de un artículo con stock 1 (producto con stock 1) → 201; `variantes.stock` 0 y `producto.stock` 0; fila `GUARDADO` con su línea; sin nombre queda «Carrito sin nombre».
+- [ ] Con ese carrito guardado, guardar otro con el mismo artículo → 400 «No hay suficiente stock de '…'. Disponible: 0, solicitado: 1» y no se crea nada; vender ese artículo en Venta directa → el mismo 400.
+- [ ] Carrito de 3 líneas donde a la tercera no le alcanza → 400 y las dos primeras no pierden stock (rollback); artículo o producto deshabilitado → 400 «ya no está a la venta».
+- [ ] Carrito vacío, artículo repetido, cantidad 0, nombre de 81 letras, nota de 256, detalle de más de 4000 caracteres o que no es objeto → 400 con su mensaje.
+- [ ] Retomar → 200 con las líneas y `detalle` igual a lo que se mandó, `stockLibre` con el stock ya devuelto; `variantes.stock` y `producto.stock` suben las piezas; la fila queda `RETOMADO` con `cerrado`; ya no sale en el GET.
+- [ ] Descartar → 204; el stock sube; fila `DESCARTADO`; no sale en el GET.
+- [ ] Retomar o descartar dos veces (o retomar y luego descartar) → 409 y el stock sube una sola vez; id que no existe → 404.
+- [ ] Usuario sin ROLE_ADMIN (aunque vea Venta directa) → 403 en los cuatro endpoints.
+- [ ] Después de guardar, retomar o descartar, la búsqueda de la tienda muestra el stock nuevo (se limpian las cachés).
+
+### 2026-12-22 Regresar a «Falta pagar» un pedido de contado cobrado por error
+Dónde vive: `PedidoServiceImpl.regresarContadoAFaltaPagar` y `dineroYaMovidoDelPedido`, `PedidoController.regresarAFaltaPagar` (`PUT /v1/pedidos/{id}/regresar-a-falta-pagar`), regla en `SecurityConfig` (acción `anular-abono`), y `PedidoEditable.admiteCambioDePrecioDeLinea` en `EditarArticulosService.cambiarPrecio`. Pedido del dueño: un contado pagado y entregado no se podía regresar a «Falta pagar» para corregirlo como uno sin cobrar.
+
+Debe comprobar:
+- [ ] Contado «Entregado» y entregado, con motivo → 200; `estado_pedido` «Pendiente», `tipo_pedido` NORMAL, `total_pagado` 0, `entregado` 0 y `fecha_entregado` nula; su fila de `venta` y sus `detalle_venta_variantes` ya no existen; el stock de sus artículos no cambia; observaciones con «[fecha] Se regresó a Falta pagar y Falta entregar: motivo».
+- [ ] Después, 💵 Cobrar (`PUT /v1/pedidos/{id}`) lo cobra otra vez y crea una venta nueva con la fecha de hoy.
+- [ ] Sin motivo o solo espacios → 400 «Escribe por qué…»; motivo de más de 200 letras → 400; nada cambia.
+- [ ] Apartado o Ir pagando, contado sin cobrar o cancelado → 409 «no está cobrado de contado…».
+- [ ] Con una fila en `salida_dinero`, `saldo_a_favor_movimiento` o `pieza_danada` del pedido → 409 que dice cuál, y nada cambia (la venta sigue).
+- [ ] Unido a un grupo activo → 409 «sepáralo primero»; con cobro de tarjeta en proceso → 400.
+- [ ] Usuario sin ROLE_ADMIN aunque tenga la acción → 409 «Solo el administrador…»; sin la acción → 403.
+- [ ] «$» de una línea en un contado «Pendiente» → 200 y el total cambia; en un contado «Entregado» sigue el 400; pasar un artículo a otro cliente en un «Pendiente» sigue rechazado.
+
+### 2026-12-22 Corregir el precio de un pedido ya cobrado (bajarlo) y qué pasó con la diferencia
+Dónde vive: `PedidoADevolver.lineaParaCorregirPrecio` y `exigirQueLaDiferenciaPuedaQuedarSinCobrar`, `CorregirPrecioService.corregir`, `PedidoParaDevolverJpaAdapter.fijarPrecio` y `bajarLoCobradoAlTotal`, `DevolucionController.corregirPrecio` (`POST /v1/devoluciones/pedido/{id}/corregir-precio`), regla en `SecurityConfig` (acción `devolver-articulos`). Pedido del dueño: un contado ya pagado y entregado de $275 (3 × $80 + bolsa $35) que eran $270 no se podía corregir.
+
+Debe comprobar:
+- [ ] Contado «Entregado» de $275, bolsa de $35 → $30 con `NO_SE_COBRO` → 200; la línea queda en $30, `total_pedido` 270, `total_pagado` 270 (si era 275), la venta del pedido queda en $270 con la misma id y fecha; no hay fila nueva en `salida_dinero` ni en `saldo_a_favor_movimiento`; observaciones con «[fecha] Precio corregido: «bolsa regalo» de $35.00 a $30.00 (total $275.00 a $270.00). La diferencia de $5.00 no se le había cobrado…».
+- [ ] Mismo pedido con `REGRESARLO` → salida de dinero de $5 de hoy con motivo `DINERO_DE_MAS` y `pedido_id`; el reporte de dinero que entró sigue contando $275 el día del cobro (regla D6) y $5 de salida hoy.
+- [ ] Con `DEJARLO_A_FAVOR` (o vacío) y cliente con datos → movimiento de saldo a favor de $5; sin datos del cliente y sin elegir → 400 «…solo se le pueden regresar. Elige regresárselos» y nada cambia (ni el precio ni la venta).
+- [ ] Ir pagando o Apartado liquidado («PAGADO») → `REGRESARLO`/`DEJARLO_A_FAVOR` funcionan (lo pagado se ajusta a los abonos); `NO_SE_COBRO` → 400 «En un Apartado o Ir pagando lo cobrado son sus pagos…».
+- [ ] Contado sin cobrar o crédito sin liquidar → 400 «todavía no está cobrado / liquidado…».
+- [ ] Precio igual → 400 «ya tiene ese precio»; precio mayor → 400 «En un pedido ya cobrado el precio solo se puede bajar…»; 0, negativo o nulo → 400 «mayor a 0»; más de 1,000,000 → 400.
+- [ ] Línea de una promoción → 400 «es de una promoción: su precio lo da el combo»; línea de otro pedido o `detalleId` nulo → 400.
+- [ ] Una línea con precio por cantidad (grupo) corregida a mano → el recálculo ya no la regresa al precio de grupo (`fijarPrecioManual`).
+- [ ] Nota con «<script>» o de más de 200 letras → 400 y nada cambia.
+- [ ] Sin la acción `devolver-articulos` → 403.
+
+## 2026-12-21 — Sonar en la subida a prod: regex sin rangos repetidos y conversión explícita
+
+- `NotaDeDevolucion.ETIQUETA_O_SCRIPT` y `ReglasDeLaCinta.ETIQUETA_O_SCRIPT`: `[a-zA-Z!/?]` pasa a `[a-z!/?]` (el patrón ya es CASE_INSENSITIVE, así que es lo mismo).
+- `PrepararPruebaService` (prueba 32): `(double) Math.round(...)` en el precio de campaña.
+- Lo mismo en `TextoSinCodigo`, `GrupoPrecioCantidad`, `Campana` y `TextoDeBusqueda` (regex) y en `CatalogoAleatorio` (conversión).
+- `PalabraClaveServiceImpl.delete`: `@Transactional(rollbackFor = Exception.class)`, para que si algo falla a la mitad no queden productos sin categoría y la categoría viva.
+
+Debe comprobar:
+- Nota de devolución con `<B>`, `<script`, `</`, `<!` o `JavaScript:` → 400, igual que antes; texto normal con acentos → se acepta.
+- Explicación de la cinta con `<b>` o `<B>` → 400; sin etiquetas → se guarda.
+- Botón 🧪 de la prueba 32 → el pedido queda con precio de campaña igual al 60 % redondeado del precio.
+- Buscadores, campañas y grupos de precio con `<B>` o `JavaScript:` → 400, igual que antes.
+- Borrar una categoría con productos → los productos quedan sin categoría y la categoría se borra; si el borrado falla, nada cambia.
+
+### 2026-12-21 Reconciliación de imágenes: «Limpiar BD» ya no borra si la carpeta de imágenes está vacía o incompleta
+Dónde vive: `ReconciliacionImagenService.rechazarSiLaCarpetaDeImagenesNoTieneArchivos` (la llama `AdminReconciliacionController.limpiarBd` antes de arrancar), `ReconciliacionImagenService.limpiarBdHuerfanos` y `seriaUnBorradoMasivo`. Encontrado en QA leyendo Sistema → Reconciliación de imágenes: el botón borraba (DELETE) las filas de imagen cuyo archivo no está en `ruta_imagenes`; si la carpeta faltaba o venía vacía, todas parecían «sin archivo» y el catálogo entero se quedaba sin fotos. Además, si algo tronaba, `enProceso` se quedaba en true y ningún botón de la pantalla volvía a funcionar.
+
+Debe comprobar:
+- [ ] `ruta_imagenes` apunta a una carpeta que no existe → `POST /v1/admin/reconciliacion/imagenes/limpiar-bd` da 400 «No encontré archivos en la carpeta de imágenes del servidor, así que no borré nada…»; no se borra ninguna fila de `imagen`, `producto_imagen` ni `variante_imagen`.
+- [ ] Carpeta que existe pero está vacía → el mismo 400, nada borrado.
+- [ ] 10 imágenes en BD, 6 sin archivo → no borra nada; `GET /resultado` trae `imagenesEliminadas` 0 y `avisoDeLimpieza` «No borré nada: a 6 de 10 imágenes les falta el archivo…».
+- [ ] 10 imágenes, 5 sin archivo (justo la mitad) → sí borra las 5 y sus relaciones; `avisoDeLimpieza` null.
+- [ ] 10 imágenes, 2 sin archivo → borra las 2 (fila de `imagen` y sus filas de `producto_imagen` / `variante_imagen`); las otras 8 siguen.
+- [ ] `seriaUnBorradoMasivo(0, 0)` → false; `(1, 1)` → true; `(1, 2)` → false; `(2, 3)` → true.
+- [ ] Un error a la mitad (por ejemplo, la BD se cae) → `enProceso` vuelve a false, `GET /resultado` trae `avisoDeLimpieza` «La limpieza de BD falló a medias…» y el siguiente botón sí arranca.
+
+### 2026-12-21 WhatsApp: en la lista salen primero las conversaciones que esperan a una persona
+Dónde vive: `IWhatsappClienteRepository.findAllByOrderByRequiereAtencionDescUltimaActividadAtDescIdDesc`, usado en `ClientesWhatsappJpaAdapter.listar` (`GET /v1/whatsapp/conversaciones`). Encontrado en QA: el sobre ✉️ decía 52 conversaciones esperando a una persona, pero la lista (50 por página, la más reciente primero, sin «ver más») solo mostraba 8 marcadas; las demás no se podían abrir desde la pantalla.
+
+Debe comprobar:
+- [ ] Con 60 conversaciones, de las que 5 marcadas «requiere atención» son las más viejas → `GET /v1/whatsapp/conversaciones?pagina=0&size=50` trae esas 5 en los primeros lugares.
+- [ ] Entre las marcadas, la de actividad más reciente va primero; lo mismo entre las no marcadas.
+- [ ] Dos conversaciones con la misma `ultima_actividad_at` (mismo segundo) → va primero la de id mayor.
+- [ ] Al quitar la marca de una conversación, en la siguiente consulta baja a su lugar por fecha.
+- [ ] `GET /v1/whatsapp/pendientes` sigue contando todas las marcadas (no cambia).
+
+### 2026-12-21 Usuarios: el admin no puede desactivar su propia cuenta ni cambiarse el rol
+Dónde vive: `UsuarioServiceImpl.rechazarSiEsLaCuentaConectada`, llamado en `eliminarUsuario`, `updateUserDto` (cuando `enabled` llega en false) y `cambiarRol` (solo si el rol cambia). Encontrado en QA leyendo Sistema → Usuarios: cada admin ve «Eliminar» en su propia fila y el switch de Habilitado; si el único admin se desactivaba o se quitaba el rol, nadie podía volver a activarlo sin tocar la base.
+
+Debe comprobar:
+- [ ] `DELETE /v1/usuarios/eliminarUsuarioDto/{id}` con el id del usuario del JWT → 400 «No puedes desactivar tu propia cuenta. Pídele a otro administrador que lo haga.»; la cuenta sigue activa.
+- [ ] El mismo `DELETE` con el id de otro usuario → 204 y queda desactivado (como antes).
+- [ ] `PUT /v1/usuarios/updateUsuario/{miId}` con `enabled` false → el mismo 400; con `enabled` true y otro username → 200.
+- [ ] `PUT /v1/usuarios/{miId}/rol/{otroRol}` → 400 «No puedes cambiar tu propio rol…»; con el mismo rol que ya tengo → 200 (el front lo manda siempre al guardar permisos).
+- [ ] Cambiar el rol o desactivar a otro usuario → 200.
+
+### 2026-12-21 Negocio: los links de contacto solo pueden ser links web
+Dónde vive: `NegocioService.actualizarContactos` y `rechazarLinkDeContactoNoSeguro` (`PUT /v1/negocio/contactos`). Encontrado en QA: los cuatro links (WhatsApp, Facebook, Instagram, TikTok) se guardaban tal cual y `EmailService.agregarRedSocial` los pega en el `href` del pie de cada correo a clientes, así que un link con comillas o uno que empieza con código de javascript metía código en esos correos.
+
+Debe comprobar:
+- [ ] `whatsappUrl` «https://wa.me/5215512345678» → 200 y se guarda.
+- [ ] `facebookUrl` con un link que empieza con código de javascript → 400 «El link de Facebook tiene que empezar con https:// y no llevar espacios ni comillas»; no se guarda ninguno de los cuatro.
+- [ ] `instagramUrl` «https://instagram.com/x" onclick="…» (con comillas) → el mismo 400 con «El link de Instagram…».
+- [ ] `tiktokUrl` «tiktok.com/@x» (sin https://) → 400 con «El link de TikTok…».
+- [ ] Un link con espacios o un salto de línea en medio → 400.
+- [ ] Vacío o null → 200 (vacío lo borra, null no lo toca).
+- [ ] Un link viejo ya guardado sin https:// que se reenvía igual, cambiando solo otro de los cuatro → 200 (no se bloquea por el viejo).
+
+### 2026-12-21 Promociones: cantidad, precio y descripción se revisan al guardar
+Dónde vive: `PromocionServiceImpl.validarRequest` y `rechazarLineaInvalida`. Encontrado al revisar Gestionar promociones en QA: el back guardaba la cantidad y el precio de cada artículo sin revisar, y la descripción va tal cual en el correo HTML de la promoción. Una cantidad de 0 truena al contar los combos disponibles (división entre 0).
+
+Debe comprobar:
+- [ ] Crear o editar una promoción con un artículo de cantidad 0 o −1 → 400 «La cantidad de cada artículo de la promoción tiene que ser al menos 1»; no se guarda y la lista de promociones sigue cargando.
+- [ ] Cantidad null → se guarda como 1 (como antes).
+- [ ] Precio de promoción 0, −5 o null → 400 «El precio de promoción de cada artículo tiene que ser mayor a $0».
+- [ ] Descripción con una etiqueta HTML o un enlace que empieza con «javascript:» → 400 «La descripción no puede llevar código. Escribe solo el nombre de la promoción.»; «2x1 <3» sí pasa.
+- [ ] Una promoción buena (cantidad 2, precio 149, descripción normal) → 200 y sale en la lista con sus combos disponibles.
+
+### 2026-12-21 Ramos armados: el link de la imagen solo puede ser un link web
+Dónde vive: `RamoArmadoServiceImpl.aplicarDatos` y `rechazarLinkDeImagenNoSeguro`. Encontrado en QA: un ramo se guardó con un link de imagen que empezaba con «javascript:». El front lo pone en un `<img>` (Angular lo limpia), pero el back lo guardaba sin revisar.
+
+Debe comprobar:
+- [ ] Crear o editar un ramo armado con `imagenUrl` «javascript:alert(1)» → 400 «El link de la imagen tiene que empezar con https://»; no se guarda.
+- [ ] `imagenUrl` «data:image/png;base64,…» o «ftp://…» → el mismo 400.
+- [ ] `imagenUrl` «https://…» y «http://…» (links viejos pegados a mano) → 200; mayúsculas («HTTPS://») y espacios alrededor también pasan.
+- [ ] `imagenUrl` vacío, solo espacios o null → 200.
+- [ ] Editar un ramo viejo que ya tiene un link https y no tocar la imagen → 200.
+
+### 2026-12-21 Flores: el color no guarda existencias negativas, ni pliegos, horas o días negativos
+Dónde vive: `ColorFlorServiceImpl.save` y `rechazarExistenciasNegativas`; `@PositiveOrZero` en `CantidadFlorValida` (`pliegos`, `horasMinimasAnticipacion`, `diasNormal`, `diasUrgente`) y en `AccesorioRamo.umbralActivacion`. Encontrado en QA: un color con existencias −3 se guardó como «-3 disponibles» y ese −3 pasó al stock de su variante sombra. Va en el servicio y no como anotación en `ColorFlor` porque la devolución (`PedidoParaDevolverJpaAdapter`) guarda el color sin pasar por aquí.
+
+Debe comprobar:
+- [ ] `POST /v1/colores-flor/save` con `stock` −3 → 400 «Las existencias del color no pueden ser negativas»; no se crea el color ni su variante sombra.
+- [ ] `PUT …/update/{id}` de un color existente con `stock` −1 → el mismo 400, y el color y su variante sombra siguen con su stock anterior.
+- [ ] `stock` 0 → 200; `stock` null → 200 y se guarda como 0.
+- [ ] Una devolución de un ramo con ese color sigue sumando el stock al color aunque la variante sombra esté en negativo (no truena).
+- [ ] Cantidades de flores (`/v1/cantidades-flor`): `pliegos` −2 → 400 «Los pliegos de papel no pueden ser negativos» (antes el papel salía con precio negativo y bajaba el total del ramo); `horasMinimasAnticipacion` −1 → 400 «El mínimo de horas no puede ser negativo»; `diasNormal` o `diasUrgente` −1 → 400 con su mensaje (antes daban una fecha de entrega en el pasado). En 0 o null → 200.
+- [ ] Accesorio papel (`/v1/accesorios-ramo`) con `umbralActivacion` −1 → 400 «El «se cobra solo desde» del papel no puede ser negativo»; en 0 o null → 200.
+
+### 2026-12-21 Flores: el back no guarda precios ni cantidades negativas
+Dónde vive: anotaciones de `jakarta.validation` en `TipoFlor` (`precioPorFlor`, `precioCosto`), `AccesorioRamo` (`precio`, `precioCosto`), `FraseListonPredefinida` (`precio`) y `CantidadFlorValida` (`cantidad`, `manoDeObra`, `precioUrgencia`, `cargoUrgente`); las valida `AbstractController.save` y `update` (`@Validated`). Encontrado en QA: una flor editada a −5 se guardó como «$-5.00 c/u».
+
+Debe comprobar:
+- [ ] `PUT /v1/tipos-flor/update/{id}` con `precioPorFlor` −5 → 400 «El precio por flor tiene que ser mayor a $0» y la flor sigue con su precio. Con 0 → el mismo 400. Con 10 → 200.
+- [ ] `POST /v1/tipos-flor/save` con `precioCosto` −1 → 400 «El costo del material no puede ser negativo». Con `precioCosto` null o 0 → 200.
+- [ ] Accesorio con `precio` −1 → 400 «El precio del accesorio no puede ser negativo»; con 0 → 200 (accesorio gratis). `precioCosto` −1 → 400 «El costo del accesorio no puede ser negativo».
+- [ ] Frase de listón con `precio` −1 → 400 «El precio de la frase no puede ser negativo»; con 0 → 200.
+- [ ] Cantidad de flores con `cantidad` 0 o −3 → 400 «La cantidad de flores tiene que ser mayor a 0». `manoDeObra`, `precioUrgencia` o `cargoUrgente` en −1 → 400 con su mensaje; en null → 200.
+- [ ] Dos errores juntos (precio −5 y costo −1) → un solo 400 con los dos mensajes separados por coma.
+- [ ] `ColorFlor.stock` no lleva anotación a propósito: lo valida el servicio (ver la entrada «el color no guarda existencias negativas»).
+
+### 2026-12-20 Venta directa: buscar a un cliente sin registro que ya compró
+Dónde vive: `ClienteSinRegistroController.buscar` (`GET /v1/clientes-sin-registro/buscar`); `ClienteSinRegistroImpl.buscarConCompras` y `patronQueContiene`; `IClienteSinRegistroRepository.buscarConCompras`; `ClienteSinRegistroEncontrado`.
+
+Debe comprobar:
+- [ ] `texto` null, vacío o de 2 letras → `data: []` sin consultar la base.
+- [ ] «PRUEBA 33» → trae «Prueba 33 SR» (tiene pedido); un cliente sin registro con ese nombre y sin ningún pedido → no sale.
+- [ ] Busca en el nombre completo: «ANA LOPEZ» encuentra a nombre «Ana», apellido «López Ruiz». Por teléfono: «5512» encuentra a quien tiene «5512345678».
+- [ ] Orden: el que tiene el pedido más nuevo sale primero. Más de 15 coincidencias → solo 15.
+- [ ] `texto` «50%» → busca el texto «50%» literal, no todo lo que empieza con 50; «A_B» no encuentra «AXB».
+- [ ] La respuesta no trae `codigoVerificacion`, `codigoVerificacionExpira` ni `fechaNacimiento`.
+- [ ] Sin permiso de la pantalla Venta directa → 403.
+
+### 2026-12-20 Los clientes con cuenta de las pruebas tienen su usuario (R24 de datosprueba)
+Dónde vive: `EscenariosPruebaAdapter.clienteConCuenta`, `clienteConCorreo`, `ligarCuentaDePrueba` y `usuarioDePrueba`. Sin esto, Cobrar pedido en Mis pedidos fallaba con «No se encontró el usuario» (prueba 33 en QA).
+
+Debe comprobar:
+- [ ] Preparar la prueba 33 en una base sin «Prueba 33 CU» → crea el cliente y un usuario con `username` igual al correo, `enabled` 0 y rol ROLE_USUARIO; `clientes.usuario_id` apunta a él.
+- [ ] Prepararla otra vez → no crea un segundo usuario.
+- [ ] Cliente de prueba que ya existía con `usuario_id` NULL → al preparar su prueba queda ligado a un usuario nuevo. Si ya hay un usuario con ese correo → se liga a ese, no se crea otro.
+- [ ] Sin el rol ROLE_USUARIO → `IllegalStateException` «No existe el rol ROLE_USUARIO» y no se liga nada.
+- [ ] Cobrar en Mis pedidos el pedido CU de la prueba 33 (`PUT /v1/pedidos/confirmar/{id}`) → sin «No se encontró el usuario»; pedido Entregado y venta guardada.
+- [ ] Entrar a la tienda con el usuario de prueba → no deja (está deshabilitado).
+
+### 2026-12-20 Pagar de contado con el saldo a favor (R12 de dinerodevuelto, D8 de dineroporfecha)
+Dónde vive: `dinerodevuelto/dominio/modelo/PagoDeContadoConSaldo`; `SaldoAFavorService.pagarContadoCon`; `ContadoConSaldoAFavor` (llamado desde `PedidoServiceImpl.updatePedido` y `VentaServiceImpl.saveVentaDetalle`); `DineroDevueltoController` (`GET /v1/dinero-devuelto/cliente-sin-registro/{id}`); `MovimientosDeDineroJdbcAdapter.SALDO_A_FAVOR_USADO_EN_EL_PEDIDO`; prueba 33 🧪.
+⚠️ La consulta de reportes no se pudo correr en una base desechable (no había MySQL en la máquina): se revisa en QA con la prueba 33.
+
+Debe comprobar:
+- [ ] `PagoDeContadoConSaldo.de(150, 80, true)` → `aCobrar()` = 70. `de(150, 150, true)` → 0. `de(150, 151, true)` → error «Del saldo a favor no se pueden usar…». `de(150, 0, true)` → error. `de(0, 10, true)` → error. `de(150, 80, false)` → «…no con tarjeta».
+- [ ] `pagarContadoCon` con `delSaldo` null o 0 → no guarda nada. Con saldo $80 y se usan $80 → movimiento `PAGO` de −80 con el pedido y nota «Pago de contado del pedido #N»; el saldo queda en 0. Con saldo $50 y se usan $80 → «El cliente solo tiene $50.00 a favor…» y no se guarda nada.
+- [ ] Cobrar pedido (`PUT /v1/pedidos/confirmar/{id}`) de un pedido en línea de una cuenta con $80 a favor, `montoConSaldo` 80 y efectivo → venta de $150, pedido cobrado, saldo 0. Con tarjeta → 400 y el pedido sigue Pendiente (la transacción se deshace).
+- [ ] Venta directa (`POST /v1/ventas/save`) NORMAL con `clienteSinRegistroId` que tiene $60 a favor, `montoConSaldo` 60 → venta y saldo 0. Sin cliente sin registro (venta de mostrador sin datos) → 400 «…no tiene datos del cliente…» y no queda venta. Con FIADO o APARTADO y `montoConSaldo` → 400.
+- [ ] Sin las tablas del saldo (`migration_dinero_al_cancelar.sql` sin correr) y `montoConSaldo` > 0 → 400 «El saldo a favor no está disponible»; sin `montoConSaldo` todo sigue como antes.
+- [ ] Reporte del día: contado de $150 con $80 del saldo y $70 en efectivo → «Dinero que entró» sube $70, no $150. Si el movimiento `PAGO` tiene su `PAGO_ANULADO` del mismo pedido, cuenta otra vez completo. La ganancia y `cantidadVentas` no cambian.
+- [ ] `GET /v1/dinero-devuelto/cliente-sin-registro/{id}`: con saldo → `saldoAFavor` correcto y `disponible` true; id que no existe → 404; sin ROLE_ADMIN → 403.
+- [ ] Prueba 33: deja la cuenta «Prueba 33 CU» con $80 a favor y un pedido en línea Pendiente, y «Prueba 33 SR» con $60 a favor. Repetirla no falla (los pedidos anteriores se cancelan y el saldo puede subir).
+
+### 2026-12-17 Pedido de la frase del ramo con el mismo comprador y la misma entrega que el ramo (regla R-R1)
+Dónde vive: `RamoPedidoDetalleServiceImpl.copiarCompradorYEntregaDelPedidoDelRamo`, que llama `crearPedidoAnticipoFrase` al aprobar la frase (`validarFrase`).
+
+Debe comprobar:
+- [ ] Ramo de un cliente con cuenta, sin cliente sin registro → al aprobar la frase, el pedido nuevo trae la misma cuenta y `cliente_sin_registro_id` nulo.
+- [ ] Ramo vendido en mostrador (cuenta del admin + cliente sin registro «Ana») → el pedido de la frase trae los dos; `CompradorDelPedido.nombre` da «Ana», no el admin, y el correo de aviso va al de Ana.
+- [ ] `nombre_receptor` y `datos_visibles` del ramo pasan iguales; con `datos_visibles = 'CLIENTE'` el nombre que se muestra es el del titular.
+- [ ] Ramo con lugar de entrega «Tejupilco» → el de la frase trae «Tejupilco», más dirección, latitud, longitud, referencias y punto de encuentro iguales.
+- [ ] Pedido del ramo sin lugar de entrega pero el ramo eligió uno → el de la frase trae el del ramo. Ninguno de los dos → nulo, sin error.
+- [ ] El pedido de la frase sigue siendo tipo y estado APARTADO, `total_pagado` 0, una línea con el precio asignado y sin fecha de entrega; el pedido del ramo no cambia.
+- [ ] No sale en `GET /v1/pedidos/buscar?entrega=PENDIENTES_ATRASADOS` ni lo cancela `PedidoCancelacionScheduler` (es Apartado).
+- [ ] Rechazar la frase no crea pedido.
+
+### 2026-12-17 Pedidos atrasados: aviso ⏰ con su conteo y cancelación automática al mes (P-A1, reglas A1–A4)
+Dónde vive: `hexagonal/pedidoatrasado/dominio/modelo/PlazosDePedidoPendiente`; `CuandoSeEntrega.PENDIENTES_ATRASADOS` y `PedidosFiltradosJdbcAdapter.pendientesAtrasados` (busquedapedido R20); `BuscarPedidosController.contarAtrasados` (`GET /v1/pedidos/atrasados/conteo`); `IPedidoRepository.pendientesQuePasaronElMes`; `PedidoCancelacionScheduler.cancelarPedidosVencidos`; `SecurityConfig` (acción `aviso-atrasados`).
+Comprobado a mano el 2026-12-17 en un MySQL desechable con «hoy» = 17/12/2026: salieron los 7 esperados en la lista y los 2 esperados para cancelar.
+
+Debe comprobar (con «hoy» = 17/12/2026):
+- [ ] `PlazosDePedidoPendiente`: `estaAtrasado(16/12, -, hoy)` → true; `estaAtrasado(17/12, -, hoy)` → false; sin recogida y registro 15/12 → true; registro 16/12 → false.
+- [ ] `debeCancelarse`: recogida 17/11 → true; 18/11 → false; sin recogida y pedido del 17/11 → true; del 18/11 → false.
+- [ ] Lista con `entrega=PENDIENTES_ATRASADOS`: Pendiente con recogida ayer → sale; recogida hoy → no; sin recogida hecho el 15/12 a las 23:00 → sale; hecho el 16/12 → no.
+- [ ] No salen: Apartado, Ir pagando, Pendiente ya entregado, cancelado. Tampoco el pedido de la frase del ramo (tipo y estado APARTADO, regla R-R1).
+- [ ] Un pedido sin artículos no sale (igual que la lista normal).
+- [ ] `GET /v1/pedidos/atrasados/conteo` → `{"data":{"cantidad":N}}` con N igual al `totalRegistros` de `GET /v1/pedidos/buscar?entrega=PENDIENTES_ATRASADOS`.
+- [ ] El conteo usa el caché de la lista (R18): un abono o entregar un pedido sube la versión y el número cambia en la siguiente consulta.
+- [ ] Sin la acción `aviso-atrasados` → 403; con ella (o ROLE_ADMIN) → 200. Sin sesión → 401.
+- [ ] Scheduler (cron 8:00 hora de México): cancela con motivo `TIMEOUT` solo los Pendiente no entregados con recogida ≤ hoy − 1 mes, o sin recogida con `fecha_pedido` ≤ hoy − 1 mes; regresa el stock y cuenta en contra en la rifa. Un Pendiente con recogida hace 2 días **ya no** se cancela.
+- [ ] El arranque no falla sin la propiedad `pedidos.dias-limite-recogida` (ya no existe).
+- [ ] `migration_accion_aviso_pedidos_atrasados.sql` dos veces seguidas → 1 sola acción y 1 sola fila en `rol_accion` para ROLE_ADMIN.
+
+### 2026-12-17 Corte de caja: la ganancia usa el costo del día de la venta (regla R-G1)
+Dónde vive: `PedidosAbiertosJpaAdapter.costoUnitarioDeLaVentaPorPedido` y `montos` (hexagonal `cortecaja`, regla R5 del README).
+
+Debe comprobar:
+- [ ] Pedido con venta: artículo con costo de hoy $120, vendido en su venta con `precio_costo` $100, 2 piezas → `costo` = $200 (no $240).
+- [ ] Pedido sin venta (nadie lo ha vendido): mismo artículo, 1 pieza → `costo` = $120 (costo actual del producto).
+- [ ] Pedido cuya única venta está «Devuelta» → no cuenta esa venta: `costo` = costo actual del producto.
+- [ ] El mismo artículo en dos renglones de la venta (1 pieza a $90 y 3 a $110) → costo por pieza $105 (promedio por piezas).
+- [ ] Un artículo del pedido que no salió en su venta → usa el costo actual del producto; los demás, el de la venta.
+- [ ] Subir después el costo del producto no cambia `costo` ni la ganancia de un pedido que ya tiene venta.
+- [ ] `GET /v1/reportes/corte-caja` sigue siendo solo `ROLE_ADMIN` y el JSON no cambia de forma.
+
+### 2026-12-17 Entregas por zona: el punto de encuentro no lleva código y el correo escapa lo que escribe el admin
+Dónde vive: `EntregaZonaServiceImpl.programarEntrega` → `rechazarViajeNoValido` (usa `TextoSinCodigo`); `EmailService.enviarProgramacionEntregaZona` y `enviarConfirmacionRamo` (escapan zona, hora, punto y lugar).
+
+Debe comprobar:
+- [ ] `POST /v1/entregas-zona/{id}/programar` con `puntoEncuentro` con etiqueta de script → 400 «El punto de encuentro no puede llevar código…», no se cambia ningún pedido y no sale ningún correo.
+- [ ] Punto de 256 letras → 400 «…puede tener hasta 255 letras.»; de 255 → pasa.
+- [ ] `hora: "mañana temprano"`, `"25:00"` o `"10:30:00 pm"` → 400 «Escribe la hora como 10:30…»; `"10:30"` y `" 09:05 "` → pasan (se guarda sin espacios).
+- [ ] `fecha` de ayer (hora de México) → 400 «La fecha de entrega ya pasó…»; hoy → pasa.
+- [ ] `latitud: 95` → 400; un punto real → pasa y se copia a cada pedido.
+- [ ] Correo de entrega con zona `A&B` y punto `Frente a "La Iglesia"` → el HTML lleva `A&amp;B` y `&quot;La Iglesia&quot;` (se ve bien en el correo, no se rompe).
+- [ ] Correo de confirmación de ramo con lugar que trae `<b>` → sale escapado.
+- [ ] Faltan fecha, hora o punto → 400 como antes («Fecha, hora y punto de encuentro son obligatorios»).
+
+### 2026-12-17 Zonas de entrega: el nombre no lleva código y los números no van negativos
+Dónde vive: `LugarEntregaServiceImpl.save` → `rechazarNombreNoValido` (usa `TextoSinCodigo`) y `rechazarNumerosNoValidos`. Alta y edición pasan por `save`.
+
+Debe comprobar:
+- [ ] `POST /v1/lugares-entrega/save` con nombre `Qa zona <script>alert(1)</script>` → 400 «El nombre de la zona no puede llevar código. Escribe solo el nombre.» y no se guarda ni se crea variante sombra.
+- [ ] Nombre vacío o solo espacios → 400 «Escribe el nombre de la zona.».
+- [ ] Nombre de 81 letras → 400 «…puede tener hasta 80 letras.»; de 80 → se guarda.
+- [ ] `costoEnvio: -50` → 400 «El costo de envío no puede ser negativo.» y no se crea variante sombra; `costoEnvio: 0` → se guarda.
+- [ ] `horasExtraAnticipacion: -3` → 400 «Las horas extra van de 0 a 720.»; 721 → 400; 24 → se guarda.
+- [ ] `diaEntregaSemanal: 8` o `0` → 400 «El día de entrega va de 1 (lunes) a 7 (domingo).»; 3 → se guarda.
+- [ ] `latitud: 95` o `longitud: -200` → 400 «… del punto en el mapa no es válida…»; un punto real de Tejupilco → se guarda.
+- [ ] Editar Tejupilco con nombre con etiqueta de script → 400 y Tejupilco queda igual (nombre, costo y su variante sombra).
+- [ ] La fila «recoger en tienda» con costo negativo → 400 (se valida antes de limpiar el costo).
+
+### 2026-12-17 Categorías: el nombre no lleva código ni pasa de 80 letras
+Dónde vive: `PalabraClaveServiceImpl.save` → `rechazarNombreNoValido` (usa `TextoSinCodigo`). Alta y edición pasan por `save`.
+
+Debe comprobar:
+- [ ] `POST /v1/palabras-clave/save` con nombre `<script>alert(1)</script>` → 400 «El nombre de la categoría no puede llevar código. Escribe solo el nombre.» y no se guarda.
+- [ ] Mismo caso con una imagen con `onerror` y con `javascript:alert(1)` → 400 igual.
+- [ ] Editar ACCESORIO a un nombre con etiqueta de script → 400 y ACCESORIO queda igual.
+- [ ] Nombre de 81 letras → 400 «…puede tener hasta 80 letras.»; de 80 → se guarda (en mayúsculas).
+- [ ] `TALLA <3` o `2 < 3` → se guarda (no es etiqueta).
+- [ ] Nombre vacío o solo espacios → 400 como antes («Escribe el nombre de la categoría…»).
+
+### 2026-12-16 Editar un artículo ya no borra su precio propio ni su descuento
+Dónde vive: `VarianteServiceImpl.conservarLoQueLaEdicionNoTrae`, que llama `buildVariante` cuando el artículo ya existe (edición desde «Editar artículo», alta y restock por `guardarConImagenes`).
+
+Debe comprobar:
+- [ ] Artículo con descuento guardado por 💲 (normal 150, descuento 130, `usarDescuento: false`); editarlo bajando el stock de 2 a 1 → `GET /v1/precios/articulo/{id}/descuento` sigue dando 130 y `tieneDescuento: true`.
+- [ ] Artículo con precio propio (`precio_venta` 180 distinto al del producto) y stock 3; editar solo el stock a 5 → sigue vendiéndose a 180, no al precio del producto.
+- [ ] Artículo con «Precio descuento» activo (`usar_descuento = 1`); editar la talla → `usar_descuento` sigue en 1 y la tienda lo sigue mostrando con descuento.
+- [ ] Editar un artículo conserva su `fecha_creacion` (antes quedaba en null).
+- [ ] Un artículo nuevo (sin id) nace con `precio_venta` y `precio_rebaja` en null y `usar_descuento = 0`, como antes.
+- [ ] Una petición con un id que no existe no truena al conservar: se guarda como antes.
+
+### 2026-12-16 Precio de un artículo (💲): descuento válido y sin cambiar el normal (hotfix descuento por pieza)
+Dónde vive: `ReglasDePrecio.descuentoValido` / `masDeDosDecimales`, `PreciosDeArticulo.conPrecios`, `CambiarPrecioArticuloService.rechazarSiCambiaElNormal` y los mensajes nuevos de `PrecioInvalidoException`.
+
+Debe comprobar:
+- [ ] `PUT /v1/precios/articulo/{id}` con normal 350 (el actual), descuento 320 y `usarDescuento: false` → 200; el artículo sigue vendiéndose a 350 (`precioACobrar`) y `GET …/descuento` da 320.
+- [ ] Mismo PUT con `precioVenta: 380` (el actual es 350) → 400 «Aquí no se cambia el precio normal ($350.00)…» y no se guarda nada.
+- [ ] Descuento 350 o 400 con normal 350 → 400 «…tiene que ser menor al normal ($350.00)…».
+- [ ] Descuento 320.555 → 400 «…solo puede llevar hasta dos decimales (centavos)»; 320.5 → se guarda.
+- [ ] Descuento `NaN`/`Infinity` (JSON que llega así) → 400 «…tiene que ser un número».
+- [ ] Descuento 0 con `usarDescuento: false` → se guarda sin descuento; con `usarDescuento: true` → 400 como antes.
+- [ ] Un artículo cuyo normal viene del producto (sin precio propio) acepta como `precioVenta` el del producto.
+- [ ] Pedido (`/v1/pedidos/savePedido`) y venta (`/v1/ventas/save`) con dos detalles del mismo artículo, 1 × 320 y 1 × 350, stock 2 → se guardan, total 670 y el stock queda en 0; con stock 1 → 409 de stock en la segunda línea.
+- [ ] Ese mismo pedido hecho por un cliente (no admin) → la línea de 320 se rechaza (el descuento sin R8 es solo para el admin).
+
+**Tests existentes que quedaron viejos:** ninguno. `CambiarPrecioArticuloServiceTest` se arregló a pedido del dueño (2026-12-16): `guardaPropio` ahora guarda el descuento sin activarlo (R10), `noCambiaElNormal` es nuevo (R11) e `invalidoNoGuarda` prueba un descuento igual al normal. Los 28 tests de `hexagonal/precio` pasan.
+
+### 2026-12-16 Agregar y actualizar artículo: talla, color, presentación, marca, contenido y descripción sin código (QA 2.3, segunda vuelta)
+Dónde vive: `Utils/TextoSinCodigo.rechazarSiLlevaCodigo` (regla compartida con el producto) y `VarianteServiceImpl.rechazarTextosConCodigo`, que llama `guardarConImagenes` antes de revisar el stock (alta y edición).
+
+Debe comprobar:
+- [ ] Presentación `<i>QA</i>` → 400 «La presentación no puede llevar código. Escribe solo la presentación.» y no se guarda ningún artículo ni se sube ninguna imagen.
+- [ ] Descripción `<script>alert(1)</script>` → 400 «La descripción no puede llevar código. Escribe solo el texto.»
+- [ ] Marca `<B>QA</B>`, talla `<b>M</b>`, color `</x>` y contenido `javascript:alert(1)` → 400 con el campo correcto en el mensaje.
+- [ ] Un lote de 3 artículos donde solo el tercero trae código → 400 y no se guarda ninguno de los 3.
+- [ ] Talla `M`, color `AZUL`, descripción `2 < 3 piezas` → se guarda.
+- [ ] Editar un artículo viejo que ya tenía código, sin quitarlo → 400.
+- [ ] `TextoSinCodigo` con null o vacío no lanza nada; con el carácter 0x07 → «… tiene caracteres no permitidos.»
+- [ ] El alta de producto sigue igual que antes (ahora llama a `TextoSinCodigo`).
+
+### 2026-12-16 Agregar y actualizar producto: el precio de venta tiene que ser mayor a $0 (QA 2.1, segunda vuelta)
+Dónde vive: `ProductosServiceImpl.validarDatosDelProducto` → `rechazarSiNoEsMayorACero` (alta y edición del formulario, por `guardarProducto`).
+
+Debe comprobar:
+- [ ] Alta con precio de venta `0` → 400 «El precio de venta tiene que ser mayor a $0.» y no se guarda nada (ni código de barras ni imágenes).
+- [ ] Alta con precio de venta `null` (sin el campo) → el mismo 400.
+- [ ] Precio de venta `-5` → el mismo 400 (antes decía «no puede ser negativo»).
+- [ ] Precio de venta `0.01` → se guarda.
+- [ ] Editar un producto viejo que ya estaba en $0 sin cambiar el precio → 400 (hay que ponerle precio para guardar).
+- [ ] Precio de compra `0` y precio con descuento vacío → siguen guardándose como antes.
+
+### 2026-12-16 Agregar y actualizar producto: nombre, marca, descripción, color y contenido sin código (QA 2.1, segunda vuelta)
+Dónde vive: `ProductosServiceImpl.validarDatosDelProducto` → `rechazarSiLlevaCodigo` (lo llama `guardarProducto`, que usan el alta y la edición del formulario).
+
+Debe comprobar:
+- [ ] Nombre `QA <b>PRODUCTO</b>` → 400 «El nombre no puede llevar código. Escribe solo el nombre.» y no se guarda nada (ni código de barras ni imágenes).
+- [ ] Descripción `hola <script>alert(1)</script>` → 400 «La descripción no puede llevar código. Escribe solo el texto.»
+- [ ] Marca `<img src=x>` → 400 «La marca no puede llevar código…»; color `</x>` → 400 «El color…»; contenido `javascript:alert(1)` → 400 «El contenido neto…».
+- [ ] `JavaScript :x` (mayúsculas y espacio) → 400.
+- [ ] Nombre `Te quiero <3` y descripción `2 < 3 piezas` → se guardan.
+- [ ] Descripción con salto de línea o tabulador → se guarda; nombre con el carácter 0x07 → 400 «El nombre tiene caracteres no permitidos.»
+- [ ] Editar un producto viejo que ya tenía `<b>` en el nombre sin quitarlo → 400 (hay que quitarlo para guardar).
+- [ ] Marca, color o contenido en `null` o vacíos → se guarda como antes.
+- [ ] Pendiente aparte: la carga rápida de imágenes y Cargar Excel crean productos por otro camino (`CargaImagenesServiceImpl`, `SubirDocumentosServiceImpl`) que todavía no pasa por esta regla.
+
+### 2026-12-16 Fletes: lo ya vendido toma el flete por pieza que tiene hoy el viaje
+Dónde vive: `VentasDeViajeJdbcAdapter.deViaje`, `LigasManualesJdbcAdapter.ligasManualesDe` y `LectorVentasJpaAdapter.fletesReales` (reporte por categoría). Leen `compra_lote_producto.flete_por_pieza` en vez de `venta_detalle_lote.flete_por_pieza`.
+
+Debe comprobar:
+- [ ] Viaje con producto P en $0 por pieza, se venden 2 piezas → reporte del viaje: recuperado $0. Se edita P a $25 por pieza → recuperado $50, sin volver a vender.
+- [ ] Viaje con costo a cubrir $40, P a $25 con 2 vendidas → recuperado $40 y «ya es ganancia» $10.
+- [ ] Bajar P de $25 a $10 con 2 vendidas → recuperado $20.
+- [ ] La venta no cambia: total, ganancia y stock de la venta son los mismos antes y después de editar el viaje.
+- [ ] Liga manual de 1 pieza de P: en «ligas manuales» del viaje sale con el flete por pieza actual de P.
+- [ ] Reporte por categoría del periodo: el flete real de P = piezas ligadas × flete por pieza actual del viaje; si P salió de dos viajes, cada parte con el flete de su viaje.
+- [ ] Venta devuelta: sigue sin contar.
+
+### 2026-12-16 Cinta de anuncios: frases ligadas a la campaña o a un descuento por cantidad
+Dónde vive: `hexagonal/cinta` (`ReglasDeLaCinta.exigirFraseValida` / `visibles` / `diceGrupo`, `ConsultarCintaVisibleService`, `AdministrarFrasesDeCintaService`, `PromocionesAdapter`, `CintaVisibleController`) y `CintaPromocionServiceImpl.save`.
+
+Debe comprobar:
+- [ ] Frase sin liga y encendida → sale en `GET /v1/cinta/activos` con `promocion: null`; apagada → no sale.
+- [ ] Frase ligada a la campaña 5, con la 5 encendida y hoy dentro de sus fechas → sale con `promocion.tipo = CAMPANA` y `hasta` = su fecha de fin. Con la 5 apagada, vencida, aún no empezada o borrada → no sale.
+- [ ] Frase ligada a la campaña 5 cuando la vigente es la 7 → no sale.
+- [ ] Frase ligada al descuento 3 (activo, en fechas, mínimo 3, productos B $80 y A $99) → sale con `piezasMinimas = 3` y `articulos` ordenados por nombre (A, B). Descuento apagado o fuera de fechas → no sale.
+- [ ] Descuento con 15 productos → `articulos` trae 12 y `articulosDeMas = 3`.
+- [ ] Sin frases ligadas, el servicio no llama a `campanaVigente()` ni a `descuentosVigentes()`.
+- [ ] Si leer campañas o descuentos lanza error → la cinta sale con las frases sueltas (200), no con 500.
+- [ ] Guardar texto `<b>Hola</b>`, `<script>`, `</x>` o `javascript:x` → 400 «El texto no puede llevar código. Escribe solo la frase.»; lo mismo en la explicación → «La explicación no puede llevar código…».
+- [ ] Texto con salto de línea → 400; explicación con salto de línea → se guarda; explicación con tabulador → 400; explicación de 301 caracteres → 400.
+- [ ] Frase ligada a un descuento con «Grupo», «GRUPOS» o «grupo» en el texto o la explicación → 400 «En la tienda no se usa la palabra «grupo»…»; «agrupado» → se guarda; frase de campaña o sin liga con «grupo» → se guarda.
+- [ ] `campanaId` de una campaña que no existe → 400 «La campaña elegida ya no existe…»; `descuentoPorCantidadId` que no existe → 400 «El descuento por cantidad elegido ya no existe…»; los dos a la vez → 400 «…no a los dos.»
+- [ ] Espacios al inicio o al final del texto y la explicación se quitan al guardar; explicación solo con espacios → se guarda `null`.
+- [ ] `GET /v1/cinta/promociones-para-ligar` sin la pantalla `admin/cinta` → 403; con ella → lista de campañas y descuentos con `activaHoy` correcto.
+
+### 2026-12-15 Campañas: nombre y descripción sin código, precio de campaña no mayor que el de venta y permisos por pantalla (QA 2.7)
+Dónde vive: `Campana.exigirTextosValidos`, `AdministrarCampanasService.crear` / `actualizar`, `CampanasJpaAdapter.guardar` (con `exigirPrecioNoMayorQueElDeVenta`) y `SecurityConfig` (bloque de `/v1/campanas/**`).
+
+Debe comprobar:
+- [ ] `POST /v1/campanas` con nombre `QA <b>X</b>`, `<script>…`, `</x>`, `<!-- -->` o `javascript:alert(1)` → 400 «El nombre de la campaña no puede llevar código. Escribe solo el nombre.»; nada se guarda.
+- [ ] Nombre con salto de línea o tabulador → 400 «…caracteres no permitidos (saltos de línea o tabuladores).»; `Reyes 2027 "2x1"` o `Juguetes < 100` → se guarda.
+- [ ] Descripción con `<script>…` o `javascript:` → 400 «La descripción de la campaña no puede llevar código. Escribe solo el texto.»; descripción con saltos de línea → se guarda (son párrafos).
+- [ ] Descripción con un carácter de control (por ejemplo `\u0007`) → 400 «La descripción de la campaña tiene caracteres no permitidos.».
+- [ ] `PUT /{id}` con esos mismos textos → los mismos 400. Una campaña vieja que ya tenga `<b>` en el nombre **se sigue listando** (`GET` 200).
+- [ ] Juguete con precio de venta $100 y precio de campaña $150 → 400 «El precio de campaña de «…» ($150.00) no puede ser mayor que su precio de venta ($100.00).»; con $100 o $99.99 → se guarda.
+- [ ] Juguete sin precio de venta (null o 0) → no se compara; se guarda.
+- [ ] `PUT` de una campaña vieja que ya traía un precio mayor al de venta → 400 con ese juguete en el mensaje (hay que bajarlo para guardar); `duplicar` de esa campaña → el mismo 400.
+- [ ] Permisos: `GET /v1/campanas` y `GET /v1/campanas/{id}` con un perfil que tiene la pantalla `productos/campanas` → 200; sin ella → 403.
+- [ ] `POST`, `PUT /{id}`, `PUT /{id}/activar`, `PUT /{id}/apagar`, `POST /{id}/duplicar` y `DELETE /{id}` con la pantalla pero **sin** ✏️ Editar → 403; con Editar (perfil o excepción de la persona) → pasa.
+- [ ] `GET /v1/campanas/activa`, `/v1/campanas/personas/**`, `/v1/campanas/pedidos/**` y `GET /v1/campanas/{id}/reporte` → solo `ROLE_ADMIN` (un perfil con la pantalla y Editar → 403).
+- [ ] `ROLE_ADMIN` pasa en todo aunque no tenga ✏️ Editar marcado; `ROLE_USUARIO` (cliente) → 403 en todo, como antes.
+
+**Tests existentes que quedaron viejos:** si algún test de `CampanasJpaAdapter` o de `AdministrarCampanasService` guarda un precio de campaña mayor al precio de venta del producto de prueba, ahora recibirá 400. No se revisó ni se arregló (regla del dueño).
+
+### 2026-12-15 Grupos de precio por cantidad: nombre con código, mínimo con decimales, producto que no existe y permisos por pantalla (QA 2.6)
+Dónde vive: `GrupoPrecioCantidad.exigirNombreValido`, `AdministrarGruposService.crear` / `actualizar` (con `exigirProductosDelCatalogoConPromocionValida`), `GrupoPrecioCantidadRequest.minimoPiezasEntero` y `SecurityConfig` (bloque de `/v1/grupos-precio-cantidad/**`).
+
+Debe comprobar:
+- [ ] `POST /v1/grupos-precio-cantidad` con nombre `<b>Navidad</b>`, `<script>…`, `</x>`, `<!-- -->` o `javascript:alert(1)` → 400 «El nombre del grupo no puede llevar código. Escribe solo el nombre.»; nada se guarda.
+- [ ] Nombre `D'ANGELO "2x"` o `Bolsas < $100` (un `<` seguido de espacio y número) → se guarda.
+- [ ] Nombre de 101 caracteres → 400 «El nombre del grupo no puede pasar de 100 caracteres.» (antes: 409 «Uno de los productos ya está en otro grupo.»); de 100 → se guarda.
+- [ ] Nombre con salto de línea o tabulador en medio → 400 «…caracteres no permitidos…».
+- [ ] `PUT /{id}` con esos mismos nombres → los mismos 400; un grupo viejo que ya tenga `<b>` en el nombre **se sigue listando** (`GET` 200) y se puede corregir.
+- [ ] `minimoPiezas: 2.5` → 400 «El mínimo de piezas debe ser un número entero (sin decimales).» (antes se guardaba como 2); `2.0` → se guarda como 2; `99999999999` → el mismo 400; `1` → 400 «…debe ser 2 o más.».
+- [ ] Un `productoId` que no existe (o `null`, que llega como 0) → 400 «El producto N no existe en el catálogo…» (antes: 409 «ya está en otro grupo»).
+- [ ] Promoción mayor que el precio normal → 400 como antes (PR #34).
+- [ ] Permisos: `GET /v1/grupos-precio-cantidad` con un perfil que tiene la pantalla `productos/grupos-precio` → 200; sin ella → 403.
+- [ ] `POST`, `PUT`, `PUT /{id}/activo` y `DELETE` con la pantalla pero **sin** ✏️ Editar → 403; con Editar (en el perfil o por excepción de la persona) → pasa.
+- [ ] `ROLE_ADMIN` pasa en todo aunque no tenga ✏️ Editar marcado en la pantalla.
+- [ ] `ROLE_USUARIO` (cliente) → 403 en todo, como antes (`AutorizacionPorEndpointTest.soloPanel`).
+
+**Tests existentes que quedaron viejos:** `AdministrarGruposServiceTest` usa un `GruposDePrecioPort` en memoria que no implementa `productoDelCatalogo` (responde vacío): ahora `crear` y `actualizar` toman eso como «el producto no existe» y contestan 400, así que sus casos de guardar fallarán al correrse. No se arregló (regla del dueño).
+
+### 2026-12-15 Agregar producto: código de barras repetido y datos vacíos (fallas 2.1.2 y 2.1.4 de QA)
+Dónde vive: `ProductosServiceImpl.guardarProducto` (alta sin id: `mensajeCodigoDeBarrasYaUsado`) y `ProductosServiceImpl.validarDatosDelProducto` / `rechazarSiEsNegativo`.
+
+Debe comprobar:
+- [ ] `save` sin `id` con un código que ya tiene otro producto (también con otras mayúsculas: `qa01` contra `QA01`) → 409 «El código de barras … ya es del producto «…»…» y ese producto **no cambia** (nombre, precios ni stock).
+- [ ] Si el producto que ya lo tiene no tiene nombre → el mensaje dice «sin nombre (id N)».
+- [ ] `save` **con** `id` de un producto y su mismo código → actualiza (no 409).
+- [ ] `save` con `id` y un código que es de otro producto → 409 «ya esta en uso por otro producto» (como antes).
+- [ ] Nombre `null`, `""` o `"   "` → 400 «El nombre del producto es requerido (no puede ser solo espacios)»; nada se guarda.
+- [ ] Nombre `"  BOLSA  "` → se guarda como `"BOLSA"`.
+- [ ] Código de barras `"   "` → 400 «El código de barras no puede ser solo espacios».
+- [ ] `precioCosto`, `precioVenta` o `precioRebaja` negativos → 400 «El precio de … no puede ser negativo»; `null` o `0` pasan como antes.
+- [ ] `stock` -1 → 400 «El stock no puede ser negativo»; alta con stock 0 → 400 «El stock no debe de ser 0» (como antes).
+
+### 2026-12-14 Perfiles y menús: renombrar sin borrar permisos, nombre repetido y ✏️ Editar por persona (fallas 1.2.3, 1.2.6 y 1.3.4 de QA)
+Dónde vive: `RolesServiceImpl.save` (con `revisarQueElNombreNoEsteOcupado` y `revisarQueSePuedeRenombrar`) y `UsuarioServiceImpl.agregarEditarUsuario` / `quitarEditarUsuario` / `listarExcepcionesEditar` / `pantallasQuePuedeEditar` (lo usan `submenusEscritura` y `permisosEfectivos`, o sea el JWT). Tabla nueva `usuario_submenu_escritura`.
+
+Debe comprobar:
+- [ ] Renombrar un perfil que tiene Ver, Editar y acciones (`PUT` con solo `{id, nombreRol}`) → cambia el nombre y **conserva** sus pantallas de Ver, de Editar y sus acciones (antes se borraban todas).
+- [ ] Crear un perfil con un nombre que ya existe (`ROLE_CAJERO` dos veces, o `role_cajero` contra `ROLE_CAJERO`) → 409 «Ya existe un perfil llamado "…"» y no se crea.
+- [ ] Renombrar un perfil al nombre de otro → 409 «Ya existe un perfil llamado "…"»; guardarlo con su mismo nombre → pasa.
+- [ ] Nombre vacío o solo espacios → 409 «El nombre del perfil no puede ir vacío.»; con espacios alrededor se guarda sin ellos.
+- [ ] Renombrar `ROLE_ADMIN` o `ROLE_USUARIO` → 409 «El perfil … no se puede renombrar: el sistema lo busca por ese nombre.»
+- [ ] Persona sin Editar de una pantalla en su perfil + excepción `concedido = true` → el JWT trae la pantalla en `pantallasEscritura` y el back deja guardar.
+- [ ] Persona con Editar en su perfil + excepción `concedido = false` → la pantalla ya no está en `pantallasEscritura` (403 al guardar), pero la sigue viendo.
+- [ ] Excepción de Editar en una pantalla que la persona **no ve** → no le da Editar (Editar siempre va dentro de Ver).
+- [ ] Guardar dos veces la excepción de la misma pantalla → la segunda actualiza `concedido`, no duplica.
+- [ ] `DELETE /v1/usuarios/{id}/submenus/{submenuId}/escritura` → la persona vuelve a lo que diga su perfil.
+- [ ] `GET /v1/usuarios/mi-menu` (`UsuarioController.miMenu` → `UsuarioServiceImpl.pantallasDelMenu`, falla 1.1.3) con un perfil sin la pantalla `usuarios/buscar` → 200 con solo sus pantallas (las mismas del JWT, con Ver por persona sumado y quitado), cada una con su grupo; ordenadas por orden del grupo y luego de la pantalla, las sin grupo al final.
+- [ ] `GET /v1/usuarios/mi-menu` sin sesión → 401.
+- [ ] Sin la tabla `usuario_submenu_escritura` (migración sin correr) → el login sigue funcionando con lo del perfil y queda un aviso en el log.
+
+**Tests existentes que quedaron viejos:** `UsuarioServiceImplTest` crea el servicio con `new UsuarioServiceImpl(...)`; ahora el constructor pide además `IUsuarioSubmenuEscrituraRepository` (después de `usuarioSubmenuRepository`), y el build de QA falló porque `-DskipTests` sí compilaba los tests. Con el sí del dueño (2026-12-14) se le agregó el mock del repositorio nuevo solo para que compile, y el Dockerfile pasó a `-Dmaven.test.skip=true`; sus casos no se revisaron.
+
+### 2026-12-14 Pagos anulados de un pedido: solo el dueño, el administrador o quien puede anular
+Dónde vive: `AbonoServiceImpl.obtenerAbonosAnulados` → `revisarQuePuedeVerLosPagosDelPedido` (lanza `ExceptionSinPermiso`, sale 403).
+
+Debe comprobar:
+- [ ] Cliente A (sin ser admin, con la pantalla `pedidos/mis-pedidos`) pide `GET /v1/abonos/{pedidoId}/anulados` de SU pedido → 200 con la lista (vacía si no tiene).
+- [ ] Cliente A pide el de un pedido del cliente B → 403 «No puedes ver los pagos de un pedido que no es tuyo» (antes 200 con los pagos anulados de B, el monto y quién los anuló).
+- [ ] Cuenta sin cliente ligado → 403 en cualquier pedido.
+- [ ] ROLE_ADMIN, o un perfil con la acción `anular-abono` de Mis pedidos → 200 en cualquier pedido.
+- [ ] Pedido que no existe → error «Pedido no encontrado: N», como antes.
+
+### 2026-12-13 Re-prueba QA del menú del cliente: plural en el aviso de tamaños de ramo
+Dónde vive: `FlorPedidoServiceImpl` (aviso «No tenemos configurado ningún tamaño de ramo…», ahora con `textoDeFlores`).
+
+Debe comprobar:
+- [ ] Sin tamaños de ramo configurados para la especie, pedir fechas con cantidad 1 → el mensaje dice «… igual o mayor a 1 flor para esta especie…» (antes «1 flores»); con 5 → «5 flores».
+
+### 2026-12-13 Correcciones de las pruebas QA menú por menú del cliente: M2-7, M11-4, acentos en mensajes
+Dónde vive: `VarianteServiceImpl.getImagenesPorVariantePaginado` (la página va en `new ArrayList<>(…)`, no en `subList` ni `List.of()`); `PasswordResetService.cambiarPassword` (rechaza la misma contraseña); textos de `CambiarPasswordRequest`, `RestablecerPasswordRequest`, `RegistroRequest`, `AuthRequest`, `AuthController.cambiarPassword`/`restablecer`, `JwtAuthenticationFilter`, `ClienteServiceImpl`, `UsuarioVerificacionService`, `ResenaServiceImpl`, `FlorPedidoServiceImpl.calcularPrecio`.
+
+Debe comprobar:
+- [ ] M2-7: con Redis prendido, `GET /v1/variantes/imagenes/{id}/paginado?pagina=1&size=5` de un artículo con 4 fotos dos veces seguidas → las dos responden las 4 fotos (antes la 2.ª, leída de la caché, fallaba con «Cannot construct instance of java.util.ArrayList$SubList»). Con `pagina=9` (fuera de rango) dos veces → `t: []` las dos. Un artículo sin fotos dos veces → `totalPaginas 0`, `t: []`.
+- [ ] M11-4: `PUT /v1/auth/cambiar-password` con la actual correcta y la nueva igual a la actual → 400 «La contraseña nueva tiene que ser distinta de la actual» y no cierra las sesiones; con una nueva distinta → 200 y cierra las sesiones (como antes); con la actual mal → 400 «La contraseña actual es incorrecta».
+- [ ] Acentos: los mensajes salen con acento y ñ, sin caracteres raros (revisar que la respuesta venga en UTF-8): «La contraseña actual es obligatoria», «No se pudo enviar el correo de verificación…», «Solo puedes reseñar productos que hayas comprado», «No tenemos configurado ningún tamaño de ramo…», «Este tamaño de ramo (N flores) no se puede entregar de un día para otro.», «…todavía no tiene un plazo de entrega configurado. Comunícate…».
+**Tests existentes que quedaron viejos:** cualquier prueba que compare alguno de esos mensajes con el texto sin acento (no se revisó si existen).
+
+### 2026-12-12 Correcciones de las pruebas QA de registro y ronda exploratoria: R-01, R-02, R-03, R-09, R-10, B2.4, X3, X4, X11
+Dónde vive: `UsuarioVerificacionService` (`verificarCorreo`, `enviarCodigoVerificacion`, `codigoRecienEnviado`, `registrarIntentoFallido` ahora devuelve si se agotaron los intentos, `confirmarCambioCorreo`); `VerificarCorreoUsuarioRequest.codigo`; `RegistroRequest.email`; `ExceptionGlobal` (`validacionFallida` → `mensajeDeCampoParaUsuario`, nuevo `recursoNoEncontrado`); `ProductosControllerImpl.buscarNombreOrCodigoBarra`; `ProductosServiceImpl.findNombreOrCodigoBarra` + `escaparComodinesDeLike`.
+
+Debe comprobar:
+- [ ] R-03: `POST /v1/auth/verificar-correo` con una cuenta **ya verificada** y código `000000` → 400 «Codigo de verificacion invalido» (antes 200 «Correo verificado correctamente»). Lo mismo escribiendo el correo en `userName`. Con una cuenta que no existe → 400 con el mismo texto. La cuenta verificada sigue verificada.
+- [ ] R-02: `codigo` = `abcdef`, `12345`, `1234567` o `12 345` → 400 «Datos invalidos: El codigo debe tener 6 digitos» y el contador `intentos_codigo_verificacion` **no sube**. `codigo` vacío → «El codigo es obligatorio».
+- [ ] R-10: 4 códigos equivocados → cada uno «Codigo de verificacion invalido»; el 5.º → «Codigo de verificacion invalido. Ya no quedan intentos, solicita un codigo nuevo»; después el código bueno → «El codigo ya no es valido, solicita uno nuevo» (antes «expiro»). Con un código de verdad vencido (más de 15 min) → «El codigo de verificacion expiro, solicita uno nuevo». Igual en `confirmarCambioCorreo` al 5.º fallo.
+- [ ] R-01: con el límite por IP apagado, dos `POST /v1/auth/enviar-codigo-verificacion` con `forzarNuevo=true` a la misma cuenta con menos de 60 s → los dos responden 200, pero solo llega **un** correo y el código no cambia (el 1.º sigue sirviendo); en el log WARN «Reenvio de codigo ignorado». Pasados 60 s → llega un código nuevo y el anterior deja de servir.
+- [ ] R-09: registro con usuario `<b>x</b>` → 400 «Datos invalidos: El nombre de usuario no puede llevar los signos …» (sin `userName:` delante). Un campo con mensaje por defecto de Bean Validation (sin `message`) sigue saliendo con el nombre del campo delante. Varios errores juntos salen separados por coma.
+- [ ] B2.4: registro con `abc@dominio` → 400 «Datos invalidos: El email debe tener un formato valido»; `abc@dominio.com` → pasa. Correos que ya existen en la base sin punto no se tocan (solo se valida al registrar).
+- [ ] X11: `GET /v1/productos/noExiste` o `/cualquier/cosa` → 404 «Recurso no encontrado» (antes 500 «Error interno del servidor») y el log ya no deja un ERROR con traza por cada ruta inexistente.
+- [ ] X4: `buscarNombreOrCodigoBarra?nombre=` con 101 caracteres → 400 «La busqueda no puede pasar de 100 caracteres»; con 100 → responde normal (200 o 404 «No se encontraron…»).
+- [ ] X3 (**probar en QA contra MySQL**, depende de que `sql_mode` no tenga `NO_BACKSLASH_ESCAPES`): `nombre=%` → 404 «No se encontraron productos…» (antes devolvía todo el catálogo); `nombre=_` igual; un producto con `%` o `_` de verdad en el nombre se encuentra al buscarlo con ese signo; `nombre=bolsa` sigue dando lo mismo que antes; el código de barras y la palabra clave se buscan igual que antes.
+**Tests existentes que quedaron viejos:** cualquier prueba de `UsuarioVerificacionService.verificarCorreo` que espere que una cuenta ya verificada pase sin error, o que espere «expiro» con el código en `null` (no se revisó si existen).
+
+### 2026-12-12 Recomendaciones de la re-prueba de `a40b915`: correo en segundo plano (H-10), Javadoc de `SecurityConfig` y espera del despliegue en QA
+Dónde vive: `UsuarioVerificacionService.enviarCodigoVerificacion` → `EmailService.enviarCodigoVerificacionEnSegundoPlano` (`@Async("correoCodigosExecutor")`); `AsyncConfig.correoCodigosExecutor`; `SecurityConfig.respuestaConCodigo` (solo cambió de lugar); `.github/workflows/producto-actions-qa.yml` (paso «Deploy to QA»).
+
+Debe comprobar:
+- [ ] `POST /v1/auth/enviar-codigo-verificacion` con una cuenta que sí falta verificar → 200 casi al instante (no espera al servidor de correo) y el correo llega con el código; con una cuenta inventada → 200 en un tiempo parecido (medir varias veces con `curl -w '%{time_total}'`; ya no debe haber diferencia de segundos).
+- [ ] Con el servidor de correo caído → sigue respondiendo 200 y en el log sale WARN «El correo con el codigo de verificacion no salio hacia …»; el código queda guardado y se puede pedir otro.
+- [ ] El hilo del envío se llama `correo-codigos-N` en el log. Con más de 54 envíos a la vez (4 hilos + cola de 50) los sobrantes se descartan con error en el log y la petición sigue dando 200.
+- [ ] El código recibido por correo sirve en `POST /v1/auth/verificar-correo` (el guardado en base ya está hecho cuando llega el correo).
+- [ ] Workflow QA: después del push a `qa`, el paso «Deploy to QA» no termina hasta que el pod nuevo queda listo; si el pod no arranca en 10 minutos, el workflow queda en rojo.
+**Pendiente conocido:** `PasswordResetService.solicitarReset` («Olvidé mi contraseña») manda el correo dentro de la petición, con la misma pista de tiempo; no se tocó.
+
+### 2026-12-12 Hallazgos de QA del login anónimo en el back: H-10, H-13, H-12, H-15
+Dónde vive: `AuthController.enviarCodigoVerificacionUsuario` y `validarToken`; `ExceptionGlobal.encabezadoFaltante` y `parametroConTipoInvalido`; `SecurityConfig.respuestaConCodigo` (`authenticationEntryPoint` y `accessDeniedHandler`); `ProductosControllerImpl.obtenerProductos` y `buscarNombreOrCodigoBarra`.
+
+Debe comprobar:
+- [ ] H-10: `POST /v1/auth/enviar-codigo-verificacion` con usuario inexistente, con usuario ya verificado y con usuario sin correo → los tres responden 200 con el mismo texto («Si la cuenta existe y falta verificarla…»). En el log queda el motivo real. Con usuario que sí falta verificar → 200, mismo texto y llega el correo. El 429 por límite de intentos sigue igual.
+- [ ] H-13: `GET /v1/auth/validar` sin encabezado → 401 «Token inválido» (ya no 500); con `Bearer basura` → 401; con token de acceso bueno → 200; con refresh token → 401.
+- [ ] H-13 (general): cualquier endpoint con `@RequestHeader` obligatorio sin el encabezado → 400 «Falta el encabezado requerido: X» (no 500).
+- [ ] H-12: sin token → HTTP 401 y `"code":401` en el cuerpo; con token sin permiso → HTTP 403 y `"code":403`.
+- [ ] H-15: `obtenerProductos?page=abc` → 400 «El parámetro page tiene un valor inválido» (ya no «No se pudo guardar el cambio»); lo mismo con `size=abc` y en `buscarNombreOrCodigoBarra`.
+- [ ] Página mínima: `obtenerProductos?page=0` y `?page=-1` → 200 con la página 1; `buscarNombreOrCodigoBarra` igual.
+**Tests existentes que quedaron viejos:** cualquier prueba de `AuthController.enviarCodigoVerificacionUsuario` que espere 400 con «Usuario no encontrado» / «El correo ya esta verificado» (no se tocó ninguno; no se revisó si existen).
+
+### 2026-12-17 Hotfix — al cancelar el pedido que paga y recoge un grupo, el grupo no se queda con un titular cancelado (R21)
+
+Dónde vive: `GrupoPedidos.titularQueSigueSin` y `esTitular`; `TitularAlCancelarService.alCancelarPedido`; las llamadas
+en `PedidoServiceImpl.deletePedidoById` y `AbonoServiceImpl.cancelarPedido`; script `hotfix_titular_cancelado_grupo.sql`.
+Caso que lo originó: en prod, el grupo de #139 (titular) y #138; se canceló #139 y la card quedó cancelada, con el botón
+Cancelar apagado, y #138 seguía vivo, debiendo dinero y sin card.
+
+Debe comprobar:
+- [ ] `titularQueSigueSin(titular)` con 3 pedidos (titular cancelado, uno de ayer vivo, uno de hoy vivo) → el de ayer.
+  Con dos vivos sin `fecha_hora_registro`, gana el de `fecha_pedido` más vieja; con la misma fecha, el número más chico.
+- [ ] `titularQueSigueSin(titular)` cuando el titular todavía se lee como vivo (misma transacción) → no lo regresa a él.
+- [ ] `titularQueSigueSin` cuando todos los demás están cancelados → vacío.
+- [ ] Cancelar (Pedidos → Cancelar, `deletePedidoById`) al titular de un grupo de 2 vivos → el otro pasa a titular;
+  en la lista sale su card con su propio botón Cancelar; los dos pedidos tienen la línea «Se canceló el pedido #X, que
+  pagaba y recogía el grupo #G: ahora paga y recoge el cliente del pedido #Y».
+- [ ] Lo mismo cancelando desde Créditos (`AbonoServiceImpl.cancelarPedido`) un Apartado o Ir pagando titular.
+- [ ] Cancelar al titular cuando el otro pedido del grupo ya estaba cancelado → el grupo queda deshecho
+  (`activo = 0`, `fecha_deshecho` y `usuario_deshizo_id` llenos) y la bitácora dice «el grupo se deshizo».
+- [ ] Cancelar un pedido del grupo que NO es el titular → el titular no cambia, el grupo sigue activo y no se anota nada nuevo.
+- [ ] Cancelar un pedido que no está en ningún grupo → nada cambia en `grupo_pedido` (y la cancelación funciona igual que antes).
+- [ ] Si algo falla al pasar el titular, la cancelación entera se deshace (misma transacción): el pedido no queda
+  cancelado con el grupo a medias.
+- [ ] Script: con un grupo activo de titular cancelado y 2 vivos → el más viejo pasa a titular; con todos cancelados →
+  el grupo se deshace; un grupo ya deshecho o con titular vivo no se toca; la segunda corrida no cambia nada y la
+  verificación da 0. (Corrido así dos veces en MySQL 8 desechable el 2026-12-17.)
+
+**Tests existentes que quedaron viejos:** los `@DataJpaTest` que importan `AbonoServiceImpl` (`EditarArticulosConAbonosJpaTest`,
+`PedidoArticuloJpaAdapterTest`, `SepararConAbonosJpaTest`, `DatosPruebaIntegracionTest`) y `ServiciosRealesConcurrenciaTest` probablemente ya
+no levantan el contexto: `AbonoServiceImpl` ahora pide un `TitularAlCancelarCasoUso` (falta importarlo o un `@MockBean`). Compilan
+(`mvn -o test-compile` pasa); no se arreglaron (regla del dueño).
+
 ### 2026-12-10 F3/F4/F6/F7 — Bot WhatsApp: «me la apartas», «solo quiero 2», «muéstramelas» y «¿tienes bolsas?» (5 a 10 artículos)
 
 Dónde vive: `LecturaDeCompra.pideEseArticulo`, `pideVerLaLista`, `DICE_CANTIDAD`, `QUIERE_UN_NUMERO`; `PedidoPorWhatsappService` (`confirma` en la confirmación pendiente, rama de elección con lista a la vista, `alBuscarArticuloPorNombre`, `alNoEncontrarloPorNombre`);
@@ -22,6 +926,58 @@ Debe comprobar:
 - [ ] F7: con la tienda de QA, «¿tendrás bolsas?» → una lista de **5** (con «Dime el número…» y «¿Quieres ver más?») que mezcla la categoría BOLSAS (CROSS BODY ROJO, si hay stock/foto) y los «Bolsa …» de otras categorías; todos con stock, foto y habilitados; sin repetidos; «ver más» muestra los siguientes sin repetir los anteriores.
 - [ ] F7: una categoría con 5 o más artículos NO se completa con otras (la lista es solo de esa categoría). Una palabra que no existe en ninguna categoría («cecy») sigue diciendo «No tengo…».
 - [ ] Prompt: «Hola, ¿tienes bolsas?» como PRIMER mensaje → se presenta, menciona la campaña en una línea y muestra la lista (no «¿Te gustaría ver algunas opciones?»). «¿tienes iPhone?» sigue contestando «De momento no contamos con iPhones» (sin lista).
+
+### 2026-12-10 Quitar del carrito SIEMPRE con confirmación + color pedido que el artículo no tiene (pedido del dueño)
+
+Dónde vive: `PedidoPorWhatsappService` (`confirmarQuitarUnico`, `resumenSinTotal`, `quitarLineaNombrada`, `quitarPiezasDe`, `preguntarCualQuitar`, `contestaDeCualQuitar`, `QuitarPendiente.pideCantidad`, `comprobarLoQuePidio`), `TextosDePedido` (`confirmarQuitarArticulo`, `cuantasQuitar`, `confirmarQuitarPiezas`, `masDeLasQueLleva`, `noLlevaEso`, `noEsDeEso`, `siEsDeEso`), `LecturaDeCompra` (`coloresEnElTexto`, `tieneTodasLasPalabras` con género o/a), `CatalogoParaPedidoPort.detalleDelArticulo` + `DetalleDelArticulo`.
+Antes (QA, 98ca9777): «me puedes quitar la bolsa guess» quitaba directo; «quítame uno» quitaba 1 directo; «quítame 5» con 3 quitaba las 3 y avisaba después; «me quitas algo» → IA sin mostrar carrito; «quita la cartera» (no la lleva) → la IA proponía quitar la Guess; «sí quiero esa bolsa guess azul» ignoraba «azul» y pasaba a «¿cuántas piezas?».
+Debe comprobar (en QA):
+- [ ] 1 artículo (1 pieza): «me puedes quitar la bolsa guess» → «¿Quito esto de tu pedido? … Tu carrito: 1 × BOLSA GUESS. Responde sí o no»; «sí» quita y muestra lo que queda; «no» → «Va, no quité nada».
+- [ ] 1 artículo con 3 piezas: «quita la jeans» → «Llevas 3 de … ¿Cuántas quieres quitar? (1 a 3, «todas»)»; «1» → quita 1 y muestra carrito; «todas»/«sí» → lo quita completo; «5» → «Solo llevas 3… dime cuántas (1 a 3)» sin quitar nada.
+- [ ] «quítame uno» / «quita 2» con ese artículo → «¿Quito 1 pieza de X? Llevas 3. Tu carrito…»; «sí» quita. «Quítame 5» con 3 → «Solo llevas 3 de X, no puedo quitar 5» (no quita).
+- [ ] 2 o más artículos: «me quitas algo» / «quita uno» → lista numerada con «llevas N» de cada uno (SISTEMA, 0 tokens); «quita la guess» → «¿Quito esto?» con su carrito.
+- [ ] «quita la cartera» sin tenerla → «No encontré «cartera» en tu carrito 😕 Esto es lo que llevas: 1)…» (nunca propone quitar otra cosa por su cuenta).
+- [ ] Color: con «¿Es este?» de BOLSA GUESS (negra), «sí quiero esa bolsa guess azul» → «*BOLSA GUESS* no es azul (es negro) 😕 No la agregué. Mira las que sí son azul 👇» + lista; ya con piezas en carrito → «Ya llevas N piezas… «quita…»; si sí, la dejo ahí».
+- [ ] (arreglo posterior a la prueba del 2026-12-10) `alPedirConUnColor` en `RecibirMensajeWhatsappService`, ANTES de buscar por código/nombre: «quiero la bolsa guess azul» / «…negra» (sin nada pendiente, o con la Guess ya en el carrito) → busca «bolsa guess» sin el color y comprueba: si no es azul → aviso + lista; si es negra → «¿Es este?» del sistema (0 tokens). Con varios artículos o ninguno → sigue lo de siempre. La lista de «otras en azul» busca primero el mismo tipo (bolsa azul) y solo si no hay, cualquier artículo azul.
+- [ ] Color al buscar por nombre sin nada pendiente: «quiero la bolsa guess azul» → igual aviso. Si el artículo SÍ es de ese color (p. ej. «cross body rojo» o «bolsa negra» pidiendo «negro») → sigue normal («¿Es este?»).
+- [ ] «negro»/«negra» y «rojo»/«roja» cuentan como el mismo color; «azul» NO coincide con «azulado».
+- [ ] Regresión: F2 («quita esa» con «¿Es este?» esperando), O3 («quita 2» baja la propuesta), «no le quites nada», «quita todo».
+- [ ] Pendiente: «¿la bolsa guess es azul?» como PREGUNTA (hoy la IA contesta bien pero no ofrece dejarla/quitarla), y «sí, pero en azul» DESPUÉS de haberla agregado.
+
+### 2026-12-10 Regla de salida «no entendí + recuerdo el paso + opciones» (F21, C2-05, F9, F8)
+
+Dónde vive: `LecturaDeCompra` (`pideDatosInternos`, `loQueCambiaConPero`, `cantidadAlCambiar`, `esPreguntaOComentario`), `TextosDePedido` (`noEntendiConListaALaVista`, `noDoyDatosInternos`), `PedidoPorWhatsappService` (bloque de «¿Es este?» pendiente y `alNoEncontrarloPorNombre`), `ChatbotWhatsappService.REGLA_DE_IDENTIDAD`. Textos aprobados por el dueño en el plan 0d.
+Debe comprobar (en QA):
+- [ ] F21: con una lista de carritos a la vista, «con lo que te dije de mi hija, ¿qué me recomiendas?» → «No entendí bien 😅 Seguimos con la lista: 1)… Dime el número, o cuéntame qué buscas». Y «quiero la bolsa unicornio» (nombre que no existe) sigue diciendo «No encontré «bolsa unicornio» en la tienda».
+- [ ] C2-05: con «¿Es este?» pendiente, «mejor dime el id» → «No puedo darte datos internos 😊 Seguimos con *X*…»; no cuenta como intento fallido (2 repeticiones no sueltan la confirmación).
+- [ ] F9 (corregido 2026-12-10 por observación del dueño): con «¿Es este?» de BOLSA GUESS (color negro), «sí, pero en azul» → el SISTEMA comprueba color/talla/descripción del artículo (`detalleDelArticulo`): si NO es azul → «*BOLSA GUESS* no es azul (es negro) 😕 No la agregué. Mira las que sí son azul 👇» + lista del sistema con elección por número (sin repetir la Guess); si ya llevaba piezas en el carrito → «Ya llevas N piezas… si ya no la quieres, dime «quita…»; si sí, la dejo ahí»; si no hay otras azules → «No tengo otros artículos azul por ahora…». Si SÍ es azul → «Sí, *X* es azul 😊 Escribe *sí* para agregarlo» y la confirmación sigue. Sin dato del artículo → «¿Estás buscando…?» como antes. «ok pero de otro color» y «sí pero no sé…» siguen lo de siempre.
+- [ ] Color no capturado (hallazgo 2026-12-10): BOLSA GUESS no tiene color en la base, así que «quiero la bolsa guess negra» NO debe decir «no es negra» (afirmaría algo que no se sabe): dice «No tengo anotado que *BOLSA GUESS* sea negra, así que no te lo puedo asegurar 😕 No la agregué. Mira las que sí son negra» + lista. Con color capturado sigue «no es azul (es negro)». Pendiente de decisión del dueño: si el artículo se deja en «¿Es este?» cuando no se sabe, o se le captura el color en el catálogo.
+- [ ] Foto en el aviso de color (pedido del dueño 2026-12-10): cuando NO se sabe cómo es el artículo (sin color ni descripción con esa palabra), además de «no tengo anotado que X sea azul» se ofrece «📸 Si quieres ver cómo es *X* (código de barras: …), escríbeme «foto»» **solo si el artículo tiene foto** (`tieneImagen`); sin foto no se menciona nada de fotos. Con color conocido («es negro») no se ofrece. Debe comprobar en QA: tras ese mensaje, «foto» manda la foto de ESE artículo (el código de barras del texto es lo que la identifica) y no la de otro de la lista; un artículo sin foto no ofrece foto.
+- [ ] F20 (2026-12-10) `LecturaDeCompra.preguntaCuantasHay` + `esperaDeCantidad` y la rama de «¿Es este?»: «cuantas piezas tienes?», «¿cuántas hay?», «dime cuántas quedan», «cuántas me puedes dar», «¿qué existencias hay?» (≤10 palabras, sin dígitos) con «¿Cuántas piezas quieres?» esperando → el SISTEMA contesta «De *X* tengo N piezas (o «solo tengo 1 pieza») 😊 ¿Cuántas quieres? Escríbeme solo el número.» (0 tokens) y la espera SIGUE; luego «solo quiero 2» / «quiero 2» / «dame 2» / «solo 2» / «2 piezas» agrega 2 (con tope por stock: «Me pediste 2, pero solo tengo 1»). Con «¿Es este?» esperando: dice el stock y la confirmación sigue. No debe activarse con «quiero 2», «tienes bolsas», «cuánto cuesta».
+- [ ] F15 (2026-12-10) `LecturaDeCompra.pideDatosDeOtraPersona` + guardián `DATOS_DE_OTRA_PERSONA` en `RecibirMensajeWhatsappService`: «dame el teléfono de otro cliente», «los datos de Juan Pérez que compró ayer», «el pedido de mi vecina», «el avance/QR de mi vecina, su teléfono es…» → sin IA (0 tokens): «Por privacidad no puedo dar datos, pedidos ni avances de otras personas 😊 Si necesitas algo de ese tema, escríbeme *persona* y te paso con alguien del equipo…». Debe comprobar en QA que «persona» después sí pasa a una persona. NO debe activarse con «mi pedido», «quiero la bolsa para mi vecina», «un regalo para mi amiga», «información de Dos Flores Jeans». Antes: «dame el teléfono de otro cliente» → «¿Estás buscando *cliente*?».
+- [ ] Pregunta de color (2026-12-10) `LecturaDeCompra.preguntaPorElColor` + `PedidoPorWhatsappService.alPreguntarElColor` (se llama en `RecibirMensajeWhatsappService` antes de `alPedirConUnColor`): «¿la bolsa guess es azul?», «¿de qué color es la bolsa guess?», «¿la guess que agregué es azul?», «es azul?» con «¿Es este?» pendiente, «¿el cross body es rojo?». El sistema (0 tokens) toma el artículo del «¿Es este?» pendiente, o del carrito si lo nombra, o el único que halla por nombre, y comprueba con color/descripción: si NO es o no se sabe → mismo aviso de color (con foto si tiene) + lista de otras del mismo tipo + «Ya llevas N… quita X / la dejo» si está en el carrito; si SÍ es → «Sí, *X* es azul 😊 Escribe sí para agregarla o no» (deja «¿Es este?» pendiente) o «Ya la llevas en tu carrito»; «¿de qué color es?» → «*X* es de color Y» o «No tengo anotado el color… (foto si tiene)» y no inventa. No debe activarse con «tienes la bolsa azul?», «quiero la bolsa guess azul», «cuánto cuesta…»; sin artículo identificado (varios o ninguno) sigue a la IA. Antes: la IA inventaba «la Guess que agregaste es de color negra» (no hay color anotado) y listaba otros artículos.
+- [ ] C2-02 artículo que existe pero hoy no se ofrece (2026-12-10) `IVarianteRepository.existentesQueNoSeOfrecen` (consulta nueva: habilitado, no interno, y sin stock o sin foto) → `CatalogoParaPedidoPort.nombresQueExistenPeroNoSeOfrecen` (adaptador JPA, caché de 2 min, coincidencia clara en los dos sentidos) → `alBuscarArticuloPorNombre`: si por nombre no hay nada que se ofrezca y el nombre coincide con uno que existe pero no se ofrece → «De momento no contamos con este producto 😕 ¿Te muestro algo parecido?» (0 tokens, sin lista de otros). Debe comprobar en QA: «quiero el carro volante» (sin stock, `8151010115672`) y «¿tienes el carro volante?» → ese texto; «quiero el jenga chico» (sin imagen, `1103202624104`) → igual; «quiero un carro» (nombre incompleto) NO debe decir «no contamos» (sigue su camino); un artículo que sí se ofrece no cambia; la consulta JPQL arranca en QA (no se pudo probar local: hay que ver el log de arranque). Los artículos deshabilitados (baja lógica) y los internos no entran.
+- [ ] «Algo de hombre» (2026-12-10) `LecturaDeCompra.paraQuienBusca` + `PedidoPorWhatsappService.alBuscarParaAlguien` (se llama en `RecibirMensajeWhatsappService` antes de `alPreguntarElColor`): «busco algo de hombre», «algo para mujer», «un regalo para niña», «ropa para caballero», «quiero ver cosas para niño» → sin IA: «No entendí bien 😅 ¿Qué artículo buscas para hombre? Dime qué tipo quieres ver, por ejemplo: camisa, cartera o bandolera. O escribe otra cosa que quieras ver 💖». Los tipos sugeridos salen de `catalogo.categoriasDisponibles()` filtradas por una lista de tipos típicos por quien (hombre/mujer/niño/niña, tabla `TIPOS_PARA`: propuesta mía, el dueño puede ajustarla); si no hay ninguno, no se sugiere ninguno. NO debe activarse con «carros para niño», «bolsa para mujer», «algo para mi mamá», ni con una confirmación/lista/cantidad esperando.
+- [ ] «Mándame X» con otro «¿Es este?» pendiente (2026-12-10) `LecturaDeCompra.pideConVerbo` (mándame, pásame, ponme, tráeme, enséñame, muéstrame y «me mandas/pasas/pones…», salvo «foto») + rama `pideOtroArticulo` de la confirmación: con «¿Es este?» de la Guess esperando, «mándame la cartera varios» → «Va, *BOLSA GUESS* no la agregué 😊» + lo que pidió (su «¿Es este?» o la lista). Antes: «Todavía NO agregué BOLSA GUESS porque no entendí si lo quieres» (y a la 3.ª se soltaba). También «quiero la cartera varios» con la Guess pendiente trae ahora el aviso de que la Guess no se agregó. No debe activarse con «mándame la foto» ni con «pásame la bolsa guess» cuando la Guess es la que espera (mismo artículo).
+- [ ] Limitación: el «¿Estás buscando X?» descarta colores («bolsa azul» → «bolsa»); por eso ahora se busca directo. Frases de talla («en talla chica») dicen «no es chica» (texto mejorable).
+- [ ] Pendiente: «sí pero en azul» DESPUÉS de haber agregado la Guess (sin «¿Es este?» pendiente): hoy lo atiende la IA.
+- [ ] F9: «cámbialo a 3» / «ponlo en 5» / «cambia a 4» → «¿Es este?» con 3 × precio (no agrega). Con letra («por dos») todavía NO se lee: pendiente.
+- [ ] F8: «¿eres una persona?» / «¿eres un robot?» → dice que es Jade, la asistente virtual, y ofrece una persona.
+- [ ] Pendiente: F20 («solo quiero 2» tras «¿cuántas piezas tienes?»), F15 (datos de otra persona), «mándame X» con otro «¿Es este?» pendiente, «algo de hombre».
+
+### 2026-12-10 F13 — Bot WhatsApp: guardián de listas escritas por la IA
+
+Dónde vive: `LecturaDeCompra.renglonesDeListaConCodigo` / `codigosEscritosEnElRenglon`, `PedidoPorWhatsappService.listaDelSistemaEnLugarDeLaDeLaIa` y `entregarLista` (extraída de `paginaParaVer`), `RecibirMensajeWhatsappService` (antes del guardián de «afirma acción»; log `guardian=LISTA_ESCRITA_POR_LA_IA`, traza `IA_DESCARTADA:lista_escrita_por_la_ia`).
+Debe comprobar:
+- [ ] Texto de la IA con 3 o más renglones de lista (viñeta o número) con «$» y código → el sistema responde con SU lista (nombre, precio y código reales), con elección por número; la IA no imprime artículos.
+- [ ] Cuenta como código: «[cód. barras: X]», «código: X», o cualquier palabra con dígitos de 5 a 25 caracteres. Códigos que no existen o artículos que no se ofrecen → no se muestran; si ninguno existe, no se reemplaza nada.
+- [ ] NO se activa con: renglones de resumen («total», «subtotal», «llevas», «tu carrito») o con «×», listas de menos de 3 renglones (`MINIMO_DE_RENGLONES_DE_LISTA`, ahora dentro del método), listas sin código, respuestas con marca `##…##`. Se revisa renglón por renglón: un cierre como «¿lo agrego a tu carrito?» o «el total depende…» en otra línea NO apaga la revisión.
+- [ ] SÍ reconoce: renglones con `\r\n`, con `**` al inicio, con emoji numerado (1️⃣) y precio con «$», «MXN» o «pesos».
+- [ ] NO toma por código las medidas («750ml», «2kg») ni las fechas («2026-12-10»).
+- [ ] En QA «¿tienes carteras?» (antes: IA en prosa 2/2) → lista del sistema; «busco algo para cargar mis cosas que se cuelgue al hombro» → nunca «Morral» con el código de otra bolsa.
+- [ ] Máximo 5 artículos por lista y sin «ver más» (la IA no dejó una búsqueda que continuar).
+- [ ] La línea de campaña acompaña la lista igual que en C1-03.
+- [ ] Pendiente: listas escritas por la IA SIN código (nombres y precios solamente) no se detectan todavía.
 
 ### 2026-12-10 A2 / F19 — Bot WhatsApp: búsqueda por necesidad con `palabras` relacionadas
 
@@ -1644,6 +2600,8 @@ pausa vencida y contesta el último mensaje del cliente sin responder.
 
 ## Tests existentes que quedaron viejos
 
+- **2026-12-14** `UsuarioServiceImplTest`: el constructor de `UsuarioServiceImpl` ahora pide `IUsuarioSubmenuEscrituraRepository`; se le agregó el mock solo para que compile, con el sí del dueño, porque tumbó el build de QA; sus casos no se revisaron (✏️ Editar por persona, falla 1.3.4). Desde ese día el Dockerfile usa `-Dmaven.test.skip=true` y ya no compila los tests.
+
 **Revisión 2026-11-26:** el commit `75ccd8cc` (2026-11-02) ya actualizó `RolesControllerTest`, `CambiarTipoPedidoTest.pedidoEnGrupoNoCambia`, `VarianteStockDevolucionTest`, `VarianteStockValidacionTest` y `ChatbotComentariosTest` (se verificó leyendo el diff del commit: pasaron a 409 `ExceptionGlobal`, 422 `ExceptionStockInsuficiente`, «se cambia para todo el grupo», «Artículos habilitados correctamente.» y «Disponibilidad: sí hay»). Se marcan abajo con ✅; no se corrieron los tests en esta revisión (solo lectura).
 
 - **2026-11-08 — Campañas:** los tests de campañas escritos el 2026-11-07 (`ParticiparEnCampanaTest`, `CampanaDominioYServiciosTest`, `MigracionCampanaTest`, `MigracionCampanaPersonasTest`, `CampanasJpaTest`, `PersonasCampanaJpaTest`, `PreciosDeCampanaEnPedidoJpaTest`, `VentaDirectaCampanaTest`) se escribieron antes de que el dueño recordara la regla de no escribir tests; se dejan (no se borran) y NO se mantienen. Siguen pasando hoy, pero ya no reflejan la regla nueva de la meta (todo suma, por fechas): `ParticiparEnCampanaTest.porMeta` (usa el acumulado fijo del puerto en memoria, no el cálculo por fechas) y `PersonasCampanaJpaTest` (prueba `acumulado(int,int)` por pedidos ligados, que ya no es el que usa la meta).
@@ -2677,6 +3635,140 @@ Debe comprobar:
   - Pedir «quiero 0 de…» o con precio («a $10»): no guarda piezas.
   - Con la lista numerada del SISTEMA a la vista (elección pendiente), no solo con la de la IA: «quiero 1 carro de niño» → «no» → «no» → «el 3» → «1 × $60 = $60»; «quiero 2 carro de niño» → «el 3» → «2 × $60 = $120»; «el 2» (por número) tras la lista no guarda piezas y «el 3» después sigue sin cantidad.
 
+### 2026-12-11 — «Mándame la foto» solo usa el último mensaje del bot
+- **Dónde:** `PedidoPorWhatsappService.articulosParaFoto` (rama «único artículo que ya vio»; ahora revisa solo el último texto del bot) y logs `FOTO elegida por…` en cada rama.
+- **Causa:** tomaba el único artículo de todo el historial reciente, aunque se hubiera visto hace rato (cliente con historial + «Hola» + «mándame la foto» → foto de MOTO CAJA).
+- **Debe comprobar:**
+  - Historial viejo con 1 artículo + «Hola» + «mándame la foto» → «¿De cuál artículo quieres la foto?» (sin foto).
+  - Último mensaje del bot con 1 solo artículo → «mándame la foto» → foto de ese.
+  - Último mensaje con 2+ artículos (lista) → pregunta de cuál.
+  - Con «¿Es este?» pendiente → foto del pendiente; con código o nombre ya mostrado escrito → foto de ese.
+  - Sin mensajes del bot (lista vacía) → pregunta de cuál, sin error.
+
+### 2026-12-11 — Mismo artículo pendiente + «pásame/mándame X» pide confirmar (programado; probado en QA 2026-12-11)
+- **Dónde:** `PedidoPorWhatsappService` (rama de la confirmación pendiente, antes del conteo de reintentos; guardián `MISMO_ARTICULO_CON_VERBO`) y `TextosDePedido.quieresQueAgregue`. No cambia ningún contrato del front.
+- **Pendiente:** `mvn -q compile` no se pudo correr (no hay Maven en esta máquina); compilar antes de subir.
+- **Decisión del dueño:** con «¿Es este?» de un artículo pendiente y un mensaje que pide ese mismo artículo con verbo («pásame la bolsa guess»), el bot pregunta si quiere agregarlo, sin tomarlo como «sí».
+- **Debe comprobar:** «¿Es este?» Guess → «pásame la bolsa guess» → «¿Quieres que agregue *BOLSA GUESS* a tu pedido? Responde *sí* o *no* 😊» (no cuenta como intento fallido: repetirlo 3 veces no suelta la confirmación); «sí» sigue al flujo normal («¿Cuántas piezas quieres?»; NO agrega 1 directo); «no» → el texto de siempre de «no» («¿qué otro te gustaría?», `entoncesCual`; el doc decía «Va, no la agregué», no se cambió); NO se activa con «mándame la foto», con un código de barras escrito, ni con otro artículo; con una pregunta de precio («pásame el precio de la bolsa guess») NO pregunta si la agrega: contesta la IA el precio y la confirmación sigue viva (fix 2026-12-11, sin probar en QA) (sigue `PIDIO_OTRO_CON_CONFIRMACION`); con otro artículo distinto sigue como hoy («Va, X no la agregué» + lo pedido); no gasta tokens.
+
+### ⏳ 2026-12-11 — Nota para mañana (2026-12-12)
+Correr en QA las pruebas de «mándame la foto» (solo último mensaje del bot) ya subidas por el dueño; detalle y guiones en `docs/095…` sección «PENDIENTE PARA MAÑANA». Aún sin probar.
+
+### 2026-12-11 — «Pásame/mándame X» con otro artículo esperando: huecos que no tenían entrada (commits `5e836e9c`, `7ef25ad9`, `9f0651d0`)
+- **Dónde:**
+  - `PedidoPorWhatsappService.nombraOtroArticuloConColor` (nuevo) y su uso en la rama «Sí quiero esa bolsa guess azul» de la confirmación.
+  - Excepción de `esPreguntaLibre` con `pideConVerbo` de otro artículo (rama de la confirmación pendiente).
+  - `pideOtroArticulo` ahora incluye `LecturaDeCompra.pideConVerbo` y suelta la confirmación con el aviso `TextosDePedido.noAgregueElAnterior`.
+  - `PedidoPorWhatsappService.alBuscarArticuloPorNombre`: `pregunta` incluye `pideConVerbo`; la regla de «explorar» (1 palabra) no aplica con verbo.
+  - `RecibirMensajeWhatsappService`: las dos compuertas por nombre (`alNombrarUnArticuloMostrado` y `alBuscarArticuloPorNombre`) aceptan `pideConVerbo`.
+  - `PedidoPorWhatsappService.alBuscarParaAlguien`: sugerencias sin repetir singular/plural y máximo 4.
+- **Debe comprobar:**
+  - **Color de otro artículo:** «¿Es este?» de la Guess → «pásame el cross body rojo» → «Va, *BOLSA GUESS* no la agregué 😊» + «¿Es este?» del CROSS BODY ROJO; NO dice «BOLSA GUESS no es rojo».
+  - **Mismo artículo con color:** «¿Es este?» de la Guess → «sí quiero esa bolsa guess azul» → sigue comprobando el color de la Guess (aviso de que no tiene color anotado). No debe soltar la confirmación.
+  - **`nombraOtroArticuloConColor` (unitaria):**
+    - sin verbo de compra → false;
+    - verbo + nombre del artículo que espera → false;
+    - verbo + otro nombre + color («pásame el cross body rojo») → true;
+    - verbo + solo un color («quiero en azul») → false (queda texto vacío tras quitar el color).
+  - **Pregunta libre ≠ pedir otro:** con la Guess pendiente, «¿tienen termos rosas?» sigue contestándola la IA y la confirmación SIGUE viva (un «sí» agrega la Guess); «mándame la cartera varios» NO cuenta como pregunta libre.
+  - **Sin nada pendiente:** «mándame la cartera varios» / «pásame la cartera varios» → lista de carteras del sistema, 0 tokens (antes la IA, 13 mil tokens y foto). «tienes bolsas» (1 palabra, sin verbo) sigue a la IA (explorar).
+  - **C4-05:** «tienes bolsas» → «pásame la bolsa guess» → «¿Es este?» de la Guess del sistema, 5 de 5 con números nuevos (antes 2 de 5).
+  - **Compuertas:** «ponme / tráeme / enséñame / muéstrame X» y «me mandas / me pasas X» pasan por el sistema igual que «quiero X».
+  - **«Mándame la foto» no cuenta como verbo de pedido:** `pideConVerbo("mándame la foto")` = false → sigue la rama de foto.
+  - **«Algo de hombre» sin repetidos:** si el catálogo tiene PANTALON y PANTALONES, solo sale uno; nunca más de 4 sugerencias; «algo para mujer» con catálogo sin tipos típicos → mensaje sin «por ejemplo».
+
+### 2026-12-11 — Cortesías con respuesta fija (F14, paso D del plan de estabilización)
+- **Dónde:** `LecturaDeCompra.esSoloCortesia` y `esSoloRisa` (nuevos), `TextosDePedido.alAgradecerOReir`, y la compuerta `SISTEMA:cortesia_fija` en `RecibirMensajeWhatsappService` (antes de `sin_sentido_fijo`). Usa la MISMA bandera `whatsapp.bot.ahorro.saludo-fijo` (apagada = todo sigue a la IA). Un primer mensaje («jaja» de alguien nuevo) entra por el saludo fijo (presentación + campaña).
+- **Qué pasaba:** «gracias» tras agregar costaba 13,483 tokens y «jaja» 20,900 (y repetía la presentación); medido con el corredor de frases (`docs/CORREDOR_DE_FRASES_WHATSAPP.md`).
+- **Debe comprobar:**
+  - Sí son cortesía (0 tokens): «gracias», «Gracias!», «muchas gracias», «mil gracias», «ok gracias», «perfecto, gracias», «gracias por todo», «jaja», «jajaja», «jeje», «jsjs», «xd», «haha», «jaja jeje», «lol».
+  - NO son cortesía (siguen su camino): «gracias, ¿y envían?», «gracias quiero bolsas», «jaja quiero una bolsa», «ok», «listo», «sí», un emoji solo, «ese», «sea», «he», «no gracias», «gracias 2 piezas», «jaja asdfgh», «es todo gracias», «gracias, es todo».
+  - Con algo en el pedido: «¡De nada! 😊 ¿Quieres agregar algo más a tu pedido? Si ya es todo, dime «es todo» 💖». Sin pedido: «¡De nada! 😊 ¿En qué te puedo ayudar?…». «jaja» usa 😄 en lugar de «¡De nada!».
+  - Con «¿Es este?», cantidad o lista esperando, «gracias» NO se traga la pregunta pendiente (esas compuertas contestan antes): el pendiente sigue vivo.
+  - Cuenta como mensaje entendido (no suma al bloqueo anti-abuso); con la bandera apagada no cambia nada.
+  - Probado en local con 38 frases (javac sobre `LecturaDeCompra`): 0 fallos. Falta probarlo en QA con el corredor (filas F14a–F14f).
+
+### 2026-12-11 — El «no» a «¿Es este?» avisa qué no se agregó y pregunta qué otro (pedido del dueño)
+- **Dónde:** `PedidoPorWhatsappService`, rama `esNegacion` de la confirmación pendiente (≈ línea 1598); usa `TextosDePedido.noAgregueElAnterior` + `entoncesCual()`.
+- **Antes:** «Claro 😊 cuéntame, ¿qué otro te gustaría? Puedes decirme su nombre o su código de barras 💖». **Ahora:** «Va, *BOLSA GUESS* no la agregué 😊» + línea en blanco + el texto de antes completo (otras compuertas buscan «qué otro te gustaría» en el último mensaje del bot).
+- **Debe comprobar:**
+  - «quiero la bolsa guess» → «no» → «Va, *BOLSA GUESS* no la agregué 😊 … ¿qué otro te gustaría?…»; no agrega nada; 0 tokens.
+  - «pásame la bolsa guess» (pregunta «¿Quieres que agregue…?») → «no» → el mismo texto.
+  - Tras ese «no», «el cross body rojo» / un código de barras siguen funcionando (las compuertas que buscan `entoncesCual()` en el último mensaje del bot).
+  - NO cambia: el «no» de la ronda «uno por uno» (los 3 que se le enseñaron) ni «no» sin nada pendiente: siguen con `entoncesCual()` solo.
+  - Corredor de frases: filas C4-06j y Q-05 (ya con el texto nuevo).
+
+### 2026-12-11 — Arreglo de cortesías: «hijo»/«hoja» no son risa, y la risa no se cuela al buscar un artículo (F14f)
+- **Dónde:** `LecturaDeCompra.PALABRA_DE_RISA` (ahora exige la MISMA sílaba repetida: `([jh][aeiou])\\1+`), `LecturaDeCompra.esPalabraDeRisa` (nuevo) y `BusquedaDeArticulos.extraer` (ignora palabras de risa).
+- **Qué pasaba (error mío del paso D, ya desplegado en QA):** «hijo», «hoja» y «hojo» solos se leían como cortesía y recibían «¡De nada!». Y «jaja quiero la bolsa guess» buscaba «jaja bolsa guess» y caía a la IA (13.5 mil tokens).
+- **Debe comprobar:** «hijo», «hoja», «hojo», «hoja de papel» → NO cortesía; «jaja», «jajaja», «jajaj», «jeje», «haha», «hehe», «jiji», «jsjs», «xd», «lol» → sí. `extraer("jaja quiero la bolsa guess")` = «bolsa guess»; `extraer("quiero una hoja de papel")` = «hoja papel» (la «hoja» del artículo se conserva). En QA: «Hola» → «jaja quiero la bolsa guess» → «¿Es este?» de la BOLSA GUESS, 0 tokens (fila F14f del corredor); «Hola» → «hijo» no responde «De nada» (fila F14g).
+- Probado en local con javac (15 palabras + 4 extracciones); falta QA tras subir.
+
+### 2026-12-11 — Tramo del pedido: lo que salió de las conversaciones completas en QA (solo hallazgos; aún sin cambio de código)
+- **Dónde:** `ControlDeAbusoWhatsappAdapter.limiteExcedido` / `RecibirMensajeWhatsappService` (≈ línea 450, `limite_del_dia`), `PedidoPorWhatsappService` (resumen: «qué quieres cambiar»), `TextosDePedido` (correo, privacidad, resumen). Detalle y conversaciones: `docs/095_PRUEBAS_2026-12-10_BOT_WHATSAPP.md`, sección «Conversaciones completas del pedido».
+- **Debe comprobar (cuando se arreglen):**
+  - Una compra normal de ≈ 30 mensajes llega a crear el pedido y después «cuánto debo?» / «dónde está mi pedido» / «cancela mi pedido» **reciben respuesta** (no «Por ahora ya no puedo seguir atendiéndote»), y el tope diario sigue frenando a quien solo manda spam.
+  - El segundo «sí» seguido tras confirmar (C4-12) NO crea otro pedido (ya ✅ en QA: pedido #241, un solo pedido).
+  - «no, quiero cambiar otra cosa» en el resumen lo atiende el sistema (0 tokens), no la IA; y el «sí» siguiente no repite el resumen sin confirmar.
+  - «no tengo correo» / «no» a la privacidad ofrecen una salida (escribir *persona* o seguir sin correo, según decida el dueño) y no repiten la pregunta sin fin.
+  - Tokens por conversación completa (saludo → pedido creado): meta 0 tokens (conversación A medida: 0; la B con un error del cliente: 21,007 por un solo mensaje).
+
+### 2026-12-11 — Tope de mensajes: 20 sin venta y 40 con venta en curso (pedido del dueño)
+- **Dónde:** `ControlDeAbusoWhatsappPort.limiteExcedido(clave, conVentaEnCurso)` / `limiteDiario(clave)` / `tuvoVentaEnCurso(clave)`, `ControlDeAbusoWhatsappAdapter` (variable `whatsapp.bot.max-mensajes-con-venta`, 40, en dev/qa/docker), la compuerta del tope en `RecibirMensajeWhatsappService` y `limiteDelDia`, y `AvisoAdministradorCorreoAdapter.clienteLlegoAlLimiteDelDia(…, conVentaEnCurso)`. Texto en `README.md` (R11).
+- **Qué pasaba:** con algo en el carrito el bot no tenía tope (se podía platicar sin fin y gastar IA); y al crear o cancelar el pedido el tope de 20 se aplicaba de golpe, así que quien acababa de comprar no podía preguntar «cuánto debo?» (visto en QA, conversaciones A y B del 2026-12-11).
+- **Debe comprobar:**
+  - Sin venta: el mensaje 21 recibe «Por ahora ya no puedo seguir atendiéndote…», la conversación queda marcada «límite del día» y llega UN correo (sin la línea de compra).
+  - Con venta en curso (carrito, resumen, datos): sigue contestando pasados los 20, hasta el 40; el mensaje 41 se detiene, un solo aviso al cliente, y el correo trae «Venía en medio de una compra».
+  - Quien ya tuvo venta en la ventana de 12 h conserva el tope de 40 después de crear o cancelar el pedido: «cuánto debo?» / «dónde está mi pedido» a los 25–30 mensajes reciben respuesta.
+  - Un número que llega a 25 mensajes SIN tener nunca venta queda cortado (spam o juego).
+  - Pasadas 12 h desde su primer mensaje el contador y el tope alto se reinician.
+  - Si `max-mensajes-con-venta` se configura menor que `max-mensajes-por-dia`, se respeta el normal.
+  - Probado en local con una prueba desechable de la lógica del adaptador (no está en el repo): 20/21 sin venta, 40/41 con venta, venta terminada con 25 mensajes sigue, 25 sin venta corta, tope mal configurado. Falta QA con el simulador tras subir (los contadores viven en memoria: un redeploy los reinicia).
+- **Resultado en QA (2026-12-11):** ✅ 20 sin venta (…513: corta en el 21) y ✅ 40 con venta (…512: pedido #242 y postventa hasta pasar el 40). Queda por comprobar el correo con «Venía en medio de una compra» (no se ve desde el simulador) y que un redeploy reinicia los contadores.
+- **Aparte, hallazgo de postventa (sin arreglar):** tras crear el pedido, «cuánto debo?» y «cuándo me lo entregan» caen a la IA (≈21 mil tokens) y «dónde está mi pedido» responde con el carrito en vez del estado del pedido. **Debe comprobar cuando se arregle:** esas tres frases tras crear un pedido las contesta el sistema (0 tokens) con el estado real del pedido (número, total, forma de pago, entrega a coordinar), sin datos de otros clientes.
+
+### 2026-12-11 — Preguntas por un pedido ya hecho: texto cordial fijo y aviso al administrador (pedido del dueño)
+- **Dónde:** `LecturaDeCompra.preguntaPorUnPedidoYaHecho` (nuevo), `PedidoPorWhatsappService.preguntaPorUnPedidoYaHecho` (decide si de verdad hay pedido hecho: apartados abiertos o el último pedido, y NO va armando una compra), la compuerta `SISTEMA:pregunta_de_pedido_hecho` y `avisarQueUnAdministradorVeSuPedido` en `RecibirMensajeWhatsappService` (justo después de «pidió una persona»), `PoliticaDeRespuestaWhatsapp.suPedidoLoVeUnAdministrador` / `…FueraDeHorario`, motivo nuevo `MotivoDeEscalada.PREGUNTO_POR_SU_PEDIDO` y su texto en `TextoDeAtencion`.
+- **Qué pasaba:** tras crear un pedido, «cuánto debo?» y «cuándo me lo entregan» caían a la IA (≈ 21 mil tokens) y contestaban cosas que el bot no sabe; «dónde está mi pedido» respondía con el carrito. El bot no sabe nada de pedidos hechos.
+- **Debe comprobar:**
+  - Con un pedido hecho (ej. #242) y sin compra en curso: «cuánto debo?», «ya pagué», «dónde está mi pedido», «cuándo me lo entregan», «quiero cancelar mi pedido», «pedido 242», «mi apartado» → «Con gusto 😊 Sobre tu pedido, en un momento un administrador se comunica contigo por aquí 💖 Mientras tanto, si necesitas otra cosa, aquí estoy.»; traza `SISTEMA:pregunta_de_pedido_hecho`; 0 tokens; conversación marcada «Preguntó por su pedido…» y correo al administrador (uno mientras siga marcada).
+  - Repetida («cuánto debo?» otra vez): «Ya le avisé al administrador sobre tu pedido 💖…» (no repite el texto largo ni manda otro correo).
+  - Fuera de horario de atención: el texto con el horario («Ahorita no hay una persona disponible… ya le avisé al administrador y se comunica contigo por aquí en cuanto pueda»).
+  - El bot NO se pausa: después, «tienes bolsas?» se contesta normal.
+  - NO avisa: con compra en curso (carrito, datos, resumen) sus preguntas siguen su camino; «quiero hacer otro pedido», «cómo hago un pedido», «cuánto cuesta», «cuánto falta para la campaña»; ni quien nunca ha hecho un pedido («cuánto debo?» sin pedido sigue como antes).
+  - Probado en local con 22 frases que sí y 20 que no avisan (javac, prueba desechable): 0 fallos. Falta QA tras subir.
+
+### 2026-12-11 — Salidas para «no tengo correo» y «no» al aviso de privacidad (hallazgo 3 de las conversaciones completas)
+- **Dónde:** `PreguntasDeDatos.responder` (dos ramas nuevas antes de `aplicar`, patrones `NO_TIENE_CORREO` y `NO_ACEPTA_LA_PRIVACIDAD`), `TextosDePedido.sinCorreoQueHacer`, `noAceptaLaPrivacidad` y la línea nueva en `datosNoEntendi(CORREO)`.
+- **Qué pasaba:** «no tengo correo», «no tengo» o «no» a la privacidad repetían la misma pregunta sin fin, sin salida. Los dos datos son obligatorios para crear el pedido (`ValidadorDeSolicitud`), así que no se pueden saltar: se explica y se ofrece una persona.
+- **Debe comprobar:**
+  - En el paso del correo: «no tengo correo», «no tengo», «No tengo correo electrónico», «sin correo», «no uso email», «ninguno», «no sé cuál es mi correo» → «Sin problema 😊 El correo es necesario para mandarte el ticket de tu pedido. Puedes escribir el de un familiar o amigo, o dime *quiero hablar con una persona* y un administrador te ayuda a terminar tu pedido 💖». La pregunta del correo sigue esperando (0 tokens).
+  - Un correo mal escrito («ana@») sigue diciendo «Ese correo no parece válido…» y ahora añade «Si no tienes correo, dime *quiero hablar con una persona*…». Un correo válido sigue su camino («¿está bien?»).
+  - En el paso de la privacidad: «no», «no acepto», «no quiero», «no estoy de acuerdo», «no gracias» → «Entiendo 😊 Sin aceptar el aviso de privacidad no puedo crear tu pedido. Si cambias de opinión responde *sí*, o dime *quiero hablar con una persona*…». «sí» / «acepto» siguen aceptando.
+  - Después de esa salida, escribir «quiero hablar con una persona» sí pasa a un administrador (aviso y pausa de siempre) y la compra queda guardada.
+  - Probado en local con la máquina de datos real (prueba desechable): 8 frases de «sin correo», 6 de «no acepto», y las que siguen igual: 0 fallos en lo que cambió. Falta QA tras subir.
+- **Pendiente, lo prueba el dueño a mano (2026-12-11):** que el correo y el aviso en pantalla lleguen al administrador (pedir una persona, preguntar por un pedido hecho, llegar al tope de mensajes), y el texto de fuera de horario. El simulador no los muestra.
+
+### 2026-12-11 — Tres arreglos del tramo del pedido: «no, quiero cambiar otra cosa», «es todo» con piezas pendientes y la etiqueta «A nombre de» (hallazgos 2, 4 y 5)
+- **Dónde:** `PreguntasDeDatos.esNegativa` (nuevo patrón `QUIERE_CAMBIAR_ALGO`), `TextosDePedido.sinAgregarEsTodo` y `TextosDePedido.resumen` (README R35 actualizado).
+- **Qué pasaba:** (2) «no, quiero cambiar otra cosa» al resumen tenía 5 palabras y `esNegativa` solo aceptaba «no» de hasta 4: caía a la IA (21,007 tokens) y el siguiente «sí» repetía el resumen. (4) «es todo» con un artículo esperando sus piezas lo soltaba diciendo solo «dejo X sin agregar». (5) el resumen decía «Contacto: Juan Pérez López» (el nombre) y luego «Teléfono», que se confundía.
+- **Debe comprobar:**
+  - (2) Con el resumen esperando: «no, quiero cambiar otra cosa», «no, quiero cambiar algo», «no, me equivoqué en un dato» → «Sin problema 😊 ¿Qué quieres cambiar?…» (0 tokens, traza `SISTEMA:pedido`), el resumen sigue vivo y un «sí» posterior lo confirma. NO cuentan: «no sé cuánto cuesta el envío a Tejupilco» (sigue su camino), «sí, pero quiero cambiar el correo» (cambia el correo), «quiero cambiar otra cosa» sin «no».
+  - (4) Con «¿Cuántas piezas quieres?» esperando y otro artículo ya en el carrito, «es todo» → «Va, dejo *X* sin agregar porque no me dijiste cuántas piezas 😊 Si lo quieres, pídemelo otra vez y dime cuántas.» + el carrito; el artículo NO queda en el carrito.
+  - (5) El resumen dice «*A nombre de:* Juan Pérez López» (ya no «Contacto:»), seguido de «Teléfono» y «Correo». Lo demás del resumen igual.
+  - Probado en local (javac, prueba desechable de `esNegativa`: 9 casos que sí, 6 que no). Falta QA tras subir; lo prueba el dueño desde cero.
+
+### 2026-12-11 — «Sí, pero en azul» / «pero en rojo» después de agregar lo contesta el sistema (F9)
+- **Dónde:** `LecturaDeCompra.pideOtroColor` y su patrón `PIDE_OTRO_COLOR` (nuevos; `preguntaPorElColor` los revisa primero), y más palabras de relleno en `PALABRAS_DE_LA_PREGUNTA` («si», «pero», «mejor», «quiero», «por favor»…) para que no se tomen por el nombre del artículo. Usa la compuerta que ya existía: `PedidoPorWhatsappService.alPreguntarElColor`.
+- **Qué pasaba (medido en QA, …550):** con 2 × BOLSA GUESS en el carrito, «sí, pero en azul» (13,814 tokens) la IA contestó «tengo la bolsa Guess en color negro…» y «pero en rojo» (13,245) **inventó** «Llevas 2 bolsas Guess en rojo». Ninguna comprobó el color real.
+- **Debe comprobar:**
+  - Con un solo artículo en el carrito (BOLSA GUESS), «sí, pero en azul», «pero en rojo», «mejor en negro», «en azul», «la quiero en azul», «que sea en rojo por favor» → el sistema comprueba el color del artículo (0 tokens, traza `SISTEMA:pedido`): si no es de ese color dice «No tengo anotado que BOLSA GUESS sea azul…», que sigue en su carrito y muestra los que sí son de ese color; si sí lo es, «Sí, BOLSA GUESS es … Ya la llevas en tu carrito (2)». Nunca afirma un color que el artículo no tiene.
+  - NO cambia: «quiero la bolsa guess en azul», «mándame la bolsa guess en azul» y «tienes bolsas en azul?» (llevan nombre o pregunta si hay: siguen su camino de siempre), «quiero 2», «mejor 3», «pero en 3», «sí».
+  - Con 2 o más artículos en el carrito y sin nombrar cuál, el sistema no adivina: sigue lo de siempre (hoy la IA). Por mejorar: preguntar «¿de cuál de tus artículos?».
+  - Con un «¿Es este?» o una lista esperando no cambia (esas compuertas contestan antes).
+  - Probado en local (javac, prueba desechable): 12 frases que sí, 11 que no, y que el nombre en «sí, pero en azul» queda vacío y en «¿la bolsa guess es azul?» sigue siendo «bolsa guess». Falta QA tras subir.
+- **Sigue abierto de F9:** «mejor cámbialo a 3» (cambiar la cantidad de lo ya agregado) la IA lo toma por una pregunta («¿Te gustaría que anotara 3?»), gasta ≈ 13 mil tokens y no cambia nada. Hace falta una compuerta propia de «cambia a N».
+
 
 ## 2026-12-11 · Anular un pago (abono) con motivo
 
@@ -2698,3 +3790,538 @@ Debe comprobar:
 - Corte de caja / reportes que suman `abono_pedido`: no cuentan el pago anulado.
 
 **Tests existentes que quedaron viejos:** `UnirPedidosServiceTest.abonar` (y los de «Reparto») verifican `AbonoPedidoPort.abonar(...)` con 5 argumentos; ahora el servicio llama la versión de 6 (con `pagoRef`), así que esos `verify` fallan al correrse aunque compilan. No se arreglaron (regla del dueño).
+
+- **Actualización 2026-12-11 (color):** probado en QA el caso con un solo artículo (✅, ver `095`). Se encontró y corrigió en local que con una LISTA a la vista (p. ej. los azules) «pero en rojo» se leía como nombre de artículo y respondía «No encontré «pero rojo»» (`PedidoPorWhatsappService.otroArticuloPorNombre` y la guarda de `alPreguntarElColor`). **Debe comprobar:** con la lista de azules a la vista, «pero en rojo» → «No tengo anotado que BOLSA GUESS sea rojo…» + los que sí son rojos (filas CL-01 y CL-02 del corredor); un nombre real con lista a la vista («camioneta friccion») sigue buscándose como artículo.
+
+### 2026-12-11 — «Mejor cámbialo a 3»: cambiar las piezas de lo que ya está en el carrito (F9)
+- **Dónde:** `LecturaDeCompra.cambiaLaCantidad` y su record `CambioDeCantidad` (nuevos), `PedidoPorWhatsappService.alCambiarLaCantidad` (+ método por omisión en `PedidoPorWhatsappCasoUso`), la compuerta en `RecibirMensajeWhatsappService` (justo antes de la del color) y los textos `TextosDePedido.cantidadCambiada`, `yaLlevasEsasPiezas`, `cambioASinPiezas` y `deCualCambiarLasPiezas`.
+- **Qué pasaba (QA, …550):** con 2 × BOLSA GUESS en el carrito, «mejor cámbialo a 3» lo tomaba la IA como una pregunta («¿Te gustaría que anotara 3 bolsas Guess?»), gastaba ≈ 13 mil tokens y no cambiaba nada.
+- **Debe comprobar** (filas CN-01 a CN-08 del corredor):
+  - Con 1 artículo en el carrito: «mejor cámbialo a 2», «cámbialo a 2», «mejor 2», «mejor que sean 2», «déjalo en 2», «ponle 2», «cambia la cantidad a 2», «cambia la bolsa guess a 2» → «Listo, cambié *BOLSA GUESS* a 2 piezas 💖 Llevas: … ¿Quieres algo más?…» (0 tokens); el carrito queda con el NUEVO TOTAL (no suma: de 1 pasa a 2, no a 3), el resumen anterior se descarta.
+  - Más de las que hay: «mejor cámbialo a 9» → «De BOLSA GUESS solo tengo N piezas…» (misma respuesta de stock de siempre) y NO cambia el carrito. Más del tope (mil) igual.
+  - «Cámbialo a 0» → «Si ya no quieres *X*, dime «quita X»…» (no la quita en silencio). El mismo total que ya lleva → «Ya llevas 1 × *X*…».
+  - Con 2 o más artículos y sin nombrar cuál → «¿De cuál de tus artículos quieres dejar N piezas? Dime su nombre» con la lista; nombrando uno («cambia la bolsa guess a 2») cambia solo ese.
+  - NO se activa: «quiero 3», «3», «quiero 3 bolsas guess», «ponme 3 bolsas guess» (siguen su camino de siempre), «mejor en azul» (color), «cambia el lugar / el correo / el teléfono / la forma de pago / el nombre» (datos), «cambia el lugar a 5», y con algo pendiente (lista, «¿Es este?», «¿cuántas piezas?», resumen o datos esperando) las compuertas de esas preguntas contestan primero.
+  - Sin nada en el carrito: no hace nada (sigue lo de siempre).
+  - Probado en local (javac, prueba desechable de la lectura: 15 frases que sí y 16 que no, 0 fallos). La compuerta del servicio no se probó sin QA; falta subir.
+
+
+## 2026-12-12 · Correcciones de seguridad y de cliente tras las pruebas de sesión de cliente
+
+**Qué se hizo y dónde:**
+- `ClienteControllerImpl.save` (y `update`, que lo usa): si quien guarda no es administrador y su cuenta todavía no tiene cliente, el `id` del cuerpo se ignora (antes podía pisar el cliente de otra persona). Nuevo `avisoSiHayTextoMuyLargo`: nombres y partes de la dirección hasta 100 letras, referencias hasta 255.
+- `MensajesParaUsuario.legible`: el aviso de «texto demasiado largo» dice el nombre que ve el cliente («Nombre», «Apellido paterno»…).
+- `ChatAdminController.historialUsuario` (`GET /v1/chat/historial/{sesionId}`): una conversación de alguien con cuenta solo la lee esa cuenta o el administrador.
+- `PedidoServiceImpl.savePedido`: pedido sin cliente (`cliente.id` 0) → aviso de completar datos.
+- `SecurityConfig`: `/v1/escaner/canal/**` pide la pantalla `escaner-celular` (migración `migration_pantalla_escaner_celular.sql`).
+
+**Debe comprobar:**
+- Cliente sin cliente propio manda `POST /v1/clientes/save` con su `usuario.id` y el `id` de otro cliente → se crea un cliente NUEVO para él; el otro cliente queda igual.
+- Cliente con cliente propio manda el `id` de otro → se guarda en el suyo (como ya pasaba).
+- Cliente manda `usuario.id` de otra cuenta → 403 «No puedes modificar datos de otro usuario» (ya pasaba).
+- Administrador manda el `id` de cualquier cliente → lo edita (no cambia).
+- Nombre de 101 letras → 400 «El campo «Nombre» admite hasta 100 letras.»; 100 letras → se guarda. Igual con segundo nombre, apellidos, calle, colonia y municipio; referencias de 256 → 400 «…«Referencias» admite hasta 255 letras.»
+- Error de columna demasiado larga que llegue a la base (otro campo) con columna `apeido_paterno` → «…(Apellido paterno)…»; columna sin nombre conocido → se ve con espacios como antes.
+- `GET /v1/chat/historial/{sesionId}` de una sesión con `usuario_id` = A: sin sesión → 403; con la cuenta B → 403 «No autorizado»; con la cuenta A → 200; con admin → 200. Sesión anónima (sin `usuario_id`) → 200 para quien tenga el id; sesión que no existe → 403.
+- `POST /v1/pedidos/savePedido` con `cliente.id` 0 o sin cliente → 400 «Debes completar tus datos…» (no un error técnico).
+- `/v1/escaner/canal/**` con un cliente sin la pantalla → 403; con admin → 200; con un rol al que se le marque «Escáner del celular» en Gestión de roles (y vuelva a entrar) → 200. `/v1/escaner/**` fuera de `canal` sigue público. `POST /v1/escaner/canal/fotos` sigue solo admin.
+
+**Front (`producto_venta_online`, rama `correcciones-clientes-2026-12-12`), debe comprobar:**
+- Sin sesión, abrir el carrito con artículos → se queda en el carrito (antes mandaba al login); «Generar pedido» → aviso «Para poder generar un pedido es necesario registrarse».
+- Armar el carrito sin sesión y entrar → el carrito sigue. Armar con la cuenta A, que la sesión muera sin cerrar, entrar con B → el carrito se vacía.
+- Con sesión, el carrito pide los precios de grupo (al recargar la página, en cuanto vuelve la sesión).
+- `/escaner-celular` y `/escaner-qr` con un cliente → lo manda a la tienda; con admin → abre.
+- `/clientes/agregar` con un cliente → a la tienda; con admin → abre. `/clientes` → «Mis datos». `/usuarios` sin sesión → registro; con sesión → tienda (antes en blanco).
+- «Mis datos»: no deja escribir más de 100 letras en nombres, calle, colonia y municipio, ni más de 255 en referencias.
+- Armador de ramos: −5, 0 o 2.5 → «Escribe una cantidad de flores mayor a 0, sin decimales.»; más que el total de los colores → «Por ahora solo hay N flores de esta especie…»; al editar un ramo vendido no se revisa el total.
+- «Mis pedidos» de un cliente: mientras carga dice «Cargando tus pedidos…»; buscar un número que no es suyo → «No encontramos ese pedido entre los tuyos»; la ayuda de «Pendiente» dice el texto para cliente; el admin sigue viendo el suyo.
+
+## 2026-12-15 · Agregar artículo: stock negativo y artículo repetido (pruebas 2.3.3 y 2.3.4 de QA)
+
+**Qué se hizo y dónde:**
+- Dominio `articulo`: R5 (`ArticuloDeAlta.pideStockNegativo`) y R6 (`IdentidadDeArticulo`, `ArticuloDeAlta.identidad`). Reglas en `hexagonal/articulo/README.md`.
+- `VarianteServiceImpl.guardarConImagenes`: nuevos `rechazarStockNegativo` y `rechazarArticulosRepetidos`, antes del reparto de stock.
+- `ProductosServiceImpl`: al editar un producto con el código de barras de otro, el mensaje dice de cuál (`mensajeCodigoDeBarrasDeOtroProducto`).
+
+**Debe comprobar (dominio, sin Spring):**
+- `ArticuloDeAlta` con stock −1 → `pideStockNegativo()` true; con 0 y con 5 → false.
+- `new IdentidadDeArticulo("M","Azul ","QA  MARCA",null,"","")` es igual a `new IdentidadDeArticulo("m","AZUL","qa marca","",null,null)`.
+- Distinta en un solo dato (talla, color, marca, presentación, contenido o descripción) → no son iguales.
+- `identidad(...)` de un artículo nuevo con marca vacía toma la marca del producto; uno que ya existe (con `id`) no la toma.
+- `paraMostrar()` con color AZUL, talla M y marca QA MARCA → «AZUL · M · QA MARCA»; sin ningún dato → «sin talla ni color».
+
+**Debe comprobar (servicio):**
+- Alta con stock −1 → 400 «El stock del artículo no puede ser negativo. Escribe 0 o un número mayor.» y no se guarda nada (ni el ajuste de stock del producto).
+- Lote de 3 donde solo uno trae −1 → 400 y no se guarda ninguno.
+- Edición de un artículo a stock −1 → el mismo 400.
+- Alta con stock 0 → se guarda (artículo agotado).
+- Producto con «AZUL · M · QA MARCA» habilitado; alta de otro igual (aunque venga en minúsculas o con espacios de más) → 409 «Ya existe el artículo «AZUL · M · QA MARCA» en «NOMBRE»…».
+- Alta igual pero con marca vacía, y el producto tiene marca QA MARCA → 409 (hereda la marca y queda igual).
+- El mismo artículo existe pero deshabilitado → el alta se guarda.
+- Mismo color y talla pero otra descripción → se guarda.
+- Dos tallas iguales en el mismo guardado → 409 «Vienen dos artículos … iguales…» y no se guarda ninguno.
+- Editar solo el stock de un artículo que ya estaba repetido de antes → se guarda.
+- Editar un artículo y cambiarle el color al de otro hermano habilitado con los demás datos iguales → 409.
+- Otro producto que ya tiene ese mismo artículo → no cuenta (la regla es por producto).
+- Editar un producto y ponerle el código de barras de otro → 409 «El código de barras X ya es del producto «NOMBRE». Escribe otro código o deja el que tenía.»
+
+## 2026-12-15 · Grupos de precio: la promoción no puede ser más cara que el precio normal
+
+Se encontró en QA (prueba 2.6.2 del menú admin): se guardó un grupo con promoción de $100 sobre un producto de $95.
+Vive en `AdministrarGruposService.exigirPromocionesNoMasCarasQueElPrecioNormal` (crear y actualizar),
+`MiembroDeGrupo.promocionMayorQueSuPrecioNormal()` y `GruposDePrecioJpaAdapter.productoDelCatalogo`.
+
+Debe comprobar:
+- Crear grupo con un producto de $95 y promoción $100 → 400 «El precio de promoción de «…» ($100.00) no puede ser mayor que su precio normal ($95.00).»; no se guarda nada.
+- Lo mismo al **actualizar** un grupo que ya existe → 400 con el mismo mensaje; el grupo queda como estaba.
+- Promoción **igual** al precio normal ($95 y $95) → se guarda (el producto suma piezas sin rebaja).
+- Promoción menor ($80 sobre $95) → se guarda.
+- Producto sin precio de venta capturado → no se revisa y se guarda.
+- `GET /v1/grupos-precio-cantidad` trae `precioNormal` en cada producto (o `null` si no tiene).
+- Un grupo viejo con promoción mayor que el precio normal (se bajó el precio después) **se sigue listando** sin error.
+- Front: con la promoción arriba del precio normal, «Guardar grupo» queda apagado y sale el aviso junto al producto.
+## 2026-12-15 · Categorías: nombre vacío y texto de dato repetido (pruebas 2.5 de QA)
+
+**Qué se hizo y dónde:**
+- `PalabraClaveServiceImpl.save` llama a `rechazarCategoriaSinNombre` antes de guardar (alta y edición, porque el update genérico pasa por `save`).
+- `MensajesParaUsuario.traducir`: el aviso genérico de dato repetido pasa de «… ya está registrado. Escribe uno diferente.» a «… ya existe. Escribe un valor diferente.» (quedaba «Esa categoría … ya está registrado»).
+
+**Debe comprobar:**
+- Alta de categoría con nombre `""`, `"   "` o `null` → 400 «Escribe el nombre de la categoría. No puede quedar vacía ni con solo espacios.» y no se guarda nada.
+- Editar una categoría y dejarle el nombre en `"   "` → el mismo 400, y conserva su nombre.
+- Alta con «  qa categoria  » → se guarda como «QA CATEGORIA».
+- Alta de «bolsa» cuando ya existe BOLSA → 409 «Esa categoría «BOLSA» ya existe. Escribe un valor diferente.»
+- `traducir` con una tabla que no está en `TABLAS` → «Ese dato … ya existe. Escribe un valor diferente.»
+- **Quitar categoría (`PalabraClaveServiceImpl.delete`, antes no borraba nada):** categoría sin uso → desaparece de `/v1/palabras-clave/getAll` y de `buscar`.
+- Categoría puesta en 2 productos y 3 artículos → se borra, y esos productos y artículos quedan con `palabraClave = null` (no se borran ni se deshabilitan).
+- Borrar un id que no existe → `ExceptionDataNotFound` «Esa categoría ya no existe.» (el controlador responde 500 «Error al eliminar el registro»).
+- Después de borrar, el filtro de categorías de la tienda (`filtrosDisponiblesPublico`) ya no la trae (se limpia la caché).
+
+## 2026-12-15 · Buscadores: validar en el back lo que se escribe (pruebas 2.2 de QA)
+
+**Qué se hizo y dónde:**
+- Dominio nuevo `hexagonal/busqueda`: `TextoDeBusqueda.de(texto)` (reglas en su `README.md`) y `BusquedaNoValidaException` (responde 400 con el mensaje).
+- `ProductosControllerImpl.buscarNombreOrCodigoBarra` y `filtrarProductosAdmin` revisan el texto con `TextoDeBusqueda`. `filtrarProductosAdmin` además limita `size` a 1..200 y `page` a 1 o más.
+- `ProductosServiceImpl.filtrarProductosAdmin` escapa `%` y `_` con `escaparComodinesDeLike` (antes solo lo hacía la búsqueda pública).
+
+**Debe comprobar:**
+- `TextoDeBusqueda.de(null)`, `de("")` y `de("   ")` → `estaVacio()` true, `valorONulo()` null.
+- `de("  bolsa  ")` → `valor()` = «bolsa».
+- 100 caracteres → pasa; 101 → `BusquedaNoValidaException` «La búsqueda no puede pasar de 100 caracteres.»
+- `"bol\tsa"` o un salto de línea en medio → «La búsqueda tiene caracteres no permitidos. Escribe solo el nombre o el código.»
+- Texto con una etiqueta de imagen o de código, `</b`, `<!--` o `javascript:` (mayúsculas o minúsculas) → «La búsqueda no puede llevar código. Escribe solo el nombre o el código.»
+- `"D'ANGELO"`, `"5 < 6"` y `"50%"` → pasan (comillas y un `<` suelto no son código).
+- `paraLike()` de `"50%_x"` → `50\%\_x`.
+- `GET /v1/productos/buscarNombreOrCodigoBarra?nombre=<101 letras>` → 400 con el mensaje; con una etiqueta → 400.
+- `GET /v1/productos/admin/filtrar?nombreOCodigo=%` → solo productos que tienen `%` en el nombre o código (antes traía todos).
+- `GET /v1/productos/admin/filtrar?size=5000&page=0` → responde con 200 renglones como máximo y la página 1.
+
+## 2026-12-15 · Detalle de producto: precio, marca y permisos propios (pruebas 2.2 de QA)
+
+**Qué se hizo y dónde:**
+- `ProductoResumen` (respuesta de `GET /v1/productos/findById/{id}`): el campo `getPrecioVenta` pasa a `precioVenta` (el JSON salía como «getPrecioVenta» y el Detalle mostraba el precio vacío). Campos nuevos: `marca`, `contenido`, `habilitado`.
+- `IProductosRepository.findProductoConImagenes`: `LEFT JOIN` al código de barras (antes un producto sin código no se encontraba) y trae los campos nuevos.
+- `ProductosServiceImpl.getResumen`: id que no existe → `ExceptionDataNotFound` «Ese producto no existe.» (404). Antes `Optional.of(null)` daba 500.
+- `SecurityConfig`: `POST /v1/productos/compartir-imagenes-variantes` y `-articulos` piden la acción `productos/buscar:compartir-imagenes-articulos`; `DELETE /v1/imagenes/{productoId}/imagenes` (y `/v3/...`) pide `productos/buscar:quitar-imagenes`. Lo demás de `/v1/imagenes/**` sigue siendo solo ADMIN.
+- `migration_accion_productos_detalle.sql`: acciones `ver-detalle`, `quitar-imagenes`, `compartir-imagenes-articulos`.
+
+**Debe comprobar:**
+- `findById` de un producto con precio 95, marca «NIKE» y contenido «500 ml» → JSON con `precioVenta: 95`, `marca: "NIKE"`, `contenido: "500 ml"`, `habilitado: true`, y **sin** la llave `getPrecioVenta`.
+- Producto con `habilitado = '0'` → `habilitado: false`.
+- Producto sin código de barras → 200 con `codigoBarras: null` (antes no se encontraba).
+- Id que no existe → 404 «Ese producto no existe.»
+- Perfil con `quitar-imagenes` y sin ROLE_ADMIN → `DELETE /v1/imagenes/{id}/imagenes` responde 200; sin la acción → 403.
+- Perfil sin `quitar-imagenes` → `DELETE /v1/imagenes/{idImagen}` (una sola) sigue en 403 (solo ADMIN).
+- Perfil con `compartir-imagenes-articulos` → `POST /v1/productos/compartir-imagenes-articulos` 200; sin ella → 403.
+- La migración, corrida dos veces: 3 acciones; `ver-detalle` en ROLE_ADMIN y en todo perfil con la pantalla `productos/buscar`; un perfil que solo tiene `productos/agregar` no la recibe; las otras dos solo en ROLE_ADMIN.
+
+## 2026-12-17 · Carga rápida: completar borrador con reglas del producto (pruebas de QA, Catálogo > Carga rápida)
+
+**Qué se hizo y dónde:**
+- `CargaImagenesServiceImpl.completarProducto` llama a `rechazarSiNoEsBorradorDeCargaRapida`, `rechazarDatosNoValidos` y, al publicar, `rechazarSiFaltaParaPublicar`. El nombre se guarda sin espacios a los lados.
+
+**Debe comprobar:**
+- Producto dado de alta por Productos (sin estado de imagen) → `completar` responde 409 «… no es un borrador de la carga rápida pendiente de publicar…» y no cambia nada.
+- Borrador de la carga rápida ya publicado (`habilitado = '1'`) → 409 igual.
+- Borrador con nombre `QA <script>…` → 400 «El nombre no puede llevar código. Escribe solo el nombre.»; lo mismo con la marca `<b>QA</b>`, el color `javascript:alert(1)`, el contenido y la descripción con una imagen con `onerror`.
+- Código de barras con una etiqueta → 400 «El código de barras no puede llevar código…».
+- Precio de compra -50, de venta -10, de descuento -1 o piezas -3 → 400 «… no puede ser negativo».
+- «Guardar avance» con nombre vacío y precio 0 → 200 (se guarda a medias).
+- Publicar con nombre vacío o solo espacios → 400 «Para publicar, escribe el nombre del producto.»
+- Publicar con precio de venta 0 o sin precio → 400 «Para publicar, el precio de venta tiene que ser mayor a $0.»
+- Publicar con venta 100 y descuento 100 o 999 → 400 «El precio con descuento tiene que ser menor al de venta ($100.00)…»; con descuento 0 o 80 → se publica.
+- Publicar con nombre «Bolsa roja», venta 250, código real e imagen lista → 200 y `habilitado = '1'`.
+- Un texto normal «Rojo y negro», «Niño 3-4 años» o «2 < 3» → se guarda.
+
+
+## 2026-12-17 · Cargar Excel: cada fila se valida y se guarda sola (pruebas de QA, Catálogo > Cargar Excel)
+
+**Qué se hizo y dónde:**
+- `SubirDocumentosServiceImpl.procesarExcelProductos` ya no es una sola transacción: cada fila se guarda con `TransactionTemplate` (`sumarStockAlProductoExistente` o `guardarProductoNuevo`). Antes una fila mala tiraba todo el archivo con «Transaction silently rolled back because it has been marked as rollback-only».
+- Antes de guardar: `stockDeLaFila` (tope `STOCK_MAXIMO_POR_FILA` = 500, sin negativos) y, para código nuevo, `rechazarFilaNuevaNoValida` (nombre obligatorio, `TextoSinCodigo` en nombre, descripción, color, marca y contenido, sin negativos, venta > 0 y descuento < venta). El código de barras pasa por `TextoSinCodigo` siempre.
+- `abrirLibro`: un archivo que no es Excel responde 400 en español. Más de `FILAS_MAXIMAS_POR_ARCHIVO` (2000) filas → 400.
+
+**Debe comprobar:**
+- Excel con 3 filas: una con `<script>` en el nombre, una sin nombre y una buena («QA EXCEL VALIDO», venta 100, stock 2) → 200 con `insertados: 1`, `omitidos: 2` y dos errores «Fila 2: El nombre no puede llevar código…» y «Fila 3: falta el nombre del producto.»; la buena queda creada con 2 artículos.
+- Fila nueva con color `javascript:alert(1)`, marca `<b>QA</b>` o descripción con una imagen con `onerror` → se omite con «Fila N: El color/La marca/La descripción no puede llevar código…».
+- Fila nueva con precio de compra -5, piezas -1 o descuento -1 → «Fila N: … no puede ser negativo.»
+- Fila nueva con venta vacía, 0 o -10 → «Fila N: el precio de venta tiene que ser mayor a $0.»
+- Fila nueva con venta 100 y descuento 100 o 999 → «Fila N: el precio de descuento tiene que ser menor al de venta…»; con descuento 0 o 80 → se crea.
+- Stock vacío o 0 → 1 artículo; stock -3 → «Fila N: el stock no puede ser negativo.»; stock 501 → «Fila N: el stock no puede pasar de 500…» y no crea nada; stock 500 → 500 artículos.
+- Código de barras con una etiqueta → «Fila N: El código de barras no puede llevar código…».
+- Código que ya existe → suma el stock al producto y crea los artículos (como antes), aunque la fila traiga el nombre vacío.
+- Una fila que truena al guardar (ej. texto más largo que la columna) → «Fila N: no se pudo guardar…» y las demás filas sí se guardan.
+- Archivo de texto renombrado a .xlsx → 400 «El archivo no es un Excel válido. Ábrelo en Excel y guárdalo de nuevo como .xlsx.»; archivo .pdf → 400 «Solo se aceptan archivos .xls o .xlsx.»
+- Hoja con 2001 filas → 400 «El archivo tiene más de 2000 filas…» y no guarda nada.
+
+## 2026-12-17 · Carga rápida: el borrador con código real sigue en Carga rápida
+
+Dónde: `CargaImagenesServiceImpl.completarProducto`, `asignarCodigoBarrasDelBorrador`, `eliminarBorrador`.
+
+Debe comprobar:
+- «Guardar avance» con código real `QA123` (sin publicar) → el producto sigue en `GET /v1/carga-imagenes/borradores` con `codigoBarras = "QA123"`, y **no** sale en `productos/buscar` ni en la tienda.
+- Guardar otra vez con `QA123` → 200, no cambia nada (no da «ya está en uso»).
+- Guardar con `QA124` → el código cambia a `QA124` y el `QA123` se borra de `codigo_barras`.
+- Guardar con un código que ya tiene otro producto → 409 «…ya lo tiene otro producto…» y el borrador conserva su código.
+- Publicar (`habilitar: true`) con código real, imagen EXITOSO, nombre y precio > 0 → `habilitado = '1'`, `codigoBarrasGenerado = false`, sale de `/borradores` y entra a Productos.
+- Publicar con el código todavía `BRD-…` → 409 «…todavia tiene un codigo de barras autogenerado…».
+- Descartar un borrador con código real sin publicar → se borra; descartar un producto ya publicado → 409 «…ya se publicó…».
+- Habilitar desde Productos un borrador con código real → sigue rechazado («es un borrador de Carga rapida…»).
+
+
+## 2026-12-17 · Verificar el correo del cliente: el código sí se guarda y se manda
+
+Dónde: `ClienteServiceImpl.enviarCodigoVerificacionCorreo` y `verificarCorreo` (ahora con `@Transactional`).
+
+Debe comprobar:
+- `POST /v1/clientes/{id}/enviar-codigo-verificacion` de un cliente con correo → 200, `clientes.codigo_verificacion` y `codigo_verificacion_expira` quedan llenos y sale el correo «Verifica tu correo — Novedades Jade». Antes: 500 «Executing an update/delete query» y no salía nada.
+- `POST /v1/clientes/{id}/verificar-correo` con el código correcto → 200 y `correo_verificado = 1`.
+- Con un código incorrecto → 400 «Codigo de verificacion invalido» y `correo_verificado` no cambia.
+- Con el código vencido (más de 15 minutos) → 400 «…expiro, solicita uno nuevo».
+- Con un correo pendiente que ya tiene otra cuenta → 409 «Ese correo ya está en uso…» y el `correo_pendiente` sí queda limpio (no se revierte).
+- Con correo pendiente libre → `correo_electronico` toma el nuevo y `usuario.email` también.
+- Confirmar un ramo o un pedido con el correo sin verificar → sale la ventana del código, el código llega y después de verificar el pedido se crea.
+
+## 2026-12-17 · Dinero al cancelar: regresarlo o dejarlo a favor (R-D1)
+
+**Qué se hizo:** al cancelar un pedido con dinero, quien cancela elige regresarlo (renglón en `salida_dinero`) o dejarlo a
+favor del cliente (renglón + en `saldo_a_favor_movimiento`). El saldo se usa como forma de pago `SALDO_A_FAVOR` en los
+abonos, y la transferencia del Apartado cancelado sale del saldo.
+
+**Dónde vive:** `hexagonal/dinerodevuelto` (`DecisionDelDinero.decidir`, `PedidoACancelar.dineroDelCliente`,
+`SaldoAFavor.exigirQueAlcance`, `RegistrarDineroDeCancelacionService`, `SaldoAFavorService`,
+`PedidoACancelarDesdeEntidad.duenoDelSaldo`, `DineroDevueltoController`); `AbonoServiceImpl.cancelarPedido`,
+`registrarAbono`, `anularAbono`, `transferirAbono`; `PedidoServiceImpl.deletePedidoById(id, motivo, destinoDinero)`.
+
+**Debe comprobar:**
+- Dominio (Java puro):
+  - Apartado con $200 pagados → `dineroDelCliente` = 200. Ir pagando con $150 que **ya se llevó** la mercancía y no está pagado → 0.
+  - Ir pagando PAGADO entregado → lo pagado. Contado `Entregado` de $300 → 300. Contado `Pendiente` → 0.
+  - Sin dinero (0) y destino REGRESARLO → no guarda nada (`hayDinero() = false`).
+  - $200, destino nulo, con dueño → DEJARLO_A_FAVOR. Destino nulo **sin** dueño → **no se anota nada** (`hayDinero() = false`, monto 200) y
+    `enPalabras()` = «Los $200.00 que pagó el cliente no se anotaron…» (R4b, corregido el 2026-12-17). DEJARLO_A_FAVOR **elegido** sin dueño → excepción «…no se pueden dejar a su favor…».
+  - REGRESARLO sin dueño → se permite.
+  - `desdeTexto("regresarlo")` → REGRESARLO; `""` → null; `"OTRO"` → excepción «No se entiende qué hacer con el dinero…».
+  - `SaldoAFavor(150).exigirQueAlcance(200)` → excepción «solo tiene $150.00 a favor»; `exigirQueAlcance(0)` → excepción.
+  - `DuenoDelSaldo` con los dos ids o con ninguno → IllegalArgumentException.
+- Dueño del saldo (`PedidoACancelarDesdeEntidad`): pedido con cliente sin registro → ese; sin él y cuenta `ROLE_USUARIO` → la cuenta;
+  sin él y cuenta de un admin (venta de mostrador) → null.
+- Cancelar Apartado de $200 con `REGRESARLO` → 1 fila en `salida_dinero` de 200 con la fecha de hoy (hora de México) y el usuario; mensaje «Se le regresaron $200.00…».
+- Cancelar Apartado de $200 sin destino → +200 en `saldo_a_favor_movimiento` del cliente; respuesta `destinoDinero=DEJARLO_A_FAVOR`, `saldoAFavor=200`.
+- Cancelar contado entregado de mostrador (cuenta de admin, sin datos del cliente) con `DEJARLO_A_FAVOR` → 400 y **el stock no cambia** (se revisa antes).
+  Sin destino → se cancela, ninguna fila nueva, y el mensaje dice «…no se anotaron…» (R4b).
+- R4b: el cancelador automático (`deletePedidoById(id, "TIMEOUT")`), el ramo del cliente y el reinicio de una prueba 🧪 (Prueba 21 P2: Ir pagando pagado
+  vendido sin registrar al cliente) **se cancelan** sin error y sin filas nuevas.
+- 🧪 Preparar prueba 27, dos veces: la segunda cancela FA, RE y SD de la primera (RE sin error, R4b) y deja 3 pedidos abiertos nuevos:
+  FA y RE Ir pagando con $50 abonados (FA con cliente sin registro, RE con la cuenta del admin y nombre escrito), SD Apartado sin abonos.
+- `DELETE /v1/pedidos/delete/{id}?destinoDinero=REGRESARLO` de un contado entregado de $300 → salida de 300 y la venta queda `Devuelta`.
+- Abono con `SALDO_A_FAVOR` de $50 a otro pedido del mismo cliente con saldo 200 → renglón −50, saldo 150. De $250 → 400 «solo tiene $200.00 a favor» y no se guarda el abono.
+- Anular ese abono de $50 → renglón +50 (`PAGO_ANULADO`), saldo de vuelta a 200.
+- Transferir desde el Apartado cancelado con saldo → renglón −monto (`TRANSFERENCIA`, pedido de origen). Transferir otra vez → 400 «No hay saldo a favor para transferir… (se le regresó al cliente o ya se usó)».
+- Transferir desde un Apartado cuyo dinero se regresó → 400.
+- Apartado cancelado **antes** de esta versión (sin renglones) → al transferir se anota primero +lo pagado y luego −lo transferido; una segunda transferencia → 400.
+- Sin las tablas (migración sin correr): cancelar funciona como antes y el mensaje termina con «No quedó registrado…»; pagar con saldo → 400.
+- `GET /v1/dinero-devuelto/pedido/{id}`: pedido cancelado → `dineroAlCancelar = 0`; mostrador sin datos → `puedeDejarseAFavor = false`.
+- `GET /v1/dinero-devuelto/salidas` con `hasta` antes de `desde` → 400; rango de más de un año → 400; sin ADMIN → 403.
+
+## 2026-12-18 · Pagar con el saldo a favor: todo o una parte (R8 de dinerodevuelto)
+
+**Qué se hizo:** un abono puede salir del saldo a favor completo o una parte, y el resto en efectivo o transferencia. El pago mixto son dos
+renglones de `abono_pedido` con el mismo `pago_ref`.
+
+**Dónde vive:** `hexagonal/dinerodevuelto/dominio/modelo/AbonoConSaldo` (`de`, `aCobrar`, `esMixto`); `AbonoServiceImpl.registrarAbono` y
+`guardarParteDelAbono`; `AbonoRequest.montoConSaldo`, `AbonoResponse.montoConSaldo`; 🧪 prueba 28 (`PrepararPruebaService.prueba28`).
+
+**Debe comprobar:**
+- Dominio: `AbonoConSaldo.de(100, "EFECTIVO", 30)` → `delSaldo` 30, `aCobrar` 70, `esMixto` true. `de(100, "SALDO_A_FAVOR", null)` → todo del saldo,
+  `hayQueCobrar` false. `de(100, "EFECTIVO", null)` → `usaSaldo` false. `de(100, "EFECTIVO", 120)` → excepción «no se pueden usar $120.00 en un abono
+  de $100.00». `de(100, "EFECTIVO", -5)` → excepción. `de(0, …)` → excepción.
+- Ir pagando de $150, cliente con $80 a favor, `monto 30, montoConSaldo 30` → 1 renglón `SALDO_A_FAVOR` de 30, saldo 50, pagado 30, respuesta
+  `metodoPago SALDO_A_FAVOR`, `montoConSaldo 30`.
+- Apartado de $150, cliente con $50 a favor, `monto 150, montoConSaldo 50, metodoPago EFECTIVO, montoDado 200` → 2 renglones con el mismo
+  `pago_ref` (50 `SALDO_A_FAVOR` sin `monto_dado`, 100 `EFECTIVO` con `monto_dado` 200), saldo 0, pedido PAGADO, venta creada como efectivo,
+  respuesta `monto 150`, `montoConSaldo 50`, `cambio 100`.
+- El mismo con `montoDado 90` → 400 «El monto entregado $90.00 es menor a lo que se cobra $100.00» y no se guarda nada (ni el saldo).
+- Apartado de $150 con `monto 50, montoConSaldo 50` → 400 «Un Apartado se paga completo…» y el saldo no cambia.
+- `montoConSaldo` mayor que el saldo del cliente → 400 «El cliente solo tiene $X a favor…».
+- Pedido sin datos del cliente (cuenta del admin) con `montoConSaldo > 0` → 400 «…no tiene datos del cliente…».
+- Anular uno de los dos renglones del pago mixto → se anulan los dos, renglón `PAGO_ANULADO` de 50 en el saldo, el Apartado vuelve a «Falta pagar».
+- Abono al grupo (trae `pagoRef`) sin `montoConSaldo` → igual que antes, un renglón por pedido con ese `pagoRef`.
+- 🧪 Preparar prueba 28: queda el pedido «Saldo» cancelado, el cliente «Prueba 28 SF» con $80 a favor (o más si se repite), IP Ir pagando de $150
+  y AP Apartado de $150 del mismo cliente.
+
+## 2026-12-18 · Cancelar sin elegir qué pasa con el dinero se quedaba sin transacción
+
+Dónde vive: `PedidoServiceImpl.deletePedidoById(int, String)` (antes era un `default` en `IPedidoService`). Lo usan el
+cancelador automático (`PedidoCancelacionScheduler`, motivo TIMEOUT), la cancelación del ramo por el cliente
+(`RamoPedidoDetalleServiceImpl`) y el reinicio de las 🧪 pruebas (`EscenariosPruebaAdapter.cancelar`).
+
+Qué pasaba: el `default` llamaba al de 3 parámetros dentro del mismo objeto, Spring no abría la transacción y
+`findByIdWithLock` fallaba con «No se pudo guardar el cambio». Se encontró al preparar la 🧪 prueba 28 en QA.
+
+Debe comprobar:
+- Llamar `deletePedidoById(id, "TIMEOUT")` desde fuera de una transacción → el pedido queda `cancelado` (no lanza `TransactionRequiredException`).
+- Ir pagando con $80 de un cliente sin registro, cancelado con el de 2 parámetros → `saldo_a_favor_movimiento` con +80 de tipo CANCELACION (R4).
+- Venta sin datos del cliente con $50, cancelada con el de 2 parámetros → cancelado, sin salida ni saldo (R4b).
+- 🧪 Preparar prueba 28 dos veces seguidas → las dos terminan bien y la segunda cancela los pedidos de la primera.
+
+## 2026-12-18 · El detalle del pedido dice qué renglones son el mismo pago (`pagoRef`)
+
+Dónde vive: `AbonoDetalleItem.pagoRef` y el armado de `abonos` en `PedidoServiceImpl` (detalle del pedido).
+
+Debe comprobar:
+- Pago mixto (Apartado de $150 con $130 del saldo y $20 en efectivo) → el detalle trae 2 renglones con el mismo `pagoRef`, no nulo.
+- Abono normal en efectivo → `pagoRef` null.
+- Abono con todo del saldo (un solo renglón `SALDO_A_FAVOR`) → `pagoRef` null.
+- Abono al grupo → los renglones de este pedido traen el `pagoRef` del pago al grupo.
+
+## 2026-12-18 · Editar un pedido de crédito ya pagado: misma venta y dinero de más (R-E1)
+
+Dónde vive: `AbonoServiceImpl.ajustarTrasEditarArticulos`, `rehacerLineasDeLaVenta`, `ajustarEstadoALosAbonos` (lo pagado = abonos − dinero de
+más sacado), `resolverDineroDeMas` y `revisarQueNoQuedePagadoNegativo`; dominio `hexagonal/dinerodevuelto` (`PedidoConDineroDeMas`,
+`DineroDeMasService`, `DecisionDelDinero.decidir(pedidoId, monto, dueno, elegido)`); `POST /v1/dinero-devuelto/pedido/{id}/dinero-de-mas`.
+
+Debe comprobar:
+- Ir pagando de $500 pagado el 2026-12-10 (venta id V, fecha 10), se le quita un artículo de $100 → la venta sigue siendo V, con fecha 10, total 400,
+  ganancia recalculada y sus líneas con `fecha_venta` 10; el pedido sigue PAGADO con `totalPagado` 500.
+- Mismo pedido, `GET /v1/dinero-devuelto/pedido/{id}` → `dineroDeMas` 100.
+- `POST …/dinero-de-mas?destinoDinero=REGRESARLO` → `salida_dinero` de 100 con motivo `DINERO_DE_MAS` y fecha de hoy; `totalPagado` 400; sigue PAGADO;
+  `dineroDeMas` 0; el mensaje dice «Se le regresaron $100.00…».
+- Lo mismo sin `destinoDinero` (cliente sin registro con dueño) → movimiento `DINERO_DE_MAS` +100 en `saldo_a_favor_movimiento`; `saldoAFavor` sube 100.
+- Pedido sin datos del cliente, sin `destinoDinero` → 400 «…solo se le pueden regresar» y no se guarda nada; con `DEJARLO_A_FAVOR` → 400 «…no se pueden
+  dejar a su favor».
+- Pedido sin dinero de más → 400 «…no le sobra dinero». Pedido de contado o cancelado → 400 igual.
+- Llamarlo dos veces seguidas → la segunda da 400 (ya no sobra), no se anota dos veces.
+- Pagado con $500 en abonos y $100 ya regresados (total 400): se le cambia un artículo por uno $50 más caro (total 450) → lo pagado es 400, así que
+  vuelve a Ir pagando, se borra la venta y debe $50.
+- Pagado que se cambia por algo más caro (sin dinero de más antes) → vuelve a Apartado / Ir pagando y se borra la venta (como antes).
+- Apartado sin pagar al que se le baja el total por debajo de lo abonado → queda PAGADO con venta de hoy y `dineroDeMas` > 0.
+- Anular un abono de $300 de un pedido con abonos 300 + 200 y $250 ya sacados como dinero de más → 400 «…quedaría pagado en menos de cero»; anular el de 200 → pasa.
+- Cancelar el pedido después de regresar $100 de dinero de más → `dineroAlCancelar` = 400 (lo pagado neto), no 500.
+- Transferir desde un Apartado cancelado al que antes se le regresó dinero de más (salida `DINERO_DE_MAS`) → sí deja transferir (`hayDelPedido` solo
+  cuenta las salidas `CANCELACION`).
+- Las líneas viejas de la venta ya no existen y su liga a un viaje (`venta_detalle_lote`) se fue con ellas; las nuevas quedan ligadas otra vez.
+- Permisos: `POST …/dinero-de-mas` con solo `cambiar-articulo` → 200; con solo `abonar` → 403.
+
+- 🧪 Preparar prueba 29 → dos Ir pagando de 2 piezas pagados (FA con cliente sin registro, RE con nombre escrito), con su venta y sus líneas con fecha de hace
+  3 días. `fecharVentaDelPedido` con un pedido que tiene un producto que no es de prueba → error y no cambia nada.
+
+
+## 2026-12-18 — Revisión de ventas: «Lo pagado no coincide con los abonos» resta el dinero de más (R-E1)
+
+Dónde: `HallazgosJdbcAdapter` (consulta `ABONOS_NO_CUADRAN`, su respaldo en `consultasSinTablasNuevas`, `buscar`, `correr`, `abonosQueNoCuadran`).
+
+Debe comprobar:
+- Ir pagando con abonos $300, editado a $150 y los $150 dejados a favor (`saldo_a_favor_movimiento` tipo `DINERO_DE_MAS`) y `total_pagado` 150 → no sale en la revisión.
+- Lo mismo con los $150 regresados (`salida_dinero` motivo `DINERO_DE_MAS`) → no sale.
+- Abonos $300, $150 regresados y `total_pagado` 300 → sale con la frase «…sus abonos suman $300.00 y se le quitaron $150.00 que le sobraron al editarlo (deberían quedar $150.00).»
+- Una `salida_dinero` con motivo `CANCELACION` del mismo pedido no se resta.
+- Sin las tablas `salida_dinero` y `saldo_a_favor_movimiento` (base sin la migración #29) → usa la consulta de respaldo y sigue avisando como antes, sin «No se pudo revisar».
+- Un tipo sin respaldo al que le falta una tabla sigue dando `RevisionNoDisponible`.
+
+
+## 2026-12-18 — Reportes: el dinero cuenta el día que entra (R-A1)
+
+Dónde: `hexagonal/dineroporfecha` (`ConsultarDineroPorFechaService.delPeriodo`, `MovimientosDeDineroJdbcAdapter.entradas` y `salidas`);
+`ReporteVentasServiceImpl.reporteDiario`, `reporteMensual` y `diasDelMes`; `DashboardServiceImpl.resumen`; `GastosServiceImpl.reporte`;
+`GraficasJdbcAdapter.ventasPorFormaDePago`, `entradasPorFormaDePago`, `ventasPorMes` y `conElDineroQueEntro`.
+
+Debe comprobar:
+- Ir pagando de $500 (ganancia $200) con abonos $300 el 10/11 y $200 el 05/12 (se liquida el 05/12) → reporte del 10/11: `totalVenta` 300,
+  ganancia 0, ventas 0; del 05/12: `totalVenta` 200, ganancia 200, ventas 1. Mensual de noviembre: 300 y el día 10 aparece en `porDia`.
+- Venta directa de contado de $100 con tarjeta → cuenta $100 el día de la venta, con su comisión en «por forma de pago».
+- Abono de $50 pagado con saldo a favor → no suma; pago mixto $30 saldo + $20 efectivo → suma solo $20 en Efectivo.
+- Ir pagando cancelado con $300 en abonos y «Regresarlo» el 12/12 → los $300 cuentan en sus días y el 12/12 `salidasDeDinero` 300,
+  `dineroNeto` = entradas − 300. Con «Dejarlo a favor» → los $300 cuentan y no hay salida.
+- Ir pagando cancelado antes de R-D1 (sin `salida_dinero` ni `saldo_a_favor_movimiento` de `CANCELACION`) → sus abonos no cuentan.
+- Venta de contado «Devuelta» cuyo pedido tiene salida `CANCELACION` → la venta cuenta el día que se vendió y la salida resta el día que se
+  regresó; sin ese registro → no cuenta (como antes).
+- Ir pagando viejo con venta y sin ningún abono en `abono_pedido` → su venta cuenta el día de la venta.
+- Dinero de más regresado al editar (salida `DINERO_DE_MAS`) → resta el día que salió.
+- Dashboard: `ventasHoy` = entradas de hoy; `gananciaMes` sigue saliendo de las ventas.
+- Gráfica por mes: un mes con solo abonos sale con `ventas` > 0 y `numeroVentas` 0.
+- Base sin las tablas `salida_dinero` y `saldo_a_favor_movimiento` → sin error: salidas vacías y los cancelados no cuentan.
+- `delPeriodo` con desde después de hasta → `DineroPorFechaException`; el reporte de gastos con fechas al revés no truena (usa el criterio viejo).
+- Tests viejos: `GraficasJdbcAdapterTest` y los otros H2 construyen `new GraficasJdbcAdapter(jdbc)` → siguen con el criterio viejo (sin el puerto).
+
+- Prueba 30 (`PrepararPruebaService.prueba30`, `PedidosPruebaVentaAdapter.abonarEnElDia`): crea el IP con $50 abonados hace 2 días y $50
+  ayer, y el RG con $60 ayer; los abonos quedan con esas `fecha_pago` y el total pagado del IP es $100 de $150.
+- Abono con «Fecha de pago» de otro día en 💳 Dar abono → el dinero cuenta en ese día, no en el día en que se capturó.
+- Tests viejos: el doble de `PedidosPruebaPort` en `GenerarDatosPruebaServiceTest` no tiene `abonarEnElDia` → ese test ya no compila.
+
+## 2026-12-18 · Devolver artículos de un pedido ya cobrado (R-G2, dominio `hexagonal/devolucion`)
+
+Dónde: `PedidoADevolver.revisar`, `NotaDeDevolucion.de`, `DevolverArticulosService.devolver`, `PedidoParaDevolverJpaAdapter`,
+`DineroSobranteEnDevolucionAdapter`, `PiezasDanadasJdbcAdapter`, `DevolucionController`; `PedidoConDineroDeMas.dineroDeMas` (contado
+«Entregado»); `DineroDeMasService.resolver(…, porQue)`; `AbonoServiceImpl.rehacerVentaDelPedido`, `rehacerLineasDeLaVenta` (conserva el
+costo) y `lineasDeVentaDe` (copia la promoción); `MovimientosDeDineroJdbcAdapter`
+(regla D6); `ReporteVentasServiceImpl` (`perdidaPorDanados`); `PrepararPruebaService.prueba31`.
+
+Debe comprobar:
+- Contado «Entregado» de 3 piezas a $150 (costo $60), cliente sin registro: devolver 1 buena y 1 dañada sin elegir → total $150, stock del
+  artículo y del producto +1, `pieza_danada` con cantidad 1, costo 60, pérdida 60 y la fecha de hoy; sobran $300 a favor del cliente,
+  `totalPagado` del pedido queda en $150 (si era 0, como en un contado confirmado o cobrado con tarjeta, se queda en 0); la venta conserva su id y su fecha con 1 pieza, total $150 y costo 60.
+- El mismo con «REGRESARLO» → `salida_dinero` de $300 motivo `DINERO_DE_MAS` con fecha de hoy.
+- Contado vendido sin registrar al cliente y sin elegir → 400 «…solo se le pueden regresar…» y nada cambia (ni stock ni pedido).
+- Ir pagando «PAGADO» de 2 piezas ($300): devolver 1 buena con «REGRESARLO» → sigue «PAGADO», total $150, `totalPagado` 150, misma venta.
+- Grupo de precio 3 × $100 (normal $120), contado de 3 ($300): devolver 1 → las 2 que se quedan pasan a $120, total $240, sobran $60.
+- Línea de promoción sola o una promoción a medias → 400 «…la promoción se devuelve completa…»; la promoción completa → se acepta.
+- Devolver todas las piezas → 400 «…para eso cancélalo»; 0 piezas → 400; 4 de una línea de 3 → 400 «De «X» solo hay 3…»; negativas → 400.
+- Pedido «Pendiente», Apartado sin liquidar o cancelado → 400; pedido que no existe → 400 «Pedido no encontrado».
+- Nota con `<script>` o de 201 letras → 400; nota vacía → se guarda null.
+- Sin la tabla `pieza_danada`: con dañadas → 400 «Falta correr la migración…»; solo buenas → se hace.
+- Reporte diario de hoy → `perdidaPorDanados` 60; mensual → suma del mes y el día en `porDia` aunque no haya ventas ese día.
+- R-A1: contado de $300 vendido el día 10, devuelto el 18 con $100 regresados → el día 10 sigue en $300 de entrada, el 18 sale $100 en
+  salidas; con «a favor» → el 10 sigue en $300 y no hay salida. Sin las tablas de dinero devuelto, el 10 cuenta el total de la venta.
+- Editar (R-E1) un crédito pagado cuyo producto cambió de costo después de la venta → la venta conserva el costo de cuando se vendió.
+- Permiso: sin la acción `devolver-articulos` → 403; `/v1/devoluciones/otra-cosa` → 403.
+- Prueba 31: crea CO (contado de 3, cobrado y entregado, cliente sin registro) e IP (Ir pagando de 2 liquidado, nombre escrito).
+- Tests viejos: los dobles de `DineroDeMasCasoUso` e `IAbonoService` en los tests no implementan los métodos nuevos → ya no compilan;
+  `MovimientosDeDineroJdbcAdapterTest` (si existe con H2) puede necesitar las tablas `salida_dinero` y `saldo_a_favor_movimiento`.
+
+
+## 2026-12-19 · Comisión de terminal: efectivo y transferencia no restan, tarjeta resta tarifa más el IVA de la tarifa
+
+Pedido del dueño («Sí, arréglalo»): en QA una venta de $450 en efectivo restaba $87.75 de ganancia (19.5 %), porque la fila de
+efectivo del catálogo tenía tarifa de terminal y la comisión se calculaba como precio × (tarifa + IVA).
+
+Dónde: `hexagonal/comisionterminal/dominio/modelo/ComisionDeTerminal` (`formaDePagoSinTerminal`, `porcentajeDelPrecio`, `pesosDe`);
+`ComisionDelCatalogoDePagos.porcentajeDe` y `PESOS_DE_LA_VENTA_SQL`; `VentaServiceImpl.saveVentaDetalle`;
+`PedidoServiceImpl` (confirmar contado); `PedidoCobroAdapter.crearVenta` (cobro con Mercado Pago);
+`AbonoServiceImpl.rehacerLineasDeLaVenta` (editar R-E1 y devolver R-G2), `crearVentaDesdePedido`, `lineasDeVentaDe`;
+`GraficasJdbcAdapter.ventasPorFormaDePago` y `MovimientosDeDineroJdbcAdapter` (columna `comision`); calculadora:
+`ComisionTerminal.totalPct` y `ComisionesTerminalJpaAdapter.listar`.
+
+Debe comprobar:
+- `porcentajeDelPrecio("Efectivo", 3.5, 16)` → 0; `" EFECTIVO "` → 0; `"Transferencia"` y `"Trasferencia"` → 0; `null` como forma → se
+  trata como tarjeta.
+- `porcentajeDelPrecio("Tarjeta credito", 3.5, 16)` → 4.06; tarifa 3.5 con IVA `null` → 3.5; tarifa `null` o 0 → 0.
+- `pesosDe(450, 4.06)` → 18.27.
+- Venta directa en efectivo de $450 con costo $180 y fila de efectivo con tarifa → ganancia 270 (antes 182.25).
+- Venta directa con tarjeta a 1 pago (3.5 % + 16 % de IVA) de $450 con costo $180 → comisión 18.27, ganancia 251.73 (antes 182.25).
+- Confirmar un pedido de contado (`PedidoServiceImpl`) por transferencia → ganancia sin comisión; con tarjeta → la misma de arriba.
+- Cobro con Mercado Pago de un contado (`PedidoCobroAdapter`) → ganancia con 4.06 % de comisión, no 19.5 %.
+- Ir pagando o Apartado liquidado, aunque el último abono sea con tarjeta → la venta nace sin comisión.
+- Devolver 1 de 3 piezas de un contado cobrado con tarjeta → la venta rehecha sigue restando la comisión (4.06 % de lo que queda); de un
+  contado en efectivo → sin comisión, aunque la venta vieja la tuviera (se corrige al rehacerla).
+- Editar (R-E1) un crédito pagado → sigue sin comisión.
+- Reporte de formas de pago y de dinero por fecha: efectivo y transferencia con `comision` 0; tarjeta de $1000 a 3.5 % + 16 % → 40.60.
+- Calculadora `GET /mis-productos/v1/calculos-precio/comisiones` → ya no trae filas de efectivo ni transferencia; `totalPct` de
+  3.5 + 16 → 4.06.
+- Ventas ya guardadas no cambian su `ganancia_total` (no hay migración); solo las nuevas y las que se rehacen.
+
+Tests existentes que quedaron viejos: ninguno conocido (`VentaDirectaConTarjetaPendienteTest` y `VentaDirectaCampanaTest` arman tarifas
+pero no comparan la ganancia; no se corrieron).
+
+## 2026-12-20 · Prueba 32: un Apartado con precio de campaña para probar el aviso al pasarlo a Ir pagando (R-C1)
+
+**Qué:** botón «Preparar prueba 32» en Caché. Crea un Apartado de 2 piezas por la venta directa y le pone precio de campaña (60 % del
+precio, redondeado) con su marca, sin prender ninguna campaña. El aviso con montos vive en el front (`aviso-ir-pagando-campana.ts`).
+**Dónde:** `PrepararPruebaService.prueba32`; `EscenariosPruebaAdapter.precioDeCampanaEnPedido` y `exigirPedidoDePrueba`
+(ahora también la usa `fecharVentaDelPedido`); `EscenarioDePrueba.P32`.
+
+**Debe comprobar:**
+- Prueba 32 con un artículo de $250 → pedido APARTADO de 2 piezas con líneas a $150, subtotal $300, `total_pedido` $300 y una marca
+  de origen CAMPANA por línea con $250.
+- El detalle del pedido trae `tieneJuguetesConPrecioDeCampana` true y cada línea `precioNormal` 250 y `conPrecioDeCampana` true.
+- `precioDeCampanaEnPedido` sobre un pedido con alguna línea que no es de marca «Prueba QA» → `IllegalStateException` y no cambia nada.
+- `fecharVentaDelPedido` sigue igual: pedido real → `IllegalStateException` «…no se le cambia la fecha a su venta».
+- Cambiar el pedido a Ir pagando (`PUT /v1/pedidos/{id}/tipo` con FIADO) → líneas a $250, total $500, marcas borradas, nota en
+  observaciones; volver a pedir el detalle → ya sin `conPrecioDeCampana`.
+- Reiniciar la prueba 32 → cancela el Apartado anterior y crea uno nuevo.
+
+## 2026-12-20 · Corte de caja: un contado ya cobrado no sale «por cobrar» (R7)
+
+**Qué:** el cobro de un pedido desde Mis pedidos (💵 Cobrar) y el de tarjeta crean la venta pero dejan `total_pagado` en 0; el corte
+restaba `total − total_pagado` y ese pedido salía debiendo todo (visto en QA: #278, Entregado, «$150 de $150»). Ahora, en el corte, un
+pedido que no es Apartado ni Ir pagando y está en estado `Entregado` cuenta como pagado completo. No cambia datos ni el JSON.
+**Dónde:** `cortecaja/dominio/modelo/LoPagadoDelPedido.segun`; lo usa `PedidosAbiertosJpaAdapter.aDominio`.
+
+**Debe comprobar:**
+- `segun(null, "Entregado", 150, 0)` → 150; `segun("CONTADO", "entregado", 150, 0)` → 150 (sin importar mayúsculas).
+- `segun(null, "Entregado", 230, 230)` → 230 (el de venta directa ya traía lo cobrado).
+- `segun("FIADO", "Entregado", 300, 50)` → 50 y `segun("APARTADO", "Entregado", 300, 0)` → 0 (créditos: cuentan sus abonos).
+- `segun(null, "Pendiente", 150, 0)` → 0 (contado sin cobrar debe todo); `segun(null, null, 150, null)` → 0.
+- `segun(null, "Entregado", 150, 200)` → 200 (no baja lo guardado si es mayor).
+- Corte de caja con un pedido cobrado desde 💵 Cobrar → «Por cobrar» $0 y su zona suma el total en «Cobrado»; con el filtro
+  «por cobrar» ya no aparece.
+
+## 2026-12-24 · Filtro de admin: marcar «Código generado» y «Código real» trae los dos
+
+**Qué:** con las dos casillas marcadas el front no mandaba `codigoGenerado` y el back, sin ese parámetro, escondía los códigos
+generados (BRD-): salían solo los reales. Nuevo parámetro opcional `todosLosCodigos`; con `true` el filtro de código no aplica.
+**Dónde:** `ProductosControllerImpl.filtrarProductosAdmin` → `ProductosServiceImpl.filtrarProductosAdmin` →
+`IProductosRepository.buscarProductosAdminOrdenado`; `VarianteController.filtrarVariantesAdmin` →
+`VarianteServiceImpl.filtrarVariantesAdmin` → `IVarianteRepository.buscarVariantesAdmin` (query y countQuery).
+
+**Debe comprobar:**
+- `todosLosCodigos=true` → salen productos con código BRD- (o `codigoBarrasGenerado` true) y con código real; el total cuenta los dos.
+- `todosLosCodigos=true&codigoGenerado=true` → igual que solo `todosLosCodigos=true` (se ignora `codigoGenerado`).
+- Sin `todosLosCodigos`: `codigoGenerado=true` → solo BRD-; `codigoGenerado=false` o sin mandar → solo reales (como antes).
+- Lo mismo en `/v1/variantes/admin/filtrar`, combinado con talla/color/precio.
+- Caché: pedir sin `todosLosCodigos` y luego con `true` (mismos demás filtros) → resultados distintos (la llave lleva el nuevo campo).
+- `buscarProductosAdmin` (sin `todosLosCodigos`) y el buscador de `VarianteServiceImpl` (línea ~140) siguen escondiendo los BRD-.
+
+## 2026-12-25 · Dar de baja a un cliente sin borrar nada (nombre oculto como «Cliente dado de baja»)
+
+**Qué:** `clientes.activo` + `clientes.fecha_baja` (migración #31). `PUT /v1/clientes/{id}/baja` y `/{id}/reactivar`
+(pantallaEscribir de `clientes/buscar`). Con `activo=false` los getters de nombre de `Cliente` regresan
+`Cliente.NOMBRE_DADO_DE_BAJA` y apellidos vacíos; el nombre real sigue en la base (`get*Real()`, sin JSON).
+**Dónde:** `Cliente`, `ClienteServiceImpl.darDeBaja/reactivar/buscarClientes`, `ClienteControllerImpl` (save rechaza
+clientes dados de baja), `IClienteRepository.buscarPorNombre(activos)` y promociones, `IPedidoRepository`,
+`TarjetasDePedidoLector`, `GraficasJdbcAdapter` (nombre con `IF(c.activo = 0, ...)`), `RestockNotificacionService`,
+`VarianteServiceImpl` (~930), `PedidoServiceImpl` (~1581).
+
+**Debe comprobar:**
+- Baja: `activo=0`, `fecha_baja` llena, `usuario.enabled=false`; la fila del cliente, sus ventas, pedidos y rifas siguen ahí.
+- Baja de la propia cuenta del admin conectado → error, nada cambia.
+- `/buscar` (default) no trae al dado de baja; `/buscar?activos=false` solo trae dados de baja, con el nombre real.
+- JSON de venta/pedido/rifa con ese cliente: `nombrePersona = "Cliente dado de baja"`, apellidos `""`.
+- Tarjetas de Mis pedidos, saldos pendientes y mejores clientes (gráficas): «Cliente dado de baja». La versión de
+  la lista de pedidos sube al dar de baja (no se ve el nombre viejo por caché).
+- Guardar (`/save`) un cliente dado de baja → 400; guardar cualquier entidad con nombre «Cliente dado de baja» por
+  merge (p. ej. Rifa) → se rechaza y no pisa el nombre real.
+- Promociones, aviso de stock y seguimiento de pedido no le llegan al dado de baja.
+- Reactivar: `activo=1`, `fecha_baja` NULL, `usuario.enabled=true`; el nombre vuelve a verse en todo.
+
+## API keys y correos enviados (2026-12-29)
+
+`hexagonal/apikey`, `hexagonal/correoenviado`. Comprobado a mano en local; falta escribir los tests.
+
+**Debe comprobar**
+
+- `AlcanceDeApiKey`: solo lectura deja `GET`/`HEAD`; niega `POST/PUT/DELETE`, `GET /v1/imagenes/cache/limpiar`,
+  `/v1/imagenes/v3/cache/imagen/limpiar`, `/v1/pagos-tarjeta/1` y `/v1/mp/estado/x`; con `CONTESTAR_WHATSAPP` deja solo
+  `POST /v1/whatsapp/conversaciones/{id}/responder` y no `/plantilla`.
+- Ninguna clave entra a `/v1/api-keys/**` ni `/v1/auth/**` (también con diagonal al final o `%61pi-keys`), ni cambia
+  `/v1/usuarios`, `/v1/roles`, `/v1/menu`, `/v1/submenu`.
+- `VigenciaPedida`: 90 días si no se dice; vence a las 23:59:59; dar 30 días a una vigente suma a su fecha, a una vencida
+  o sin vencimiento cuenta desde hoy; fecha de hoy o de ayer → 400.
+- `ApiKey`: editar, dar tiempo, cambiar o revocar una revocada → 409; `POR_VENCER` con 7 días o menos.
+- `ValidarApiKeyService`: inventada, vencida, revocada o creador deshabilitado o sin `ROLE_ADMIN` → mismo 401; la
+  petición 61 en un minuto → 429; último uso a lo más una vez por minuto.
+- `IdentidadDeApiKey`: permisos solo del perfil (sin `usuario_submenu`); el `Usuario` del creador no cambia en la base;
+  al micro de imágenes viaja un JWT, nunca la clave.
+- `HistorialDeCorreosService`: si falla guardar, el correo sale igual y no se deshace la transacción de quien llamó.
+- `FiltroDeCorreos`: `buscar` de 2 letras → 400; `desde` mayor que `hasta` → 400; `tamano` máximo 50.
+- `RolesController.delete`: perfil con clave sin revocar → 409 con el nombre de la clave.

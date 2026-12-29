@@ -4,6 +4,7 @@ import com.ventas.key.mis.productos.dto.CompletarProductoDto;
 import com.ventas.key.mis.productos.dto.EstadoCargaProductoDto;
 import com.ventas.key.mis.productos.entity.Producto;
 import com.ventas.key.mis.productos.models.ResponseGeneric;
+import com.ventas.key.mis.productos.Utils.NombreArchivoImagen;
 import com.ventas.key.mis.productos.service.api.ICargaImagenService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,9 @@ public class CargaImagenesController {
         log.info("Carga rapida: recibiendo imagen {}", imagen.getOriginalFilename());
         try {
             byte[] bytes = imagen.getBytes();
+            if (!NombreArchivoImagen.esFotoAceptada(bytes)) {
+                return respuestaNoEsFoto(imagen);
+            }
             EstadoCargaProductoDto creado = cargaImagenService.crearBorrador();
             cargaImagenService.subirImagenAsync(creado.getProductoId(), creado.getVarianteId(), bytes, imagen.getOriginalFilename());
             return ResponseEntity.status(HttpStatus.CREATED).body(new ResponseGeneric<>(creado));
@@ -40,6 +44,16 @@ public class CargaImagenesController {
         }
     }
 
+    /**
+     * Un archivo que no es foto se rechaza antes de tocar la base: no crea borrador ni marca el
+     * producto como pendiente (QA 2026-12-24, pedido del dueño).
+     */
+    private ResponseEntity<ResponseGeneric<EstadoCargaProductoDto>> respuestaNoEsFoto(MultipartFile imagen) {
+        log.info("Carga rapida: se rechaza {} porque no es una foto", imagen.getOriginalFilename());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ResponseGeneric<>(null, "Ese archivo no es una foto. Solo se aceptan JPG, PNG, GIF o WEBP."));
+    }
+
     @PostMapping(value = "{productoId}/reintentar-imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ResponseGeneric<EstadoCargaProductoDto>> reintentarImagen(
             @PathVariable Integer productoId,
@@ -47,6 +61,9 @@ public class CargaImagenesController {
         log.info("Carga rapida: reintentando imagen para productoId={}", productoId);
         try {
             byte[] bytes = imagen.getBytes();
+            if (!NombreArchivoImagen.esFotoAceptada(bytes)) {
+                return respuestaNoEsFoto(imagen);
+            }
             EstadoCargaProductoDto estado = cargaImagenService.marcarPendienteParaReintento(productoId);
             cargaImagenService.subirImagenAsync(estado.getProductoId(), estado.getVarianteId(), bytes, imagen.getOriginalFilename());
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(new ResponseGeneric<>(estado));

@@ -4,6 +4,7 @@ import com.ventas.key.hexagonal.datosprueba.dominio.modelo.CompraConCodigo;
 import com.ventas.key.hexagonal.datosprueba.dominio.modelo.DatosDelModelo;
 import com.ventas.key.hexagonal.datosprueba.dominio.modelo.LineaDePedido;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -51,6 +52,12 @@ public interface EscenariosPruebaPort {
      * venta se le asigna a un cliente con cuenta como lo hace el administrador, y el código queda usado.
      */
     CompraConCodigo compraConCodigo(String prueba, String clave, int usuarioId, List<LineaDePedido> lineas, boolean yaUsado);
+
+    /**
+     * Pasa el pedido en línea del cliente ({@link #pedidoDelCliente}) a Ir pagando con un adelanto en efectivo, como 🔁 Cambiar forma
+     * de cobro. Sirve para que el cliente tenga dinero pagado en un pedido (prueba 33: al cancelarlo queda a su favor).
+     */
+    void pasarAIrPagandoConAdelanto(int pedidoId, double adelanto, int usuarioId);
 
     /** Lo cancela como el boton ✖ Cancelar con el motivo "El cliente aviso" (devuelve el stock). */
     void cancelar(int pedidoId);
@@ -106,6 +113,18 @@ public interface EscenariosPruebaPort {
 
     /** Borra las campañas de prueba APAGADAS de esa prueba (su nombre empieza con «QA Prueba {prueba} »). Regresa cuántas. 0 si no hay tabla. */
     int quitarCampanasDeLaPrueba(String prueba);
+
+    /**
+     * Le pone a la venta de ese pedido (y a sus líneas) otra fecha, como si se hubiera pagado ese día. Solo para pedidos de
+     * prueba: así se ve que al editarlo la venta se queda con su fecha (R-E1).
+     */
+    void fecharVentaDelPedido(int pedidoId, LocalDate dia);
+
+    /**
+     * Deja las líneas de un pedido de prueba cobradas a {@code precioCampana} por pieza, con su marca de precio de campaña (el precio de antes
+     * se guarda como lo guarda la venta con campaña), como si se hubiera apartado con la campaña. Sin prender ninguna campaña (R-C1, prueba 32).
+     */
+    void precioDeCampanaEnPedido(int pedidoId, double precioCampana);
 
     /** Que la tienda muestre lo nuevo de inmediato (la misma limpieza que hace guardar un pedido). */
     void limpiarCache();

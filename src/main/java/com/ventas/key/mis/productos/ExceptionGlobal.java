@@ -17,10 +17,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.validation.FieldError;
+import jakarta.validation.ConstraintViolation;
 
 import java.util.stream.Collectors;
 
@@ -87,10 +92,43 @@ public class ExceptionGlobal {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ResponseGeneric<Void>> validacionFallida(MethodArgumentNotValidException ex) {
         String errores = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+                .map(ExceptionGlobal::mensajeDeCampoParaUsuario)
                 .collect(Collectors.joining(", "));
         log.warn("Validacion fallida: {}", errores);
         return build(HttpStatus.BAD_REQUEST, "Datos invalidos: " + errores);
+    }
+
+    /**
+     * R-09 (QA 2026-12-12): el mensaje salia como "userName: El nombre de usuario no puede...",
+     * con el nombre interno del campo en ingles delante. Si el mensaje lo escribimos nosotros
+     * (message = "..." en la anotacion) ya dice de que campo habla y va solo. Si es el mensaje
+     * por defecto de Bean Validation ("{jakarta.validation...}", ej. "must not be null"), se deja
+     * el nombre del campo para que se sepa cual fallo.
+     */
+    private static String mensajeDeCampoParaUsuario(FieldError errorDeCampo) {
+        if (esMensajePropio(errorDeCampo)) {
+            return errorDeCampo.getDefaultMessage();
+        }
+        return errorDeCampo.getField() + ": " + errorDeCampo.getDefaultMessage();
+    }
+
+    private static boolean esMensajePropio(FieldError errorDeCampo) {
+        if (!errorDeCampo.contains(ConstraintViolation.class)) {
+            return false;
+        }
+        String plantillaDelMensaje = errorDeCampo.unwrap(ConstraintViolation.class).getMessageTemplate();
+        return plantillaDelMensaje != null && !plantillaDelMensaje.startsWith("{");
+    }
+
+    /**
+     * X11 (QA 2026-12-12): una ruta que no existe (ej. /v1/productos/noExiste) caia en el
+     * catch-all de Exception y respondia 500 "Error interno del servidor", y dejaba un error en
+     * el log por cada escaneo de rutas. Es un 404.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ResponseGeneric<Void>> recursoNoEncontrado(NoResourceFoundException ex) {
+        log.debug("Ruta inexistente: {}", ex.getResourcePath());
+        return build(HttpStatus.NOT_FOUND, "Recurso no encontrado");
     }
 
     // Sin este handler, un @RequestParam obligatorio que no llega (ej. varianteId en los
@@ -102,6 +140,22 @@ public class ExceptionGlobal {
     public ResponseEntity<ResponseGeneric<Void>> parametroFaltante(MissingServletRequestParameterException ex) {
         log.warn("Parametro requerido faltante: {}", ex.getMessage());
         return build(HttpStatus.BAD_REQUEST, "Falta el parámetro requerido: " + ex.getParameterName());
+    }
+
+    // H-13 (QA 2026-12-12): un @RequestHeader obligatorio que no llega lanza esta excepcion antes
+    // de entrar al metodo; sin handler propio caia en el catch-all y salia como 500.
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ResponseGeneric<Void>> encabezadoFaltante(MissingRequestHeaderException ex) {
+        log.warn("Encabezado requerido faltante: {}", ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "Falta el encabezado requerido: " + ex.getHeaderName());
+    }
+
+    // H-15 (QA 2026-12-12): ?page=abc es RuntimeException, caia en el handler de abajo y el
+    // mensaje tecnico se convertia en "No se pudo guardar el cambio" aunque fuera una consulta.
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ResponseGeneric<Void>> parametroConTipoInvalido(MethodArgumentTypeMismatchException ex) {
+        log.warn("Parametro con valor invalido: {}", ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "El parámetro " + ex.getName() + " tiene un valor inválido");
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

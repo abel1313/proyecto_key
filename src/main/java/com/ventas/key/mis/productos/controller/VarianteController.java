@@ -225,6 +225,9 @@ public class VarianteController extends AbstractController<
             @RequestParam(required = false) Boolean conImagenes,
             @RequestParam(required = false) Boolean habilitado,
             @RequestParam(required = false) Boolean codigoGenerado,
+            // true = el admin marco "Codigo generado" y "Codigo real" a la vez: trae los dos (sin esto,
+            // codigoGenerado nulo esconde los generados BRD-). QA 2026-12-24.
+            @RequestParam(required = false) Boolean todosLosCodigos,
             // Mismo filtro de fecha que ProductosControllerImpl.filtrarProductosAdmin -- ver
             // comentario ahi para el motivo (codigo de barras al azar de la carga rapida).
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
@@ -240,7 +243,7 @@ public class VarianteController extends AbstractController<
             @RequestParam(defaultValue = "1") int pagina,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(new ResponseGeneric<>(sGenerico.filtrarVariantesAdmin(
-                nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, fechaDesde, fechaHasta,
+                nombreOCodigo, conStock, conImagenes, habilitado, codigoGenerado, todosLosCodigos, fechaDesde, fechaHasta,
                 talla, color, marca, precioMin, precioMax, categoria, pagina, size)));
     }
 

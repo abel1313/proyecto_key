@@ -60,7 +60,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
                 + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
                 + "<p><strong>Motivo:</strong> " + esc(motivo.descripcion()) + ".</p>"
                 + "<p><strong>Su último mensaje:</strong><br>" + esc(recortar(ultimoMensaje)) + "</p>"
-                + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
+                + "<p>Contéstale desde <strong>Mensajes de clientes → WhatsApp</strong>.</p>";
         String asunto = "WhatsApp: " + paraAsunto(quien) + " necesita a una persona";
         try {
             ejecutor.execute(() -> enviar(asunto, html));
@@ -71,6 +71,11 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
 
     @Override
     public void clienteLlegoAlLimiteDelDia(String telefono, String nombre, String ultimoMensaje, int limiteDiario) {
+        clienteLlegoAlLimiteDelDia(telefono, nombre, ultimoMensaje, limiteDiario, false);
+    }
+
+    @Override
+    public void clienteLlegoAlLimiteDelDia(String telefono, String nombre, String ultimoMensaje, int limiteDiario, boolean conVentaEnCurso) {
         if (destinatario == null || destinatario.isBlank()) {
             log.warn("WhatsApp: no hay correo de administrador configurado (chat.admin-email), no se manda el aviso del límite diario");
             return;
@@ -79,9 +84,12 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
         String html = "<p><strong>" + esc(quien) + "</strong> (+" + esc(telefono) + ") ya usó sus " + limiteDiario
                 + " mensajes de hoy con el asistente de WhatsApp y volvió a escribir.</p>"
                 + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
+                + (conVentaEnCurso
+                        ? "<p><strong>Venía en medio de una compra</strong> (tenía artículos en su pedido o iba dando sus datos): retómala tú para no perder la venta.</p>"
+                        : "")
                 + "<p>El asistente <strong>ya no le contesta</strong> hasta mañana. Si no es spam, atiéndelo tú.</p>"
                 + "<p><strong>Su último mensaje:</strong><br>" + esc(recortar(ultimoMensaje)) + "</p>"
-                + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
+                + "<p>Contéstale desde <strong>Mensajes de clientes → WhatsApp</strong>.</p>";
         String asunto = "WhatsApp: " + paraAsunto(quien) + " llegó al límite de mensajes de hoy";
         try {
             ejecutor.execute(() -> enviar(asunto, html));
@@ -101,7 +109,7 @@ public class AvisoAdministradorCorreoAdapter implements AvisoAlAdministradorPort
                 + "<p><strong>Cuándo:</strong> " + cuando() + ".</p>"
                 + "<p>El asistente está en <strong>modo de prueba</strong>: solo lo saludó y no le contesta más. Atiéndelo tú.</p>"
                 + "<p><strong>Su mensaje:</strong><br>" + esc(recortar(mensaje)) + "</p>"
-                + "<p>Contéstale desde <strong>Sistema → WhatsApp</strong>.</p>";
+                + "<p>Contéstale desde <strong>Mensajes de clientes → WhatsApp</strong>.</p>";
         String asunto = "WhatsApp: " + paraAsunto(quien) + " escribió (modo de prueba)";
         try {
             ejecutor.execute(() -> enviar(asunto, html));

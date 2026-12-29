@@ -21,6 +21,15 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
     List<Pedido> findByEstadoPedidoAndFechaRecogidaIsNotNullAndFechaRecogidaLessThanEqual(
             String estadoPedido, LocalDate fecha);
 
+    /**
+     * Pedidos Pendiente sin entregar que ya pasaron el mes de respaldo (A4 de {@code hexagonal/pedidoatrasado}): su fecha
+     * de recogida, o la fecha en que se hicieron si no tienen, es {@code fechaBaseLimite} o antes.
+     */
+    @Query("SELECT p FROM Pedido p WHERE p.estadoPedido = 'Pendiente' AND p.entregado = false"
+            + " AND ((p.fechaRecogida IS NOT NULL AND p.fechaRecogida <= :fechaBaseLimite)"
+            + " OR (p.fechaRecogida IS NULL AND p.fechaPedido <= :fechaBaseLimite))")
+    List<Pedido> pendientesQuePasaronElMes(@org.springframework.data.repository.query.Param("fechaBaseLimite") LocalDate fechaBaseLimite);
+
     // "Entregas por zona" (2026-09-04): pedidos pendientes de una zona real (no "recoger en
     // tienda") dentro de la semana de pedido -- excluye ramos de flores, que tienen su propio
     // flujo de fecha/hora por pedido (RamoPedidoDetalle), no se agrupan por viaje semanal.
@@ -93,7 +102,7 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
       JSON_OBJECT(
         'cliente', JSON_OBJECT(
         'id', c.id,
-        'nombreCliente', c.nombre_persona,
+        'nombreCliente', IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona),
         'correoElectronico', c.correo_electronico,
         'numeroTelefonico', c.numero_telefonico\s
         ),
@@ -131,7 +140,7 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
       JSON_OBJECT(
         'cliente', JSON_OBJECT(
         'id', c.id,
-        'nombreCliente', c.nombre_persona,
+        'nombreCliente', IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona),
         'correoElectronico', c.correo_electronico,
         'numeroTelefonico', c.numero_telefonico\s
         ),
@@ -171,7 +180,7 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
       JSON_OBJECT(
         'cliente', JSON_OBJECT(
         'id', c.id,
-        'nombreCliente', c.nombre_persona,
+        'nombreCliente', IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona),
         'correoElectronico', c.correo_electronico,
         'numeroTelefonico', c.numero_telefonico\s
         ),
@@ -221,7 +230,7 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
       JSON_OBJECT(
         'cliente', JSON_OBJECT(
           'id',                COALESCE(csr.id, c.id),
-          'nombreCliente',     IF(p.datos_visibles = 'CLIENTE', COALESCE(csr.nombre_persona, c.nombre_persona), COALESCE(csr.nombre_persona, NULLIF(TRIM(p.nombre_receptor), ''), c.nombre_persona)),
+          'nombreCliente',     IF(p.datos_visibles = 'CLIENTE', COALESCE(csr.nombre_persona, IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona)), COALESCE(csr.nombre_persona, NULLIF(TRIM(p.nombre_receptor), ''), IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona))),
           'correoElectronico', IF(csr.id IS NOT NULL, csr.correo_electronico, c.correo_electronico),
           'numeroTelefonico',  IF(csr.id IS NOT NULL, csr.numero_telefonico, c.numero_telefonico),
           'sinRegistro',       csr.id IS NOT NULL
@@ -295,7 +304,7 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
     @Query(value = """
         SELECT DISTINCT
             COALESCE(csr.id, c.id)                                           AS clientePedidoId,
-            COALESCE(csr.nombre_persona, c.nombre_persona)                   AS nombre,
+            COALESCE(csr.nombre_persona, IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona))                   AS nombre,
             IF(csr.id IS NOT NULL, csr.numero_telefonico, c.numero_telefonico)             AS telefono,
             IF(csr.id IS NOT NULL, csr.correo_electronico, c.correo_electronico)           AS correo,
             csr.id IS NOT NULL                                               AS sinRegistro
@@ -318,7 +327,7 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
     @Query(value = """
         SELECT DISTINCT
             COALESCE(csr.id, c.id)                                           AS clientePedidoId,
-            COALESCE(csr.nombre_persona, c.nombre_persona)                   AS nombre,
+            COALESCE(csr.nombre_persona, IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona))                   AS nombre,
             IF(csr.id IS NOT NULL, csr.numero_telefonico, c.numero_telefonico)             AS telefono,
             IF(csr.id IS NOT NULL, csr.correo_electronico, c.correo_electronico)           AS correo,
             csr.id IS NOT NULL                                               AS sinRegistro
@@ -337,7 +346,7 @@ public interface IPedidoRepository extends BaseRepository<Pedido,Integer>{
       JSON_OBJECT(
         'cliente', JSON_OBJECT(
           'id',                COALESCE(csr.id, c.id),
-          'nombreCliente',     IF(p.datos_visibles = 'CLIENTE', COALESCE(csr.nombre_persona, c.nombre_persona), COALESCE(csr.nombre_persona, NULLIF(TRIM(p.nombre_receptor), ''), c.nombre_persona)),
+          'nombreCliente',     IF(p.datos_visibles = 'CLIENTE', COALESCE(csr.nombre_persona, IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona)), COALESCE(csr.nombre_persona, NULLIF(TRIM(p.nombre_receptor), ''), IF(c.activo = 0, 'Cliente dado de baja', c.nombre_persona))),
           'correoElectronico', IF(csr.id IS NOT NULL, csr.correo_electronico, c.correo_electronico),
           'numeroTelefonico',  IF(csr.id IS NOT NULL, csr.numero_telefonico, c.numero_telefonico),
           'sinRegistro',       csr.id IS NOT NULL

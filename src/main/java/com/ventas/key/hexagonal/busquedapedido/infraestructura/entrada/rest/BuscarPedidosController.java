@@ -88,8 +88,26 @@ public class BuscarPedidosController {
                 uno(orden, OrdenDePedidos.class, "orden"),
                 pagina, tamano);
 
-        // R18: la misma combinacion de filtros, sin cambios en los pedidos, sale del cache.
-        PedidosEncontradosResponse respuesta = cache.obtener(filtro, () -> {
+        return ResponseEntity.ok(new ResponseGeneric<>(buscarConCache(filtro)));
+    }
+
+    /**
+     * Cuantos pedidos salen en el aviso de atrasados (R20, {@code hexagonal/pedidoatrasado}). Es el total de la misma lista
+     * que abre el aviso ({@code /buscar?entrega=PENDIENTES_ATRASADOS}), asi que el numero y la lista nunca dicen cosas
+     * distintas, y usa el mismo cache. Permiso: la accion "aviso-atrasados" de Mis pedidos (SecurityConfig).
+     */
+    @GetMapping("/atrasados/conteo")
+    public ResponseEntity<ResponseGeneric<java.util.Map<String, Long>>> contarAtrasados() {
+        FiltroPedidos soloAtrasados = new FiltroPedidos(
+                null, Set.of(), Set.of(), Set.of(), null, null, null,
+                CuandoSeEntrega.PENDIENTES_ATRASADOS, null, null, null, false, false, null, 0, 1);
+        long cantidad = buscarConCache(soloAtrasados).totalRegistros();
+        return ResponseEntity.ok(new ResponseGeneric<>(java.util.Map.of("cantidad", cantidad)));
+    }
+
+    /** R18: la misma combinacion de filtros, sin cambios en los pedidos, sale del cache. */
+    private PedidosEncontradosResponse buscarConCache(FiltroPedidos filtro) {
+        return cache.obtener(filtro, () -> {
             PaginaDePedidos encontrados = casoUso.buscar(filtro);
             return new PedidosEncontradosResponse(
                     tarjetas.tarjetas(encontrados.pedidoIds()),
@@ -97,7 +115,6 @@ public class BuscarPedidosController {
                     encontrados.totalRegistros(),
                     encontrados.pagina());
         });
-        return ResponseEntity.ok(new ResponseGeneric<>(respuesta));
     }
 
     @ExceptionHandler(FiltroInvalidoException.class)

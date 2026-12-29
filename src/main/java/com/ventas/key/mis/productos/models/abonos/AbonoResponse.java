@@ -22,6 +22,8 @@ public class AbonoResponse {
     private String nota;
     private Double montoDado;
     private Double cambio;
+    /** Solo al registrar: la parte del abono que salió del saldo a favor (null si no se usó). {@code monto} es el total. */
+    private Double montoConSaldo;
     // Solo presentes al registrar un abono (POST); null en GET de historial
     private String estadoPedido;
     private Double saldoRestante;

@@ -109,6 +109,35 @@ deshabilitar el producto no lo cancela. Si la pieza sigue en la tienda, se entre
 
 Vive en `ArticuloAVender` para que los cuatro caminos digan lo mismo y en el mismo orden.
 
+### R5 — El stock de un artículo nunca es negativo (2026-12-15)
+
+El stock de un artículo son piezas que se apartan del producto: menos de cero no existe. Un alta o
+una edición con stock menor a cero se rechaza con **400** y el mensaje *"El stock del artículo no
+puede ser negativo. Escribe 0 o un número mayor."*. Cero sí se vale (un artículo agotado).
+
+Por qué: el alta con stock −1 se guardaba, y como el reparto suma los stocks de los artículos, el
+producto quedaba con *"Repartido: −1 · Libre: 4"* teniendo 3 piezas. Se podía repartir stock que
+no existía (prueba 2.3.3 de QA). Vive en `ArticuloDeAlta.pideStockNegativo()`.
+
+### R6 — Un producto no tiene dos artículos iguales (2026-12-15)
+
+Dos artículos **habilitados** del mismo producto no pueden tener los mismos datos propios: talla,
+color, marca, presentación, contenido neto y descripción, ya con lo que heredan del producto (R2) y
+sin importar mayúsculas ni espacios de sobra. El alta del repetido se rechaza con **409** y un
+mensaje que dice cuál ya existe y qué hacer: cambiarle el stock al que ya está, o distinguir el
+nuevo con otra talla, color o marca.
+
+- Se revisa también **dentro del mismo guardado** (dos tallas iguales en la sección de varias).
+- Un artículo **deshabilitado** no cuenta: ya no existe para el negocio (igual que en el reparto de
+  stock).
+- **Editar** un artículo solo se revisa si le cambian sus datos propios. Así se le puede cambiar el
+  stock a uno que ya estaba repetido de antes de esta regla.
+- La descripción entra a propósito: hay bolsas que solo se distinguen por el diseño que dice la
+  descripción, y bloquearlas sería perder un alta real (mismo criterio conservador que R1).
+
+Por qué: en QA se guardó dos veces *AZUL · M · QA MARCA* en el mismo producto y las dos quedaron
+activas (prueba 2.3.4). Vive en `IdentidadDeArticulo` y `ArticuloDeAlta.identidad(...)`.
+
 ---
 
 ## Por qué vive aquí y no en `VarianteServiceImpl`

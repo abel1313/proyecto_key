@@ -67,7 +67,7 @@ public class CalcularPrecioResponseDto {
     // true si algun liston quedo con frase personalizada sin validar todavia. NO implica que se
     // cobre nada ahora -- el anticipo real (monto + cuando se cobra) se define recien cuando el
     // admin valida la frase (ver POST /v1/flores/pedidos/detalle/{id}/validar-frase). El texto
-    // de aviso para el cliente esta en FloresEternasConstantes.AVISO_FRASE_PENDIENTE.
+    // de aviso para el cliente esta en FloresEternasConstantes.avisoFrasePendiente.
     private Boolean tieneListonPendienteValidacion;
     private String avisoFrasePendiente;
 

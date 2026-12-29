@@ -117,11 +117,12 @@ public class LigasManualesJdbcAdapter implements LigasManualesPort {
         }
     }
 
+    /** Las ligas a mano del viaje. El flete por pieza es el que tiene HOY el renglón del viaje, no el copiado al ligar (2026-12-16). */
     @Override
     public List<LigaManualDelViaje> ligasManualesDe(int viajeId) {
         return jdbc.query("""
                 SELECT vdl.id AS lid, ve.id AS vid, d.id AS did, ve.fecha_venta AS fecha, clp.producto_id AS pid, p.nombre AS producto,
-                       vdl.cantidad AS cantidad, vdl.flete_por_pieza AS flete
+                       vdl.cantidad AS cantidad, clp.flete_por_pieza AS flete
                 FROM venta_detalle_lote vdl
                 JOIN compra_lote_producto clp ON clp.id = vdl.compra_lote_producto_id
                 JOIN producto p ON p.id = clp.producto_id

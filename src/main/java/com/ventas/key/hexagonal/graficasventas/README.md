@@ -3,6 +3,9 @@
 Los números de las gráficas del Dashboard. **Solo lee.** Plan y siguientes gráficas: `PLAN_REVISION_VENTAS_Y_GRAFICAS.md`.
 
 ## Reglas
+- **Dinero por el día que entra (R-A1, 2026-12-18):** «Por forma de pago» y «Ventas y gastos por mes» (y el comparativo del mes) cuentan
+  el dinero con `hexagonal/dineroporfecha`: ventas de contado el día de la venta y cada abono de Apartado / Ir pagando el día del abono,
+  con su forma de pago. El número de ventas y la ganancia siguen por fecha de la venta (la de un Ir pagando, el día que se liquida).
 - Las ventas con estado **«Devuelta» no cuentan** (mismo criterio que las tarjetas del Dashboard: `IVentaRepository.sumVentas`).
 - **Ganancia neta = ganancia − gastos** (misma cuenta que la tarjeta «Ganancia neta»); gastos = `gastos_surtir.precio_gasto`.
 - **Comisión** de una forma de pago = `total_venta × (tarifa + IVA de la terminal) / 100`, la misma cuenta con la que se calcula la

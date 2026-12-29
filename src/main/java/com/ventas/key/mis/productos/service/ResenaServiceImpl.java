@@ -56,7 +56,7 @@ public class ResenaServiceImpl {
             throw new RuntimeException("Ya dejaste una resena para este producto, puedes editarla en vez de crear otra");
         }
         if (!iDetalleVentaVarianteRepository.existsByVariante_IdAndVenta_Cliente_Id(variante.getId(), cliente.getId())) {
-            throw new RuntimeException("Solo puedes resenar productos que hayas comprado");
+            throw new RuntimeException("Solo puedes reseñar productos que hayas comprado");
         }
 
         Resena resena = new Resena();

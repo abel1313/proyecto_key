@@ -82,7 +82,7 @@ public final class MensajesParaUsuario {
             }
             // Un id interno (123) o una clave compuesta (12-34) no le dicen nada a quien usa la pantalla: se omite el valor.
             boolean mostrarValor = !valor.matches("\\d+(-\\d+)*") || valor.length() > 6;
-            return (que == null ? "Ese dato" : que) + (mostrarValor ? " «" + valor + "»" : "") + " ya está registrado. Escribe uno diferente.";
+            return (que == null ? "Ese dato" : que) + (mostrarValor ? " «" + valor + "»" : "") + " ya existe. Escribe un valor diferente.";
         }
         String bajo = m.toLowerCase(Locale.ROOT);
         Matcher largo = DATO_LARGO.matcher(m);
@@ -106,7 +106,28 @@ public final class MensajesParaUsuario {
         return "No se pudo guardar el cambio. Revisa los datos e intenta de nuevo; si sigue igual, avisa al administrador.";
     }
 
+    /**
+     * Nombre que ve el cliente para las columnas que salen en sus pantallas (QA 2026-12-12, S-04):
+     * antes el aviso decía «nombre persona» o «apeido paterno», que son nombres internos.
+     */
+    private static final Map<String, String> NOMBRE_EN_PANTALLA_POR_COLUMNA = Map.ofEntries(
+            Map.entry("nombre_persona", "Nombre"),
+            Map.entry("segundo_nombre", "Segundo nombre"),
+            Map.entry("apeido_paterno", "Apellido paterno"),
+            Map.entry("apeido_materno", "Apellido materno"),
+            Map.entry("correo_electronico", "Correo electrónico"),
+            Map.entry("numero_telefonico", "Teléfono"),
+            Map.entry("codigo_postal", "Código postal"),
+            Map.entry("calle", "Calle"),
+            Map.entry("colonia", "Colonia"),
+            Map.entry("municipio", "Municipio"),
+            Map.entry("referencias", "Referencias"));
+
     private static String legible(String columna) {
-        return columna == null ? "" : columna.replace('_', ' ');
+        if (columna == null) {
+            return "";
+        }
+        String nombreEnPantalla = NOMBRE_EN_PANTALLA_POR_COLUMNA.get(columna.toLowerCase(Locale.ROOT));
+        return nombreEnPantalla != null ? nombreEnPantalla : columna.replace('_', ' ');
     }
 }

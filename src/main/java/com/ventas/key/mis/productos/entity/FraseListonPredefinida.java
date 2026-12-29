@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.entity;
 
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
@@ -22,6 +23,7 @@ public class FraseListonPredefinida extends BaseId {
     @Column(nullable = false, length = 200)
     private String texto;
 
+    @PositiveOrZero(message = "El precio de la frase no puede ser negativo")
     @Column(nullable = false)
     private Double precio;
 

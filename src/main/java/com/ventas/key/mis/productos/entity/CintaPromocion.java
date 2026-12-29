@@ -25,4 +25,17 @@ public class CintaPromocion extends BaseId {
 
     @Column(nullable = false)
     private Integer orden = 0;
+
+    /** Lo que ve el cliente al darle clic a la frase (opcional). Columna de migration_cinta_promocion_ligas.sql (2026-12-16). */
+    @Size(max = 300, message = "La explicacion no puede superar 300 caracteres")
+    @Column(length = 300)
+    private String explicacion;
+
+    /** Si trae valor, la frase solo se ve mientras ESA campana este activa y dentro de sus fechas. */
+    @Column(name = "campana_id")
+    private Integer campanaId;
+
+    /** Si trae valor, la frase solo se ve mientras ESE descuento por cantidad (tabla grupo_precio_cantidad) este activo y en fechas. */
+    @Column(name = "grupo_precio_id")
+    private Integer descuentoPorCantidadId;
 }

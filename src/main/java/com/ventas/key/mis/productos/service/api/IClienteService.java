@@ -20,7 +20,12 @@ public interface IClienteService extends ICrud<
 
     ResponseGeneric<Cliente> findClienteById(int id);
 
-    PageableDto<List<ClienteBusquedaDto>> buscarClientes(String nombre, int page, int size);
+    PageableDto<List<ClienteBusquedaDto>> buscarClientes(String nombre, int page, int size, boolean activos);
+
+    // Baja sin borrar nada / reactivación -- ver ClienteServiceImpl.darDeBaja.
+    ResponseGeneric<String> darDeBaja(int idCliente);
+
+    ResponseGeneric<String> reactivar(int idCliente);
 
     // Detalle completo para la pantalla admin de ver/editar cliente -- ver ClienteAdminDetalleDto.
     ResponseGeneric<Optional<ClienteAdminDetalleDto>> obtenerDetalleAdmin(int id);

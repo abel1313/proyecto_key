@@ -14,7 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Bloqueos y cooldown del chat del sitio y los bots de redes (con la clave "whatsapp:" + número), más un tope de
- * mensajes PROPIO de WhatsApp: {@code whatsapp.bot.max-mensajes-por-dia} (20) por número y por DÍA de México. El
+ * mensajes PROPIO de WhatsApp: {@code whatsapp.bot.max-mensajes-por-dia} (20) por número y por ventana de 12 h; si el
+ * cliente tuvo una venta en curso, aplica {@code whatsapp.bot.max-mensajes-con-venta} (40). El
  * contador se reinicia solo a las 00:00 y no bloquea a nadie: cuando se acaba, el bot deja de contestar hasta el día
  * siguiente y se avisa al administrador una vez. El límite por hora (200) del sitio y de Facebook/Instagram no se toca.
  *
@@ -30,18 +31,22 @@ public class ControlDeAbusoWhatsappAdapter implements ControlDeAbusoWhatsappPort
 
     private final ChatbotBlockService bloqueos;
     private final int maxMensajesPorDia;
+    private final int maxMensajesConVenta;
     private final Clock reloj;
     private final Map<String, DiaDeUnNumero> hoy = new ConcurrentHashMap<>();
 
     @org.springframework.beans.factory.annotation.Autowired
     public ControlDeAbusoWhatsappAdapter(ChatbotBlockService bloqueos,
-                                         @Value("${whatsapp.bot.max-mensajes-por-dia:20}") int maxMensajesPorDia) {
-        this(bloqueos, maxMensajesPorDia, Clock.system(MEXICO));
+                                         @Value("${whatsapp.bot.max-mensajes-por-dia:20}") int maxMensajesPorDia,
+                                         @Value("${whatsapp.bot.max-mensajes-con-venta:40}") int maxMensajesConVenta) {
+        this(bloqueos, maxMensajesPorDia, maxMensajesConVenta, Clock.system(MEXICO));
     }
 
-    ControlDeAbusoWhatsappAdapter(ChatbotBlockService bloqueos, int maxMensajesPorDia, Clock reloj) {
+    ControlDeAbusoWhatsappAdapter(ChatbotBlockService bloqueos, int maxMensajesPorDia, int maxMensajesConVenta, Clock reloj) {
         this.bloqueos = bloqueos;
         this.maxMensajesPorDia = maxMensajesPorDia;
+        // Con venta nunca es MENOS que sin venta (si alguien configura al revés, se respeta el tope sin venta).
+        this.maxMensajesConVenta = Math.max(maxMensajesPorDia, maxMensajesConVenta);
         this.reloj = reloj;
     }
 
@@ -66,12 +71,40 @@ public class ControlDeAbusoWhatsappAdapter implements ControlDeAbusoWhatsappPort
     @Override
     public boolean limiteExcedido(String clave) {
         DiaDeUnNumero d = hoy.get(clave);
-        return d != null && vigente(d) && d.mensajes >= maxMensajesPorDia;
+        return d != null && vigente(d) && d.mensajes >= topeDe(d);
+    }
+
+    @Override
+    public boolean limiteExcedido(String clave, boolean conVentaEnCurso) {
+        if (conVentaEnCurso) {
+            DiaDeUnNumero d = hoy.computeIfAbsent(clave, k -> new DiaDeUnNumero(hoy()));
+            synchronized (d) {
+                reiniciarSiEsOtroDia(clave, d);
+                hoy.get(clave).tuvoVenta = true;
+            }
+        }
+        return limiteExcedido(clave);
     }
 
     @Override
     public int limiteDiario() {
         return maxMensajesPorDia;
+    }
+
+    @Override
+    public int limiteDiario(String clave) {
+        DiaDeUnNumero d = hoy.get(clave);
+        return d == null || !vigente(d) ? maxMensajesPorDia : topeDe(d);
+    }
+
+    @Override
+    public boolean tuvoVentaEnCurso(String clave) {
+        DiaDeUnNumero d = hoy.get(clave);
+        return d != null && vigente(d) && d.tuvoVenta;
+    }
+
+    private int topeDe(DiaDeUnNumero d) {
+        return d.tuvoVenta ? maxMensajesConVenta : maxMensajesPorDia;
     }
 
     @Override
@@ -128,6 +161,8 @@ public class ControlDeAbusoWhatsappAdapter implements ControlDeAbusoWhatsappPort
         final Instant dia;
         int mensajes;
         boolean avisado;
+        /** Tuvo una venta en curso en esta ventana de 12 h: aplica el tope más alto. */
+        boolean tuvoVenta;
 
         DiaDeUnNumero(Instant dia) {
             this.dia = dia;

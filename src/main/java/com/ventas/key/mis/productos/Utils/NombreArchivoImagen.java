@@ -70,6 +70,15 @@ public final class NombreArchivoImagen {
         return base + "." + EXTENSION_POR_FORMATO.get(formatoReal);
     }
 
+    /**
+     * Los bytes son una foto que el micro acepta (JPG, PNG, GIF o WEBP). Carga rápida lo revisa antes
+     * de crear el borrador: antes un archivo que no era foto creaba el producto y luego quedaba en
+     * «Falló» (QA 2026-12-24).
+     */
+    public static boolean esFotoAceptada(byte[] bytes) {
+        return detectarFormato(bytes) != null;
+    }
+
     /** Misma deteccion que ValidadorImagenSubida del micro. null = formato no aceptado. */
     private static String detectarFormato(byte[] b) {
         if (b == null) return null;

@@ -61,7 +61,7 @@ necesita un test que compruebe esto y esto'"*.
   `ng build --configuration development` en el front.
 - **Los tests que ya existen no se borran.** Si un cambio rompe uno, no se arregla: se anota en
   `TESTS_PENDIENTES.md`, sección "Tests existentes que quedaron viejos". Los deploys no corren
-  tests (`-DskipTests` en el Dockerfile del back; el front solo hace `ng build`), así que no bloquean.
+  tests (`-Dmaven.test.skip=true` en el Dockerfile del back desde el 2026-12-14, que ni los compila; el front solo hace `ng build`), así que no bloquean.
 - **Esto no quita** la guía de pruebas manuales para QA (skill `pruebas-de-impacto`) ni la regla de
   correr cada `.sql` en una base desechable antes de entregarlo: eso es comprobar el script, no un test.
 - Cuando el dueño diga que ya se escriban, se toman de `TESTS_PENDIENTES.md`.
@@ -72,6 +72,7 @@ necesita un test que compruebe esto y esto'"*.
 - **Versionado:** `/v1/` va en el `@RequestMapping` de la **clase**, nunca en el método. Toda regla nueva de `/v1/variantes` en `SecurityConfig` va también con `/v2/articulos`. Detalle: `docs/versionado-urls.md`.
 - **Código nuevo de cero = hexagonal** (`hexagonal/<dominio>/{dominio,aplicacion,infraestructura}`); `dominio/` no importa Spring ni JPA. Primero las reglas del dominio, después el código. Lo viejo no se refactoriza por refactorizar. Skill `arquitectura-hexagonal-limpia`; detalle: `docs/arquitectura-hexagonal.md`.
 - **Un método, una responsabilidad** (el que escribe en disco no guarda en BD ni publica a Rabbit).
+- **Nombres que dicen lo que guardan o hacen** (pedido del dueño, 2026-12-10; es de *Clean Code*): nada de `r`, `m`, `c`, `n`, `s`, `tmp` o `datos` en código nuevo. `List<String> renglonesDeLista`, `String codigo`, `Matcher coincidencia`. El nombre de un método dice qué hace (`renglonesDeListaConCodigo`, no `procesar`). Lo viejo no se renombra por renombrar: solo lo que se escribe o se toca.
 - **Todo endpoint migrado o cambio de contrato se documenta en `CAMBIOS_FRONT.md`** (única fuente de verdad para el front). **No tocar el repo del front** (`documentos_front_back_nodevedaades_jade`) sin que el dueño lo pida en ese momento. Detalle: `docs/documentacion-y-sincronizacion-front.md`.
 - **Toda tabla nueva se anota** en `docs/tablas.md` en el mismo cambio, con la `@Entity` que la mapea. Toda migración corrida a mano se anota en `docs/migraciones.md`.
 - **Ningún `.sql` se entrega sin haberlo corrido** en una base desechable, dos veces, con su consulta de verificación (leer `ESPECIFICACIONES_AMBIENTES.md`).

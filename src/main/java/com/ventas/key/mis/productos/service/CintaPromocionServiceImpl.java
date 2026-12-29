@@ -3,7 +3,12 @@ package com.ventas.key.mis.productos.service;
 import lombok.extern.slf4j.Slf4j;
 import com.ventas.key.mis.productos.config.RabbitMQConfig;
 import com.ventas.key.mis.productos.entity.CintaPromocion;
+import com.ventas.key.hexagonal.cinta.dominio.excepcion.FraseDeCintaInvalidaException;
+import com.ventas.key.hexagonal.cinta.dominio.modelo.FraseDeCinta;
+import com.ventas.key.hexagonal.cinta.dominio.puerto.entrada.AdministrarFrasesDeCintaCasoUso;
+import com.ventas.key.hexagonal.cinta.infraestructura.salida.persistencia.FrasesDeCintaJpaAdapter;
 import com.ventas.key.mis.productos.errores.ErrorGenerico;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.repository.ICintaPromocionRepository;
@@ -29,6 +34,7 @@ public class CintaPromocionServiceImpl extends CrudAbstractServiceImpl<
 
     @Autowired private CacheService cacheService;
     @Autowired private RabbitTemplate rabbitTemplate;
+    @Autowired private AdministrarFrasesDeCintaCasoUso administrarFrases;
 
     public CintaPromocionServiceImpl(ICintaPromocionRepository repository, ErrorGenerico error) {
         super(repository, error);
@@ -44,6 +50,7 @@ public class CintaPromocionServiceImpl extends CrudAbstractServiceImpl<
 
     @Override
     public CintaPromocion save(CintaPromocion req) {
+        exigirQueSePuedaGuardar(req);
         CintaPromocion resultado = super.save(req);
         cacheService.evictAll();
         try {
@@ -52,6 +59,22 @@ public class CintaPromocionServiceImpl extends CrudAbstractServiceImpl<
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
         return resultado;
+    }
+
+    /**
+     * Reglas de la frase (hexagonal/cinta, ReglasDeLaCinta): texto y explicacion sin codigo, sin la palabra "grupo" en un descuento por
+     * cantidad, y que la campana o el descuento ligado exista. Se limpian espacios antes de guardar. Error de regla = 400 con el mensaje.
+     */
+    private void exigirQueSePuedaGuardar(CintaPromocion req) {
+        FraseDeCinta frase;
+        try {
+            frase = FrasesDeCintaJpaAdapter.aDominioParaGuardar(req);
+            administrarFrases.exigirQueSePuedaGuardar(frase);
+        } catch (FraseDeCintaInvalidaException e) {
+            throw new ExceptionErrorInesperado(e.getMessage());
+        }
+        req.setTexto(frase.texto());
+        req.setExplicacion(frase.explicacion());
     }
 
     // La implementacion base (CrudAbstractServiceImpl.delete) no hace nada -- hay que

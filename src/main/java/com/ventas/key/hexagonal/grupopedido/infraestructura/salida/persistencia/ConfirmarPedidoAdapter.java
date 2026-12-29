@@ -27,9 +27,8 @@ public class ConfirmarPedidoAdapter implements ConfirmarPedidoPort {
         Pedido pedido = pedidoRepository.findById(pedidoId)
                 .orElseThrow(() -> new IllegalStateException("Pedido no encontrado: " + pedidoId));
 
-        // updatePedido busca al usuario que registra la venta por el cliente con cuenta del
-        // pedido (en una venta de mostrador es la cuenta de quien atendio). Se toma del pedido y
-        // no de la card: la card muestra primero al cliente sin registro, que no tiene usuario.
+        // La venta la registra quien esta cobrando. El cliente con cuenta del pedido solo se usa si no hay
+        // sesion; se toma del pedido y no de la card, que muestra primero al cliente sin registro.
         ClienteQuery cliente = new ClienteQuery();
         cliente.setId(pedido.getCliente() != null ? pedido.getCliente().getId() : 0);
 

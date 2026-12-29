@@ -3,6 +3,7 @@ package com.ventas.key.hexagonal.preciocantidad.infraestructura.salida.persisten
 import com.ventas.key.hexagonal.preciocantidad.dominio.excepcion.GrupoDePrecioInvalidoException;
 import com.ventas.key.hexagonal.preciocantidad.dominio.modelo.GrupoPrecioCantidad;
 import com.ventas.key.hexagonal.preciocantidad.dominio.modelo.MiembroDeGrupo;
+import com.ventas.key.hexagonal.preciocantidad.dominio.modelo.ProductoDelCatalogo;
 import com.ventas.key.hexagonal.preciocantidad.dominio.puerto.salida.GruposDePrecioPort;
 import com.ventas.key.mis.productos.entity.GrupoPrecioCantidadEntidad;
 import com.ventas.key.mis.productos.entity.GrupoPrecioCantidadProductoEntidad;
@@ -17,6 +18,7 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -140,6 +142,17 @@ public class GruposDePrecioJpaAdapter implements GruposDePrecioPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<ProductoDelCatalogo> productoDelCatalogo(int productoId) {
+        return Optional.ofNullable(em.find(Producto.class, productoId))
+                .map(producto -> new ProductoDelCatalogo(producto.getId(), producto.getNombre(), precioNormalDe(producto)));
+    }
+
+    private static BigDecimal precioNormalDe(Producto producto) {
+        return producto.getPrecioVenta() == null ? null : BigDecimal.valueOf(producto.getPrecioVenta());
+    }
+
+    @Override
     @Transactional
     public void eliminar(int id) {
         repositorio.deleteById(id);
@@ -155,7 +168,8 @@ public class GruposDePrecioJpaAdapter implements GruposDePrecioPort {
 
     private GrupoPrecioCantidad aDominio(GrupoPrecioCantidadEntidad e) {
         List<MiembroDeGrupo> miembros = e.getProductos().stream()
-                .map(f -> new MiembroDeGrupo(f.getProducto().getId(), f.getProducto().getNombre(), f.getPrecioPromocion()))
+                .map(f -> new MiembroDeGrupo(f.getProducto().getId(), f.getProducto().getNombre(), f.getPrecioPromocion(),
+                        precioNormalDe(f.getProducto())))
                 .toList();
         return new GrupoPrecioCantidad(e.getId(), e.getNombre(), e.getMinimoPiezas(), e.getFechaInicio(), e.getFechaFin(), e.isActivo(),
                 miembros);

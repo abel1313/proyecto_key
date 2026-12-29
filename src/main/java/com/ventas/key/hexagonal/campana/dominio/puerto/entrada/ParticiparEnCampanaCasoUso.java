@@ -33,6 +33,7 @@ public interface ParticiparEnCampanaCasoUso {
     /**
      * Lo que lleva pagado en la campaña vigente un cliente reconocido por su correo, su teléfono o su cliente (registrado o sin registro), SIN código.
      * Sirve para que Venta directa calcule en vivo si ya llega a la meta; el back vuelve a decidir al cobrar. {@code NO_EXISTE} si no se le reconoce.
+     * No tiene límite de intentos (2026-12-25): elegir clientes no sirve para adivinar códigos.
      */
     VerificacionDeCodigo acumuladoDelCliente(String quien, ContactoCliente contacto);
 

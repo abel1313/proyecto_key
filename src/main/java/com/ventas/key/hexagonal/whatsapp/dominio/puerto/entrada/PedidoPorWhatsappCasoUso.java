@@ -51,6 +51,14 @@ public interface PedidoPorWhatsappCasoUso {
      */
     boolean hayVentaEnProgreso(long clienteId);
 
+    /**
+     * ¿Pregunta por un pedido que YA hizo y el bot no sabe contestarlo (saldo, entrega, cancelarlo)? Solo si de verdad tiene un pedido hecho (apartados
+     * abiertos o el que acaba de crear) y NO va armando una compra: en medio de una compra sus preguntas siguen su camino. Por omisión, no.
+     */
+    default boolean preguntaPorUnPedidoYaHecho(long clienteId, String telefonoWhatsapp, String texto) {
+        return false;
+    }
+
     /** ¿Ya puede pedírsele sus datos? Solo si vio su carrito y lo aceptó, o si ya hay un resumen esperando su «sí» (R34). */
     boolean puedePedirDatos(long clienteId);
 
@@ -93,10 +101,33 @@ public interface PedidoPorWhatsappCasoUso {
      * El artículo del que el cliente pide la foto: el que nombró (código o nombre de lo que el bot le mostró), el que se le está confirmando,
      * o el único que se le mostró. Vacío si no se sabe cuál (entonces se le pregunta).
      */
+    /** «¿la bolsa guess es azul?», «¿de qué color es…?»: el sistema comprueba con los datos del artículo (vacío si no sabe de cuál habla). */
+    /**
+     * «Mejor cámbialo a 3», «mejor 3», «déjalo en 3», «cambia la bolsa guess a 3»: cambia el total de piezas de algo que YA está en el carrito, con
+     * la misma validación de stock que al agregar. Vacío si no es eso o si hay algo pendiente (esas compuertas contestan antes). Por omisión, vacío.
+     */
+    default java.util.Optional<RespuestaDePedido> alCambiarLaCantidad(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    default java.util.Optional<RespuestaDePedido> alPreguntarElColor(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
+    /** «busco algo de hombre»: no dice qué busca; el sistema sugiere tipos que sí hay (vacío si el mensaje dice qué quiere). */
+    default java.util.Optional<RespuestaDePedido> alBuscarParaAlguien(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     java.util.List<Integer> articulosParaFoto(long clienteId, String texto, java.util.List<String> textosDelBot);
 
     /** Lo que lleva y «¿Quieres algo más?»; vacío si no lleva nada. */
     java.util.Optional<RespuestaDePedido> preguntarSiQuiereAlgoMas(long clienteId);
+
+    /** R73: ¿ese lugar, como lo escribió el cliente, es una de las zonas a las que se lleva? (el local no cuenta). Por omisión, no. */
+    default boolean esZonaDeEntrega(String lugar) {
+        return false;
+    }
 
     /** El cliente confirmó un artículo: se valida contra la base y se guarda en su venta en curso (R24). NO descuenta stock. */
     RespuestaDePedido agregarArticulo(long clienteId, LineaSolicitada articulo);
@@ -233,7 +264,39 @@ public interface PedidoPorWhatsappCasoUso {
         return null;
     }
 
+    /**
+     * R71: igual, con lo que escribió el cliente. «¿Tienes juguetes para un niño?»: se enseña lo de JUGUETES, sin lo que diga «niña», aunque la IA
+     * haya puesto otra palabra o ninguna.
+     */
+    default RespuestaDePedido alQuererVer(long clienteId, BusquedaPedida busqueda, String textoDelCliente) {
+        return alQuererVer(clienteId, busqueda);
+    }
+
+    /**
+     * R71: «me interesan los jeans» y «¿tienes juguetes para un niño de 5 años?»: el sistema enseña la lista sin la IA. Vacío si el mensaje dice otra
+     * cosa, si no hay nada de eso o si hay una pregunta esperando respuesta (entonces sigue lo de siempre).
+     */
+    default java.util.Optional<RespuestaDePedido> alQuererVerUnTipo(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     /** «Ver más» / «otros» después de una lista que armó el sistema: la página siguiente. Vacío si no hay una búsqueda reciente. */
+    /**
+     * F13: si la IA escribió ella una lista de artículos (3 o más renglones con precio y código), el sistema busca esos códigos en el catálogo y
+     * la rehace con los datos reales (nombre, precio, código) y con elección por número. Vacío si no es una lista o no se reconoce ningún artículo.
+     */
+    default java.util.Optional<RespuestaDePedido> listaDelSistemaEnLugarDeLaDeLaIa(long clienteId, String textoDeLaIa) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * «Quiero la bolsa guess azul»: pidió un artículo CON un color. El sistema busca el artículo sin el color y comprueba si lo tiene: si no, se
+     * lo dice y le muestra los que sí; si sí, sigue con su «¿Es este?». Vacío si no pidió color, o si no es un solo artículo claro.
+     */
+    default java.util.Optional<RespuestaDePedido> alPedirConUnColor(long clienteId, String texto) {
+        return java.util.Optional.empty();
+    }
+
     default java.util.Optional<RespuestaDePedido> alPedirVerMas(long clienteId, String texto) {
         return java.util.Optional.empty();
     }
@@ -276,6 +339,30 @@ public interface PedidoPorWhatsappCasoUso {
      * se le proponga con esas piezas. No contesta nada.
      */
     default void recordarPiezasQueDijo(long clienteId, String texto) {
+    }
+
+    /**
+     * R77 (2026-12-26): «si compro 12 piezas, ¿me das mayoreo?»: dijo cuántas y no de cuál artículo. El sistema guarda las 12 para revisarlas en
+     * cuanto lo diga. Si ya las había dicho y ahora cambia la cantidad («mejor 5»), guarda la nueva. No contesta nada.
+     */
+    default void recordarPiezasSinArticulo(long clienteId, String texto) {
+    }
+
+    /** R77: dio las gracias o dijo que no: las piezas que dijo sin artículo ya no se usan en lo que pida después. */
+    default void olvidarPiezasSinArticulo(long clienteId) {
+    }
+
+    /** R77: las piezas que dijo y que el sistema todavía no revisa con el stock, con lo que pidió (vacío si no ha dicho de cuál); null si no hay. */
+    default com.ventas.key.hexagonal.whatsapp.dominio.modelo.BusquedaDeArticulos.Termino piezasPorRevisar(long clienteId) {
+        return null;
+    }
+
+    /**
+     * R77: ya dijo cuántas y ahora solo dice el artículo («de la bolsa guess»): el sistema lo busca y revisa si alcanzan esas piezas. Vacío si no
+     * había dicho piezas sin artículo, si no nombra uno o si no está en la tienda (sigue la IA).
+     */
+    default java.util.Optional<RespuestaDePedido> alDecirDeCualArticulo(long clienteId, String texto) {
+        return java.util.Optional.empty();
     }
 
     /** R2-B (ajuste 3): «el 2» tras «¿qué otro te gustaría?» elige el 2 de la última lista numerada que el sistema le mandó ({@code listaDelSistema}). */
@@ -368,6 +455,6 @@ public interface PedidoPorWhatsappCasoUso {
     /** Texto fijo para un «sí» que llegó cuando ya no hay resumen (venció o se perdió): nunca se deja al modelo decir que quedó hecho. */
     RespuestaDePedido resumenVencido();
 
-    /** Texto con el número del cliente y lo que ya dio antes (enmascarado), para el modelo. */
+    /** Texto fijo para el modelo: los datos del pedido los pide el sistema (R39); ya no lleva el número ni datos de pedidos anteriores (2026-12-23). */
     String contextoParaElModelo(String telefonoWhatsapp);
 }

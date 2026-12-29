@@ -95,7 +95,7 @@ public final class CatalogoAleatorio {
         double precio = redondearA9(cat.precioMin + rnd.nextInt(cat.precioMax - cat.precioMin + 1));
         // Uno de cada 3 trae "Otro precio" (rebaja menor); el resto rebaja = precio, como el alta.
         double rebaja = rnd.nextInt(3) == 0 ? Math.min(precio - 10, redondearA9(precio * 0.85)) : precio;
-        double costo = Math.round(precio * (0.45 + rnd.nextDouble() * 0.15));
+        double costo = (double) Math.round(precio * (0.45 + rnd.nextDouble() * 0.15));
 
         String nombre = tipo + " " + estilo + " QA-" + numero;
         String descripcion = tipo + " " + estilo + ", color " + colorBase.toLowerCase()

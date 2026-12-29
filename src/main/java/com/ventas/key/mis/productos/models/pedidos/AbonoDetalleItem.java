@@ -20,4 +20,7 @@ public class AbonoDetalleItem {
     private String metodoPago;
     private String nota;
     private Double montoDado;
+
+    /** Las partes de un mismo pago (pago mixto con saldo a favor, pago al grupo) comparten este valor; null si fue un pago solo. */
+    private String pagoRef;
 }

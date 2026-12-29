@@ -7,10 +7,10 @@ import lombok.Data;
 @Data
 public class CambiarPasswordRequest {
 
-    @NotBlank(message = "La contrasena actual es obligatoria")
+    @NotBlank(message = "La contraseña actual es obligatoria")
     private String passwordActual;
 
-    @NotBlank(message = "La nueva contrasena es obligatoria")
-    @Size(min = 8, max = 200, message = "La contrasena debe tener entre 8 y 200 caracteres")
+    @NotBlank(message = "La nueva contraseña es obligatoria")
+    @Size(min = 8, max = 200, message = "La contraseña debe tener entre 8 y 200 caracteres")
     private String nuevaPassword;
 }

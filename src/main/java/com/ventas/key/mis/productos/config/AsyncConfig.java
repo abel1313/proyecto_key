@@ -65,4 +65,18 @@ public class AsyncConfig {
         executor.initialize();
         return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
+
+    // Codigos de verificacion de correo (H-10, QA 2026-12-12): se mandan fuera de la peticion para que
+    // la respuesta tarde igual exista o no la cuenta (si no, el tiempo delata cuales existen). Pool chico:
+    // el limite por IP y por usuario ya frena la rafaga; si la cola se llena se descarta y queda en el log.
+    @Bean("correoCodigosExecutor")
+    public Executor correoCodigosExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(50);
+        executor.setThreadNamePrefix("correo-codigos-");
+        executor.initialize();
+        return executor;
+    }
 }

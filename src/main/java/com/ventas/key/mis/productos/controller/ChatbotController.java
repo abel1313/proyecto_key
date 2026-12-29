@@ -24,6 +24,7 @@ import reactor.core.publisher.Mono;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,6 +51,13 @@ public class ChatbotController {
      */
     @Value("${chatbot.info-completa.roles:ROLE_ADMIN}")
     private String rolesConInfoCompleta;
+
+    /**
+     * Mensajes por hora que puede mandar un CLIENTE en el chat del sitio (por IP). Pedido del dueño 2026-12-24: 20, porque el chat solo
+     * informa. El administrador (info completa) no tiene tope, ni bloqueos, ni espera. El chat en vivo, Facebook e Instagram siguen con su propio tope.
+     */
+    @Value("${chatbot.sitio.max-mensajes-por-hora:20}")
+    private int maxMensajesPorHoraCliente;
 
     private boolean tieneInfoCompleta() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -93,39 +101,13 @@ public class ChatbotController {
         // Se decide AQUI, en el hilo de la peticion: dentro de la cadena reactiva ya no hay SecurityContext.
         final boolean infoCompleta = tieneInfoCompleta();
 
-        // --- IP bloqueada por 30 horas ---
-        if (blockService.estaBloqueado(ip)) {
-            long segs = blockService.segundosRestantes(ip);
-            Map<String, Object> result = new HashMap<>();
-            result.put("respuesta", "El chat no está disponible en este momento. "
-                    + "Estará disponible en " + formatearTiempo(segs) + ". ¡Hasta pronto!");
-            result.put("bloqueado", true);
-            result.put("segundosEspera", segs);
-            return Mono.just(ResponseEntity.ok(result));
+        // El administrador no tiene límite de preguntas ni bloqueos (pedido del dueño 2026-12-24): no se le revisa ni se le cuenta nada.
+        if (!infoCompleta) {
+            Optional<Map<String, Object>> detenido = revisarLimitesDelCliente(ip);
+            if (detenido.isPresent()) {
+                return Mono.just(ResponseEntity.ok(detenido.get()));
+            }
         }
-
-        // --- Cooldown entre mensajes incomprensibles ---
-        if (blockService.estaCooldown(ip)) {
-            long segs = blockService.segundosRestantes(ip);
-            Map<String, Object> result = new HashMap<>();
-            result.put("respuesta", "Por favor espera un momento antes de continuar.");
-            result.put("bloqueado", false);
-            result.put("segundosEspera", segs);
-            return Mono.just(ResponseEntity.ok(result));
-        }
-
-        // --- Límite de 20 mensajes/hora -- evita agotar la cuota de OpenAI aunque las preguntas
-        // sean válidas y el bot sí las entienda. Se revisa antes de llamar a la IA a propósito.
-        if (blockService.limiteMensajesExcedido(ip)) {
-            long segs = blockService.segundosRestantesLimite(ip);
-            Map<String, Object> result = new HashMap<>();
-            result.put("respuesta", "Alcanzaste el límite de consultas por ahora. Podrás seguir escribiendo en "
-                    + formatearTiempo(segs) + ", o si es urgente contáctanos directamente. ¡Gracias por tu paciencia!");
-            result.put("bloqueado", true);
-            result.put("segundosEspera", segs);
-            return Mono.just(ResponseEntity.ok(result));
-        }
-        blockService.registrarMensaje(ip);
 
         return chatbotService.chat(request, infoCompleta)
                 .flatMap(respuesta -> {
@@ -175,7 +157,7 @@ public class ChatbotController {
 
                     Map<String, Object> result = new HashMap<>();
 
-                    if (esFarewell) {
+                    if (esFarewell && !infoCompleta) {
                         blockService.registrarFarewell(ip);
                         long segs = blockService.segundosRestantes(ip);
                         boolean ahoraBloqueado = blockService.estaBloqueado(ip);
@@ -186,7 +168,7 @@ public class ChatbotController {
                         result.put("bloqueado", ahoraBloqueado);
                         result.put("segundosEspera", segs);
                     } else {
-                        blockService.registrarMensajeNormal(ip);
+                        if (!infoCompleta) blockService.registrarMensajeNormal(ip);
                         result.put("respuesta", respuestaLimpia);
                         result.put("bloqueado", false);
                         result.put("segundosEspera", 0);
@@ -223,6 +205,14 @@ public class ChatbotController {
                 .onErrorResume(e -> {
                     // Timeout o error de OpenAI — cuenta como evento de bloqueo
                     log.error("Chatbot error IP {}: {}", ip, e.getMessage());
+                    if (infoCompleta) {
+                        // Al administrador una falla no le cuenta para ningún bloqueo.
+                        Map<String, Object> result = new HashMap<>();
+                        result.put("respuesta", "No pude procesar tu mensaje en este momento. Por favor intenta otra vez.");
+                        result.put("bloqueado", false);
+                        result.put("segundosEspera", 0);
+                        return Mono.just(ResponseEntity.<Map<String, Object>>ok(result));
+                    }
                     blockService.registrarFarewell(ip);
                     long segs = blockService.segundosRestantes(ip);
                     boolean ahoraBloqueado = blockService.estaBloqueado(ip);
@@ -235,6 +225,45 @@ public class ChatbotController {
                     result.put("segundosEspera", segs);
                     return Mono.just(ResponseEntity.<Map<String, Object>>ok(result));
                 });
+    }
+
+    /** Bloqueo de 30 h, espera entre mensajes y tope por hora del CLIENTE. Devuelve la respuesta a mandar si lo detiene, o vacío si puede seguir. */
+    private Optional<Map<String, Object>> revisarLimitesDelCliente(String ip) {
+        // --- IP bloqueada por 30 horas ---
+        if (blockService.estaBloqueado(ip)) {
+            long segs = blockService.segundosRestantes(ip);
+            Map<String, Object> result = new HashMap<>();
+            result.put("respuesta", "El chat no está disponible en este momento. "
+                    + "Estará disponible en " + formatearTiempo(segs) + ". ¡Hasta pronto!");
+            result.put("bloqueado", true);
+            result.put("segundosEspera", segs);
+            return Optional.of(result);
+        }
+
+        // --- Cooldown entre mensajes incomprensibles ---
+        if (blockService.estaCooldown(ip)) {
+            long segs = blockService.segundosRestantes(ip);
+            Map<String, Object> result = new HashMap<>();
+            result.put("respuesta", "Por favor espera un momento antes de continuar.");
+            result.put("bloqueado", false);
+            result.put("segundosEspera", segs);
+            return Optional.of(result);
+        }
+
+        // --- Límite de mensajes/hora del cliente -- evita agotar la cuota de OpenAI aunque las preguntas
+        // sean válidas y el bot sí las entienda. Se revisa antes de llamar a la IA a propósito.
+        if (blockService.limiteMensajesExcedido(ip, maxMensajesPorHoraCliente)) {
+            long segs = blockService.segundosRestantesLimite(ip);
+            Map<String, Object> result = new HashMap<>();
+            result.put("respuesta", "Alcanzaste el límite de consultas por ahora. Podrás seguir escribiendo en "
+                    + formatearTiempo(segs) + ", o si es urgente contáctanos directamente. ¡Gracias por tu paciencia!");
+            result.put("bloqueado", true);
+            result.put("segundosEspera", segs);
+            return Optional.of(result);
+        }
+        blockService.registrarMensaje(ip);
+
+        return Optional.empty();
     }
 
     @Operation(

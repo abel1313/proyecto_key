@@ -125,6 +125,18 @@ public class PedidoController extends AbstractController<
         return ResponseEntity.ok(new ResponseGeneric<>(response));
     }
 
+    /**
+     * Regresa a «Falta pagar» y «Falta entregar» un pedido de contado que se marcó cobrado por error (2026-12-22). Borra su venta y lo
+     * deja como un pedido de contado sin cobrar. Permiso "anular-abono" de Mis pedidos, el mismo que regresa a «Falta pagar» un
+     * Apartado o Ir pagando; además el servicio exige administrador.
+     */
+    @PutMapping("/{id}/regresar-a-falta-pagar")
+    public ResponseEntity<ResponseGeneric<PedidoDetalleResponse>> regresarAFaltaPagar(
+            @PathVariable int id, @RequestBody com.ventas.key.mis.productos.models.pedidos.RegresarAFaltaPagarRequest requestG) {
+        PedidoDetalleResponse response = iPedidoService.regresarContadoAFaltaPagar(id, requestG.getMotivo());
+        return ResponseEntity.ok(new ResponseGeneric<>(response));
+    }
+
     @PostMapping("/{id}/notificar")
     public ResponseEntity<ResponseGeneric<String>> notificar(
             @PathVariable int id, @Valid @RequestBody NotificarPedidoRequest requestG) {
@@ -141,9 +153,13 @@ public class PedidoController extends AbstractController<
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<ResponseGeneric<String>> deleteById(
             @PathVariable int id,
-            @RequestParam(defaultValue = "NO_SE_PRESENTO") String motivo) {
-        this.iPedidoService.deletePedidoById(id, motivo);
-        return ResponseEntity.status(HttpStatus.OK).body(new ResponseGeneric<>("Pedido cancelado correctamente"));
+            @RequestParam(defaultValue = "NO_SE_PRESENTO") String motivo,
+            @RequestParam(required = false) String destinoDinero) {
+        // destinoDinero (R-D1): REGRESARLO o DEJARLO_A_FAVOR; sin él, lo pagado queda a favor del cliente.
+        String fraseDelDinero = this.iPedidoService.deletePedidoById(id, motivo, destinoDinero);
+        String mensaje = fraseDelDinero == null || fraseDelDinero.isBlank()
+                ? "Pedido cancelado correctamente" : "Pedido cancelado correctamente. " + fraseDelDinero;
+        return ResponseEntity.status(HttpStatus.OK).body(new ResponseGeneric<>(mensaje));
     }
 
     @DeleteMapping("/{pedidoId}/detalle/{productoId}")

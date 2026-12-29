@@ -31,4 +31,6 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          script: sudo kubectl rollout restart deployment proyecto-key-deployment -n qa
+          script: |
+            sudo kubectl rollout restart deployment proyecto-key-deployment -n qa
+            sudo kubectl rollout status deployment/proyecto-key-deployment -n qa --timeout=600s

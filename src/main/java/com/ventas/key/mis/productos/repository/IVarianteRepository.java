@@ -136,6 +136,17 @@ public interface IVarianteRepository extends BaseRepository<Variantes, Integer> 
         """)
     List<Variantes> ofrecidasParaBuscarPorNombre();
 
+    /**
+     * C2-02 (2026-12-10): los artículos que existen y están habilitados pero HOY no se ofrecen (sin stock o sin foto). Solo sirve para poder decirle al
+     * cliente «de momento no contamos con este producto» cuando lo nombra; nunca se le muestran ni se agregan.
+     */
+    @Query("""
+        SELECT v FROM Variantes v JOIN FETCH v.producto p
+        WHERE p.habilitado = '1' AND v.habilitado = '1' AND p.esCatalogoInterno = false
+          AND (v.stock <= 0 OR NOT EXISTS (SELECT 1 FROM VarianteImagen vi WHERE vi.variante = v))
+        """)
+    List<Variantes> existentesQueNoSeOfrecen();
+
     List<Variantes> findByProductoIdAndHabilitado(Integer productoId, char habilitado);
     List<Variantes> findByProductoIdAndHabilitadoOrderByIdDesc(Integer productoId, char habilitado);
 
@@ -253,12 +264,12 @@ public interface IVarianteRepository extends BaseRepository<Variantes, Integer> 
           AND (:habilitado IS NULL
                OR (:habilitado = TRUE AND v.habilitado = '1' AND p.habilitado = '1')
                OR (:habilitado = FALSE AND (v.habilitado <> '1' OR p.habilitado <> '1')))
-          AND ((:codigoGenerado = TRUE
+          AND (:todosLosCodigos = TRUE OR ((:codigoGenerado = TRUE
                 AND (p.codigoBarrasGenerado = TRUE
                      OR (cb.codigoBarras IS NOT NULL AND UPPER(cb.codigoBarras) LIKE 'BRD-%')))
                OR ((:codigoGenerado IS NULL OR :codigoGenerado = FALSE)
                    AND (p.codigoBarrasGenerado IS NULL OR p.codigoBarrasGenerado = FALSE)
-                   AND (cb.codigoBarras IS NULL OR UPPER(cb.codigoBarras) NOT LIKE 'BRD-%')))
+                   AND (cb.codigoBarras IS NULL OR UPPER(cb.codigoBarras) NOT LIKE 'BRD-%'))))
           AND (:fechaDesde IS NULL OR v.fechaCreacion >= :fechaDesde)
           AND (:fechaHasta IS NULL OR v.fechaCreacion <= :fechaHasta)
           AND (:talla IS NULL OR LOWER(v.talla) = LOWER(:talla))
@@ -299,12 +310,12 @@ public interface IVarianteRepository extends BaseRepository<Variantes, Integer> 
           AND (:habilitado IS NULL
                OR (:habilitado = TRUE AND v.habilitado = '1' AND p.habilitado = '1')
                OR (:habilitado = FALSE AND (v.habilitado <> '1' OR p.habilitado <> '1')))
-          AND ((:codigoGenerado = TRUE
+          AND (:todosLosCodigos = TRUE OR ((:codigoGenerado = TRUE
                 AND (p.codigoBarrasGenerado = TRUE
                      OR (cb.codigoBarras IS NOT NULL AND UPPER(cb.codigoBarras) LIKE 'BRD-%')))
                OR ((:codigoGenerado IS NULL OR :codigoGenerado = FALSE)
                    AND (p.codigoBarrasGenerado IS NULL OR p.codigoBarrasGenerado = FALSE)
-                   AND (cb.codigoBarras IS NULL OR UPPER(cb.codigoBarras) NOT LIKE 'BRD-%')))
+                   AND (cb.codigoBarras IS NULL OR UPPER(cb.codigoBarras) NOT LIKE 'BRD-%'))))
           AND (:fechaDesde IS NULL OR v.fechaCreacion >= :fechaDesde)
           AND (:fechaHasta IS NULL OR v.fechaCreacion <= :fechaHasta)
           AND (:talla IS NULL OR LOWER(v.talla) = LOWER(:talla))
@@ -322,6 +333,7 @@ public interface IVarianteRepository extends BaseRepository<Variantes, Integer> 
                                           @Param("conImagenes") Boolean conImagenes,
                                           @Param("habilitado") Boolean habilitado,
                                           @Param("codigoGenerado") Boolean codigoGenerado,
+                                          @Param("todosLosCodigos") Boolean todosLosCodigos,
                                           @Param("fechaDesde") java.time.LocalDateTime fechaDesde,
                                           @Param("fechaHasta") java.time.LocalDateTime fechaHasta,
                                           @Param("talla") String talla,

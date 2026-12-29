@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
 import com.ventas.key.mis.productos.entity.AccesorioRamo;
 import com.ventas.key.mis.productos.entity.CantidadFlorValida;
 import com.ventas.key.mis.productos.entity.ColorFlor;
@@ -39,6 +41,15 @@ import java.util.Optional;
 // PROPUESTA_FLORES_ETERNAS.md, seccion "Diseno tecnico".
 @Service
 public class FlorPedidoServiceImpl {
+
+    /** Porcentaje de anticipo de «⚙️ Reglas del negocio» (2026-12-22). Por campo para no tocar el constructor. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ConsultarReglasCasoUso reglasDelNegocio;
+
+    private double fraccionDeAnticipo() {
+        return reglasDelNegocio.entero(ReglaDelNegocio.PORCENTAJE_ANTICIPO_FLORES) / 100.0;
+    }
+
 
     private final ITipoFlorRepository iTipoFlorRepository;
     private final IColorFlorRepository iColorFlorRepository;
@@ -230,7 +241,7 @@ public class FlorPedidoServiceImpl {
         boolean tienePendiente = listonesCalculados.stream()
                 .anyMatch(l -> "PERSONALIZADA_PENDIENTE".equals(l.getTipo()));
         response.setTieneListonPendienteValidacion(tienePendiente);
-        response.setAvisoFrasePendiente(tienePendiente ? FloresEternasConstantes.AVISO_FRASE_PENDIENTE : null);
+        response.setAvisoFrasePendiente(tienePendiente ? FloresEternasConstantes.avisoFrasePendiente(reglasDelNegocio.entero(ReglaDelNegocio.PORCENTAJE_ANTICIPO_FLORES)) : null);
 
         double costoEnvio = calcularEnvio(dto, response);
 
@@ -243,11 +254,11 @@ public class FlorPedidoServiceImpl {
                 + (precioUrgencia != null ? precioUrgencia : 0);
         response.setTotal(totalConocido);
 
-        // 50% de ENGANCHE (sale del total, no es un cobro aparte) -- el pedido debe crearse con
+        // Porcentaje de ENGANCHE (de fábrica 50%, se cambia en Reglas del negocio) (sale del total, no es un cobro aparte) -- el pedido debe crearse con
         // tipoPedido:"APARTADO" en vez de "NORMAL" y este monto se registra como abono inicial
         // (POST /v1/abonos/{pedidoId}), reusando el modulo de credito existente.
         if (Boolean.TRUE.equals(response.getRequiereAnticipo())) {
-            response.setMontoAnticipoSugerido(totalConocido * FloresEternasConstantes.PORCENTAJE_ANTICIPO);
+            response.setMontoAnticipoSugerido(totalConocido * fraccionDeAnticipo());
         }
 
         return response;
@@ -439,8 +450,8 @@ public class FlorPedidoServiceImpl {
                 .orElse(null);
 
         if (aplicada == null) {
-            response.setMensaje("No tenemos configurado ningun tamano de ramo igual o mayor a "
-                    + dto.getCantidad() + " flores para esta especie. Comunicate con el "
+            response.setMensaje("No tenemos configurado ningún tamaño de ramo igual o mayor a "
+                    + textoDeFlores(dto.getCantidad()) + " para esta especie. Comunícate con el "
                     + "administrador por WhatsApp o redes sociales para revisar tu pedido.");
             response.setOfreceUrgente(false);
             return response;
@@ -454,14 +465,14 @@ public class FlorPedidoServiceImpl {
 
         boolean urgente = Boolean.TRUE.equals(dto.getUrgente());
         if (urgente && !ofreceUrgente) {
-            response.setMensaje("Este tamano de ramo (" + aplicada.getCantidad()
-                    + " flores) no se puede entregar de un dia para otro.");
+            response.setMensaje("Este tamaño de ramo (" + aplicada.getCantidad()
+                    + " flores) no se puede entregar de un día para otro.");
             return response;
         }
         if (!urgente && (aplicada.getDiasNormal() == null || aplicada.getHoraEntregaNormal() == null)) {
-            response.setMensaje("Este tamano de ramo (" + aplicada.getCantidad()
-                    + " flores) todavia no tiene un plazo de entrega configurado. "
-                    + "Comunicate con el administrador por WhatsApp o redes sociales.");
+            response.setMensaje("Este tamaño de ramo (" + aplicada.getCantidad()
+                    + " flores) todavía no tiene un plazo de entrega configurado. "
+                    + "Comunícate con el administrador por WhatsApp o redes sociales.");
             return response;
         }
 
@@ -499,5 +510,10 @@ public class FlorPedidoServiceImpl {
         response.setHorasDisponibles(List.of(primeraFechaValida.toLocalTime().toString()));
         response.setCargoUrgencia(cargo);
         return response;
+    }
+
+    /** «1 flor» o «5 flores» (re-prueba QA 2026-12-13: el aviso decía «1 flores»). */
+    private static String textoDeFlores(int cantidadDeFlores) {
+        return cantidadDeFlores + (cantidadDeFlores == 1 ? " flor" : " flores");
     }
 }

@@ -10,6 +10,354 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-29 — API keys y correos enviados (endpoints nuevos; lo de antes no cambia)
+
+Todos piden sesión de administrador; con API key, `/v1/api-keys` contesta 403. El detalle y los ejemplos están en
+`PLAN_API_KEYS_BACK_2026-12-29.md`; lo programado coincide con ese documento, con las precisiones de abajo.
+
+| Método y ruta | Entra | Sale |
+|---|---|---|
+| `GET /v1/api-keys` | — | `lista`: `{id, nombre, clave:null, ultimos4, perfil, modo, permisosExtra, estado, vence, ultimoUso, creada, creadaPor}` |
+| `POST /v1/api-keys` | `{nombre, perfil, modo, permisosExtra, vigencia, fecha}` | 201, `data` con `clave` completa |
+| `PUT /v1/api-keys/{id}` | `{nombre, perfil, modo, permisosExtra}` | `data`, «Cambios guardados» |
+| `PUT /v1/api-keys/{id}/vigencia` | `{vigencia, fecha}` | «La clave ahora vence el dd/mm/aaaa» o «La clave ya no vence» |
+| `POST /v1/api-keys/{id}/cambiar-clave` | — | `data` con la `clave` nueva |
+| `PUT /v1/api-keys/{id}/revocar` | — | «Clave revocada» |
+| `GET /v1/api-keys/{id}/bitacora?pagina&tamano` | — | `data`: `{registros[{fecha, movimiento, usuario, metodo, ruta, codigoHttp}], pagina, tamano, total, totalPaginas}` |
+| `GET /v1/correos-enviados?buscar&desde&hasta&resultado&pagina&tamano` | — | `data`: `{correos[{fecha, destinatario, asunto, resultado, error}], pagina, tamano, total, totalPaginas}` |
+
+Cambios en lo que ya existe:
+
+- `DELETE /v1/roles/delete` de un perfil que usa una API key: **409** «No se puede eliminar este perfil: lo usa la API key
+  "X". Cámbiale el perfil o revócala primero.».
+- Datos de prueba: `tipo` del recuadro 🧪 puede ser **`CLAVE`** (prueba 35). El front de hoy lo muestra como «artículo de»
+  hasta que se agregue su caso en `cache.component.ts` (`etiquetaDato`), con la entrega 3.
+
+## 2026-12-25 — Cobros y abonos: rechazos nuevos y un estado que cambia (sin cambio de forma)
+
+- **Pasar a contado un crédito ya pagado** (`cambiarTipo` con `NORMAL`): el pedido queda con `estadoPedido = "Entregado"`, como cualquier contado cobrado. Antes se quedaba `"PAGADO"`. Los pedidos que ya estaban así siguen en `"PAGADO"` con `tipoPedido = "NORMAL"`: el front los trata como cobrados y no ofrece «Cobrar».
+- **Detalle de un pedido que ya se cobró dos veces:** vuelve a contestar 200 con sus artículos. Antes daba error y la pantalla decía «No hay artículos en este pedido».
+- **Cobrar un pedido** (`updatePedido`) contesta **409** «El pedido N ya está pagado: no se cobra otra vez» si ya tiene venta o está `PAGADO`. Ya no falla con un cliente sin registro.
+- **Venta directa** de contado con `montoDado` menor a lo que hay que cobrar (total menos `montoConSaldo`) se rechaza con «Se recibieron $X y hay que cobrar $Y. Si el cliente va a dar una parte, elige Ir pagando». Sin `montoDado` no se revisa.
+- **Pasar un contado a Apartado o Ir pagando** contesta **409** si una parte se pagó con saldo a favor o ya se regresó dinero. Si el contado se había pagado con abonos, regresa con esos abonos y sigue pagado.
+- **«No se cobró»** en un contado que se pagó con abonos contesta **409** y manda a pasarlo a Ir pagando y anular el pago.
+- **Abonos:** se aceptan con centavos hasta cubrir exacto lo que falta.
+- **`transferirAbono`:** el abono del pedido nuevo viene con `metodoPago = "SALDO_A_FAVOR"` (antes `"EFECTIVO"`), y si sobra dinero el `mensaje` dice cuánto y dónde elegir qué hacer con él.
+- **`GET /v1/abonos/reporte/estado-cuenta`:** cada pedido trae `entregado` (true/false). Al cancelar un Ir pagando con `entregado = true` las existencias no regresan y la pantalla avisa la pérdida; con `false` sí regresan.
+
+## 2026-12-24 — Promociones y Publicar en redes: rechazos nuevos
+
+- `PATCH` de activar promoción (`PromocionController.cambiarActivo`) con `activo=true` sobre una promoción con `fechaVencimiento` ya pasada contesta **409** con `mensaje` = «La promoción '…' ya venció. Edítala y ponle una fecha de vencimiento nueva antes de activarla.». Desactivar no cambia.
+- Los cuatro endpoints de video de redes (`/facebook/publicar-video`, el Reel de Facebook, el Reel de Instagram y TikTok) revisan los primeros bytes: si no es MP4/MOV/M4V/3GP, WebM/MKV o AVI contestan **400** con `mensaje` = «El archivo no es un video. Sube un MP4, MOV o WebM.» y no guardan nada.
+- El front ya avisa antes en los dos casos; los errores del back son por si llegan igual.
+
+## 2026-12-25 — Campañas: 422 cuando el teléfono es de otra persona
+
+- `POST /v1/campanas/pedidos/{pedidoId}/enviar-codigo`: si el teléfono ya es de otra persona con otro correo contesta **422** (antes 409) con el mismo `mensaje`. El **409** queda solo para «No hay una campaña vigente», que es cuando el detalle del pedido esconde el botón.
+- `POST /v1/campanas/personas/acumulado` ya no contesta 429: elegir clientes no gasta el límite de 15 códigos. Si el cliente elegido es la cuenta de quien vende, contesta `NO_EXISTE` (la venta tampoco la toma como cliente).
+
+## 2026-12-24 — Carga rápida: 400 si el archivo no es foto
+
+- `POST /v1/carga-imagenes/subir-imagen` y `POST /v1/carga-imagenes/{productoId}/reintentar-imagen` revisan los primeros bytes antes de
+  tocar la base. Si no es JPG, PNG, GIF o WEBP contestan **400** con `mensaje` = «Ese archivo no es una foto. Solo se aceptan JPG, PNG, GIF
+  o WEBP.» y no crean el borrador (antes contestaban 201 y el borrador quedaba en «Falló»).
+- El front ya no deja entrar esos archivos a la bandeja (`carga-imagenes.component.ts`, `esFotoAceptada`); el 400 es por si llegan igual.
+
+## 2026-12-24 — Filtro de admin: «Código generado» y «Código real» a la vez (`todosLosCodigos`)
+
+- `GET /v1/productos/admin/filtrar` y `GET /v1/variantes/admin/filtrar` aceptan `todosLosCodigos` (Boolean, opcional). Con `true` no se filtra por código: salen los generados (BRD-) y los reales juntos, y `codigoGenerado` se ignora.
+- Sin `todosLosCodigos` todo sigue igual: `codigoGenerado=true` solo generados; `false` o sin mandar, solo reales.
+- El front lo manda cuando el admin marca las dos casillas (antes mandaba nada y salían solo los reales).
+
+## 2026-12-23 — Rifas: `cantidad` también en el alta del participante
+
+- `POST /v1/rifas/{rifaId}/boletos-agrupados` (alta de la primera red social con sus boletos) acepta `cantidad` en cada renglón de `participaciones` (`{ urlParticipacion, motivo, modo, cantidad }`). Cada renglón crea esa cantidad de boletos iguales; sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango. Sigue siendo todo o nada.
+- La revisión de URLs repetidas no cambia: se hace por renglón, antes de crear las copias, así que las copias de un mismo renglón no chocan entre sí.
+
+## 2026-12-23 — Rifas: varios boletos iguales de una vez (campo `cantidad`)
+
+- `POST /v1/rifas/{rifaId}/boletos-agrupados/participaciones` acepta `cantidad` en el body (`{ urlParticipacion, motivo, modo, cantidad }`). Crea esa cantidad de boletos con la misma URL y el mismo «qué hizo», todo o nada. Sin `cantidad` es 1, como antes. 400 «La cantidad de boletos tiene que ser de 1 a 50.» fuera de rango.
+- El `modo` se revisa una vez contra lo que ya estaba cargado: con `UNICA` y una URL que ya existía sigue siendo 409; las copias de la misma carga no chocan entre sí.
+- La respuesta es el grupo con el total ya sumado (ej. 7 + 4 = 11).
+
+## 2026-12-23 — Rifas: nombre de la rifa (campo `descripcion`)
+
+Sin migración: la columna `configurar_rifa.descripcion` ya existía.
+- `PUT /v1/configurarRifa/{id}` acepta `descripcion` (texto). null o ausente = no se toca; vacío o solo espacios = se borra el nombre; se guarda sin espacios en las orillas. 400 con más de 80 letras.
+- `GET /v1/configurarRifa/activas`, `/activas/hoy` y `/buscar` traen `descripcion` en cada rifa (puede ser null).
+- Las rifas de prueba que da de alta «🧪» ya traían su nombre en ese campo; ahora se ven.
+
+## 2026-12-22 — «⚙️ Reglas del negocio»: plazos, textos y catálogo de pagos editables (endpoints nuevos)
+
+Pantalla nueva `admin/reglas-negocio` (submenú de Sistema). Requiere `migration_regla_negocio.sql` (tabla `regla_negocio` + submenú) antes del back; si el back sube antes, todo sigue con los valores de fábrica y solo guardar da error. Después del script hay que volver a entrar.
+- `GET /v1/reglas-negocio/publicas` (sin sesión) → objeto `{ CLAVE: "valor" }` con `DIAS_PARA_RECOGER`, `PORCENTAJE_ANTICIPO_FLORES`, `PAGO_EN_LINEA_CLIENTES` ("true"/"false"), `TEXTO_GRACIAS_TICKET`, `TEXTO_GARANTIA_TICKET`. El front lo pide una vez (`ReglasNegocioService.publicas$`); si falla usa los de fábrica.
+- `GET /v1/reglas-negocio` (pantalla `admin/reglas-negocio`) → arreglo `{ clave, grupo, tituloGrupo, tipo: ENTERO|SI_NO|TEXTO, etiqueta, ayuda, valor, valorDeFabrica, esDeFabrica, minimo, maximo, actualizado, actualizadoPor }`. Para TEXTO, `maximo` es el largo máximo.
+- `PUT /v1/reglas-negocio/{clave}` body `{ valor }` (escritura) → la regla. 400 `mensaje` fuera de rango, no es número, texto vacío o largo, o la presentación del bot sin «virtual»/«automático»; 404 clave desconocida.
+- `DELETE /v1/reglas-negocio/{clave}` → la regla con su valor de fábrica.
+- `GET /v1/catalogo-pagos` → `{ tarifas: [{id, valor, descripcion, usadaEnPlanes}], ivas: [...], formas: [{ id, nombre, planes: [{ opcionId, plan: { id, pagos, descripcion, tarifaId, ivaId } }] }] }`. Porcentajes en unidades (3.5 = 3.5 %).
+- `PUT /v1/catalogo-pagos/tarifas/{id}`, `POST /v1/catalogo-pagos/tarifas`, `PUT /v1/catalogo-pagos/ivas/{id}`, `POST /v1/catalogo-pagos/ivas` body `{ valor, descripcion }`; `PUT /v1/catalogo-pagos/planes/{id}` y `POST /v1/catalogo-pagos/formas/{formaDePagoId}/planes` body `{ pagos, descripcion, tarifaId, ivaId }`. Todos devuelven el catálogo completo. 400: tarifa fuera de 0–50, IVA fuera de 0–30, pagos fuera de 1–48, nombre vacío o de más de 100, tarifa sin IVA o al revés; 404 id que no existe.
+- Ojo: los reportes de comisión se recalculan con el catálogo de hoy, así que cambiar un porcentaje cambia también lo que dicen de ventas pasadas; la pantalla lo avisa.
+- Sin cambio de contrato, pero ahora salen de las reglas: el mensaje de «fecha para recoger» (`DIAS_PARA_RECOGER`), el % de anticipo de los ramos urgentes, el umbral de stock bajo del Dashboard (ahora usa el de «Negocio»), y las presentaciones de los bots.
+
+## 2026-12-22 — Carritos guardados: el admin guarda un carrito sin cliente y aparta su stock (endpoints nuevos)
+
+Solo ROLE_ADMIN. Requiere `migration_carrito_guardado.sql` (2 tablas nuevas) antes del back.
+- `GET /v1/carritos-guardados` → arreglo (sin envoltura) de los que siguen guardados, el más nuevo primero: `{ id, nombre, nota, estado, usuarioId, creado, piezas, lineas: [{ varianteId, cantidad, detalle, stockLibre: null }] }`.
+- `POST /v1/carritos-guardados` — body `{ nombre?, nota?, lineas: [{ varianteId, cantidad, detalle }] }`. `detalle` es la línea del carrito tal cual (objeto JSON, sin `imagenBase64`, máximo 4000 caracteres); se devuelve igual. Resta las piezas del artículo y de su producto. 201 → el carrito. 400 → `mensaje`: carrito vacío, artículo repetido, nombre/nota largos, o el mismo mensaje de la venta cuando no alcanza el stock («No hay suficiente stock de '…'. Disponible: N, solicitado: M») o está deshabilitado; en ese caso no se guarda nada.
+- `POST /v1/carritos-guardados/{id}/retomar` → 200 con el carrito y `stockLibre` en cada línea (stock del artículo ya con sus piezas devueltas). Las piezas regresan al stock; la venta normal las vuelve a restar al cobrar.
+- `DELETE /v1/carritos-guardados/{id}` → 204; las piezas regresan al stock. La fila no se borra (queda `DESCARTADO`).
+- Retomar o descartar uno ya cerrado → 409 «ya se retomó / descartó: recarga la lista»; id que no existe → 404.
+
+## 2026-12-22 — Regresar a «Falta pagar» un pedido de contado cobrado por error (endpoint nuevo) y «$» en un contado sin cobrar
+
+`PUT /v1/pedidos/{id}/regresar-a-falta-pagar` — body `{ motivo }` (obligatorio, máximo 200 letras).
+- Solo administrador, con la acción `anular-abono` de Mis pedidos (la misma de «Pasar a Falta pagar» en Apartado / Ir pagando). No hace falta script.
+- Solo un contado cobrado (`tipoPedido` NORMAL, `estadoPedido` «Entregado»). Borra la venta, deja `estadoPedido` «Pendiente», `totalPagado` 0 y `entregado` false, y anota el motivo en observaciones. El stock no se toca.
+- 200 → `data` es el detalle del pedido (como `GET /v1/pedidos/{id}/detalle`). 400/409 → `mensaje`: sin motivo, no es contado cobrado, cobro con tarjeta, unido a un grupo, o ya hubo dinero regresado / saldo a favor / piezas dañadas.
+- `PUT /v1/pedidos/{pedidoId}/articulos/{detalleId}/precio` (el «$» de un pedido sin cobrar) ahora también acepta un contado sin cobrar («Pendiente»), además de Apartado e Ir pagando.
+
+## 2026-12-22 — Corregir el precio de un pedido ya cobrado (endpoint nuevo)
+
+`POST /v1/devoluciones/pedido/{pedidoId}/corregir-precio` — body `{ detalleId, precioUnitario, destinoDinero, nota }`.
+- Solo baja el precio de una línea de un contado cobrado («Entregado») o de un Apartado / Ir pagando liquidado («PAGADO»). Mismo permiso que Devolver artículos (acción `devolver-articulos` de Mis pedidos).
+- `destinoDinero`: `REGRESARLO` (sale como dinero regresado hoy), `DEJARLO_A_FAVOR` (vacío = a favor) o `NO_SE_COBRO` (la diferencia nunca se cobró: solo baja lo cobrado; solo contado).
+- 200 → `data: { pedidoId, precioAntes, precioNuevo, totalAntes, totalNuevo, diferencia, destinoDinero, mensaje }`. 400 → `mensaje` con la regla que no se cumple; el front lo muestra tal cual.
+- El precio queda fijo: el precio por cantidad ya no lo cambia. La venta del pedido conserva su id y su fecha.
+
+## 2026-12-21 — Reconciliación de imágenes: «Limpiar BD» puede responder 400 y el resultado trae `avisoDeLimpieza` (campo nuevo)
+
+- `POST /v1/admin/reconciliacion/imagenes/limpiar-bd` ahora responde **400** con `mensaje` «No encontré archivos en la carpeta de imágenes del servidor, así que no borré nada…» cuando la carpeta de imágenes del servidor no existe o está vacía. El front tiene que mostrar ese `mensaje` (antes solo decía «No se pudo ejecutar la limpieza de BD»).
+- `GET /v1/admin/reconciliacion/imagenes/resultado` trae un campo nuevo, `avisoDeLimpieza` (texto o `null`). Viene lleno cuando la limpieza no borró nada porque a más de la mitad de las imágenes les faltaba el archivo, o cuando falló a medias. El front lo muestra tal cual.
+- Front: el botón «Limpiar BD» y el de «Limpiar disco» piden confirmación antes de llamar al back.
+
+## 2026-12-21 — WhatsApp: la lista de conversaciones trae primero las que esperan a una persona (cambio de orden)
+
+`GET /v1/whatsapp/conversaciones` ya no viene solo por la actividad más reciente: primero van las conversaciones con `requiereAtencion = true` (la más reciente primero) y después las demás (la más reciente primero). Mismo contrato y mismos campos; solo cambia el orden. El front no tiene que cambiar nada: la pantalla Sistema → WhatsApp ya pinta la lista en el orden que llega.
+
+Por qué: con muchas conversaciones, las marcadas más viejas quedaban fuera de las 50 que carga la pantalla y el sobre ✉️ contaba conversaciones que no se veían.
+
+## 2026-12-21 — Usuarios: nadie puede desactivar su propia cuenta ni cambiarse el rol (validación nueva)
+
+- `DELETE /v1/usuarios/eliminarUsuarioDto/{id}` y `PUT /v1/usuarios/updateUsuario/{id}` con `enabled` false responden **400**
+  «No puedes desactivar tu propia cuenta. Pídele a otro administrador que lo haga.» cuando `id` es el de quien está conectado.
+- `PUT /v1/usuarios/{usuarioId}/rol/{rolId}` responde **400** «No puedes cambiar tu propio rol: perderías el acceso a esta pantalla…»
+  cuando es tu propia cuenta y el rol cambia; con el mismo rol sigue en 200. Para otros usuarios nada cambia. El front ya muestra el `mensaje`
+  (en «Guardar permisos», si el rol falla sale «Se guardó el estado, pero no el rol»).
+
+## 2026-12-21 — Negocio: los links de contacto tienen que empezar con https:// (validación nueva)
+
+- `PUT /v1/negocio/contactos` responde **400** con `mensaje` «El link de WhatsApp|Facebook|Instagram|TikTok tiene que empezar con
+  https:// y no llevar espacios ni comillas» cuando uno de los cuatro links trae otra cosa (por ejemplo, empieza con código de
+  javascript, no lleva https:// o lleva comillas). También se acepta http://. Vacío o null pasan, y el mismo link que ya estaba
+  guardado también pasa aunque sea viejo. El body y la respuesta buena no cambian; `config-negocio` ya muestra el `mensaje`.
+
+## 2026-12-21 — Promociones: cantidad, precio y descripción con código dan 400 (validación nueva)
+
+- Crear y editar promoción responden **400** con `mensaje` cuando un artículo trae `cantidad` menor a 1 («La cantidad de cada
+  artículo de la promoción tiene que ser al menos 1»), cuando `precioEnPromocion` es 0, negativo o null («El precio de promoción
+  de cada artículo tiene que ser mayor a $0»), o cuando la `descripcion` lleva código («La descripción no puede llevar código…»).
+  Una `cantidad` null se sigue guardando como 1. El body y la respuesta buena no cambian; Gestionar promociones ya muestra el `mensaje`.
+
+## 2026-12-21 — Ramos armados: el link de la imagen tiene que empezar con https:// o http:// (validación nueva)
+
+- Crear y editar en `/v1/ramos-armados` responden **400** con `mensaje` «El link de la imagen tiene que empezar con https://»
+  cuando `imagenUrl` trae algo que no es un link web (por ejemplo, uno que empieza con «javascript:» o «data:»). Vacío o null se
+  acepta, y también `http://` por los links viejos. El body y la respuesta buena no cambian; al front le basta con mostrar el `mensaje`.
+
+## 2026-12-21 — Colores, cantidades y papel de flores: existencias, pliegos, horas y días negativos dan 400 (validación nueva)
+
+- `POST /v1/colores-flor/save` y `PUT …/update/{id}` responden **400** con `mensaje` «Las existencias del color no pueden ser negativas»
+  cuando `stock` es negativo. El 0 y el null (se guarda como 0) se aceptan. El body y la respuesta buena no cambian; al front le
+  basta con mostrar el `mensaje` (y, si quiere, `min="0"` en «Existencias»).
+- `/v1/cantidades-flor` (`save` y `update`): `pliegos`, `horasMinimasAnticipacion`, `diasNormal` y `diasUrgente` negativos → **400**
+  con su mensaje («Los pliegos de papel no pueden ser negativos», «El mínimo de horas no puede ser negativo», «Los días de entrega
+  normal/urgente no pueden ser negativos»). `/v1/accesorios-ramo`: `umbralActivacion` negativo → 400. El 0 y el null se aceptan.
+
+## 2026-12-21 — Catálogos de flores: precios y cantidades negativas dan 400 (validación nueva)
+
+- `POST …/save` y `PUT …/update/{id}` de `/v1/tipos-flor`, `/v1/accesorios-ramo`, `/v1/frases-liston` y `/v1/cantidades-flor`
+  ahora responden **400** con `mensaje` (los errores separados por coma) y `data` null cuando:
+  - `precioPorFlor` de una flor es 0 o negativo → «El precio por flor tiene que ser mayor a $0».
+  - Algún costo o precio es negativo (`precioCosto`, `precio`, `manoDeObra`, `precioUrgencia`, `cargoUrgente`) → «… no puede ser negativo/a». El 0 sí se acepta.
+  - `cantidad` de flores es 0 o negativa → «La cantidad de flores tiene que ser mayor a 0».
+- El body y la respuesta buena no cambian. El front solo tiene que mostrar el `mensaje` del 400 (y, si quiere, poner `min` en los campos).
+
+## 2026-12-20 — Venta directa: buscar a un cliente sin registro que ya compró (endpoint nuevo)
+
+- **Nuevo** `GET /v1/clientes-sin-registro/buscar?texto=…` (misma regla que el resto de GET de `/v1/clientes-sin-registro`: pantalla
+  Venta directa) → `{ data: [ { id, nombrePersona, apeidoPaterno, nombreCompleto, numeroTelefonico, correoElectronico, correoVerificado } ] }`.
+  - Busca en el nombre completo y en el teléfono, solo entre los clientes sin registro con algún pedido, del que compró más reciente al
+    más viejo. Hasta 15. Con menos de 3 letras → `data: []`. `%` y `_` se buscan tal cual.
+  - No trae el saldo a favor: al elegir uno, el front lo pide con `GET /v1/dinero-devuelto/cliente-sin-registro/{id}` y manda ese `id`
+    como `clienteSinRegistroId` en `POST /v1/ventas/save`.
+
+## 2026-12-20 — Pagar de contado con el saldo a favor (R12 de dinerodevuelto; campo nuevo, opcional, y endpoint nuevo)
+
+- `PUT /v1/pedidos/confirmar/{id}` («Cobrar pedido» de Mis pedidos) y `POST /v1/ventas/save` (Venta directa): campo nuevo en el body,
+  **`montoConSaldo`** (número, opcional). Es la parte del total que sale del saldo a favor del cliente del pedido; el resto se cobra con la
+  forma de pago elegida (`pagosYMesesId`), que tiene que ser **efectivo o transferencia**.
+  - Con tarjeta (forma que pasa por la terminal) → 400 «Con el saldo a favor, lo que falta se cobra en efectivo o transferencia, no con tarjeta».
+  - `montoConSaldo` mayor que el total → 400 «Del saldo a favor no se pueden usar $X…». Más de lo que tiene a favor → 400 «El cliente solo tiene
+    $X a favor…». Sin datos del cliente → 400. En cualquier error no se guarda nada (ni el pedido ni la venta).
+  - En `POST /v1/ventas/save` solo con `tipoPedido` NORMAL: con APARTADO o FIADO → 400 «El saldo a favor se usa en una venta de contado…» (ahí
+    se usa al abonar). El dueño del saldo es el `clienteSinRegistroId` de la venta.
+  - `montoDado` (efectivo) se compara contra lo que falta, no contra el total: el cambio = `montoDado − (total − montoConSaldo)`.
+- **Nuevo** `GET /v1/dinero-devuelto/cliente-sin-registro/{clienteSinRegistroId}` (ADMIN) →
+  `{ data: { clienteSinRegistroId, nombre, saldoAFavor, disponible } }`. 404 si el cliente no existe. Para ofrecer el saldo en Venta directa
+  antes de que exista el pedido. En «Cobrar pedido» se sigue usando `GET /v1/dinero-devuelto/pedido/{pedidoId}`.
+- Reportes: la venta cuenta como dinero que entra **sin** la parte que salió del saldo (D8 de dineroporfecha). Sin cambio de campos.
+
+## 2026-12-18 — Reportes: el dinero cuenta el día que entra (R-A1; campos nuevos, sin cambio de rutas)
+
+- `GET` del reporte diario y mensual: **`totalVenta` ahora es el dinero que entró** (ventas de contado + abonos de Apartado / Ir pagando
+  por la fecha del abono, sin los pagados con saldo a favor). `totalGanancia` y `cantidadVentas` no cambian (van por la venta; la de un Ir
+  pagando, el día que se liquida).
+- Campos nuevos en el diario, en el mensual y en cada renglón de `porDia`: **`salidasDeDinero`** (dinero regresado al cliente ese día o mes)
+  y **`dineroNeto`** (`totalVenta − salidasDeDinero`).
+- `porDia` ahora también trae los días que solo tuvieron abonos o salidas (con `cantidadVentas` 0).
+- Dashboard (`ventasHoy`, `ventasMes`), reporte de gastos (`totalVentas`) y las gráficas «por forma de pago» y «por mes»: mismo criterio de
+  dinero que entra. Sin cambio de campos.
+
+## 2026-12-18 — Editar un pedido de crédito ya pagado: la venta se queda con su fecha y el dinero de más se elige (R-E1; campo nuevo y endpoint nuevo)
+
+- Sin cambio de rutas al editar (agregar, cambiar, quitar promoción, el − y pasar a cliente). Lo que cambia es la venta de un Apartado o Ir pagando
+  **ya pagado** que sigue pagado después de editarlo: es la **misma** venta (mismo id, misma fecha de pago); solo cambian sus líneas, total y ganancia.
+  Antes se borraba y se creaba otra con la fecha de la edición.
+- Si al editar el total queda **abajo de lo pagado**, `totalPagado` sigue siendo mayor que `totalPedido` hasta que se elige qué hacer con la diferencia.
+- `GET /v1/dinero-devuelto/pedido/{pedidoId}`: campo nuevo **`dineroDeMas`** (número; 0 = no sobra nada). Solo es mayor que 0 en Apartado / Ir pagando
+  no cancelados con `totalPagado > totalPedido`. Ahora también lo pueden llamar quienes tienen `cambiar-articulo` o `quitar-promocion` de Mis pedidos.
+- **Nuevo** `POST /v1/dinero-devuelto/pedido/{pedidoId}/dinero-de-mas?destinoDinero=REGRESARLO|DEJARLO_A_FAVOR` (permiso `cambiar-articulo`,
+  `quitar-promocion` o `cancelar-pedido` de Mis pedidos, o ADMIN) →
+  `{ data: { pedidoId, monto, destino, mensaje, saldoAFavor } }`.
+  - `REGRESARLO` → salida de dinero de hoy con motivo `DINERO_DE_MAS`. `DEJARLO_A_FAVOR` o sin `destinoDinero` → se suma al saldo a favor del cliente
+    (movimiento de tipo `DINERO_DE_MAS` en `movimientos`).
+  - Después, `totalPagado` del pedido baja a su total y el pedido sigue PAGADO.
+  - Sin dinero de más → 400 «Al pedido #N no le sobra dinero…». Pedido sin datos del cliente y sin `REGRESARLO` → 400 «…solo se le pueden regresar».
+- Anular un pago (`POST /v1/abonos/{abonoId}/anular`) de un pedido al que ya se le sacó dinero de más → 400 si el pedido quedaría pagado en menos de cero.
+
+## 2026-12-18 — Pagar una parte con el saldo a favor y el resto en efectivo o transferencia (campo nuevo, opcional)
+
+- `POST /v1/abonos/{pedidoId}`: campo nuevo en el body, `montoConSaldo` (número, opcional). Es la parte de `monto` que sale del saldo a favor
+  del cliente del pedido; el resto (`monto − montoConSaldo`) se cobra con `metodoPago` (`EFECTIVO` o `TRANSFERENCIA`). `montoDado` se compara
+  contra lo que se cobra, no contra `monto`.
+  - `montoConSaldo = monto` → todo sale del saldo (lo mismo que `metodoPago: "SALDO_A_FAVOR"`, que sigue funcionando).
+  - `montoConSaldo > monto` → 400 «Del saldo a favor no se pueden usar $X en un abono de $Y». Negativo → 400.
+  - Más de lo que tiene a favor → 400 «El cliente solo tiene $X a favor…» y no se guarda nada.
+  - Un Apartado se sigue pagando completo: `monto` es lo que debe, aunque una parte salga del saldo.
+- Respuesta: si se usó saldo, `monto` es el total del pago y viene `montoConSaldo`; `metodoPago` es la forma del resto (o `SALDO_A_FAVOR` si todo
+  salió del saldo).
+- En el historial de abonos el pago mixto sale como **dos** renglones (uno `SALDO_A_FAVOR` y otro con la forma de pago). Anular cualquiera de los
+  dos anula el pago completo y regresa al saldo lo que salió de él.
+- Para saber si ofrecer el saldo: `GET /v1/dinero-devuelto/pedido/{pedidoId}` → `disponible`, `puedeDejarseAFavor` (hay dueño) y `saldoAFavor`.
+
+## 2026-12-17 — Dinero al cancelar: regresarlo o dejarlo a favor del cliente (R-D1; campo nuevo, endpoint nuevo y forma de pago nueva)
+
+**Al cancelar un pedido con dinero, quien cancela elige qué pasa con él.**
+- `PUT /v1/abonos/{pedidoId}/cancelar` (Apartado / Ir pagando): campo nuevo en el body, `destinoDinero`: `"REGRESARLO"` o `"DEJARLO_A_FAVOR"`.
+  La respuesta trae, solo si había dinero: `destinoDinero`, `montoDelCliente` y `saldoAFavor` (lo que el cliente tiene a favor después). El `mensaje` ya dice qué pasó con el dinero.
+- `DELETE /v1/pedidos/delete/{id}?motivo=...&destinoDinero=REGRESARLO|DEJARLO_A_FAVOR` (contado entregado y los demás). El texto de la respuesta agrega qué pasó con el dinero.
+- Sin `destinoDinero`, el dinero **queda a favor** del cliente (como decía el mensaje hasta hoy). Si el pedido no tiene datos del cliente (venta de mostrador sin «👤 Agregar datos del cliente»), `DEJARLO_A_FAVOR` o vacío → **400** «…no se pueden dejar a su favor. Elige regresarle el dinero, o primero agrega los datos del cliente».
+- Valor que no existe → 400 «No se entiende qué hacer con el dinero…».
+
+**Antes de mostrar el diálogo de Cancelar:** `GET /v1/dinero-devuelto/pedido/{pedidoId}` (permiso `cancelar-pedido` o `abonar` de Mis pedidos)
+→ `{ data: { pedidoId, dineroAlCancelar, duenoNombre, puedeDejarseAFavor, saldoAFavor, disponible, movimientos: [{ tipo, monto, pedidoId, fechaHora, nota }] } }`.
+- `dineroAlCancelar = 0` → no hay que preguntar nada (contado pendiente, o Ir pagando que ya se llevó la mercancía: ahí es pérdida).
+- `> 0` → dos opciones: «Regresarle $X» y «Dejarle $X a favor de {duenoNombre}». Si `puedeDejarseAFavor = false`, solo la primera (y sugerir agregar los datos del cliente).
+- `disponible = false` → falta la migración en ese ambiente: no ofrecer el saldo.
+
+**Pagar con el saldo a favor:** `POST /v1/abonos/{pedidoId}` con `metodoPago: "SALDO_A_FAVOR"`. Sale del saldo del cliente del pedido; si no alcanza → 400 «El cliente solo tiene $X a favor…». El abono se ve en el detalle con ese método. Anularlo regresa el dinero al saldo. Sirve para Apartado e Ir pagando (de contado, todavía no).
+
+**Transferir el saldo de un Apartado cancelado** (`POST /v1/abonos/{id}/transferir`): ya no se puede si ese dinero se regresó, ni dos veces desde el mismo pedido. Pasa lo que pagó ese pedido sin pasar del saldo del cliente.
+
+**Salidas de dinero (solo ADMIN):** `GET /v1/dinero-devuelto/salidas?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` → lista `[{ monto, pedidoId, motivo, fechaHora, usuarioId }]` (máximo un año).
+
+## 2026-12-17 — Pedidos atrasados: aviso ⏰ y filtro «Solo atrasados» (endpoint nuevo, opción de filtro nueva y permiso nuevo)
+
+- **Nuevo** `GET /v1/pedidos/atrasados/conteo` → `{ "data": { "cantidad": 3 } }`. Lo puede llamar quien tenga la acción `aviso-atrasados` de la pantalla `pedidos/mis-pedidos` (ROLE_ADMIN la recibe con `migration_accion_aviso_pedidos_atrasados.sql`); sin ella, **403**. El número es el total de la misma búsqueda de abajo, con el mismo caché, así que coincide con lo que abre la lista.
+- **Nueva opción** de `GET /v1/pedidos/buscar`: `entrega=PENDIENTES_ATRASADOS`. Trae los pedidos con estado Pendiente que todavía no se entregan y cuya fecha de recogida ya pasó, o que no tienen fecha y se hicieron hace 2 días o más. **No es un botón del panel** y **no se guarda** en `preferenciafiltro`: solo la manda el aviso ⏰. Las demás opciones de `entrega` no cambian.
+- El aviso ⏰ va junto al sobre de WhatsApp; al tocarlo abre Mis pedidos con `?atrasados=1`.
+- Cancelación automática: ya no es a los 2 días de la fecha de recogida; ahora es **un mes** después (o un mes después de hecho el pedido si no tiene fecha). La pantalla no cambia por esto.
+
+## 2026-12-17 — Carga rápida: el borrador con código real sigue en Carga rápida hasta publicarlo (sin cambio de rutas ni de forma de respuesta)
+
+- `PUT /v1/carga-imagenes/{id}/completar` con `codigoBarras` y sin `habilitar`: antes el producto salía de `GET /borradores` y aparecía en Productos deshabilitado. Ahora **sigue en `/borradores`** (con `codigoBarras` ya lleno) y no sale en Productos ni en la tienda hasta publicarlo con `habilitar: true`.
+- Volver a mandar el mismo código no hace nada; mandar otro lo cambia. Si el código ya lo tiene **otro** producto → 409 «El código de barras X ya lo tiene otro producto. Revisa que lo hayas escrito bien.»
+- `DELETE` del borrador (descartar) ahora también funciona cuando ya tiene su código real, mientras no se haya publicado.
+- El front no necesita cambios: ya deja la tarjeta y precarga el código.
+- Los borradores que ya se habían ido a Productos antes de este cambio se quedan allá.
+
+## 2026-12-17 — Cargar Excel: cada fila se valida sola y los errores vienen en español (sin cambio de rutas ni de forma de respuesta)
+
+`POST /v1/documentos/productos` sigue respondiendo `{ insertados, omitidos, errores }`:
+- Una fila mala ya no tira el archivo: se cuenta en `omitidos` y su motivo va en `errores` («Fila 3: falta el nombre del producto.»), y las demás filas sí se guardan. Antes respondía 400 «Transaction silently rolled back…» y no guardaba nada.
+- Se omite la fila nueva sin nombre, con venta vacía o $0, con descuento mayor o igual a la venta, con números negativos o con una etiqueta HTML o `javascript:` en el código, nombre, descripción, color, marca o contenido.
+- Stock arriba de 500 en una fila se omite («Fila N: el stock no puede pasar de 500…»).
+- **400** «El archivo no es un Excel válido. Ábrelo en Excel y guárdalo de nuevo como .xlsx.» si el archivo trae la extensión pero no es Excel (antes, un mensaje en inglés). **400** si la hoja trae más de 2000 filas.
+- Las columnas no cambian: son 12 y la 7ª no se lee (la 8ª es la descripción). El texto de ayuda de la pantalla mostraba 11; el PR del front lo corrige.
+
+## 2026-12-17 — Carga rápida, completar borrador: textos sin código, sin negativos y reglas para publicar (sin cambio de rutas ni de forma de respuesta)
+
+`PUT /v1/carga-imagenes/{productoId}/completar` («Guardar avance» y «Guardar y publicar»):
+- **409** si el producto no nació en la carga rápida o ya está publicado: «El producto N no es un borrador de la carga rápida pendiente de publicar. Edítalo desde Productos.» Antes cambiaba cualquier producto por su id.
+- **400** si el nombre, la marca, el color, el contenido, la descripción o el código traen una etiqueta HTML o `javascript:` (mismos mensajes que Guardar producto: «El nombre no puede llevar código. Escribe solo el nombre.», etc.).
+- **400** si el precio de compra, el de venta, el de descuento o las piezas son negativos: «El precio de venta no puede ser negativo», «El número de piezas no puede ser negativo».
+- Solo al publicar (`habilitar: true`), con los datos ya guardados: sin nombre → 400 «Para publicar, escribe el nombre del producto.»; precio de venta vacío o $0 → 400 «Para publicar, el precio de venta tiene que ser mayor a $0.»; descuento mayor o igual al de venta → 400 «El precio con descuento tiene que ser menor al de venta ($X). Déjalo en 0 si no lleva descuento.»
+- «Guardar avance» sigue aceptando datos a medias (nombre vacío, precio 0). El front ya muestra el `mensaje` en el formulario.
+
+## 2026-12-16 — Guardar artículo: los textos no pueden llevar código (sin cambio de rutas ni de forma de respuesta)
+
+- `POST /v1/variantes/guardarConImagenes` (y `/v2/articulos/guardarConImagenes`; alta y edición) responde **400** con `mensaje` cuando la talla, el color, la presentación, la marca, el contenido neto o la descripción traen una etiqueta HTML (`<b>`, `<script>`, `</x>`, `<!--`) o `javascript:`. Mensajes: «La talla no puede llevar código. Escribe solo la talla.», «El color…», «La presentación…», «La marca…», «El contenido neto… Escribe solo el contenido.», «La descripción… Escribe solo el texto.»
+- Un carácter de control invisible (no el salto de línea ni el tabulador) → 400 «… tiene caracteres no permitidos.»
+- `<3` y `2 < 3` sí se aceptan. Es la misma regla del producto (`Utils/TextoSinCodigo`).
+- El front ya muestra el `mensaje` del 400 en «Error al guardar»; además el formulario de Nuevo artículo y Actualizar artículo lo marca antes de enviar.
+
+## 2026-12-16 — Guardar producto: el precio de venta tiene que ser mayor a $0 (sin cambio de rutas ni de forma de respuesta)
+
+`POST /v1/productos/save` y `PUT /v1/productos/update` ahora responden **400** con el mensaje
+«El precio de venta tiene que ser mayor a $0.» cuando `precioVenta` viene vacío, en `0` o negativo.
+Antes se guardaba en $0 sin aviso. El front ya lo pide en el formulario (validador `min` mayor a 0);
+el mensaje del back solo se ve si alguien llama la API directo.
+
+## 2026-12-16 — Guardar producto: los textos no pueden llevar código (sin cambio de rutas ni de forma de respuesta)
+
+- `POST /v1/productos/save` (alta y edición) responde **400** con `mensaje` cuando el nombre, la marca, la descripción, el color o el contenido neto traen una etiqueta HTML (`<b>`, `<script>`, `</x>`, `<!--`) o `javascript:`. Mensajes: «El nombre no puede llevar código. Escribe solo el nombre.», «La marca no puede llevar código. Escribe solo la marca.», «La descripción no puede llevar código. Escribe solo el texto.», «El color…», «El contenido neto…».
+- Un carácter de control invisible (no el salto de línea ni el tabulador) → 400 «… tiene caracteres no permitidos.»
+- `<3` y `2 < 3` sí se aceptan.
+- El front ya muestra el `mensaje` del 400 en el aviso «Error al guardar»; además el formulario lo marca antes de enviar.
+
+## 2026-12-16 — Fletes: lo ya vendido usa el flete por pieza que tiene hoy el viaje (sin cambio de rutas ni de forma de respuesta)
+
+- `GET /v1/fletes/reportes`, `GET /v1/fletes/{id}/reporte` (y su Excel/PDF), las ligas manuales del viaje y el flete real del reporte por categoría ahora calculan con el **flete por pieza actual del viaje**, no con el que tenía al momento de vender.
+- Efecto en pantalla: al editar el flete por pieza de un producto del viaje, «Recuperado», «falta» y «ya es ganancia» cambian también para lo ya vendido. El front no cambia.
+- No cambian el total, la ganancia ni el stock de ninguna venta.
+
+## 2026-12-16 — Cinta de anuncios: frases ligadas a la campaña o a un descuento por cantidad
+
+Pedido del dueño: la campaña y los descuentos por cantidad salen en la cinta de arriba **solo mientras estén activos**, al darles clic el cliente ve una explicación, y en la tienda nunca se dice «grupo».
+
+- **Migración (correr ANTES del back):** `migration_cinta_promocion_ligas.sql` agrega a `cinta_promocion` las columnas `explicacion` VARCHAR(300), `campana_id` INT y `grupo_precio_id` INT (todas NULL). Idempotente. Sin ella, `GET /v1/cinta/activos` responde la lista vacía.
+- **`GET /v1/cinta/activos`** (público, igual que antes): cada frase conserva `id`, `texto`, `activo`, `orden` y agrega:
+  - `explicacion` (string o `null`): lo que ve el cliente al darle clic.
+  - `promocion` (`null` en frases sin liga): `{ tipo: "CAMPANA" | "DESCUENTO_POR_CANTIDAD", hasta: "2027-01-06" | null, piezasMinimas: 3 | null, articulos: [{ nombre, precio }], articulosDeMas: 0 }`. `articulos` solo viene en un descuento (máximo 12; `articulosDeMas` cuenta los demás). No trae el nombre interno de la campaña ni del descuento.
+  - Una frase ligada **solo viene** si su campaña o su descuento está activo hoy y dentro de sus fechas. Las frases sin liga vienen como siempre.
+- **`GET /v1/cinta/promociones-para-ligar`** (nuevo, con la pantalla `admin/cinta`): `[{ tipo, id, nombre, activaHoy }]` con todas las campañas y descuentos, para el selector.
+- **`POST /v1/cinta/save` y `PUT /v1/cinta/update/{id}`** aceptan `explicacion`, `campanaId` y `descuentoPorCantidadId` (a lo más uno de los dos ids). Nuevos 400 con `mensaje`:
+  - texto o explicación con código (`<b>`, `<script`, `javascript:`) → «El texto no puede llevar código…» / «La explicación no puede llevar código…»;
+  - texto con salto de línea o tabulador; explicación de más de 300 o con tabulador;
+  - frase de un descuento con la palabra «grupo» o «grupos» (con o sin acento) en el texto o la explicación → «En la tienda no se usa la palabra «grupo»…»;
+  - campaña o descuento que no existe → «La campaña elegida ya no existe…» / «El descuento por cantidad elegido ya no existe…»;
+  - los dos ids a la vez → «Una frase se liga a la campaña o a un descuento por cantidad, no a los dos.»
+
+---
+
+## 2026-12-13 — Correcciones de las pruebas QA del cliente (sin cambio de rutas ni de forma de respuesta)
+
+- `GET /v1/variantes/imagenes/{id}/paginado`: la segunda visita a un artículo ya no regresa error. Venía de la caché de Redis (la página se guardaba como `ArrayList$SubList`, que no se puede volver a leer). El front no cambia; el detalle del artículo ya muestra las fotos al entrar por liga.
+- `PUT /v1/auth/cambiar-password`: nuevo 400 «La contraseña nueva tiene que ser distinta de la actual». Ojo: este endpoint y `PUT /v1/auth/mi-perfil` responden el error como **texto plano** en el body (no `{ mensaje }`), así que el front tiene que leer `err.error` cuando es string.
+- Mensajes con acento y ñ: «contraseña», «verificación», «reseñar», «ningún tamaño de ramo», «Comunícate», «día», «todavía». Nadie en el front compara esos textos.
+
+---
+
 ## 2026-12-02 — Filtros por defecto de tienda/buscar y productos/buscar (configurables)
 
 Antes `JUGUETES` estaba fijo en el código del front. Ahora hay una pantalla **Sistema → 🔎 Filtros por defecto** (ruta `admin/filtros-defecto`, solo ROLE_ADMIN): por cada filtro se elige su valor y una casilla **Tienda** y/o **Productos** dice en cuál pantalla viene puesto.
@@ -23202,7 +23550,7 @@ Solo administrador (todo `/v1/dashboard/**` ya lo es). Solo lectura. Las ventas 
 { "desde": "2026-11-01", "hasta": "2026-11-15", "total": 4000.0, "comisionTotal": 81.2,
   "formas": [ { "forma": "Tarjeta crédito", "ventas": 3, "total": 2000.0, "porcentaje": 50.0, "comision": 81.2 } ] }
 ```
-- `formas` viene de la que más vendió a la que menos y vacío si no hubo ventas. `porcentaje` va de 0 a 100 con un decimal. `comision` = lo que se queda la terminal (tarifa + IVA de la terminal); 0 en efectivo.
+- `formas` viene de la que más vendió a la que menos y vacío si no hubo ventas. `porcentaje` va de 0 a 100 con un decimal. `comision` = lo que se queda la terminal (la tarifa más el IVA de esa tarifa, desde 2026-12-19); 0 en efectivo y transferencia.
 - Una venta sin forma de pago registrada sale como `"Sin forma de pago registrada"`.
 - `400` si `desde` es posterior a `hasta`.
 
@@ -23537,6 +23885,12 @@ Los **cancelados nunca** entran. Más de 3000 pedidos → `400` *«Son más de 3
 | Stock en ventas, pedidos y cancelaciones | Dos operaciones a la vez podían perder una resta o dar deadlock (error 500) | Se bloquea y se vuelve a leer la fila antes de tocar el stock (`BloqueoStock`), con orden pedido → artículo → producto. No cambia ningún contrato; en caso de choque extremo una operación puede responder `500` y se reintenta. |
 
 ### 🏷️ Grupos de precio por cantidad (2026-11-07, en `dev` y `qa`; Fase 1 de `PLAN_CAMPANAS_Y_PRECIOS.md`)
+
+> **Cambio 2026-12-15 (QA 2.6, rama `fix/grupos-precio-validaciones-permisos`):**
+> - **Permisos:** ya no es «solo `ROLE_ADMIN`» fijo. Los `GET` piden la pantalla `productos/grupos-precio`; `POST`, `PUT`, `PUT /{id}/activo` y `DELETE` piden además ✏️ **Editar** de esa pantalla (perfil o excepción de la persona). `ROLE_ADMIN` pasa siempre. El front debe esconder Nuevo, Editar, Apagar y Eliminar a quien no tiene Editar (`tieneEscritura('productos/grupos-precio')` o admin). No hace falta script: ningún otro perfil tiene la pantalla todavía.
+> - **400 nuevos al crear o cambiar:** nombre con código (`<b>`, `<script`, `</`, `<!`, `javascript:`) → «El nombre del grupo no puede llevar código. Escribe solo el nombre.»; nombre de más de 100 caracteres → «…no puede pasar de 100 caracteres.» (antes 409 con un mensaje de «otro grupo»); salto de línea o tabulador → «…caracteres no permitidos…»; `minimoPiezas` con decimales (2.5) → «El mínimo de piezas debe ser un número entero (sin decimales).» (antes se guardaba como 2); `productoId` que no existe → «El producto N no existe en el catálogo…» (antes 409).
+> - Un grupo viejo que ya tenga un nombre así **se sigue listando**; solo no se deja guardar hasta corregirlo.
+> - El nombre del grupo se pinta como **texto** en todas partes (en SweetAlert usar `titleText`, nunca `title` con el nombre dentro).
 **Qué es:** un grupo junta productos con un **mínimo de piezas**; cuando la venta lleva ese mínimo (sumando las piezas de TODOS los productos del grupo), cada producto del grupo que lleva la venta se cobra a **su precio de promoción**. Las piezas **solo se suman dentro del mismo grupo**. Un producto está en **un solo grupo**. Gana el precio **más bajo** (un descuento a mano más bajo se respeta; no se suman). Aplica también en Apartado.
 
 **Requiere correr** `migration_grupo_precio_cantidad.sql` (crea las dos tablas y la pantalla `productos/grupos-precio` solo para `ROLE_ADMIN`; **volver a entrar** después). Sin ella `/v1/grupos-precio-cantidad` responde 500 y todo lo demás sigue como antes (sin grupos no hay precio de grupo).
@@ -23587,6 +23941,10 @@ Errores: `400` con el mensaje en palabras del dueño (nombre vacío, mínimo men
 Una **campaña** es un evento con fechas (Reyes, roscas…) con sus juguetes y un **precio de campaña** por juguete. En esta entrega solo se **configura**; todavía no cambia ningún precio en la venta.
 
 **Requiere correr** `migration_campana.sql` (tablas `campana` y `campana_producto` y la pantalla `productos/campanas`, solo `ROLE_ADMIN`; **volver a entrar**).
+
+> **Cambio 2026-12-15 (QA 2.7): ya no es todo solo `ROLE_ADMIN`.** Los `GET /v1/campanas` y `GET /v1/campanas/{id}` piden la pantalla `productos/campanas` (Ver); crear, editar, activar, apagar, duplicar y eliminar piden esa pantalla con ✏️ Editar (`PANTALLA_productos/campanas_ESCRIBIR`). `ROLE_ADMIN` sigue pasando en todo. Se quedan **solo `ROLE_ADMIN`**: `GET /v1/campanas/activa`, `/v1/campanas/personas/**`, `/v1/campanas/pedidos/**` y `GET /v1/campanas/{id}/reporte` (traen datos de contacto de las personas). No hace falta script: la pantalla ya existe; para darla a un perfil se marca en Gestión de roles y se vuelve a entrar.
+> **Validaciones nuevas en `POST` y `PUT`:** el nombre y la descripción no pueden llevar código (`<etiqueta`, `<!--`, `javascript:`) ni caracteres de control → 400 con el motivo; la descripción sí admite saltos de línea. Un precio de campaña **mayor** que el precio de venta del juguete → 400 «El precio de campaña de «…» ($X) no puede ser mayor que su precio de venta ($Y).» (nunca se cobraría: gana el más bajo). Una campaña vieja que ya tenga un precio así no se deja guardar ni duplicar hasta bajarlo.
+> **Front:** la pantalla esconde «Nueva campaña», Editar, Activar/Apagar, Duplicar y Eliminar a quien no tiene Editar, y Reporte a quien no es administrador; avisa en cada campo y apaga «Guardar campaña».
 
 **Todo es solo `ROLE_ADMIN`** (cliente → 403): `/mis-productos/v1/campanas`
 
@@ -23796,7 +24154,7 @@ Migración: `migration_calculo_precio.sql` (tabla `producto_calculo_precio`). To
 Trae **el último cálculo de cada producto** (los que nunca tuvieron uno no salen), del más reciente al más viejo. `precioCambio` = true cuando el precio de venta de hoy ya no es el que se cobró en ese cálculo (se cambió el precio después).
 
 ### Comisiones de terminal (para elegir en la calculadora)
-`GET /mis-productos/v1/calculos-precio/comisiones` → `ResponseGeneric.lista` = `[ { pagosYMesesId, descripcion, tarifaPct, ivaPct, totalPct } ]`. Sale del catálogo de pagos que **ya usa el cobro con tarjeta** (forma de pago + plan, con su tarifa e IVA de terminal); `totalPct` = tarifa + IVA, igual que al registrar la venta. La calculadora deja elegir una (por defecto «sin comisión») y manda su `totalPct` como `comisionPct` y su `descripcion` como `comisionDescripcion`.
+`GET /mis-productos/v1/calculos-precio/comisiones` → `ResponseGeneric.lista` = `[ { pagosYMesesId, descripcion, tarifaPct, ivaPct, totalPct } ]`. Sale del catálogo de pagos que **ya usa el cobro con tarjeta** (forma de pago + plan, con su tarifa e IVA de terminal); `totalPct` = la tarifa más el IVA de esa tarifa (3.5 con 16 % de IVA → 4.06), igual que al registrar la venta; antes de 2026-12-19 era tarifa + IVA (19.5). Desde esa fecha la lista ya no trae efectivo ni transferencia, que no pasan por la terminal. La calculadora deja elegir una (por defecto «sin comisión») y manda su `totalPct` como `comisionPct` y su `descripcion` como `comisionDescripcion`.
 
 **Fórmulas del back:** costo total = compra + transporte + otros · comisión = precio cobrado × comisión % · ganancia real = cobrado − costo total − comisión · margen real = ganancia ÷ cobrado.
 **Cambia respecto a antes:** antes la calculadora no guardaba nada; ahora, al pulsar «Usar este precio» y guardar el producto, el front manda este cálculo.
@@ -24121,3 +24479,60 @@ Un pago al grupo trae varios pedidos (se anulan **todas** sus partes juntas).
 **Historial:** `GET /v1/abonos/{pedidoId}/anulados` → `[{ id, pedidoId, monto, fechaPago, metodoPago, nota, motivo, fechaAnulacion, anuladoPor }]` (el más reciente primero). Los pagos anulados **ya no aparecen** en `GET /v1/abonos/{pedidoId}` ni en `detalle.abonos`, ni cuentan en saldos, reportes o corte.
 
 **Pagos al grupo:** cada parte lleva un `pago_ref` común, así anular cualquier parte anula todo el pago. Los abonos al grupo hechos **antes** de esta versión no tienen `pago_ref`: se anulan fila por fila (solo la parte de ese pedido).
+
+## 2026-12-18 · `detalle.abonos[].pagoRef`: saber qué renglones son el mismo pago
+
+`GET` del detalle del pedido: cada elemento de `abonos` trae ahora `pagoRef` (texto, o `null` si fue un pago solo).
+Los renglones con el mismo `pagoRef` son partes de un mismo pago: un pago mixto (una parte `SALDO_A_FAVOR` y otra
+en efectivo o transferencia) o un pago al grupo. Anular cualquiera de ellos anula todos y lo que salió del saldo
+regresa a favor del cliente. El front lo usa para que el aviso «Anular este pago» diga el total y la parte del saldo.
+Solo se lee; no cambia nada de lo que se manda.
+
+## 2026-12-18 · ↩ Devolver artículos de un pedido ya cobrado (R-G2)
+
+**Request:** `POST /v1/devoluciones/pedido/{pedidoId}` — body
+`{ "lineas": [{ "detalleId": 10, "buenas": 1, "danadas": 1 }], "nota": "texto opcional", "destinoDinero": "REGRESARLO" | "DEJARLO_A_FAVOR" | null }`.
+`detalleId` es el `id` de cada línea en `detalle.detalles[]` del detalle del pedido. Permiso: acción `devolver-articulos` de Mis pedidos
+(migración #30; solo ROLE_ADMIN de arranque). Solo para un contado cobrado (`estadoPedido` = `Entregado`) o un crédito liquidado (`PAGADO`).
+
+**Response (200):** `{ data: { pedidoId, piezasAlStock, piezasDanadas, perdida, totalAntes, totalNuevo, dineroDeMas, destinoDinero, mensaje } }`.
+`mensaje` ya trae todo en palabras para el aviso. `destinoDinero` es `null` si no sobró dinero.
+
+**Qué pasa:** las buenas vuelven al stock; las dañadas no, y cuentan como pérdida a lo que costaron. El pedido baja y su precio por cantidad
+se recalcula; la venta es la misma (misma fecha). Lo que sobra se regresa (salida de dinero de hoy) o queda a favor; sin elegir, a favor.
+Para saber antes si se puede dejar a favor, `GET /v1/dinero-devuelto/pedido/{id}` (`tieneDueno`), que ahora también acepta esta acción.
+
+**Errores (400) con su mensaje:** pedido sin cobrar o cancelado; ninguna pieza; más piezas de las que hay; negativas; una línea de promoción
+sin el resto de la promoción completa; todo el pedido («para eso cancélalo»); nota con código o de más de 200; dinero de más sin datos del
+cliente y sin elegir «REGRESARLO»; piezas dañadas sin la migración #30.
+
+**Reportes:** `ReporteDiarioDto` y `ReporteMensualDto` (y cada día de `porDia`) traen `perdidaPorDanados`. «Dinero que entró» no baja por la
+devolución de un contado: cuenta lo cobrado el día de la venta y lo regresado sale en «Dinero regresado» el día de la devolución.
+
+
+---
+
+## 2026-12-19 · Comisión de terminal (sin cambio de forma)
+
+- `GET /mis-productos/v1/calculos-precio/comisiones`: misma forma. Ya no vienen las filas de efectivo ni transferencia, y `totalPct` es la tarifa más el IVA de esa tarifa (3.5 % con 16 % → 4.06), no la suma 19.5.
+- Reportes con `comision` (formas de pago y dinero por fecha): misma forma; el número baja a la comisión real y es 0 en efectivo y transferencia.
+- La ganancia de las ventas nuevas ya no resta comisión en efectivo ni transferencia. El front no cambia nada.
+
+
+---
+
+## 2026-12-22 · El menú lateral sale de la base
+
+- **Nuevo** `GET /mis-productos/v1/menu-lateral/sin-sesion` (sin token): `{ data: IPantallaDelMenu[] }` con la misma forma que `mi-menu`
+  (`nombre, ruta, icono, orden, grupoId, grupo, grupoIcono, grupoOrden, descripcion`). Trae lo que se ve sin cuenta: Inicio, Código QR y Login.
+- `IPantallaDelMenu` trae un campo nuevo, `descripcion` (texto para el `title` del menú; puede venir null).
+- **`GET /v1/usuarios/mi-menu`** cambia de contenido, no de forma: ahora trae **todo** lo que va en el menú de esa persona, también lo
+  público (Inicio, Tienda, Favoritos, Mis pedidos…), sin las pantallas marcadas fuera del menú y sin Login. Viene ordenado por
+  `grupoOrden` y luego `orden`; los grupos y las pantallas sueltas comparten la misma escala de orden. Las sueltas traen `grupoId` null.
+- **`ISubmenu`** (`/v1/submenu/getAll`, `porMenu`, `save`, `update`) trae y acepta dos campos nuevos:
+  `quienLaVe`: `"TODOS" | "SIN_SESION" | "CON_SESION" | "SOLO_CLIENTES" | "CON_PERMISO"` (por defecto `CON_PERMISO`) y
+  `enMenu`: boolean (por defecto true). **El update guarda la fila completa**: si el front no los manda, vuelven al valor por defecto.
+- **Pantalla nueva `escaner-qr`** (Escáner de QR de clientes). La ruta `escaner-qr` del front debe pedir esa pantalla
+  (`data.pantalla: 'escaner-qr'`). `/v1/escaner/canal/**` acepta `escaner-celular` o `escaner-qr`.
+- Requiere `migration_menu_desde_la_base.sql` corrida antes del back.
+

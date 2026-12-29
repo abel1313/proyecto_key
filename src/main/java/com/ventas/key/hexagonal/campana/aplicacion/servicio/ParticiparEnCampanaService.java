@@ -193,10 +193,14 @@ public class ParticiparEnCampanaService implements ParticiparEnCampanaCasoUso {
 
     @Override
     public VerificacionDeCodigo acumuladoDelCliente(String quien, ContactoCliente contacto) {
-        limite.registrar(quien);
+        // Elegir a un cliente no es adivinar un código: no gasta los intentos de verificar ni de escanear.
         Optional<Campana> vigente = personas.disponible() ? activa.vigente() : Optional.empty();
         BigDecimal meta = vigente.map(Campana::metaMonto).orElse(BigDecimal.ZERO);
         if (vigente.isEmpty() || contacto == null) {
+            return new VerificacionDeCodigo(VerificacionDeCodigo.Estado.NO_EXISTE, "", BigDecimal.ZERO, meta);
+        }
+        if (personas.clienteEsDelUsuario(contacto.clienteId(), quien)) {
+            // Es la cuenta de quien vende: al cobrar tampoco cuenta como cliente, así que aquí no se muestra avance ni precio de campaña.
             return new VerificacionDeCodigo(VerificacionDeCodigo.Estado.NO_EXISTE, "", BigDecimal.ZERO, meta);
         }
         Campana campana = vigente.get();
@@ -328,6 +332,8 @@ public class ParticiparEnCampanaService implements ParticiparEnCampanaCasoUso {
                 return ResultadoEnvio.PEDIDO_NO_ENCONTRADO;
             }
         }
+        // Con su cliente, también cuentan para la meta los otros pedidos que ya pagó.
+        personas.completarClienteDelPedido(persona.id(), pedidoId);
         String destino = escrito != null ? escrito : persona.correo();
         if (destino == null || destino.isBlank()) {
             return ResultadoEnvio.FALTA_CORREO;

@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.correoenviado.dominio.modelo.ResultadoDeCorreo;
+import com.ventas.key.hexagonal.correoenviado.dominio.puerto.entrada.HistorialDeCorreosCasoUso;
 import com.ventas.key.mis.productos.dto.negocio.ContactosPublicosDto;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -7,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,10 @@ import java.util.List;
 public class EmailService {
 
     private final JavaMailSender mailSender;
+
+    /** Historial de correos (hexagonal/correoenviado). No es final: no cambia el constructor. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private HistorialDeCorreosCasoUso historialDeCorreos;
     private final NegocioService negocioService;
     private final LogoService logoService;
 
@@ -143,6 +150,7 @@ public class EmailService {
             }
             mailSender.send(message);
             log.info("Correo enviado a: {}", ocultarCorreo(destinatario));
+            anotarEnElHistorial(destinatario, asunto, ResultadoDeCorreo.ENVIADO, null);
             return true;
         } catch (MessagingException | MailException | UnsupportedEncodingException e) {
             // MailException (ej. MailSendException por timeout/conexion SMTP con OVH) es RuntimeException
@@ -151,7 +159,14 @@ public class EmailService {
             // @Transactional (ej. UsuarioVerificacionService.solicitarCambioCorreo) hace rollback del
             // guardado que ya se habia hecho antes de mandar el correo.
             log.error("Error enviando correo a {}: {}", ocultarCorreo(destinatario), e.getMessage());
+            anotarEnElHistorial(destinatario, asunto, ResultadoDeCorreo.FALLO, e.getMessage());
             return false;
+        }
+    }
+
+    private void anotarEnElHistorial(String destinatario, String asunto, ResultadoDeCorreo resultado, String error) {
+        if (historialDeCorreos != null) {
+            historialDeCorreos.registrar(destinatario, asunto, resultado, error);
         }
     }
 
@@ -300,6 +315,19 @@ public class EmailService {
                 + "<p style=\"margin:0;color:#6b7280;font-size:13px;\">Vence en 15 minutos. Si tú no "
                 + "solicitaste esta verificación, ignora este correo.</p>";
         return enviarTicket(destinatario, asunto, html);
+    }
+
+    /**
+     * Igual que {@link #enviarCodigoVerificacion} pero en segundo plano: quien llama no espera al
+     * servidor de correo. Si el envío falla solo queda en el log (WARN) -- quien lo pidió no se entera,
+     * a propósito, para que la respuesta sea la misma exista o no la cuenta (H-10).
+     */
+    @Async("correoCodigosExecutor")
+    public void enviarCodigoVerificacionEnSegundoPlano(String destinatario, String codigo) {
+        boolean salio = enviarCodigoVerificacion(destinatario, codigo);
+        if (!salio) {
+            log.warn("El correo con el codigo de verificacion no salio hacia {}", destinatario);
+        }
     }
 
     /**
@@ -545,6 +573,11 @@ public class EmailService {
         String fechaStr = fecha.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d 'de' MMMM",
                 new java.util.Locale("es", "MX")));
         String asunto = "Entrega en " + nombreZona + " — " + fechaStr + " — Novedades Jade";
+        // Zona, hora y punto los escribe el admin: se escapan antes de ir dentro del HTML del
+        // correo, igual que el nombre del cliente (QA 2026-12-17).
+        String zonaEscapada = escaparNombre(nombreZona);
+        String horaEscapada = escaparNombre(hora);
+        String puntoEscapado = escaparNombre(puntoEncuentro);
 
         // El botón de ruta es SOLO un link a Google Maps -- no es una API, no cuesta ni necesita
         // cuenta. Solo aparece si el admin marcó el punto en el mapa al programar el viaje; sin
@@ -563,12 +596,12 @@ public class EmailService {
 
         String html = "<p style=\"margin:0 0 4px;\">Hola " + escaparNombre(nombreCliente) + ",</p>"
                 + "<p style=\"margin:0 0 12px;\">Ya tenemos fecha para llevar tu pedido "
-                + "<strong>#" + pedidoId + "</strong> a <strong>" + nombreZona + "</strong>:</p>"
+                + "<strong>#" + pedidoId + "</strong> a <strong>" + zonaEscapada + "</strong>:</p>"
                 + "<div style=\"text-align:center;margin:22px 0;\">"
                 + "<span style=\"display:inline-block;background-color:#EAF6F0;color:#00875A;"
                 + "font-size:18px;font-weight:700;padding:12px 22px;border-radius:10px;"
-                + "font-family:Arial,Helvetica,sans-serif;\">" + fechaStr + ", " + hora + "</span>"
-                + "<div style=\"margin-top:10px;color:#1f2937;font-size:15px;\">📍 " + puntoEncuentro + "</div>"
+                + "font-family:Arial,Helvetica,sans-serif;\">" + fechaStr + ", " + horaEscapada + "</span>"
+                + "<div style=\"margin-top:10px;color:#1f2937;font-size:15px;\">📍 " + puntoEscapado + "</div>"
                 + "</div>"
                 + botonRuta
                 + "<p style=\"margin:0;color:#6b7280;font-size:13px;\">Te esperamos ahí ese día para "
@@ -596,7 +629,7 @@ public class EmailService {
                 + "<span style=\"display:inline-block;background-color:#FDF0F5;color:#C2185B;"
                 + "font-size:18px;font-weight:700;padding:12px 22px;border-radius:10px;"
                 + "font-family:Arial,Helvetica,sans-serif;\">" + fechaStr + ", " + horaStr + "</span>"
-                + (lugar != null ? "<div style=\"margin-top:10px;color:#1f2937;font-size:15px;\">📍 " + lugar + "</div>" : "")
+                + (lugar != null ? "<div style=\"margin-top:10px;color:#1f2937;font-size:15px;\">📍 " + escaparNombre(lugar) + "</div>" : "")
                 + "</div>"
                 + "<p style=\"margin:0;color:#6b7280;font-size:13px;\">Si necesitas cambiar la fecha, escríbenos y con "
                 + "gusto lo ajustamos.</p>";

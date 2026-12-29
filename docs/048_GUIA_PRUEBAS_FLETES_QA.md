@@ -73,7 +73,7 @@ Estados de un viaje: **Abierto** (el flete aún no se cubre) → **Flete cubiert
 
 **Qué es:** para las ventas hechas **antes** de que existieran los viajes (o antes de registrar el viaje). El sistema no sabe de qué compra salieron; aquí se lo dices.
 **Qué esperas ver:** eliges el **producto** del viaje (y, si quieres, fechas) → **Buscar ventas** → una tabla con las ventas de ese producto que tienen piezas **sin ligar** (venta, fecha, piezas, cuántas faltan por ligar, precio) → escribes cuántas piezas de cada venta salieron de este viaje → **Ligar al viaje**. El botón **Llenar de la más vieja a la más nueva** lo hace solo sin pasarse de lo que le queda al viaje.
-**Qué NO hace:** no cambia la venta (total, ganancia, stock). Solo guarda de qué viaje salió y a cuánto flete por pieza.
+**Qué NO hace:** no cambia la venta (total, ganancia, stock). Solo guarda de qué viaje salió. **Desde 2026-12-16** el flete que cuenta para lo vendido es el que tiene **hoy** el viaje: si guardas el viaje en $0, vendes y después le pones el flete, lo ya vendido también cuenta.
 
 ### 3.4 Los botones ⬇ Excel y ⬇ PDF de cada viaje
 

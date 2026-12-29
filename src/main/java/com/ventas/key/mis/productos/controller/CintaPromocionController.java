@@ -2,10 +2,7 @@ package com.ventas.key.mis.productos.controller;
 
 import com.ventas.key.mis.productos.entity.CintaPromocion;
 import com.ventas.key.mis.productos.models.PginaDto;
-import com.ventas.key.mis.productos.models.ResponseGeneric;
 import com.ventas.key.mis.productos.service.CintaPromocionServiceImpl;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,9 +23,6 @@ public class CintaPromocionController extends AbstractController<
         super(sGenerico);
     }
 
-    // Publico -- ver SecurityConfig, es el unico GET de este controlador sin auth.
-    @GetMapping("/activos")
-    public ResponseEntity<ResponseGeneric<List<CintaPromocion>>> activos() {
-        return ResponseEntity.ok(new ResponseGeneric<List<CintaPromocion>>(sGenerico.obtenerActivos()));
-    }
+    // GET /activos (publico) y GET /promociones-para-ligar viven en hexagonal/cinta (CintaVisibleController) desde 2026-12-16:
+    // la cinta ya decide que frase se ve segun la campana o el descuento por cantidad ligado.
 }

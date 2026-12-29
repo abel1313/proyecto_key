@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 
 import jakarta.persistence.CascadeType;
@@ -99,6 +100,21 @@ public class Cliente extends BaseId{
       @Column(name = "recibir_promociones", nullable = false)
       private Boolean recibirPromociones = Boolean.TRUE;
 
+      // Baja de cliente (2026-12-25, pedido del dueño): «que no muestre clientes con el nombre de
+      // personas que a la mejor ya murieron». La baja NO borra nada: la fila, sus ventas, pedidos,
+      // rifas y reportes se quedan. Mientras activo=false los getters de nombre regresan
+      // NOMBRE_DADO_DE_BAJA (y apellidos vacíos), así que todo lo que arma el nombre desde la
+      // entidad (JSON de ventas/pedidos/rifas, tickets, reportes, correos) ya no lo muestra.
+      // El nombre real sigue en la base; se lee con los getters *Real() (sin JSON).
+      // Se cambia SOLO por PUT /v1/clientes/{id}/baja y /{id}/reactivar.
+      public static final String NOMBRE_DADO_DE_BAJA = "Cliente dado de baja";
+
+      @Column(name = "activo", nullable = false)
+      private Boolean activo = Boolean.TRUE;
+
+      @Column(name = "fecha_baja")
+      private LocalDateTime fechaBaja;
+
     @OneToOne
     @JoinColumn(name = "usuario_id")
     @JsonBackReference
@@ -108,9 +124,50 @@ public class Cliente extends BaseId{
       @JsonManagedReference
       private Set<Direccion> listDirecciones;
 
+      @JsonIgnore
+      public boolean estaDadoDeBaja() {
+            return Boolean.FALSE.equals(activo);
+      }
+
+      public String getNombrePersona() {
+            return estaDadoDeBaja() ? NOMBRE_DADO_DE_BAJA : nombrePersona;
+      }
+
+      public String getSegundoNombre() {
+            return estaDadoDeBaja() ? "" : segundoNombre;
+      }
+
+      public String getApeidoPaterno() {
+            return estaDadoDeBaja() ? "" : apeidoPaterno;
+      }
+
+      public String getApeidoMaterno() {
+            return estaDadoDeBaja() ? "" : apeidoMaterno;
+      }
+
+      /** Nombre guardado en la base, aunque el cliente esté dado de baja. Nunca viaja en el JSON. */
+      @JsonIgnore
+      public String getNombrePersonaReal() { return nombrePersona; }
+
+      @JsonIgnore
+      public String getApeidoPaternoReal() { return apeidoPaterno; }
+
+      @JsonIgnore
+      public String getApeidoMaternoReal() { return apeidoMaterno; }
+
       @PrePersist
       @PreUpdate
       private void recalcularDatosCompletos() {
+            // Candado: si alguna pantalla manda de regreso un cliente dado de baja tal como lo
+            // recibió (con el nombre oculto) y se guarda con merge (p. ej. Rifa tiene
+            // cascade MERGE hacia Cliente), aquí se frena antes de pisar el nombre real.
+            if (NOMBRE_DADO_DE_BAJA.equals(nombrePersona)) {
+                  throw new IllegalStateException("No se puede guardar un cliente con el nombre «"
+                        + NOMBRE_DADO_DE_BAJA + "»: reactívalo primero para editar sus datos.");
+            }
+            if (activo == null) {
+                  activo = Boolean.TRUE;
+            }
             this.datosCompletos = nombrePersona != null && !nombrePersona.isBlank()
                   && apeidoPaterno != null && !apeidoPaterno.isBlank()
                   && numeroTelefonico != null && !numeroTelefonico.isBlank()

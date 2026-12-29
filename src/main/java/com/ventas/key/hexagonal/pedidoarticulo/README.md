@@ -139,10 +139,13 @@ quitar producto `DELETE /v1/pedidos/{id}/detalle/{productoId}`), si el pedido es
 - Si lo abonado **cubre** el total nuevo → queda **PAGADO** y se crea su venta.
 - Si estaba PAGADO y **ya no** lo cubre (se cambió por algo más caro) → regresa a Apartado / Ir
   pagando y se borra su venta; se vuelve a crear cuando termine de pagar.
-- Si estaba PAGADO y lo **sigue** cubriendo → su venta se rehace con los artículos nuevos (la de
-  antes tenía los artículos viejos). Efecto: la venta queda con la fecha de la edición.
-- Lo que sobre (abonado > total) es **saldo a favor de ese cliente**. **Nunca** se pasa a otros
-  pedidos del grupo: la cuenta es por pedido, porque en un grupo pueden ser clientes distintos.
+- Si estaba PAGADO y lo **sigue** cubriendo → es la **misma** venta, con su fecha de pago: solo se
+  cambian sus líneas, total y ganancia (R-E1, 2026-12-18; antes se borraba y se creaba otra con la
+  fecha de la edición).
+- Lo que sobre (abonado > total) queda pendiente hasta que quien edita elige **regresarlo** o
+  **dejarlo a favor de ese cliente** (R-E1, dominio `dinerodevuelto`; sin elegir, a favor). **Nunca**
+  se pasa a otros pedidos del grupo: la cuenta es por pedido, porque en un grupo pueden ser
+  clientes distintos. Lo pagado = abonos menos lo que ya salió como dinero de más.
 
 Pedidos de contado no se tocan. Lo implementa `AbonoServiceImpl.ajustarTrasEditarArticulos` (vía
 `PagoTrasEdicionPort`), que es el mismo servicio que crea y borra ventas de crédito.

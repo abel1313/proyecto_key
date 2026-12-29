@@ -15,4 +15,5 @@ public class ClienteBusquedaDto {
     private String correoElectronico;
     private String numeroTelefonico;
     private Boolean correoVerificado;
+    private java.time.LocalDateTime fechaBaja;
 }

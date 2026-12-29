@@ -153,7 +153,7 @@ Reglas nuevas del botón (en este orden):
 
 ### 6.2 Cancelación automática — regla final
 - **Solo** se cancelan solos los pedidos donde el cliente eligió **recoger en el local** con un día,
-  y no pasó: a los X días (hoy 2, `pedidos.dias-limite-recogida`), regresa el stock.
+  y no pasó: a los X días (hoy un mes, ver docs/162 §4.3 y `hexagonal/pedidoatrasado`), regresa el stock.
 - Los pedidos con viaje de **Entregas por zona** ya **no** se cancelan solos (hoy sí, los de contado 🐞).
 - **Apartados** (por ejemplo de redes, "recoge en el local", con o sin fecha): **no** se cancelan
   solos; en pedidos se ve la **fecha de entrega** y **cuántos días lleva atrasado**, y el admin decide
@@ -215,7 +215,7 @@ se puede cambiar de forma de cobro como hoy.
 ## 7. Respuestas del dueño (v4, 2026-09-30)
 
 ### 7.1 Apartados atrasados — ✅ decidido
-- **Cancelación automática a los 10 días** de atraso (configurable, como `pedidos.dias-limite-recogida`),
+- **Cancelación automática a los 10 días** de atraso (ya no es configurable: desde el 2026-12-17 es un mes, `hexagonal/pedidoatrasado`),
   además de poder cancelarlo a mano antes.
 - 🆕 **En la búsqueda de artículos (solo admin)**: si un artículo está apartado en pedidos, que salga
   aunque no tenga stock libre, con una marca **"En pedido #123 · 5 días sin entregar"** que lleve

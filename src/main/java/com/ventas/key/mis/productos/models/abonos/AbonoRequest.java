@@ -26,6 +26,13 @@ public class AbonoRequest {
     // Para TRANSFERENCIA: número de referencia
     private String nota;
 
+    /**
+     * Parte de {@code monto} que sale del saldo a favor del cliente (R-D1, R8). El resto se cobra con {@code metodoPago}.
+     * Null o 0 = no se usa. Con {@code metodoPago = SALDO_A_FAVOR} todo sale del saldo y esto no se lee.
+     */
+    @jakarta.validation.constraints.PositiveOrZero(message = "Lo que se usa del saldo a favor no puede ser negativo")
+    private Double montoConSaldo;
+
     // Solo EFECTIVO: monto entregado por el cliente para calcular cambio
     private Double montoDado;
 

@@ -21,4 +21,6 @@ public class ReconciliacionResultadoDto {
     private int relacionesProductoEliminadas;
     private int relacionesVarianteEliminadas;
     private int imagenesEliminadas;
+    // Por que la limpieza de BD no borro nada (carpeta incompleta o error). null si todo fue normal.
+    private String avisoDeLimpieza;
 }

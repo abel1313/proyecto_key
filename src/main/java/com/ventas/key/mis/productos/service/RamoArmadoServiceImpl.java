@@ -8,6 +8,7 @@ import com.ventas.key.mis.productos.entity.RamoArmadoAccesorio;
 import com.ventas.key.mis.productos.entity.TipoFlor;
 import com.ventas.key.mis.productos.entity.productoVariantes.Variantes;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.models.floreseternas.RamoArmadoAccesorioRequestDto;
 import com.ventas.key.mis.productos.models.floreseternas.RamoArmadoAccesorioResponseDto;
@@ -100,6 +101,19 @@ public class RamoArmadoServiceImpl {
         return resultado;
     }
 
+    // QA 2026-12-21: el link de la imagen se guardaba tal cual, y uno que empieza con
+    // "javascript:" pasaba. La foto del ramo solo puede venir de un link web (https o http,
+    // por los links viejos pegados a mano que se reenvian al editar); vacio pasa.
+    private void rechazarLinkDeImagenNoSeguro(String imagenUrl) {
+        if (imagenUrl == null || imagenUrl.isBlank()) {
+            return;
+        }
+        String linkEnMinusculas = imagenUrl.trim().toLowerCase();
+        if (!linkEnMinusculas.startsWith("https://") && !linkEnMinusculas.startsWith("http://")) {
+            throw new ExceptionErrorInesperado("El link de la imagen tiene que empezar con https://");
+        }
+    }
+
     // Arma precioFlores, la regla del papel (automatica segun el umbral configurado en el
     // accesorio) y la lista de accesorios (excluyendo el papel de esa lista cuando la regla ya
     // lo cubrio, para no cobrarlo dos veces).
@@ -114,6 +128,7 @@ public class RamoArmadoServiceImpl {
         }
 
         ramo.setNombre(dto.getNombre());
+        rechazarLinkDeImagenNoSeguro(dto.getImagenUrl());
         ramo.setImagenUrl(dto.getImagenUrl());
         ramo.setColorFlor(colorFlor);
         ramo.setCantidadFlorValida(cantidadValida);

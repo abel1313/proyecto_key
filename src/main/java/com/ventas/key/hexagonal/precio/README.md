@@ -45,6 +45,17 @@ iba a ir pagando. El pedido quedó "Entregado" de contado y no se le podían reg
   uno con `GET /v1/precios/articulo/{varianteId}/descuento` (admin o `cambiar-precio`), cuando el
   admin lo destapa, lo aplica o abre el 💲.
 
+- **R10** (2026-12-16, hotfix) — **Descuento solo a algunas piezas.** Un artículo con varias
+  piezas (ej. termo $350, stock 2) puede llevar el descuento guardado **sin activarlo** (R8 apagado):
+  la tienda sigue en el normal y en la venta el admin lo da solo a las piezas que elija. El pedido
+  o la venta llegan con **dos detalles del mismo artículo** (1 × $320 y 1 × $350); cada línea se
+  valida contra el catálogo (normal, o descuento si es admin) y el stock se cuenta entre las dos.
+- **R11** (2026-12-16) — El 💲 **no cambia el precio normal**: si `precioVenta` no es el que el
+  artículo ya tiene → 400 «Aquí no se cambia el precio normal…». El descuento tiene que ser número,
+  con hasta 2 decimales y menor al normal (vacío/0 = sin descuento). Lo validan
+  `ReglasDePrecio.descuentoValido`, `PreciosDeArticulo.conPrecios` y
+  `CambiarPrecioArticuloService.rechazarSiCambiaElNormal`.
+
 ## Permiso
 
 Acción `cambiar-precio` de `tienda/buscar` → `migration_accion_tienda_cambiar_precio.sql`.

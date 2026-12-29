@@ -22,4 +22,10 @@ public class ConfigurarRifaPatchDto {
     private LocalDate fechaInicioBoletos;
 
     private LocalDate fechaFinBoletos;
+
+    /**
+     * Nombre que el dueño le pone a la rifa para distinguirla en la lista (ej. "Rifa de
+     * Navidad"). Se guarda en la columna `descripcion`. null = no se toca; vacío = se borra.
+     */
+    private String descripcion;
 }

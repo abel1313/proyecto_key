@@ -25,6 +25,12 @@ public class VentaDirectaRequest {
     private String observaciones;
     private NotificacionRequest notificacion;
     private Double montoDado; // cuánto entregó el cliente (EFECTIVO) — para calcular cambio en el ticket
+    /**
+     * Contado: lo que el cliente paga con su saldo a favor (R12 de dinerodevuelto). Solo con un cliente sin registro elegido; el
+     * resto se cobra en efectivo o transferencia. Null o 0 = no se usa.
+     */
+    @jakarta.validation.constraints.PositiveOrZero(message = "Lo que se usa del saldo a favor no puede ser negativo")
+    private Double montoConSaldo;
 
     // Datos de entrega — todos opcionales; si se dejan vacios aqui, se pueden completar despues
     // via PUT /v1/pedidos/{id}/entrega.

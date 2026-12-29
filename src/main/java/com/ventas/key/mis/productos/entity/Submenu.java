@@ -59,4 +59,14 @@ public class Submenu extends BaseId {
     private boolean tieneEscritura = true;
 
     private Integer orden;
+
+    // Quién la ve en el menú izquierdo (2026-12-22). CON_PERMISO = lo de siempre (Gestión de roles).
+    @Enumerated(EnumType.STRING)
+    @Column(name = "quien_la_ve", nullable = false, length = 20)
+    private QuienVeLaPantalla quienLaVe = QuienVeLaPantalla.CON_PERMISO;
+
+    // ¿Sale en el menú izquierdo? false = es solo un permiso, no una pantalla a la que se navega
+    // (ej. "Ayuda contextual", que muestra u oculta el ícono "?").
+    @Column(name = "en_menu", nullable = false)
+    private boolean enMenu = true;
 }

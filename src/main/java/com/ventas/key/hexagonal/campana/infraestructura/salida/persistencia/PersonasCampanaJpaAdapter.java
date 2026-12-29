@@ -5,6 +5,9 @@ import com.ventas.key.hexagonal.campana.dominio.puerto.salida.PersonasCampanaPor
 import com.ventas.key.hexagonal.preciocantidad.infraestructura.salida.persistencia.TablasDisponibles;
 import com.ventas.key.mis.productos.entity.CampanaPersonaEntidad;
 import com.ventas.key.mis.productos.entity.CampanaPersonaPedidoEntidad;
+import com.ventas.key.mis.productos.entity.Cliente;
+import com.ventas.key.mis.productos.entity.Pedido;
+import com.ventas.key.mis.productos.entity.Roles;
 import com.ventas.key.hexagonal.campana.dominio.modelo.Campana;
 import com.ventas.key.mis.productos.repository.ICampanaPersonaPedidoRepository;
 import jakarta.persistence.EntityManager;
@@ -23,6 +26,9 @@ import java.util.Optional;
 /** [Hexagonal: Driven Adapter] [Clean: Interface Adapter] Guarda personas y lo que suman en MySQL. Sin la migración, {@code disponible()} es falso. */
 @Component
 public class PersonasCampanaJpaAdapter implements PersonasCampanaPort {
+
+    /** El perfil que recibe toda cuenta que se registra en la tienda. Una cuenta con otro perfil es de alguien que atiende. */
+    private static final String PERFIL_DE_CLIENTE = "ROLE_USUARIO";
 
     private final ICampanaPersonaRepository personas;
     private final ICampanaPersonaPedidoRepository pedidos;
@@ -221,6 +227,36 @@ public class PersonasCampanaJpaAdapter implements PersonasCampanaPort {
                 personas.save(e);
             }
         });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean clienteEsDelUsuario(Integer clienteId, String nombreDeUsuario) {
+        Cliente cliente = clienteId == null || nombreDeUsuario == null ? null : em.find(Cliente.class, clienteId);
+        return cliente != null && cliente.getUsuario() != null && nombreDeUsuario.equals(cliente.getUsuario().getUsername());
+    }
+
+    @Override
+    @Transactional
+    public void completarClienteDelPedido(int personaId, int pedidoId) {
+        Pedido pedido = em.find(Pedido.class, pedidoId);
+        if (pedido == null) {
+            return;
+        }
+        // Venta de mostrador con datos: el comprador es el cliente sin registro; la cuenta del pedido es la de quien vendió.
+        if (pedido.getClienteSinRegistro() != null) {
+            completarCliente(personaId, null, pedido.getClienteSinRegistro().getId());
+            return;
+        }
+        Cliente cuenta = pedido.getCliente();
+        if (cuenta != null && esCuentaDeCliente(cuenta)) {
+            completarCliente(personaId, cuenta.getId(), null);
+        }
+    }
+
+    private static boolean esCuentaDeCliente(Cliente cuenta) {
+        Roles perfil = cuenta.getUsuario() == null ? null : cuenta.getUsuario().getRoles();
+        return perfil == null || PERFIL_DE_CLIENTE.equals(perfil.getNombreRol());
     }
 
     @Override

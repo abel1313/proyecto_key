@@ -8,7 +8,7 @@ import java.math.RoundingMode;
  *
  * <p>Lo que cuesta y lo que deja un pedido (o una suma de pedidos), en tres precios:
  * <ul>
- *   <li>{@code costo}: lo que costó la mercancía (costo actual del producto × cantidad);</li>
+ *   <li>{@code costo}: lo que costó la mercancía (el costo guardado en su venta × cantidad; si aún no se vende, el costo actual del producto);</li>
  *   <li>{@code ventaNormal}: los artículos al precio de venta normal;</li>
  *   <li>{@code conDescuento}: los artículos con su descuento, si lo tienen (si no, igual al precio normal).</li>
  * </ul>

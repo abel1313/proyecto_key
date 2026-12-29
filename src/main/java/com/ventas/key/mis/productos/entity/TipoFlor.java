@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.entity;
 
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -23,9 +25,11 @@ public class TipoFlor extends BaseId {
     @Column(nullable = false, unique = true, length = 100)
     private String nombre;
 
+    @Positive(message = "El precio por flor tiene que ser mayor a $0")
     @Column(name = "precio_por_flor", nullable = false)
     private Double precioPorFlor;
 
+    @PositiveOrZero(message = "El costo del material no puede ser negativo")
     @Column(name = "precio_costo")
     private Double precioCosto;
 

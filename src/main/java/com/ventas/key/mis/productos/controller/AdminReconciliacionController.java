@@ -52,6 +52,7 @@ public class AdminReconciliacionController {
         if (reconciliacionImagenService.isEnProceso()) {
             return ResponseEntity.ok(new ResponseGeneric<>("Ya hay un proceso en curso. Consulta GET /resultado."));
         }
+        reconciliacionImagenService.rechazarSiLaCarpetaDeImagenesNoTieneArchivos();
         log.info("Limpieza de BD iniciada por admin");
         reconciliacionImagenService.limpiarBdHuerfanos();
         return ResponseEntity.ok(new ResponseGeneric<>("Limpieza de BD iniciada. Consulta GET /resultado para ver cuando termina."));

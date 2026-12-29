@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.entity;
 
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
@@ -24,6 +26,7 @@ public class CantidadFlorValida extends BaseId {
     @JoinColumn(name = "tipo_flor_id", nullable = false)
     private TipoFlor tipoFlor;
 
+    @Positive(message = "La cantidad de flores tiene que ser mayor a 0")
     @Column(nullable = false)
     private Integer cantidad;
 
@@ -32,6 +35,7 @@ public class CantidadFlorValida extends BaseId {
     // deriva de una formula. Null = todavia no lo configuro; en ese caso se usa como respaldo
     // AccesorioRamo.floresPorPliego (formula) y, si tampoco esta, el precio fijo unico de siempre
     // (ver AccesorioRamoServiceImpl.calcularPliegosPapel).
+    @PositiveOrZero(message = "Los pliegos de papel no pueden ser negativos")
     @Column(name = "pliegos")
     private Integer pliegos;
 
@@ -39,6 +43,7 @@ public class CantidadFlorValida extends BaseId {
     // de 62 lleva mas trabajo que uno de 20). Se suma directo a precioTotal sin aparecer como
     // accesorio -- el cliente ve un solo precio de ramo, no un desglose de material vs trabajo
     // (decision del dueno). Null = sin costo de mano de obra para esta cantidad.
+    @PositiveOrZero(message = "La mano de obra no puede ser negativa")
     @Column(name = "mano_de_obra")
     private Double manoDeObra;
 
@@ -47,6 +52,7 @@ public class CantidadFlorValida extends BaseId {
     // ramo -- lo sabe por experiencia, no es una formula. Si la fecha/hora de entrega pedida no
     // da ese margen, el pedido se rechaza (ver FlorPedidoServiceImpl.validarAnticipacionYUrgencia).
     // Null = sin validar anticipacion para esta cantidad (comportamiento de siempre).
+    @PositiveOrZero(message = "El mínimo de horas no puede ser negativo")
     @Column(name = "horas_minimas_anticipacion")
     private Integer horasMinimasAnticipacion;
 
@@ -54,6 +60,7 @@ public class CantidadFlorValida extends BaseId {
     // (justo al limite de horasMinimasAnticipacion, no con mucha anticipacion) -- se suma directo
     // al total, mismo criterio que manoDeObra: sin aparecer como accesorio. Null = sin cargo de
     // urgencia para esta cantidad.
+    @PositiveOrZero(message = "El precio de urgencia no puede ser negativo")
     @Column(name = "precio_urgencia")
     private Double precioUrgencia;
 
@@ -66,6 +73,7 @@ public class CantidadFlorValida extends BaseId {
 
     // Plazo normal: cuantos dias tarda armar/entregar este tamano, sin nada de urgencia. Null =
     // este tamano todavia no tiene plazo normal configurado.
+    @PositiveOrZero(message = "Los días de entrega normal no pueden ser negativos")
     @Column(name = "dias_normal")
     private Integer diasNormal;
 
@@ -76,6 +84,7 @@ public class CantidadFlorValida extends BaseId {
     // Plazo urgente: cuantos dias tarda si el cliente paga antes de horaLimitePedido. Null = este
     // tamano NO se puede apurar por ningun motivo (ej. un ramo de 100 flores para el dia
     // siguiente) -- el cliente ni siquiera ve la opcion de urgente.
+    @PositiveOrZero(message = "Los días de entrega urgente no pueden ser negativos")
     @Column(name = "dias_urgente")
     private Integer diasUrgente;
 
@@ -91,6 +100,7 @@ public class CantidadFlorValida extends BaseId {
 
     // Cargo extra que se cobra cuando aplica el plazo urgente -- se suma directo al total, sin
     // aparecer como accesorio (mismo criterio que manoDeObra).
+    @PositiveOrZero(message = "El cargo urgente no puede ser negativo")
     @Column(name = "cargo_urgente")
     private Double cargoUrgente;
 

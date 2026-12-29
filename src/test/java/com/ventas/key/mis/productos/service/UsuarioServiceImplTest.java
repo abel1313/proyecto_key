@@ -46,6 +46,7 @@ class UsuarioServiceImplTest {
     @Mock private IPermisoRepository permisoRepository;
     @Mock private ISubmenuRepository submenuRepository;
     @Mock private IUsuarioSubmenuRepository usuarioSubmenuRepository;
+    @Mock private com.ventas.key.mis.productos.repository.IUsuarioSubmenuEscrituraRepository usuarioSubmenuEscrituraRepository;
     @Mock private UsuarioVerificacionService usuarioVerificacionService;
     @Mock private SesionRefreshService sesionRefreshService;
 
@@ -55,7 +56,7 @@ class UsuarioServiceImplTest {
     void setUp() {
         service = new UsuarioServiceImpl(usuarioRepository, new ErrorGenerico(), usuarioRepository,
                 passwordEncoder, rolRepository, permisoRepository, submenuRepository,
-                usuarioSubmenuRepository, usuarioVerificacionService, sesionRefreshService);
+                usuarioSubmenuRepository, usuarioSubmenuEscrituraRepository, usuarioVerificacionService, sesionRefreshService);
     }
 
     private Submenu submenuConId(Integer id, String ruta) {

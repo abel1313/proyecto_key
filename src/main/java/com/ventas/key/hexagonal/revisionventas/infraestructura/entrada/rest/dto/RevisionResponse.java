@@ -8,6 +8,7 @@ import com.ventas.key.hexagonal.revisionventas.dominio.modelo.TipoHallazgo;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 /**
  * Lo que el front necesita de la revisión, sin datos internos.
@@ -26,15 +27,16 @@ public record RevisionResponse(LocalDate desde, LocalDate hasta, Instant generad
     public record EjemploResponse(Integer pedidoId, Integer ventaId, Integer articuloId, String detalle) {
     }
 
-    public static RevisionResponse de(ResultadoRevision r) {
-        List<TipoResponse> tipos = r.revisados().stream().map(RevisionResponse::tipo).toList();
+    /** {@code diasDelPlazo}: los días que van en el texto de los tipos con plazo (ver {@link TipoHallazgo#titulo(int)}). */
+    public static RevisionResponse de(ResultadoRevision r, ToIntFunction<TipoHallazgo> diasDelPlazo) {
+        List<TipoResponse> tipos = r.revisados().stream().map(h -> tipo(h, diasDelPlazo.applyAsInt(h.tipo()))).toList();
         List<String> no = r.noRevisados().stream().map(TipoHallazgo::name).toList();
         return new RevisionResponse(r.desde(), r.hasta(), r.generadoEn(), r.totalHallazgos(), r.todoEnOrden(), tipos, no);
     }
 
-    private static TipoResponse tipo(HallazgosDeUnTipo h) {
+    private static TipoResponse tipo(HallazgosDeUnTipo h, int dias) {
         List<EjemploResponse> ejemplos = h.ejemplos().stream().map(RevisionResponse::ejemplo).toList();
-        return new TipoResponse(h.tipo().name(), h.tipo().titulo(), h.tipo().explicacion(), h.tipo().gravedad().name(),
+        return new TipoResponse(h.tipo().name(), h.tipo().titulo(dias), h.tipo().explicacion(dias), h.tipo().gravedad().name(),
                 h.total(), ejemplos);
     }
 

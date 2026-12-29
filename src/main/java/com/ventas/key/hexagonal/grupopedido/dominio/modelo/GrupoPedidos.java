@@ -77,6 +77,25 @@ public record GrupoPedidos(
         return pedidos.stream().filter(p -> p.pedidoId().equals(pedidoTitularId)).findFirst();
     }
 
+    /** Si el pedido es el que paga y recoge el grupo (R5). */
+    public boolean esTitular(Integer pedidoId) {
+        return pedidoId != null && pedidoId.equals(pedidoTitularId);
+    }
+
+    /**
+     * El pedido que pasa a pagar y recoger cuando se cancela el titular (R21): el mas viejo de los
+     * que siguen vivos, sin contar al que se acaba de cancelar. Vacio si ya no queda ninguno vivo.
+     *
+     * @param pedidoCancelado el pedido que se acaba de cancelar; se descarta aunque la lectura todavia
+     *                        no lo vea cancelado
+     */
+    public Optional<PedidoDelGrupo> titularQueSigueSin(Integer pedidoCancelado) {
+        return pedidos.stream()
+                .filter(p -> !p.pedidoId().equals(pedidoCancelado))
+                .filter(p -> !p.estaCancelado())
+                .min(Separacion.masViejoPrimero());
+    }
+
     /** Los pedidos que todavia deben algo, del mas viejo al mas nuevo (R6). */
     public List<PedidoDelGrupo> pendientesDeCobro() {
         return pedidos.stream()

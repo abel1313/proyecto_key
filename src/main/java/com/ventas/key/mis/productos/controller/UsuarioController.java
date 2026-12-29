@@ -5,6 +5,7 @@ import com.ventas.key.mis.productos.entity.Roles;
 import com.ventas.key.mis.productos.entity.Submenu;
 import com.ventas.key.mis.productos.entity.Usuario;
 import com.ventas.key.mis.productos.entity.UsuarioSubmenu;
+import com.ventas.key.mis.productos.entity.UsuarioSubmenuEscritura;
 import com.ventas.key.mis.productos.mapper.UserDto;
 import com.ventas.key.mis.productos.mapper.UserUpdate;
 import com.ventas.key.mis.productos.models.CambioCorreoPendienteResponseDto;
@@ -109,6 +110,15 @@ public class UsuarioController extends AbstractController<
         return ResponseEntity.ok(new ResponseGeneric<>(usu.obtenerCambioCorreoPendiente(id)));
     }
 
+    // Pantallas que ve la persona con sesión, con su grupo, para el menú izquierdo (2026-12-14,
+    // falla 1.1.3 de QA). Cualquier cuenta con sesión; cada quien recibe solo lo suyo.
+    @GetMapping("/mi-menu")
+    public ResponseEntity<ResponseGeneric<List<com.ventas.key.mis.productos.models.PantallaDelMenuDto>>> miMenu() {
+        return com.ventas.key.mis.productos.Utils.AuthenticationUtils.currentUsuarioOpt()
+                .map(usuarioConSesion -> ResponseEntity.ok(new ResponseGeneric<List<com.ventas.key.mis.productos.models.PantallaDelMenuDto>>(usu.pantallasDelMenu(usuarioConSesion))))
+                .orElseGet(() -> ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED).build());
+    }
+
     @GetMapping("/buscarClientePorIdUsuario/{idUsuario}")
     public ResponseEntity<Integer> existeClientePorIdUsuario(@PathVariable int idUsuario) {
         // Solo el propio usuario o un administrador (revision de seguridad 2026-11-05).
@@ -171,6 +181,28 @@ public class UsuarioController extends AbstractController<
             @PathVariable Integer submenuId,
             @RequestParam(defaultValue = "true") boolean concedido) {
         return ResponseEntity.ok(new ResponseGeneric<>(usu.agregarSubmenuUsuario(usuarioId, submenuId, concedido)));
+    }
+
+    // Excepciones de ✏️ Editar por persona (2026-12-14). Mismo esquema que las de Ver de arriba.
+    @GetMapping("/{usuarioId}/submenus/escritura/excepciones")
+    public ResponseEntity<ResponseGeneric<List<UsuarioSubmenuEscritura>>> excepcionesEditar(@PathVariable Integer usuarioId) {
+        return ResponseEntity.ok(new ResponseGeneric<List<UsuarioSubmenuEscritura>>(usu.listarExcepcionesEditar(usuarioId)));
+    }
+
+    @PostMapping("/{usuarioId}/submenus/{submenuId}/escritura")
+    public ResponseEntity<ResponseGeneric<UsuarioSubmenuEscritura>> agregarEditarUsuario(
+            @PathVariable Integer usuarioId,
+            @PathVariable Integer submenuId,
+            @RequestParam(defaultValue = "true") boolean concedido) {
+        return ResponseEntity.ok(new ResponseGeneric<>(usu.agregarEditarUsuario(usuarioId, submenuId, concedido)));
+    }
+
+    @DeleteMapping("/{usuarioId}/submenus/{submenuId}/escritura")
+    public ResponseEntity<Void> quitarEditarUsuario(
+            @PathVariable Integer usuarioId,
+            @PathVariable Integer submenuId) {
+        usu.quitarEditarUsuario(usuarioId, submenuId);
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{usuarioId}/submenus/{submenuId}")

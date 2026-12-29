@@ -23,4 +23,6 @@ public class EstadoCuentaDto {
     @JsonFormat(pattern = "dd/MM/yyyy")
     private LocalDate fechaPedido;
     private List<AbonoResponse> abonos;
+    /** Si el cliente ya se lo llevo: al cancelar un Ir pagando entregado no regresan existencias. */
+    private boolean entregado;
 }

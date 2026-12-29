@@ -120,7 +120,7 @@ public class LectorVentasJpaAdapter implements LectorVentasPort {
         return salida;
     }
 
-    /** Flete REAL de lo vendido en el periodo, por producto: lo guardado al ligar cada venta a su viaje (flete por pieza × piezas). Vacío si no hay migración. */
+    /** Flete REAL de lo vendido en el periodo, por producto: piezas ligadas a su viaje × el flete por pieza que tiene HOY ese viaje (2026-12-16). Vacío si no hay migración. */
     @SuppressWarnings("unchecked")
     private java.util.Map<Integer, Object[]> fletesReales(FiltroReporte f) {
         java.util.Map<Integer, Object[]> mapa = new java.util.HashMap<>();
@@ -129,7 +129,7 @@ public class LectorVentasJpaAdapter implements LectorVentasPort {
         }
         try {
             Query q = em.createNativeQuery("""
-                    SELECT clp.producto_id, SUM(vdl.cantidad * vdl.flete_por_pieza), SUM(vdl.cantidad)
+                    SELECT clp.producto_id, SUM(vdl.cantidad * clp.flete_por_pieza), SUM(vdl.cantidad)
                     FROM venta_detalle_lote vdl
                     JOIN compra_lote_producto clp ON clp.id = vdl.compra_lote_producto_id
                     JOIN detalle_venta_variantes d ON d.id = vdl.detalle_venta_variante_id

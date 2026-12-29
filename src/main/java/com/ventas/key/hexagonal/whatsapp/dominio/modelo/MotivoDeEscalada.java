@@ -10,6 +10,13 @@ public enum MotivoDeEscalada {
      */
     PREGUNTA_PARA_UNA_PERSONA("El cliente preguntó algo que el asistente no sabe contestar (o que una persona debe revisar); "
             + "al cliente se le avisó que una persona se lo confirma y el asistente sigue contestando lo demás"),
+    /**
+     * El cliente preguntó por un pedido que YA se hizo («cuánto debo», «dónde está mi pedido», «cuándo me lo entregan», «quiero cancelar mi pedido»).
+     * El bot no sabe nada de pedidos hechos: se le dice con cortesía que un administrador se comunica con él y se avisa al administrador
+     * (pantalla y correo). El bot NO se aparta (2026-12-11, pedido del dueño).
+     */
+    PREGUNTO_POR_SU_PEDIDO("El cliente preguntó por un pedido que ya hizo (saldo, entrega, cancelarlo o cambiarlo); "
+            + "el asistente no sabe de pedidos hechos: al cliente se le avisó que un administrador se comunica con él"),
     MANDO_UN_ADJUNTO("El cliente mandó una foto, audio u otro archivo que el asistente no puede leer"),
     FALLO_EL_ASISTENTE("El asistente no pudo contestar (falló o dijo algo que no debe decir)");
 

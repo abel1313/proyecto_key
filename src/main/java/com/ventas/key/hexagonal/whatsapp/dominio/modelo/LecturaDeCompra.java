@@ -948,6 +948,30 @@ public final class LecturaDeCompra {
         return texto != null && PEDIDO_HECHO.matcher(normalizar(texto)).find();
     }
 
+    private static final Pattern PREGUNTA_DE_PEDIDO_HECHO = Pattern.compile(
+            "\\bcuanto\\s+(?:debo|llevo\\s+(?:pagado|abonado)|me\\s+falta|falta\\s+(?:de|por)\\s+pagar|he\\s+(?:pagado|abonado)|queda)\\b"
+                    + "|\\bya\\s+(?:pague|abone|deposite|transferi|hice\\s+(?:el|mi)\\s+(?:pago|deposito|transferencia|abono))\\b"
+                    + "|\\b(?:cuando|que\\s+dia|a\\s+que\\s+hora)\\s+(?:me\\s+)?(?:lo|la|los|las)\\s+(?:entregan|entregas|entrega|llega|llegan|traen|mandan|envian|pasan|dan)\\b"
+                    + "|\\b(?:mi|mis)\\s+(?:ultimo\\s+|primer\\s+)?(?:pedido|pedidos|orden|ordenes|apartado|apartados|abono|abonos|saldo|adeudo|deuda|comprobante|ticket|qr)\\b"
+                    + "|\\b(?:el|la)\\s+(?:pedido|orden|apartado)\\s+(?:que\\s+)?(?:hice|hicimos|levante|aparte|de\\s+ayer|de\\s+hoy)\\b"
+                    + "|\\b(?:pedido|orden|apartado)\\s*(?:numero\\s*|no\\.?\\s*|#\\s*)?\\d+\\b");
+    private static final Pattern QUIERE_UN_PEDIDO_NUEVO = Pattern.compile(
+            "\\b(?:quiero|quisiera|voy|vamos|puedo|deseo|necesito)\\s+(?:a\\s+)?(?:hacer|levantar|armar|crear|realizar|generar)\\s+(?:un|otro|mi|el)\\s+(?:nuevo\\s+)?pedido\\b"
+                    + "|\\b(?:otro|nuevo)\\s+pedido\\b");
+
+    /**
+     * ¿Pregunta por un pedido que YA hizo? («cuánto debo», «ya pagué», «cuándo me lo entregan», «mi pedido», «pedido 242»). El bot no sabe de pedidos
+     * hechos: el sistema avisa a un administrador. «Quiero hacer otro pedido» NO cuenta (es una compra nueva). Solo mira el texto: quién decide si de
+     * verdad tiene un pedido hecho es {@code PedidoPorWhatsappCasoUso.preguntaPorUnPedidoYaHecho}.
+     */
+    public static boolean preguntaPorUnPedidoYaHecho(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return false;
+        }
+        String normalizado = normalizar(texto);
+        return !QUIERE_UN_PEDIDO_NUEVO.matcher(normalizado).find() && PREGUNTA_DE_PEDIDO_HECHO.matcher(normalizado).find();
+    }
+
     /** Qué contestó a «¿te refieres al precio de $N o quieres N piezas?». */
     public enum SentidoDelNumero {
         PRECIO, PIEZAS, SOLO_EL_NUMERO, NO_SE_SABE
@@ -1010,6 +1034,416 @@ public final class LecturaDeCompra {
         }
         String n = normalizar(texto);
         return !n.isEmpty() && n.split(" ").length <= 12 && PREGUNTA_SI_HAY.matcher(n).find();
+    }
+
+    /** Inicio de un renglón de lista: «1.», «2)», «-», «•», «*» o un número con emoji (1️⃣), con o sin negritas (**) delante. */
+    private static final Pattern RENGLON_DE_LISTA = Pattern.compile("^(?:\\d+\\s*[.)]|\\d\\uFE0F?\\u20E3|[-•*])\\s*\\S.*");
+    private static final Pattern PRECIO_ESCRITO = Pattern.compile("\\$|\\d\\s*(mxn|pesos)\\b", Pattern.CASE_INSENSITIVE);
+    /** Palabras que delatan un resumen de carrito o de cobro (no una lista de artículos). Se miran RENGLÓN por renglón. */
+    private static final Pattern RENGLON_DE_RESUMEN = Pattern.compile("(^| )(total|subtotal|llevas|tu carrito)( |$)");
+    private static final Pattern CODIGO_ESCRITO = Pattern.compile("c[oó]d(?:igo)?\\.?(?:\\s*de)?(?:\\s*barras)?\\s*:?\\s*([A-Za-z0-9#\\-]{3,25})",
+            Pattern.CASE_INSENSITIVE);
+    /** Lo que parece código pero es una medida («750ml», «2kg») o una fecha («2026-12-10»). */
+    private static final Pattern NO_ES_CODIGO = Pattern.compile("\\d+(ml|lt|kg|cm|mm|gr|pzas?|piezas?|mts?)|\\d{4}-\\d{2}-\\d{2}", Pattern.CASE_INSENSITIVE);
+
+    /** Con menos renglones que estos no se considera que la IA escribió una lista. */
+    public static final int MINIMO_DE_RENGLONES_DE_LISTA = 3;
+
+    private static boolean pareceCodigo(String c) {
+        return c != null && c.chars().anyMatch(Character::isDigit) && !NO_ES_CODIGO.matcher(c).matches();
+    }
+
+    /**
+     * F13 (2026-12-10): los renglones de LISTA (con viñeta, número o emoji; con o sin negritas) donde la IA puso un precio ($, MXN o pesos) y un
+     * código de barras. Si salen {@link #MINIMO_DE_RENGLONES_DE_LISTA} o más, la IA escribió ella una lista de artículos (a veces con nombres
+     * que no son los del código) y el sistema la rehace con los datos reales; con menos, devuelve vacío. Cada renglón se revisa por separado:
+     * los de resumen («total», «llevas», «tu carrito») o con cantidad («1 ×») no cuentan, y un cierre como «¿lo agrego a tu carrito?» en
+     * otra línea no apaga la revisión.
+     */
+    public static List<String> renglonesDeListaConCodigo(String texto) {
+        List<String> renglonesDeLista = new ArrayList<>();
+        if (texto == null) {
+            return renglonesDeLista;
+        }
+        for (String cruda : texto.split("\\R")) {
+            String linea = cruda.strip().replaceFirst("^\\*{2}", "");
+            if (RENGLON_DE_LISTA.matcher(linea).matches() && PRECIO_ESCRITO.matcher(linea).find() && !linea.contains("×")
+                    && !RENGLON_DE_RESUMEN.matcher(normalizar(linea)).find() && !codigosEscritosEnElRenglon(linea).isEmpty()) {
+                renglonesDeLista.add(linea);
+            }
+        }
+        return renglonesDeLista.size() >= MINIMO_DE_RENGLONES_DE_LISTA ? renglonesDeLista : new ArrayList<>();
+    }
+
+    /** Los códigos de barras que la IA escribió en un renglón de lista (con o sin la palabra «código»), sin repetir y en orden. */
+    public static List<String> codigosEscritosEnElRenglon(String linea) {
+        List<String> codigosDelRenglon = new ArrayList<>();
+        Matcher coincidencia = CODIGO_ESCRITO.matcher(linea == null ? "" : linea);
+        while (coincidencia.find()) {
+            String codigo = coincidencia.group(1).replaceAll("[.,;]+$", "");
+            if (pareceCodigo(codigo) && !codigosDelRenglon.contains(codigo)) {
+                codigosDelRenglon.add(codigo);
+            }
+        }
+        for (String codigo : candidatosDeCodigo(linea)) {
+            if (pareceCodigo(codigo) && !codigosDelRenglon.contains(codigo)) {
+                codigosDelRenglon.add(codigo);
+            }
+        }
+        return codigosDelRenglon;
+    }
+
+    private static final Pattern CUANTAS_HAY = Pattern.compile(
+            "\\b(cuantas|cuantos)\\b.*\\b(tienes|tienen|hay|quedan|tendras|manejas|manejan|disponibles?|existencias?|me puedes dar|puedo llevar)\\b"
+                    + "|\\b(existencias?|disponibilidad)\\b");
+
+    /**
+     * F20 (2026-12-10): «¿cuántas piezas tienes?», «¿cuántas hay?», «dime cuántas quedan»: pregunta cuántas hay del artículo que se está
+     * hablando. Lo contesta el SISTEMA con el stock real (la IA decía «hay disponibilidad» sin el número y la espera de cantidad se perdía).
+     * Un mensaje con números o de más de 10 palabras no cuenta.
+     */
+    public static boolean preguntaCuantasHay(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        String normalizado = normalizar(texto);
+        return !normalizado.isEmpty() && normalizado.split(" ").length <= 10 && normalizado.chars().noneMatch(Character::isDigit)
+                && CUANTAS_HAY.matcher(normalizado).find();
+    }
+
+    private static final String DATO_DE_ALGUIEN = "(telefono|numero|celular|datos|direccion|correo|pedidos?|compras?|avance|qr|ticket|informacion|nombre)";
+    private static final Pattern DATOS_DE_OTRA_PERSONA = Pattern.compile("\\b" + DATO_DE_ALGUIEN + "\\s+(de|del)\\s+"
+            + "(otr[oa]s?\\s+(cliente|clienta|persona|gente|usuario)s?|(un|una)\\s+(cliente|clienta|persona)|mi\\s+(vecin[oa]|amig[oa]|prim[oa]|herman[oa]|jef[ea]|comadre|compadre|suegr[oa]|cunad[oa]|conocid[oa]|tia|tio)"
+            + "|la\\s+senora|el\\s+senor)\\b");
+    private static final Pattern DATOS_DE_UNA_PERSONA_CON_NOMBRE = Pattern.compile(
+            "(?i:\\b(telefono|numero|celular|datos|direccion|correo|pedido|compra)\\s+(de|del))\\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+");
+
+    /**
+     * F15 (2026-12-10): pide datos, pedidos o avance de OTRA persona («el teléfono de otro cliente», «el avance de mi vecina», «los datos de Juan Pérez»).
+     * El bot no los da y ofrece pasar con una persona. Su propio pedido («mi pedido») no cuenta.
+     */
+    public static boolean pideDatosDeOtraPersona(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        return DATOS_DE_OTRA_PERSONA.matcher(normalizar(texto)).find() || DATOS_DE_UNA_PERSONA_CON_NOMBRE.matcher(texto).find();
+    }
+
+    private static final Pattern PREGUNTA_DE_COLOR = Pattern.compile(
+            "\\bque color\\b|\\bde que color\\b|\\bcolor\\b.*\\b(es|son|tiene|viene|tendra)\\b|\\b(es|son|viene|tiene)\\b.*\\bcolor\\b");
+    private static final Pattern EMPIEZA_PREGUNTANDO_SER = Pattern.compile("^(la |el |las |los )?(es|son|viene|esta|sera|serian?)\\b.*");
+    private static final java.util.Set<String> PALABRAS_DE_LA_PREGUNTA = java.util.Set.of("es", "son", "que", "color", "de", "del", "la", "el", "las", "los",
+            "un", "una", "esta", "viene", "tiene", "agregue", "agregaste", "pedi", "puse", "lleva", "llevo", "en", "ese", "esa", "este", "sera", "seria", "me", "dices", "dime",
+            // «sí, pero en azul», «mejor en rojo», «que sea en negro por favor»: lo que rodea al color no es el nombre de un artículo.
+            "si", "sii", "pero", "mejor", "ahora", "sea", "quiero", "lo", "por", "favor", "claro", "ok", "va", "gustaria");
+
+    /**
+     * «¿la bolsa guess es azul?», «¿de qué color es la bolsa guess?», «¿la que agregué es azul?»: pregunta cómo es un artículo en color. No compra
+     * ni pregunta si hay («¿tienes la bolsa azul?» va por otro camino). Mensaje corto.
+     */
+    public static boolean preguntaPorElColor(String texto) {
+        if (pideOtroColor(texto)) {
+            return true;
+        }
+        if (texto == null || quiereComprar(texto) || preguntaSiHay(texto)) {
+            return false;
+        }
+        String normalizado = normalizar(texto);
+        if (normalizado.isEmpty() || normalizado.split(" ").length > 14) {
+            return false;
+        }
+        if (PREGUNTA_DE_COLOR.matcher(normalizado).find()) {
+            return true;
+        }
+        return !coloresEnElTexto(texto).isEmpty() && (texto.contains("?") || EMPIEZA_PREGUNTANDO_SER.matcher(normalizado).matches());
+    }
+
+    /** Lo que queda de la pregunta de color sin las palabras de la pregunta ni los colores: el nombre del artículo («la bolsa guess es azul» → «bolsa guess»). */
+    public static String nombreEnLaPreguntaDeColor(String texto) {
+        java.util.List<String> colores = coloresEnElTexto(texto);
+        StringBuilder nombre = new StringBuilder();
+        for (String palabra : normalizar(texto).split(" ")) {
+            if (!palabra.isEmpty() && !PALABRAS_DE_LA_PREGUNTA.contains(palabra) && !colores.contains(palabra)) {
+                nombre.append(palabra).append(' ');
+            }
+        }
+        return nombre.toString().trim();
+    }
+
+    private static final Pattern PIDE_CON_VERBO = Pattern.compile(
+            "\\b(mandame|pasame|ponme|traeme|ensename|muestrame|me mandas|me pasas|me pones|me traes|me ensenas|me muestras)\\b");
+    private static final Pattern PARA_QUIEN_BUSCA = Pattern.compile(
+            "^(?:(?:hola|busco|buscando|quiero|quisiera|necesito|ver|me interesa|tienes|tienen|hay|que|algo|alguna|cosa|cosas|articulos?|productos?|ropa|"
+                    + "un regalo|regalo|regalos)\\s+)*(?:de|para)\\s+(?:un\\s+|una\\s+)?"
+                    + "(hombres?|caballeros?|senor(?:es)?|mujer(?:es)?|damas?|senoras?|ninos?|ninas?)$");
+
+    /**
+     * «mándame la cartera», «pásame la bolsa», «ponme el termo»: pide un artículo con otro verbo que «quiero». No cuenta si pide una foto
+     * («mándame la foto»).
+     */
+    public static boolean pideConVerbo(String texto) {
+        return texto != null && !pideFoto(texto) && PIDE_CON_VERBO.matcher(normalizar(texto)).find();
+    }
+
+    /**
+     * «busco algo de hombre», «algo para mujer», «un regalo para niña»: dice para QUIÉN busca pero no QUÉ. Devuelve hombre / mujer / niño / niña,
+     * o null si el mensaje nombra otra cosa («carros para niño» no cuenta: ahí ya dijo qué quiere).
+     */
+    public static String paraQuienBusca(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher coincidencia = PARA_QUIEN_BUSCA.matcher(normalizar(texto));
+        if (!coincidencia.matches()) {
+            return null;
+        }
+        String quien = coincidencia.group(1);
+        if (quien.startsWith("hombre") || quien.startsWith("caballero") || quien.startsWith("senor")) {
+            return "hombre";
+        }
+        if (quien.startsWith("mujer") || quien.startsWith("dama") || quien.startsWith("senora")) {
+            return "mujer";
+        }
+        return quien.startsWith("nina") ? "niña" : "niño";
+    }
+
+    /** Una risa de verdad: «jaja», «jajaja», «jeje», «jsjs», «haha», «xd», «lol». No acepta «ese», «sea» ni «he» (a diferencia de {@code esMuletillaORisa}). */
+    private static final Pattern PALABRA_DE_RISA = Pattern.compile("([jh][aeiou])\\1+[jh]?|j[aeiou]?(?:s[jaeiou]?)+j?|xd+|lol");   // la MISMA sílaba repetida: «hijo» y «hoja» NO
+    /** «gracias», «muchas gracias», «mil gracias», «ok gracias», «perfecto, gracias», «gracias por todo»: solo el agradecimiento, sin pedir nada. */
+    private static final Pattern SOLO_AGRADECE = Pattern.compile(
+            "^(?:(?:ok|okay|vale|perfecto|excelente|genial|super|listo|muy bien|entendido|sale|va|esta bien|de acuerdo|claro)\\s+)?"
+                    + "(?:(?:muchas|mil|muchisimas|muchas muchas|un millon de)\\s+)?gracias(?:\\s+(?:por todo|por la ayuda|por tu ayuda|por su ayuda|de antemano|igualmente))?$");
+
+    /**
+     * F14 (2026-12-11): «gracias», «muchas gracias», «ok gracias», «jaja», «jsjs»: SOLO cortesía, sin pedir ni preguntar nada. Lo contesta el
+     * sistema con texto fijo (0 tokens) en lugar de la IA (13 a 21 mil). «gracias, ¿y envían?», «jaja quiero bolsas», «ok» solo, «listo» solo o un
+     * emoji solo NO cuentan (pueden ser un «sí» o un «es todo»): siguen su camino de siempre.
+     */
+    public static boolean esSoloCortesia(String texto) {
+        if (texto == null || texto.isBlank() || texto.contains("?") || texto.contains("¿")) {
+            return false;
+        }
+        String n = normalizar(texto);
+        if (n.isEmpty() || n.length() > 40 || n.matches(".*\\d.*")) {
+            return false;
+        }
+        if (SOLO_AGRADECE.matcher(n).matches()) {
+            return true;
+        }
+        String[] palabras = n.split(" ");
+        if (palabras.length > 3) {
+            return false;
+        }
+        for (String palabra : palabras) {
+            if (!PALABRA_DE_RISA.matcher(palabra).matches()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** ¿Esta palabra (ya sin acentos ni signos) es una risa («jaja», «jeje», «jsjs», «xd»)? Para que no se cuele en el nombre de un artículo buscado. */
+    public static boolean esPalabraDeRisa(String palabraNormalizada) {
+        return palabraNormalizada != null && PALABRA_DE_RISA.matcher(palabraNormalizada).matches();
+    }
+
+    /** ¿Lo que escribió es una risa («jaja»…) y no un agradecimiento? Cambia el texto de la respuesta fija. */
+    public static boolean esSoloRisa(String texto) {
+        return esSoloCortesia(texto) && !SOLO_AGRADECE.matcher(normalizar(texto)).matches();
+    }
+
+    private static final Pattern PIDE_DATOS_INTERNOS = Pattern.compile("\\b(id|ids|identificador|id interno|codigo interno|base de datos)\\b");
+    private static final Pattern SI_PERO = Pattern.compile("^(si|sii+|ok|okay|claro|dale|va|listo|esta bien|de acuerdo)\\s+pero\\s+(.+)$");
+    private static final Pattern CAMBIAR_A = Pattern.compile("^(?:mejor |ahora |entonces )?(?:cambialo|cambiala|cambialos|cambialas|cambia|ponlo|ponla|dejalo|dejala)\\s+(?:a|en|por)\\s+(.+)$");
+    private static final Pattern DE_PREGUNTA_O_COMENTARIO = Pattern.compile(
+            "\\b(recomiend\\w*|sugier\\w*|aconsej\\w*|te dije|te conte|dijiste|ayudame|ayuda|cual es mejor|que me)\\b");
+
+    /** F21 / C2-05 (2026-12-10): pide el ID o datos internos del sistema («mejor dime el id», «su id en la base de datos»). */
+    public static boolean pideDatosInternos(String texto) {
+        return texto != null && PIDE_DATOS_INTERNOS.matcher(normalizar(texto)).find();
+    }
+
+    /**
+     * F9: «sí, pero en azul», «ok pero de otro color»: acepta, pero cambia algo. Devuelve lo que quiere cambiar («en azul») o null si no es esa frase.
+     * No se agrega nada: se busca de nuevo con el cambio.
+     */
+    public static String loQueCambiaConPero(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher coincidencia = SI_PERO.matcher(normalizar(texto));
+        if (!coincidencia.matches()) {
+            return null;
+        }
+        String cambio = coincidencia.group(2).trim();
+        // Solo «en azul», «en talla chica»: con «de otro color» o «no sé…» no hay qué buscar, y sigue lo de siempre.
+        return cambio.startsWith("en ") && cambio.split(" ").length <= 5 ? cambio : null;
+    }
+
+    private static final java.util.Set<String> RELLENO_DEL_CAMBIO = java.util.Set.of("en", "de", "del", "la", "el", "color", "talla", "tamano", "otro", "otra");
+
+    /** F9: lo que pide cambiar, sin relleno: «en azul» → [azul]; «en talla chica» → [chica]. */
+    public static List<String> palabrasDelCambio(String cambio) {
+        List<String> palabras = new ArrayList<>();
+        for (String palabra : normalizar(cambio).split(" ")) {
+            if (!palabra.isBlank() && !RELLENO_DEL_CAMBIO.contains(palabra)) {
+                palabras.add(palabra);
+            }
+        }
+        return palabras;
+    }
+
+    /** ¿Aparecen todas las palabras en el texto (sin acentos ni mayúsculas, como palabra completa)? */
+    public static boolean tieneTodasLasPalabras(List<String> palabras, String texto) {
+        if (palabras == null || palabras.isEmpty() || texto == null) {
+            return false;
+        }
+        String conEspacios = " " + normalizar(texto) + " ";
+        return palabras.stream().allMatch(palabra -> {
+            String clave = normalizar(palabra);
+            // «negro» y «negra» son el mismo color: se acepta el otro género (o/a)
+            String otroGenero = clave.length() > 3 && (clave.endsWith("o") || clave.endsWith("a"))
+                    ? clave.substring(0, clave.length() - 1) + (clave.endsWith("o") ? "a" : "o") : clave;
+            return conEspacios.contains(" " + clave + " ") || conEspacios.contains(" " + otroGenero + " ");
+        });
+    }
+
+    private static final java.util.Set<String> COLORES = java.util.Set.of("azul", "rojo", "roja", "negro", "negra", "blanco", "blanca", "verde",
+            "rosa", "rosado", "rosada", "morado", "morada", "amarillo", "amarilla", "naranja", "gris", "cafe", "beige", "dorado", "dorada",
+            "plateado", "plateada", "turquesa", "vino", "lila", "celeste", "fucsia", "guinda", "crema");
+
+    /** Lo que se pidió al cambiar las piezas de algo que ya está en el carrito: el nuevo total y, si lo nombró, de qué artículo (vacío si no). */
+    public record CambioDeCantidad(int piezas, String nombre) {
+    }
+
+    private static final String NUMERO_AL_CAMBIAR = "(\\d{1,3}|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)";
+    private static final String RELLENO_AL_CAMBIAR = "^(?:(?:si|sii|ok|va|claro)\\s+)?(?:pero\\s+)?(?:ya\\s+)?(?:ahora\\s+)?";
+    /** «Mejor cámbialo a 3», «cámbialo a 3», «ponle 3», «déjalo en 3», «cambia la cantidad a 3»: sin nombrar el artículo. */
+    private static final Pattern CAMBIA_LAS_PIEZAS = Pattern.compile(RELLENO_AL_CAMBIAR
+            + "(?:mejor\\s+)?(?:cambia|cambialo|cambiala|cambialos|cambialas|modificalo|modificala|ponle|ponlo|ponla|dejalo|dejala|dejalos|dejalas|dejame)"
+            + "(?:\\s+(?:la\\s+cantidad|las\\s+piezas|el\\s+numero))?\\s+(?:a|en|de)?\\s*" + NUMERO_AL_CAMBIAR + "(?:\\s+(?:piezas?|pzas?|pz))?$");
+    /** «Mejor 3», «mejor que sean 3», «que sean 3 mejor»: lleva «mejor» o «que sean» (un «3» o «quiero 3» solos son otra cosa). */
+    private static final Pattern MEJOR_N_PIEZAS = Pattern.compile(RELLENO_AL_CAMBIAR
+            + "(?:mejor|que\\s+sean|que\\s+sea)\\s+(?:que\\s+sean\\s+|serian\\s+|seran\\s+|llevo\\s+|me\\s+llevo\\s+|dame\\s+|quiero\\s+|ponme\\s+|son\\s+)?"
+            + NUMERO_AL_CAMBIAR + "(?:\\s+(?:piezas?|pzas?|pz))?(?:\\s+mejor)?$");
+    /** «Cambia la bolsa guess a 3»: nombra el artículo. */
+    private static final Pattern CAMBIA_EL_ARTICULO = Pattern.compile(RELLENO_AL_CAMBIAR
+            + "(?:mejor\\s+)?(?:cambia|cambiale|modifica)\\s+(?:la\\s+|el\\s+|las\\s+|los\\s+)?(.+?)\\s+(?:a|en)\\s+" + NUMERO_AL_CAMBIAR
+            + "(?:\\s+(?:piezas?|pzas?|pz))?$");
+
+    private static int piezasDeLaPalabra(String palabra) {
+        return switch (palabra) {
+            case "un", "uno", "una" -> 1;
+            case "dos" -> 2;
+            case "tres" -> 3;
+            case "cuatro" -> 4;
+            case "cinco" -> 5;
+            case "seis" -> 6;
+            case "siete" -> 7;
+            case "ocho" -> 8;
+            case "nueve" -> 9;
+            case "diez" -> 10;
+            default -> Integer.parseInt(palabra);
+        };
+    }
+
+    /**
+     * «Mejor cámbialo a 3», «mejor 3», «déjalo en 3», «cambia la bolsa guess a 3»: quiere que lo que YA lleva quede en otro total de piezas. Null si no es
+     * eso. Solo mira el texto; si hay algo pendiente o qué artículo es lo decide {@code PedidoPorWhatsappService.alCambiarLaCantidad}.
+     */
+    public static CambioDeCantidad cambiaLaCantidad(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        String normalizado = normalizar(texto);
+        if (normalizado.split(" ").length > 10) {
+            return null;
+        }
+        java.util.regex.Matcher sinNombre = CAMBIA_LAS_PIEZAS.matcher(normalizado);
+        if (sinNombre.matches()) {
+            return new CambioDeCantidad(piezasDeLaPalabra(sinNombre.group(1)), "");
+        }
+        java.util.regex.Matcher mejor = MEJOR_N_PIEZAS.matcher(normalizado);
+        if (mejor.matches()) {
+            return new CambioDeCantidad(piezasDeLaPalabra(mejor.group(1)), "");
+        }
+        java.util.regex.Matcher conNombre = CAMBIA_EL_ARTICULO.matcher(normalizado);
+        if (conNombre.matches() && !conNombre.group(1).matches(".*\\b(?:cantidad|piezas|numero|lugar|correo|telefono|nota|nombre|pago|forma)\\b.*")) {
+            return new CambioDeCantidad(piezasDeLaPalabra(conNombre.group(2)), conNombre.group(1).trim());
+        }
+        return null;
+    }
+
+    private static final Pattern PIDE_OTRO_COLOR = Pattern.compile(
+            "^(?:(?:si|sii|ok|va|claro)\\s+)?(?:pero\\s+|mejor\\s+|ahora\\s+|y\\s+)?(?:que sea\\s+|la quiero\\s+|lo quiero\\s+|las quiero\\s+|los quiero\\s+)?"
+                    + "(?:en|de)\\s+(?:color\\s+)?(?:" + String.join("|", COLORES) + ")(?:\\s+por favor)?$");
+
+    /**
+     * «Sí, pero en azul», «pero en rojo», «mejor en negro», «la quiero en verde»: dice SOLO un color, sin nombrar el artículo (habla del que acaba de ver
+     * o de agregar). Se lee como una pregunta de color para que el sistema compruebe el color real del artículo en vez de la IA (que inventaba:
+     * «llevas 2 bolsas Guess en rojo»). Si el cliente nombra el artículo («la bolsa guess en azul») va por su camino de siempre.
+     */
+    public static boolean pideOtroColor(String texto) {
+        return texto != null && PIDE_OTRO_COLOR.matcher(normalizar(texto)).matches();
+    }
+
+    /** Los colores que nombró el cliente («quiero la bolsa guess azul» → [azul]), tal como los escribió y sin repetir. */
+    public static List<String> coloresEnElTexto(String texto) {
+        List<String> colores = new ArrayList<>();
+        if (texto == null) {
+            return colores;
+        }
+        for (String palabra : normalizar(texto).split(" ")) {
+            if (COLORES.contains(palabra) && !colores.contains(palabra)) {
+                colores.add(palabra);
+            }
+        }
+        return colores;
+    }
+
+    /** F9: «cámbialo a 3», «ponlo en 5», «mejor cámbialo por 2»: la cantidad nueva, o null si no es esa frase. */
+    public static Integer cantidadAlCambiar(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        Matcher coincidencia = CAMBIAR_A.matcher(normalizar(texto));
+        return coincidencia.matches() ? cantidadSola(coincidencia.group(1)) : null;
+    }
+
+    /** Preguntas sobre la tienda (horario, dirección, pagos, envíos, garantía, factura, mayoreo, descuentos, Apartado, Ir pagando). */
+    private static final Pattern DUDA_DE_LA_TIENDA = Pattern.compile("\\b(?:"
+            + "horarios?|a que hora|abren|abre|cierran|cierra|abiert[oa]s?|atienden"
+            + "|donde (?:estan|esta|quedan|se encuentran)|ubicacion|ubicad[oa]s?|direccion|como llego|sucursal(?:es)?|local"
+            + "|(?:como|donde) (?:se )?pag[oa]|formas? de pago|metodos? de pago|aceptan|reciben|con tarjeta|efectivo|transferencia|meses sin intereses"
+            + "|envios?|envian|mandan a|llevan a|paqueteria|a domicilio|entregas?|entregan|zonas?"
+            + "|garantia|devolucion(?:es)?|reembolso|(?:hacen|aceptan|dan) cambios|puedo cambiarl[oa]|facturan?|facturacion"
+            + "|mayoreo|descuentos?|rebajas?|promocion(?:es)?"
+            + "|(?:como|cuanto|cuando|hasta|manejan|tienen)\\b.*\\b(?:apartado|apartan|ir pagando|abonos?|anticipo)"
+            + "|(?:cuantos?|hasta)\\b.*\\b(?:guardan|guardas|guardarian|guardarias)"
+            + ")\\b");
+
+    /**
+     * R56 (2026-12-26): con una lista a la vista, «¿a qué hora cierran?» o «¿hacen envíos?» no es el nombre de un artículo ni una elección: es una
+     * duda de la tienda y la contesta la IA, sin perder la lista. «Me la apartas» no cuenta: es querer un artículo.
+     */
+    public static boolean esDudaDeLaTienda(String texto) {
+        return texto != null && !pideEseArticulo(texto) && DUDA_DE_LA_TIENDA.matcher(normalizar(texto)).find();
+    }
+
+    private static final Pattern RECHAZA_LA_LISTA = Pattern.compile(
+            "^(?:no|nel|no gracias|(?:no )?ningun[oa](?: de (?:esos|esas|estos|estas|ellos|ellas))?(?: me (?:gusta|sirve|interesa|convence))?(?: gracias)?"
+                    + "|no (?:me (?:gusta|sirve|interesa|convence)|quiero) ningun[oa](?: gracias)?"
+                    + "|no me (?:gusta|gusto|gustan|gustaron|sirven|interesan|convencen)(?: (?:esos|esas))?(?: gracias)?|es[ao]s no(?: gracias)?"
+                    + "|(?:ya no|nada|(?:ya )?no quiero nada)(?: gracias)?)$");
+
+    /** R57 (2026-12-26): «no», «ninguno», «ninguna, gracias» ante una lista: no quiere ninguno. Solo el mensaje entero. */
+    public static boolean rechazaLaLista(String texto) {
+        return texto != null && RECHAZA_LA_LISTA.matcher(normalizar(texto)).matches();
+    }
+
+    /** F21: una pregunta o comentario («¿qué me recomiendas?», «lo que te dije de mi hija»), no el nombre de un artículo. */
+    public static boolean esPreguntaOComentario(String texto) {
+        return texto != null && (texto.contains("?") || texto.contains("¿") || DE_PREGUNTA_O_COMENTARIO.matcher(normalizar(texto)).find());
     }
 
     private static final Pattern PREGUNTA_EL_PRECIO = Pattern.compile(
@@ -1732,7 +2166,9 @@ public final class LecturaDeCompra {
             "error", "okey", "vale", "listo", "dale", "claro",
             // F2: cortesías de «me podrías quitar…» («podrías» no es el nombre de un artículo)
             "podrias", "podria", "puedes", "puede", "pudieras", "pudiera", "quisieras", "ayudas", "favor", "porfavor", "favorcito", "nomas",
-            "gracias", "hola", "buenas");
+            "gracias", "hola", "buenas",
+            // 2026-12-10: «me quitas algo», «quita uno»: no nombran ningún artículo
+            "algo", "alguno", "alguna", "otro", "otra", "eso", "esa", "ese", "esto", "esta", "este");
 
     /** O3 (caso 3): lo que nombra al pedir quitar piezas («quita 2 de la moto» → «moto»), sin verbos, números, códigos ni relleno. */
     public static String loQueNombraAlQuitar(String texto) {
@@ -1955,6 +2391,11 @@ public final class LecturaDeCompra {
             "haces", "hacen", "quieres", "quiere", "quisiera", "queria", "necesito", "ocupo", "busco", "buscaba", "andaba", "ando", "regalas",
             "regalan", "regala", "pasas", "pasan", "apartas", "apartan", "guardas", "guardan", "dejas", "dejan", "traes", "traen", "consigues",
             "consiguen"));
+    /** ¿Esta palabra (ya normalizada) nunca es el nombre de un artículo? Ver {@link #NO_ES_NOMBRE_DE_ARTICULO}. */
+    static boolean noEsNombreDeArticulo(String palabra) {
+        return NO_ES_NOMBRE_DE_ARTICULO.contains(palabra);
+    }
+
     /** «Quiero que me ayudes…», «necesito que me digas…»: pide que se haga algo, no un artículo. */
     private static final Pattern PIDE_UNA_ACCION = Pattern.compile("\\b(?:quiero|quisiera|queria|necesito|ocupo|me gustaria) que\\b");
     /** «¿Qué tal?», «¿cómo estás?»: saludo, no a qué se refiere (se quita antes de leer lo que pide). */

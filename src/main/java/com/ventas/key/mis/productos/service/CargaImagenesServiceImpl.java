@@ -1,6 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
 import com.ventas.key.mis.productos.Utils.NombreArchivoImagen;
+import com.ventas.key.mis.productos.Utils.TextoSinCodigo;
 import com.ventas.key.mis.productos.config.RabbitMQConfig;
 import com.ventas.key.mis.productos.dto.CompletarProductoDto;
 import com.ventas.key.mis.productos.dto.EstadoCargaProductoDto;
@@ -14,6 +15,7 @@ import com.ventas.key.mis.productos.exeption.ExceptionOperacionNoPermitida;
 import com.ventas.key.mis.productos.exeption.ExceptionServicioExterno;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
 import com.ventas.key.mis.productos.exeption.ExceptionDuplicado;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.hexagonal.infraestructura.ImageneClienteDisco;
 import com.ventas.key.mis.productos.hexagonal.infraestructura.dto.ImagenDto;
 import com.ventas.key.mis.productos.repository.ICodigoBarrasRepository;
@@ -240,8 +242,15 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
 
     // Un producto es borrador mientras conserve el codigo placeholder BRD- o el flag en true.
     // Se miran los dos con OR: son dos marcas del mismo estado y pueden estar desincronizadas.
+    // QA 2026-12-17: el flag ya no se apaga al capturar el codigo real, solo al publicar, asi que
+    // un borrador con su codigo real sigue siendo borrador (y sigue en Carga rapida).
     private static boolean esBorrador(Producto producto) {
         if (Boolean.TRUE.equals(producto.getCodigoBarrasGenerado())) return true;
+        return tieneCodigoTemporal(producto);
+    }
+
+    // El codigo sigue siendo el placeholder BRD- que se puso al crear el borrador.
+    private static boolean tieneCodigoTemporal(Producto producto) {
         String codigo = producto.getCodigoBarras() != null ? producto.getCodigoBarras().getCodigoBarras() : null;
         return codigo != null && codigo.toUpperCase().startsWith("BRD-");
     }
@@ -301,7 +310,10 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
         Producto producto = iProductosRepository.findById(productoId)
                 .orElseThrow(() -> new ExceptionDataNotFound("No existe el producto borrador con id: " + productoId));
 
-        if (req.getNombre() != null) producto.setNombre(req.getNombre());
+        rechazarSiNoEsBorradorDeCargaRapida(producto);
+        rechazarDatosNoValidos(req);
+
+        if (req.getNombre() != null) producto.setNombre(req.getNombre().trim());
         if (req.getPrecioCosto() != null) producto.setPrecioCosto(req.getPrecioCosto());
         if (req.getPiezas() != null) producto.setPiezas(req.getPiezas());
         if (req.getColor() != null) producto.setColor(req.getColor());
@@ -316,11 +328,11 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
 
         if (req.getCodigoBarras() != null && !req.getCodigoBarras().isBlank()
                 && esBorrador(producto)) {
-            reemplazarCodigoBarrasPlaceholder(producto, req.getCodigoBarras());
+            asignarCodigoBarrasDelBorrador(producto, req.getCodigoBarras().trim());
         }
 
         if (Boolean.TRUE.equals(req.getHabilitar())) {
-            if (esBorrador(producto)) {
+            if (tieneCodigoTemporal(producto)) {
                 throw new ExceptionOperacionNoPermitida(
                         "No se puede habilitar el producto " + productoId
                                 + ": todavia tiene un codigo de barras autogenerado, asigna el codigo real primero");
@@ -331,7 +343,10 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
                                 + ": la imagen todavia no termina de subirse correctamente (estadoImagen="
                                 + producto.getEstadoImagen() + ")");
             }
+            rechazarSiFaltaParaPublicar(producto);
             producto.setHabilitado('1');
+            // Hasta aqui deja de ser borrador: sale de Carga rapida y entra a Productos y a la tienda.
+            producto.setCodigoBarrasGenerado(false);
         }
 
         Producto guardado = iProductosRepository.save(producto);
@@ -343,6 +358,68 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
         return guardado;
+    }
+
+    /**
+     * QA 2026-12-17 (Carga rápida): /completar cambiaba cualquier producto por su id, también uno
+     * ya publicado que nunca pasó por aquí, y se saltaba las reglas de Productos. Solo se completa
+     * un producto que nació en la carga rápida (tiene estado de imagen) y que todavía no se publica.
+     */
+    private static void rechazarSiNoEsBorradorDeCargaRapida(Producto producto) {
+        boolean nacioEnCargaRapida = producto.getEstadoImagen() != null;
+        boolean yaPublicado = producto.getHabilitado() == '1';
+        if (!nacioEnCargaRapida || yaPublicado) {
+            throw new ExceptionOperacionNoPermitida(
+                    "El producto " + producto.getId() + " no es un borrador de la carga rápida pendiente de publicar. "
+                            + "Edítalo desde Productos.");
+        }
+    }
+
+    /**
+     * QA 2026-12-17: «Guardar avance» y «Guardar y publicar» guardaban {@code <script>} en el nombre,
+     * la marca, el color y la descripción, y precios y piezas negativos. Mismas reglas que el alta de
+     * producto (ProductosServiceImpl.validarDatosDelProducto) para lo que llegue; lo vacío pasa porque
+     * el avance se guarda a medias.
+     */
+    private static void rechazarDatosNoValidos(CompletarProductoDto req) {
+        TextoSinCodigo.rechazarSiLlevaCodigo(req.getNombre(), "El nombre", "el nombre");
+        TextoSinCodigo.rechazarSiLlevaCodigo(req.getMarca(), "La marca", "la marca");
+        TextoSinCodigo.rechazarSiLlevaCodigo(req.getColor(), "El color", "el color");
+        TextoSinCodigo.rechazarSiLlevaCodigo(req.getContenido(), "El contenido neto", "el contenido");
+        TextoSinCodigo.rechazarSiLlevaCodigo(req.getDescripcion(), "La descripción", "el texto");
+        TextoSinCodigo.rechazarSiLlevaCodigo(req.getCodigoBarras(), "El código de barras", "el código");
+        rechazarSiEsNegativo(req.getPrecioCosto(), "El precio de compra");
+        rechazarSiEsNegativo(req.getPrecioVenta(), "El precio de venta");
+        rechazarSiEsNegativo(req.getPrecioRebaja(), "El precio con descuento");
+        rechazarSiEsNegativo(req.getPiezas(), "El número de piezas");
+    }
+
+    private static void rechazarSiEsNegativo(Double valor, String queCampo) {
+        if (valor != null && valor < 0) {
+            throw new ExceptionErrorInesperado(queCampo + " no puede ser negativo");
+        }
+    }
+
+    /**
+     * QA 2026-12-17: se publicó un producto con precio de venta -$10, sin revisar el nombre ni que el
+     * descuento fuera menor. Para publicar se revisa el producto ya con los datos nuevos: nombre,
+     * precio de venta mayor a $0 (decisión del dueño) y, si lleva descuento, menor al normal (la misma
+     * regla que el 💲 del artículo).
+     */
+    private static void rechazarSiFaltaParaPublicar(Producto producto) {
+        if (producto.getNombre() == null || producto.getNombre().isBlank()) {
+            throw new ExceptionErrorInesperado("Para publicar, escribe el nombre del producto.");
+        }
+        Double precioDeVenta = producto.getPrecioVenta();
+        if (precioDeVenta == null || precioDeVenta <= 0) {
+            throw new ExceptionErrorInesperado("Para publicar, el precio de venta tiene que ser mayor a $0.");
+        }
+        Double precioConDescuento = producto.getPrecioRebaja();
+        if (precioConDescuento != null && precioConDescuento > 0 && precioConDescuento >= precioDeVenta) {
+            throw new ExceptionErrorInesperado(String.format(
+                    "El precio con descuento tiene que ser menor al de venta ($%.2f). Déjalo en 0 si no lleva descuento.",
+                    precioDeVenta));
+        }
     }
 
     // crearBorrador() deja la variante con solo producto+stock: sin descripcion, color, marca ni
@@ -372,10 +449,10 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
         Producto producto = iProductosRepository.findById(productoId)
                 .orElseThrow(() -> new ExceptionDataNotFound("No existe el producto borrador con id: " + productoId));
 
-        if (!esBorrador(producto)) {
+        if (!esBorrador(producto) || producto.getHabilitado() == '1') {
             throw new ExceptionOperacionNoPermitida(
-                    "El producto " + productoId + " ya tiene codigo de barras real asignado, no se puede "
-                            + "descartar como borrador (usa el borrado normal de productos si es lo que buscas)");
+                    "El producto " + productoId + " ya se publicó, no se puede descartar como borrador. "
+                            + "Deshabilítalo desde Productos.");
         }
 
         List<Integer> varianteIds = iVarianteRepository.findByProductoId(productoId).stream().map(Variantes::getId).toList();
@@ -416,22 +493,35 @@ public class CargaImagenesServiceImpl implements ICargaImagenService {
         log.info("Se descarto el borrador productoId={} (artículos={}, imagenes={})", productoId, varianteIds.size(), imagenIds.size());
     }
 
-    private void reemplazarCodigoBarrasPlaceholder(Producto producto, String codigoBarrasReal) {
-        if (iProductosRepository.findByCodigoBarras_CodigoBarrasIgnoreCase(codigoBarrasReal).isPresent()) {
-            throw new ExceptionDuplicado("El codigo de barras " + codigoBarrasReal + " ya esta en uso por otro producto");
+    /**
+     * Pone (o corrige) el codigo real de un borrador. QA 2026-12-17: antes esto apagaba
+     * codigoBarrasGenerado, y con solo «Guardar avance» el borrador salia de Carga rapida y caia en
+     * Productos deshabilitado, sin aviso. Decision del dueño: sigue en Carga rapida hasta publicarlo,
+     * asi que el flag se queda en true y lo apaga completarProducto() al publicar.
+     * Volver a guardar con el mismo codigo no hace nada; con otro codigo se cambia.
+     */
+    private void asignarCodigoBarrasDelBorrador(Producto producto, String codigoBarrasReal) {
+        CodigoBarra codigoAnterior = producto.getCodigoBarras();
+        if (codigoAnterior != null && codigoBarrasReal.equalsIgnoreCase(codigoAnterior.getCodigoBarras())) {
+            return;
         }
-        CodigoBarra placeholderAnterior = producto.getCodigoBarras();
+        iProductosRepository.findByCodigoBarras_CodigoBarrasIgnoreCase(codigoBarrasReal)
+                .filter(otroProducto -> !otroProducto.getId().equals(producto.getId()))
+                .ifPresent(otroProducto -> {
+                    throw new ExceptionDuplicado("El código de barras " + codigoBarrasReal
+                            + " ya lo tiene otro producto. Revisa que lo hayas escrito bien.");
+                });
 
         CodigoBarra codigoBarrasNuevo = new CodigoBarra();
         codigoBarrasNuevo.setCodigoBarras(codigoBarrasReal);
         codigoBarrasNuevo = iCodigoBarrasRepository.save(codigoBarrasNuevo);
 
         producto.setCodigoBarras(codigoBarrasNuevo);
-        producto.setCodigoBarrasGenerado(false);
+        producto.setCodigoBarrasGenerado(true);
         iProductosRepository.save(producto);
 
-        if (placeholderAnterior != null) {
-            iCodigoBarrasRepository.delete(placeholderAnterior);
+        if (codigoAnterior != null) {
+            iCodigoBarrasRepository.delete(codigoAnterior);
         }
     }
 }

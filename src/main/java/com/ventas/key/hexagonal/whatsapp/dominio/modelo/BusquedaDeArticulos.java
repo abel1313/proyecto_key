@@ -64,11 +64,64 @@ public final class BusquedaDeArticulos {
             if (w.matches("\\d{1,3}") || (cantidad != null && w.matches("\\d{4,6}") && Long.parseLong(w) == cantidad)) {
                 continue;
             }
-            if (!SIN_VALOR.contains(w)) {
+            // F14f: «jaja quiero la bolsa guess»: la risa no es parte del nombre del artículo.
+            if (!SIN_VALOR.contains(w) && !LecturaDeCompra.esPalabraDeRisa(w)) {
                 palabras.add(w);
             }
         }
         return new Termino(String.join(" ", palabras), cantidad == null || cantidad < 1 ? null : cantidad);
+    }
+
+    private static final String VARIOS = "varios";
+    /** «Varios modelos», «varios de esos»: ahí sí son varios artículos y no el color de uno. */
+    private static final Set<String> VARIOS_DE_ALGO = Set.of("modelo", "modelos", "articulo", "articulos", "producto", "productos", "color", "colores", "estilo",
+            "estilos", "tipo", "tipos", "diseno", "disenos", "tamano", "tamanos", "talla", "tallas", "de", "y");
+
+    /** Lo que dijo de un artículo de color VARIOS: su nombre sin el color («bolsa cartera») y el mensaje sin esa palabra. */
+    public record DeColorVarios(String nombre, String mensaje) {
+
+        /** El nombre completo, para buscarlo en la tienda. */
+        public String conSuColor() {
+            return nombre + " " + VARIOS;
+        }
+    }
+
+    /**
+     * R78: hay artículos dados de alta con el color VARIOS («BOLSA CARTERA VARIOS»). En «5 bolsas cartera varios» esa palabra cierra el nombre;
+     * en «quiero varios carros» o «de varios colores» es una cantidad. Aquí solo se lee; que ese artículo exista lo revisa quien llama.
+     *
+     * @param nombre lo que se leyó como nombre del artículo (sin «varios»)
+     * @return null si «varios» no va justo después del nombre
+     */
+    public static DeColorVarios deColorVarios(String mensaje, String nombre) {
+        String limpio = normalizar(nombre).replaceAll("(?: de)? color$", "");
+        if (mensaje == null || limpio.length() < 3) {
+            return null;
+        }
+        String ultima = " " + limpio.substring(limpio.lastIndexOf(' ') + 1);
+        String[] dichas = mensaje.trim().split("\\s+");
+        for (int i = 1; i < dichas.length; i++) {
+            if (!VARIOS.equals(normalizar(dichas[i])) || (i + 1 < dichas.length && VARIOS_DE_ALGO.contains(normalizar(dichas[i + 1])))) {
+                continue;
+            }
+            int fin = i;   // hasta dónde llega el nombre: «cartera varios», «cartera color varios», «cartera de color varios»
+            if ("color".equals(normalizar(dichas[fin - 1]))) {
+                fin--;
+                fin -= fin > 0 && Set.of("de", "en").contains(normalizar(dichas[fin - 1])) ? 1 : 0;
+            }
+            if (fin > 0 && (" " + normalizar(dichas[fin - 1])).endsWith(ultima)) {
+                String signos = dichas[i].replaceAll("[\\p{L}\\p{M}]", "");
+                String antes = String.join(" ", java.util.Arrays.copyOfRange(dichas, 0, fin));
+                String despues = String.join(" ", java.util.Arrays.copyOfRange(dichas, i + 1, dichas.length));
+                return new DeColorVarios(limpio, (antes + signos + " " + despues).trim());
+            }
+        }
+        return null;
+    }
+
+    /** ¿El artículo se llama así, con el color VARIOS? */
+    public static boolean esDeColorVarios(String nombreDelArticulo) {
+        return (" " + normalizar(nombreDelArticulo) + " ").contains(" " + VARIOS + " ");
     }
 
     /**
@@ -137,6 +190,26 @@ public final class BusquedaDeArticulos {
             return false;
         }
         return puntaje(x, y) >= MINIMO || puntaje(y, x) >= MINIMO;
+    }
+
+    /**
+     * «shorts» → «short», «pantalones» → «pantalon»: para buscar en la descripción o presentación cuando en plural no salió nada. Solo una
+     * palabra; lista vacía si no es un plural.
+     */
+    public static List<String> sinPlural(String palabra) {
+        String limpia = palabra == null ? "" : palabra.trim();
+        List<String> singulares = new java.util.ArrayList<>();
+        if (limpia.contains(" ")) {
+            return singulares;
+        }
+        String terminacion = limpia.toLowerCase(java.util.Locale.ROOT);
+        if (terminacion.endsWith("es") && limpia.length() > 4) {
+            singulares.add(limpia.substring(0, limpia.length() - 2));
+        }
+        if (terminacion.endsWith("s") && limpia.length() > 3) {
+            singulares.add(limpia.substring(0, limpia.length() - 1));
+        }
+        return singulares;
     }
 
     /** Puntaje de 0 a 1 de qué tanto el nombre coincide con lo que escribió (0 = no coincide; ≥ {@link #MINIMO} = sí). */

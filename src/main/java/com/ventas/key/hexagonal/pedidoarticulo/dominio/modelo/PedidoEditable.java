@@ -39,6 +39,15 @@ public record PedidoEditable(
         return estado != null && ("APARTADO".equalsIgnoreCase(estado) || "FIADO".equalsIgnoreCase(estado));
     }
 
+    /**
+     * El precio de UNA linea (el «$» del administrador) se cambia en Apartado o Ir pagando sin liquidar, y tambien en un pedido de contado
+     * que nadie ha cobrado ({@code Pendiente}): por ejemplo uno que se regreso a «Falta pagar» porque se cobro por error (2026-12-22).
+     * Pasar un articulo a otro cliente sigue con {@link #admiteCambioDePrecio()}.
+     */
+    public boolean admiteCambioDePrecioDeLinea() {
+        return admiteCambioDePrecio() || "Pendiente".equalsIgnoreCase(estado);
+    }
+
     /** Por que esta cerrado, para poder decirselo a quien lo intento. */
     public String motivoDelCierre() {
         if (ENTREGADO.equals(estado)) {

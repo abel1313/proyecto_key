@@ -1,9 +1,15 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.reglasnegocio.dominio.modelo.ReglaDelNegocio;
+import com.ventas.key.hexagonal.reglasnegocio.dominio.puerto.entrada.ConsultarReglasCasoUso;
+import com.ventas.key.hexagonal.comisionterminal.dominio.modelo.ComisionDeTerminal;
+import com.ventas.key.hexagonal.comisionterminal.infraestructura.salida.persistencia.ComisionDelCatalogoDePagos;
 import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
+import com.ventas.key.mis.productos.exeption.ExceptionErrorInesperado;
 import com.ventas.key.mis.productos.exeption.ExceptionOperacionNoPermitida;
 import com.ventas.key.hexagonal.grupopedido.dominio.modelo.GrupoPedidos;
 import com.ventas.key.hexagonal.grupopedido.dominio.puerto.entrada.ConsultarGruposCasoUso;
+import com.ventas.key.hexagonal.grupopedido.dominio.puerto.entrada.TitularAlCancelarCasoUso;
 import com.ventas.key.hexagonal.grupopedido.infraestructura.dto.GrupoEnListaResponse;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -83,6 +89,9 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         Integer,
         PginaDto<List<Pedido>>> implements IPedidoService {
 
+    private static final String DEBES_COMPLETAR_TUS_DATOS =
+            "Debes completar tus datos (nombre, apellido paterno, telefono) antes de generar un pedido";
+
     private final ObjectMapper objectMapper;
     private final IClienteRepository iClienteRepository;
     private final IProductosRepository iProductoRepository;
@@ -99,6 +108,9 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     private final IRamoPedidoDetalleRepository iRamoPedidoDetalleRepository;
     private final IAccesorioRamoRepository iAccesorioRamoRepository;
     private final IColorFlorRepository iColorFlorRepository;
+    /** Días para recoger en tienda (2026-12-22: se cambia en «⚙️ Reglas del negocio»). Por campo para no tocar el constructor. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ConsultarReglasCasoUso reglasDelNegocio;
 
     @Autowired private CacheService cacheService;
     @Autowired private BloqueoStock bloqueoStock;
@@ -110,6 +122,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Autowired(required = false) private com.ventas.key.hexagonal.preciocantidad.dominio.puerto.salida.PreciosBaseDeLineaPort preciosBaseDeLinea;
     /** Guarda a qué tipo de precio se vendió cada línea (venta, rebaja, campaña...). Opcional: sin él la venta sale igual, sin tipo. */
     @Autowired(required = false) private ClasificadorTipoPrecio clasificadorTipoPrecio;
+    /** Pagar con el saldo a favor el contado que se cobra con 💵 Cobrar (R12). Opcional: sin él, un cobro que lo pide falla. */
+    @Autowired(required = false) private com.ventas.key.hexagonal.dinerodevuelto.infraestructura.entrada.legado.ContadoConSaldoAFavor contadoConSaldoAFavor;
     /** Liga cada línea al viaje de compra de donde salieron sus piezas (fletes, fase 2). Opcional y nunca tira la venta. */
     @Autowired(required = false) private AsignadorDeViajeEnVenta asignadorDeViaje;
     @Autowired(required = false) private com.ventas.key.hexagonal.campana.dominio.puerto.salida.PreciosDeCampanaEnPedidoPort preciosDeCampana;
@@ -130,12 +144,17 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Autowired private IVentaRepository iVentaRepository;
     // Cobros con tarjeta (dominio pagotarjeta). Puede faltar en pruebas unitarias: entonces no se revisa.
     @Autowired(required = false) private IPagoTarjetaIntentoRepository iPagoTarjetaIntentoRepository;
+    /** Qué pasa con el dinero al cancelar (R-D1). Opcional: sin él se cancela como antes, sin registro del dinero. */
+    @Autowired(required = false) private com.ventas.key.hexagonal.dinerodevuelto.dominio.puerto.entrada.RegistrarDineroDeCancelacionCasoUso registrarDineroDeCancelacion;
     // Sin la propiedad (produccion sin la migracion corrida) NO se consulta la tabla de cobros: la revision no existe.
     @org.springframework.beans.factory.annotation.Value("${pagos.tarjeta.habilitado:false}")
     private boolean pagoTarjetaHabilitado;
     @Autowired private IAbonoRepository iAbonoRepository;
+    @Autowired(required = false) private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     @Autowired private IGrupoPedidoMiembroRepository iGrupoPedidoMiembroRepository;
     @Autowired private ConsultarGruposCasoUso consultarGrupos;
+    // Hotfix 2026-12-17 (R21 de grupopedido): si el cancelado pagaba el grupo, pasa al pedido vivo mas viejo.
+    @Autowired private TitularAlCancelarCasoUso titularAlCancelar;
     @Autowired private com.ventas.key.mis.productos.service.api.IAbonoService iAbonoService;
     @Autowired private EmailService emailService;
     @Autowired private RestockNotificacionService restockNotificacionService;
@@ -218,10 +237,12 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         if (!esRecogerEnTienda) return null;
 
         LocalDate hoy = LocalDate.now();
-        LocalDate maxFecha = hoy.plusDays(3);
+        int diasParaRecoger = reglasDelNegocio.entero(ReglaDelNegocio.DIAS_PARA_RECOGER);
+        LocalDate maxFecha = hoy.plusDays(diasParaRecoger);
         if (fechaElegida == null) return maxFecha;
         if (fechaElegida.isBefore(hoy) || fechaElegida.isAfter(maxFecha)) {
-            throw new RuntimeException("La fecha para recoger en tienda debe ser entre hoy y los próximos 3 días");
+            throw new RuntimeException("La fecha para recoger en tienda debe ser entre hoy y los próximos "
+                    + diasParaRecoger + (diasParaRecoger == 1 ? " día" : " días"));
         }
         return fechaElegida;
     }
@@ -229,13 +250,18 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Transactional
     public Pedido savePedido(@RequestBody PedidosDTOPedido requestG, BindingResult result) throws Exception {
 
+        // QA 2026-12-12: una cuenta sin cliente manda el pedido sin id de cliente; antes eso
+        // tronaba con un error técnico. Ahora dice qué falta.
+        if (requestG.getCliente() == null || requestG.getCliente().getId() <= 0) {
+            throw new ExceptionErrorInesperado(DEBES_COMPLETAR_TUS_DATOS);
+        }
         Cliente cliente = this.iClienteRepository.findById(requestG.getCliente().getId())
                 .orElseThrow(() -> new ExceptionDataNotFound("No se encontró el cliente del pedido"));
         if (!Boolean.TRUE.equals(cliente.getCorreoVerificado())) {
             throw new RuntimeException("Debes verificar tu correo antes de generar un pedido");
         }
         if (!Boolean.TRUE.equals(cliente.getDatosCompletos())) {
-            throw new RuntimeException("Debes completar tus datos (nombre, apellido paterno, telefono) antes de generar un pedido");
+            throw new RuntimeException(DEBES_COMPLETAR_TUS_DATOS);
         }
         // El cliente, el estado y el tipo del pedido los manda el front, y el front no es de confiar: quien no es administrador solo puede pedir A SU
         // NOMBRE, y solo en los estados/tipos que usa el cliente (Pendiente; APARTADO con anticipo en flores). Antes un usuario comun podia crear
@@ -288,8 +314,9 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             Producto prod;
 
             if (mpa.getVarianteId() != null) {
-                variante = iVarianteRepository.findByIdWithLock(mpa.getVarianteId())
-                        .orElseThrow(() -> new RuntimeException("Artículo no encontrado: " + mpa.getVarianteId()));
+                // Tambien se relee: el precio por cantidad ya trajo el articulo, y sin releerlo la ultima pieza se vendia dos veces.
+                variante = bloqueoStock.bloquear(iVarianteRepository.findByIdWithLock(mpa.getVarianteId())
+                        .orElseThrow(() -> new RuntimeException("Artículo no encontrado: " + mpa.getVarianteId())));
                 // findByIdWithLock aqui esperaba el bloqueo pero devolvia el producto que ya trajo el articulo (valor viejo).
                 prod = bloqueoStock.bloquear(variante.getProducto());
                 articuloAVender(prod, variante).exigirQueSePuedaVender(mpa.getCantidad());
@@ -535,7 +562,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     @Transactional
     @Override
     public PedidoGenerico updatePedido(int id, PedidoGenerico requestG) throws Exception {
-        Pedido pedido = this.iPedidoRepository.findById(id)
+        // Con bloqueo: dos cobros a la vez creaban dos ventas del mismo pedido.
+        Pedido pedido = this.iPedidoRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new GenericException(500, "El pedido no existe"));
 
         exigirSinCobroConTarjeta(id, "cobrar en efectivo");      // no se cobra dos veces: efectivo y tarjeta a la vez
@@ -548,17 +576,15 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         if ("APARTADO".equals(pedido.getTipoPedido()) || "FIADO".equals(pedido.getTipoPedido())) {
             throw new RuntimeException("Los pedidos de tipo " + pedido.getTipoPedido() + " se liquidan mediante abonos, no por esta vía");
         }
+        exigirQueNoEstePagado(pedido);
 
         PagosYMeses pagosYMeses = iPagosYMesesRepository.findById(requestG.getPagosYMesesId())
                 .orElseThrow(() -> new RuntimeException("Opción de pago no válida"));
 
         MesesIntereses mesesIntereses = pagosYMeses.getMesesIntereses();
 
-        // tarifa e IVA son null cuando es efectivo/transferencia → se tratan como 0
-        double tasaTarifa = mesesIntereses.getTarifaTerminal() != null
-                ? mesesIntereses.getTarifaTerminal().getTarifa() / 100.0 : 0.0;
-        double tasaIva = mesesIntereses.getIvaTerminal() != null
-                ? mesesIntereses.getIvaTerminal().getIva() / 100.0 : 0.0;
+        // Lo que se queda la terminal, en % del precio: 0 en efectivo y transferencia; con tarjeta, la tarifa más su IVA.
+        double porcentajeDeComision = ComisionDelCatalogoDePagos.porcentajeDe(pagosYMeses);
 
         // detallePago solo aplica cuando hay tarifa/IVA (para tarjetas)
         DetallePago detallePago = null;
@@ -571,17 +597,15 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             detallePago = iDetallePagoRepository.findById(detallePagoId).orElse(null);
         }
 
-        UsuarioDto usr = iUsuarioRepository.findUserByIdCliente(requestG.getCliente().getId())
-                .orElseThrow(() -> new ExceptionDataNotFound("No se encontró el usuario"));
-        Usuario u = this.iUsuarioRepository.findById((int) usr.getIdUsuario())
-                .orElseThrow(() -> new ExceptionDataNotFound("No se encontró el usuario"));
+        Usuario quienCobra = usuarioQueCobra(requestG);
 
         Venta venta = new Venta();
         venta.setEstadoVenta("Entregado");
         venta.setFechaVenta(LocalDateTime.now());
         venta.setPedido(pedido);
-        venta.setUsuario(u);
+        venta.setUsuario(quienCobra);
         venta.setCliente(pedido.getCliente());
+        venta.setClienteSinRegistro(pedido.getClienteSinRegistro());
         venta.setDetallePago(detallePago);
         venta.setPagosYMeses(pagosYMeses);
 
@@ -591,7 +615,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             double precioCosto  = dp.getVariante().getProducto().getPrecioCosto();
             double subTotal     = dp.getSubTotal();
             double costoTotal   = precioCosto * dp.getCantidad();
-            double comision     = subTotal * (tasaTarifa + tasaIva);
+            double comision     = ComisionDeTerminal.pesosDe(subTotal, porcentajeDeComision);
             double ganancia     = subTotal - costoTotal - comision;
 
             DetalleVentaVariante dvv = new DetalleVentaVariante();
@@ -616,6 +640,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
         pedido.setEstadoPedido("Entregado");
         this.iPedidoRepository.save(pedido);
+        pagarConSaldoAFavor(pedido, totalVenta, pagosYMeses, requestG.getMontoConSaldo());
         notificarSeguimientoPedido(pedido);
         this.vImpl.save(venta);
         if (asignadorDeViaje != null) {
@@ -628,6 +653,45 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
         return new PedidoGenerico();
+    }
+
+    /**
+     * Un Ir pagando que se termino de pagar y paso a contado quedaba «PAGADO» con su venta hecha, y «Cobrar» lo cobraba otra vez.
+     * Se revisa tambien la venta, por los pedidos que ya estan asi en la base.
+     */
+    private void exigirQueNoEstePagado(Pedido pedido) {
+        if ("PAGADO".equals(pedido.getEstadoPedido()) || iVentaRepository.findByPedidoId(pedido.getId()).isPresent()) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedido.getId() + " ya está pagado: no se cobra otra vez");
+        }
+    }
+
+    /**
+     * Quien registra la venta es quien esta cobrando. Antes se buscaba el usuario del cliente del pedido, y un cliente sin registro
+     * no tiene: «Cobrar» fallaba. Sin sesion (aviso de Mercado Pago) se queda la busqueda de siempre.
+     */
+    private Usuario usuarioQueCobra(PedidoGenerico requestG) {
+        Integer usuarioId = AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId)
+                .orElseGet(() -> usuarioDelCliente(requestG.getCliente().getId()));
+        return iUsuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ExceptionDataNotFound("No se encontró el usuario"));
+    }
+
+    private Integer usuarioDelCliente(int clienteId) {
+        UsuarioDto usuario = iUsuarioRepository.findUserByIdCliente(clienteId)
+                .orElseThrow(() -> new ExceptionDataNotFound("No se encontró el usuario"));
+        return (int) usuario.getIdUsuario();
+    }
+
+    /** R12 de dinerodevuelto: la parte del contado que paga con su saldo a favor. Sin monto no hace nada. */
+    private void pagarConSaldoAFavor(Pedido pedido, double totalDelPedido, PagosYMeses formaDelResto, Double montoConSaldo) {
+        if (montoConSaldo == null || montoConSaldo <= 0) {
+            return;
+        }
+        if (contadoConSaldoAFavor == null) {
+            throw new RuntimeException("El saldo a favor no está disponible");
+        }
+        contadoConSaldoAFavor.pagar(pedido, totalDelPedido, formaDelResto, montoConSaldo,
+                AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null));
     }
 
     @Override
@@ -729,9 +793,16 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         }
     }
 
+    /** Con su propia transacción: llamar al de abajo desde aquí la reusa (sin ella, el bloqueo del pedido falla). */
     @Transactional
     @Override
     public void deletePedidoById(int id, String motivo) {
+        deletePedidoById(id, motivo, null);
+    }
+
+    @Transactional
+    @Override
+    public String deletePedidoById(int id, String motivo, String destinoDinero) {
         // Con bloqueo: una segunda cancelacion simultanea espera aqui y luego ve "cancelado".
         Pedido pedido = iPedidoRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));
@@ -763,6 +834,15 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         boolean esFiadoActivo = "FIADO".equals(pedido.getTipoPedido()) && !esDevolucion
                 && pedido.isEntregado();
 
+        // R-D1: se revisa qué pasa con el dinero ANTES de tocar el stock, así un rechazo no deja nada a medias.
+        com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.PedidoACancelar pedidoACancelar =
+                com.ventas.key.hexagonal.dinerodevuelto.infraestructura.salida.persistencia.PedidoACancelarDesdeEntidad.de(pedido);
+        com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero destinoElegido =
+                com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DestinoDelDinero.desdeTexto(destinoDinero);
+        if (registrarDineroDeCancelacion != null) {
+            registrarDineroDeCancelacion.revisar(pedidoACancelar, destinoElegido);
+        }
+
         if (!esFiadoActivo) {
             pedido.getDetalles().forEach(detalle -> {
                 // Orden de bloqueo igual que en las ventas: articulo -> producto. Los dos vienen del pedido (EAGER):
@@ -787,13 +867,24 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         pedido.setMotivoCancelacion(motivo);
         pedido.setFechaCancelacion(LocalDate.now());
         iPedidoRepository.save(pedido);
+        titularAlCancelar.alCancelarPedido(pedido.getId(),
+                AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(null));
         notificarSeguimientoPedido(pedido);
 
         if (esDevolucion) {
-            iVentaRepository.findByPedidoId(pedido.getId()).ifPresent(venta -> {
-                venta.setEstadoVenta("Devuelta");
-                iVentaRepository.save(venta);
-            });
+            iVentaRepository.findByPedidoId(pedido.getId()).ifPresent(this::marcarDevuelta);
+            iVentaRepository.ventasRepetidasDelPedido(pedido.getId()).forEach(this::marcarDevuelta);
+        }
+
+        String fraseDelDinero = "";
+        if (registrarDineroDeCancelacion != null) {
+            Integer quienCancela = AuthenticationUtils.currentUsuarioOpt().map(u -> u.getId()).orElse(null);
+            com.ventas.key.hexagonal.dinerodevuelto.dominio.modelo.DineroDeCancelacion dinero =
+                    registrarDineroDeCancelacion.registrar(pedidoACancelar, destinoElegido, quienCancela);
+            fraseDelDinero = dinero.decision().enPalabras();
+            if (dinero.decision().hayDinero() && !dinero.guardado()) {
+                fraseDelDinero += " (No quedó registrado: falta correr la migración del dinero al cancelar.)";
+            }
         }
 
         cacheService.evictAll();
@@ -802,6 +893,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         } catch (Exception e) {
             log.warn("No se pudo avisar a Rabbit para invalidar cache (no bloquea la operacion): {}", e.getMessage());
         }
+        return fraseDelDinero;
     }
 
     @Transactional
@@ -1012,7 +1104,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
         resp.setAbonos(iAbonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedido.getId()).stream()
                 .map(a -> new AbonoDetalleItem(
-                        a.getId(), a.getMonto(), a.getFechaPago(), a.getMetodoPago(), a.getNota(), a.getMontoDado()))
+                        a.getId(), a.getMonto(), a.getFechaPago(), a.getMetodoPago(), a.getNota(), a.getMontoDado(),
+                        a.getPagoRef()))
                 .toList());
 
         // esRamoFlores / esLineaInterna: para que el front pueda distinguir el pedido de flores y
@@ -1148,7 +1241,8 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
 
     /** @param delGrupo el cambio lo pide el grupo completo (R20), que ya valido que se puede */
     private PedidoDetalleResponse cambiarTipo(int pedidoId, CambiarTipoPedidoRequest request, boolean delGrupo) {
-        Pedido pedido = iPedidoRepository.findById(pedidoId)
+        // Con bloqueo: el cambio puede traer un cobro, y dos cobros a la vez no pueden pisarse.
+        Pedido pedido = iPedidoRepository.findByIdWithLock(pedidoId)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado: " + pedidoId));
         exigirSinCobroConTarjeta(pedidoId, "cambiar su forma de cobro");
 
@@ -1176,9 +1270,13 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
                     + "su forma de cobro se cambia para todo el grupo");
         }
 
+        // Un contado que viene de Ir pagando o Apartado conserva sus abonos: ese dinero si entro, dia por dia.
+        boolean contadoPagadoConAbonos = contadoYaEntregado
+                && !iAbonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedidoId).isEmpty();
         // Un Apartado es sin dinero: si el cliente ya dio algo, o da algo ahora, es Ir pagando.
         if ("APARTADO".equals(tipoNuevo)) {
-            double yaPagado = contadoYaEntregado || pedido.getTotalPagado() == null ? 0.0 : pedido.getTotalPagado();
+            boolean sinDineroAnotado = (contadoYaEntregado && !contadoPagadoConAbonos) || pedido.getTotalPagado() == null;
+            double yaPagado = sinDineroAnotado ? 0.0 : pedido.getTotalPagado();
             if (request.traeCobro() || yaPagado > 0.01) {
                 throw new RuntimeException("Un Apartado es sin dinero: si el cliente ya dio algo, "
                         + "el pedido es Ir pagando");
@@ -1189,7 +1287,9 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         // El pedido que el cliente hizo desde su cuenta: contado que nadie ha cobrado. Si el
         // cliente pide pasarlo a Ir pagando y deja un adelanto, ese adelanto si se cobra.
         boolean enLineaSinCobrar = "NORMAL".equals(tipoOriginal) && "Pendiente".equalsIgnoreCase(pedido.getEstadoPedido());
-        if (contadoYaEntregado) {
+        if (contadoPagadoConAbonos) {
+            regresarContadoASusAbonos(pedido, tipoNuevo, request.getNota());
+        } else if (contadoYaEntregado) {
             reabrirContadoComoCredito(pedido, tipoNuevo, request.getNota());
         }
 
@@ -1246,7 +1346,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         // saldo pendiente, que es justamente lo que NORMAL dice que no existe.
         if ("NORMAL".equals(tipoNuevo)) {
             double cobroAhora = request.traeCobro() ? request.getMonto() : 0.0;
-            if (saldoPendiente - cobroAhora > 0.01) {
+            if (saldoPendiente - cobroAhora > 0.005) {
                 throw new RuntimeException(String.format(
                         "Para pasar el pedido a contado hay que cobrar el saldo completo. Falta $%.2f y en este cambio se cobran $%.2f",
                         saldoPendiente, cobroAhora));
@@ -1269,6 +1369,10 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
             pedido = iPedidoRepository.findById(pedidoId).orElseThrow();
         }
 
+        if ("NORMAL".equals(tipoNuevo)) {
+            pedido = dejarCobradoDeContado(pedido, request.getUsuarioId());
+        }
+
         // Mientras el pedido sigue abierto, estadoPedido es copia del tipo (así se crea en
         // VentaServiceImpl). Si no se mueve junto, el grupo de pedidos muestra el tipo viejo.
         if (tipoOriginal != null && tipoOriginal.equals(pedido.getEstadoPedido())) {
@@ -1284,24 +1388,48 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     }
 
     /**
+     * Un credito ya pagado que pasa a contado queda como cualquier contado cobrado: estado «Entregado» (es el pago; si ya se lo llevo va
+     * aparte, en {@code entregado}). Antes se quedaba «PAGADO»: se podia cobrar otra vez y al cancelarlo no salia el dinero del cliente.
+     */
+    private Pedido dejarCobradoDeContado(Pedido pedido, Integer usuarioDeLaPeticion) {
+        if (!"PAGADO".equals(pedido.getEstadoPedido())) {
+            // Los abonos ya cubren el total pero el pedido seguia abierto (centavos): se liquida y se crea su venta.
+            iAbonoService.ajustarEstadoALosAbonos(pedido.getId(),
+                    AuthenticationUtils.currentUsuarioOpt().map(Usuario::getId).orElse(usuarioDeLaPeticion));
+        }
+        Pedido liquidado = iPedidoRepository.findById(pedido.getId()).orElseThrow();
+        if (!"PAGADO".equals(liquidado.getEstadoPedido())) {
+            throw new RuntimeException("El pedido " + pedido.getId() + " todavía no queda pagado: revisa sus pagos registrados antes de "
+                    + "pasarlo a contado");
+        }
+        liquidado.setEstadoPedido("Entregado");
+        return liquidado;
+    }
+
+    /**
      * Un pedido de contado que se cobro completo (y ya tiene su Venta) pasa a credito porque en
      * realidad el cliente no pago todo: p. ej. una promocion que se registro como efectivo.
      *
      * <p>La Venta se BORRA, no se marca: cuando los abonos liquiden el pedido,
      * registrarAbono() crea la Venta real. Si la vieja siguiera ahi, el ingreso y "mas vendidos"
-     * (que suma detalle_venta_variantes sin mirar el estado de la venta) contarian doble, y
-     * findByPedidoId() reventaria con dos resultados. El stock no se toca: ya salio.
+     * (que suma detalle_venta_variantes sin mirar el estado de la venta) contarian doble.
+     * El stock no se toca: ya salio.
      */
     private void reabrirContadoComoCredito(Pedido pedido, String tipoNuevo, String notaDelUsuario) {
-        iVentaRepository.findByPedidoId(pedido.getId()).ifPresent(venta -> {
-            log.info("Pedido {}: se borra la venta de contado {} (total {}) al pasar a {}",
-                    pedido.getId(), venta.getId(), venta.getTotalVenta(), tipoNuevo);
-            iVentaRepository.delete(venta);
-        });
+        // Lo pagado regresa a cero: si una parte se pago con saldo a favor, o ya se regreso dinero, esa cuenta se perderia.
+        String dineroYaMovido = dineroYaMovidoDelPedido(pedido.getId());
+        if (dineroYaMovido != null) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedido.getId() + " ya tiene " + dineroYaMovido
+                    + ", así que no se puede pasar a Apartado o Ir pagando. Cancélalo (ahí se elige qué pasa con el dinero) y hazlo de nuevo");
+        }
+        borrarLaVentaDelPedido(pedido.getId(), "al pasar a " + tipoNuevo);
 
         pedido.setTipoPedido(tipoNuevo);
         pedido.setEstadoPedido(tipoNuevo);
         pedido.setTotalPagado(0.0);
+        if ("APARTADO".equals(tipoNuevo)) {
+            pedido.marcarEntregado(false);   // un Apartado se entrega hasta que se paga (E8)
+        }
 
         String registro = String.format("[%s] Se cobro como contado y se paso a %s%s",
                 LocalDate.now(), "FIADO".equals(tipoNuevo) ? "Ir pagando" : "Apartado",
@@ -1310,6 +1438,129 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
         pedido.setObservaciones(previas == null || previas.isBlank() ? registro : previas + "\n" + registro);
 
         iPedidoRepository.saveAndFlush(pedido);
+    }
+
+    /**
+     * Un contado que se pago con abonos (venia de Ir pagando o Apartado) regresa a credito con esos mismos abonos: sigue pagado y con su
+     * venta. Si un pago se registro mal, se anula en «Pagos registrados», y ahi el pedido vuelve a deber.
+     */
+    private void regresarContadoASusAbonos(Pedido pedido, String tipoNuevo, String notaDelUsuario) {
+        pedido.setTipoPedido(tipoNuevo);
+        pedido.setEstadoPedido("PAGADO");
+        String registro = String.format("[%s] Paso de contado a %s con sus pagos registrados%s",
+                LocalDate.now(), "FIADO".equals(tipoNuevo) ? "Ir pagando" : "Apartado",
+                notaDelUsuario == null || notaDelUsuario.isBlank() ? "" : ": " + notaDelUsuario);
+        String previas = pedido.getObservaciones();
+        pedido.setObservaciones(previas == null || previas.isBlank() ? registro : previas + "\n" + registro);
+        iPedidoRepository.saveAndFlush(pedido);
+    }
+
+    /** Largo maximo del motivo, igual que al anular un pago. */
+    private static final int LARGO_MAXIMO_MOTIVO = 200;
+
+    /**
+     * Un pedido de contado se marco cobrado por error (2026-12-22, pedido del dueño): regresa a «Falta pagar» y «Falta entregar» y queda
+     * igual que un pedido de contado que nadie ha cobrado (Pendiente), con las mismas opciones: cambiar articulos, bajar el precio,
+     * cobrarlo con 💵 Cobrar o pasarlo a Apartado / Ir pagando.
+     *
+     * <p>La Venta se BORRA, como en {@link #reabrirContadoComoCredito}: el dinero nunca entro, y al cobrarlo de nuevo se crea la venta
+     * real. El stock no se toca: las piezas siguen apartadas en el pedido.
+     *
+     * <p>No se deja si ya se movio dinero ligado al pedido (dinero regresado, saldo a favor, piezas devueltas): esas cuentas quedarian
+     * colgando de una venta que ya no existe. Tampoco con cobro de tarjeta ni dentro de un grupo de pedidos.
+     */
+    @Override
+    @Transactional
+    public PedidoDetalleResponse regresarContadoAFaltaPagar(int pedidoId, String motivo) {
+        if (!AuthenticationUtils.isAdminContext()) {
+            throw new ExceptionOperacionNoPermitida("Solo el administrador puede regresar un pedido a «Falta pagar»");
+        }
+        String motivoLimpio = motivo == null ? "" : motivo.trim();
+        if (motivoLimpio.isEmpty()) {
+            throw new RuntimeException("Escribe por qué se regresa a «Falta pagar»: sin el motivo no se puede");
+        }
+        if (motivoLimpio.length() > LARGO_MAXIMO_MOTIVO) {
+            throw new RuntimeException("El motivo es muy largo: máximo " + LARGO_MAXIMO_MOTIVO + " letras");
+        }
+        Pedido pedido = iPedidoRepository.findByIdWithLock(pedidoId)
+                .orElseThrow(() -> new ExceptionDataNotFound("Pedido no encontrado: " + pedidoId));
+        boolean esContado = pedido.getTipoPedido() == null || "NORMAL".equals(pedido.getTipoPedido());
+        if (!esContado || !"Entregado".equals(pedido.getEstadoPedido())) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedidoId + " no está cobrado de contado: solo un pedido de contado ya "
+                    + "pagado se regresa así. En Apartado o Ir pagando se anula el pago");
+        }
+        exigirSinCobroConTarjeta(pedidoId, "regresar a «Falta pagar»");
+        if (iGrupoPedidoMiembroRepository.estaEnGrupoActivo(pedidoId)) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedidoId + " está unido con otros pedidos: sepáralo primero");
+        }
+        if (!iAbonoRepository.findByPedidoIdOrderByFechaPagoAsc(pedidoId).isEmpty()) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedidoId + " se pagó con abonos: para corregirlo pásalo a Ir pagando "
+                    + "y anula el pago que no es");
+        }
+        String dineroYaMovido = dineroYaMovidoDelPedido(pedidoId);
+        if (dineroYaMovido != null) {
+            throw new ExceptionOperacionNoPermitida("El pedido " + pedidoId + " ya tiene " + dineroYaMovido
+                    + ", así que no se puede regresar a «Falta pagar». Si no se cobró, cancélalo y hazlo de nuevo");
+        }
+
+        borrarLaVentaDelPedido(pedidoId, "al regresarlo a Falta pagar");
+        pedido.setTipoPedido("NORMAL");
+        pedido.setEstadoPedido("Pendiente");
+        pedido.setTotalPagado(0.0);
+        pedido.marcarEntregado(false);
+        String registro = String.format("[%s] Se regresó a Falta pagar y Falta entregar: %s", LocalDate.now(), motivoLimpio);
+        String previas = pedido.getObservaciones();
+        pedido.setObservaciones(previas == null || previas.isBlank() ? registro : previas + "\n" + registro);
+        iPedidoRepository.saveAndFlush(pedido);
+        log.info("Pedido {} regresado de contado cobrado a Falta pagar", pedidoId);
+
+        cacheService.evictAll();
+        return getDetallePedido(pedidoId);
+    }
+
+    /** Borra la venta del pedido, y tambien las repetidas si es de los que se cobraron dos veces: ninguna debe seguir contando. */
+    private void borrarLaVentaDelPedido(int pedidoId, String cuando) {
+        List<Venta> repetidas = iVentaRepository.ventasRepetidasDelPedido(pedidoId);
+        iVentaRepository.findByPedidoId(pedidoId).ifPresent(venta -> borrarVenta(pedidoId, venta, cuando));
+        repetidas.forEach(venta -> borrarVenta(pedidoId, venta, cuando));
+    }
+
+    private void borrarVenta(int pedidoId, Venta venta, String cuando) {
+        log.info("Pedido {}: se borra la venta de contado {} (total {}) {}", pedidoId, venta.getId(), venta.getTotalVenta(), cuando);
+        iVentaRepository.delete(venta);
+    }
+
+    private void marcarDevuelta(Venta venta) {
+        venta.setEstadoVenta("Devuelta");
+        iVentaRepository.save(venta);
+    }
+
+    /** Qué dinero ya se movió ligado al pedido, para decírselo a quien lo intenta; {@code null} si ninguno. */
+    private String dineroYaMovidoDelPedido(int pedidoId) {
+        if (contarFilasDelPedido("salida_dinero", pedidoId) > 0) {
+            return "dinero regresado al cliente";
+        }
+        if (contarFilasDelPedido("saldo_a_favor_movimiento", pedidoId) > 0) {
+            return "movimientos de saldo a favor";
+        }
+        if (contarFilasDelPedido("pieza_danada", pedidoId) > 0) {
+            return "piezas devueltas dañadas";
+        }
+        return null;
+    }
+
+    /** Cuenta las filas de una tabla de dinero que apuntan al pedido. Si la tabla no existe (falta su migracion), cuenta 0. */
+    private long contarFilasDelPedido(String tabla, int pedidoId) {
+        if (jdbcTemplate == null) {
+            return 0;
+        }
+        try {
+            Long filas = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + tabla + " WHERE pedido_id = ?", Long.class, pedidoId);
+            return filas == null ? 0 : filas;
+        } catch (org.springframework.dao.DataAccessException tablaQueNoExiste) {
+            log.warn("No se pudo revisar {} del pedido {}: {}", tabla, pedidoId, tablaQueNoExiste.getMessage());
+            return 0;
+        }
     }
 
     /**
@@ -1425,7 +1676,7 @@ public class PedidoServiceImpl extends CrudAbstractServiceImpl<
     private void notificarSeguimientoPedido(Pedido pedido) {
         try {
             Cliente cliente = pedido.getCliente();
-            if (cliente == null || !Boolean.TRUE.equals(cliente.getRecibirCorreos())) return;
+            if (cliente == null || cliente.estaDadoDeBaja() || !Boolean.TRUE.equals(cliente.getRecibirCorreos())) return;
             String correo = cliente.getCorreoElectronico();
             if (correo == null || correo.isBlank()) return;
             emailService.enviarSeguimientoPedido(correo, cliente.getNombrePersona(), pedido.getId(), pedido.getEstadoPedido());

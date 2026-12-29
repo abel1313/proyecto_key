@@ -36,7 +36,7 @@ public interface ICargaImagenService {
 
     // Descarta por completo un borrador que nunca se va a completar (foto de prueba, borrosa,
     // repetida, etc.): borra producto, variante, imagen (local + microservicio) y el codigo de
-    // barras placeholder. Solo permitido mientras codigoBarrasGenerado == true, para no poder
-    // borrar por accidente un producto ya completado/real.
+    // barras del borrador. Solo permitido mientras sea borrador sin publicar, para no poder
+    // borrar por accidente un producto ya publicado.
     void eliminarBorrador(Integer productoId);
 }

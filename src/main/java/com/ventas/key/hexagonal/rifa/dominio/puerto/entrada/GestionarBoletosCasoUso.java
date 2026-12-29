@@ -1,5 +1,6 @@
 package com.ventas.key.hexagonal.rifa.dominio.puerto.entrada;
 
+import com.ventas.key.hexagonal.rifa.dominio.modelo.CantidadDeBoletos;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.GrupoDeBoletos;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.ModoDeCarga;
 import com.ventas.key.hexagonal.rifa.dominio.modelo.Plataforma;
@@ -37,6 +38,14 @@ public interface GestionarBoletosCasoUso {
     }
 
     /**
+     * Suma {@code cantidad} boletos iguales (misma URL y mismo "que hizo") al grupo, todo o
+     * nada. El modo se valida una sola vez: las copias de esta misma carga no cuentan como
+     * duplicado entre si, porque repetirla es justo lo que se pidio.
+     */
+    GrupoDeBoletos agregarParticipaciones(Integer rifaId, Plataforma plataforma, String urlPerfil,
+            NuevaParticipacion participacion, CantidadDeBoletos cantidad, Integer concursanteId);
+
+    /**
      * Corrige la URL o lo que hizo en una participacion ya cargada. Sigue siendo un boleto:
      * no cambia el total. La URL nueva se valida con {@code modo} solo si cambio.
      */
@@ -59,7 +68,17 @@ public interface GestionarBoletosCasoUso {
      *
      * @param modo {@code UNICA} rechaza la URL si ya existe; {@code REPETIDA_PERMITIDA} la
      *             acepta igual. Null se toma como {@code UNICA}.
+     * @param cantidad cuantos boletos iguales deja esta URL (1 a 50). Null se toma como 1.
      */
-    record NuevaParticipacion(String urlParticipacion, String motivo, ModoDeCarga modo) {
+    record NuevaParticipacion(String urlParticipacion, String motivo, ModoDeCarga modo,
+            CantidadDeBoletos cantidad) {
+
+        public NuevaParticipacion {
+            cantidad = cantidad != null ? cantidad : CantidadDeBoletos.uno();
+        }
+
+        public NuevaParticipacion(String urlParticipacion, String motivo, ModoDeCarga modo) {
+            this(urlParticipacion, motivo, modo, CantidadDeBoletos.uno());
+        }
     }
 }
