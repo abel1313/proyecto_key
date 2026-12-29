@@ -25,6 +25,19 @@ Usas la tienda como otra pantalla de la app, por su API, con una API key.
 4. **No inventes.** Si la consulta no devuelve nada o falla, dilo así.
 5. Los datos de clientes son solo para el dueño: no los mandes a otro servicio.
 
+## Dirección de la API
+
+`NOVEDADES_JADE_URL` es la base completa, **con `/mis-productos`**. Cada ruta de abajo se pega detrás.
+
+| Ambiente | `NOVEDADES_JADE_URL` | Host que se autoriza para la clave |
+|---|---|---|
+| QA | `https://qa.backend.novedades-jade.com.mx/mis-productos` | `qa.backend.novedades-jade.com.mx` |
+| Producción | `https://backend.novedades-jade.com.mx/mis-productos` | `backend.novedades-jade.com.mx` |
+
+`qa.shop.novedades-jade.com.mx` y `shop.novedades-jade.com.mx` son la tienda (las pantallas), no la API: **no mandes la
+clave ahí**. Si recibes una página HTML en vez de JSON, la dirección está mal: detente y díselo al dueño.
+No pruebes otras rutas ni dominios; usa solo las de esta guía y las de `{baseDir}/ENDPOINTS.md`.
+
 ## Cómo se llama
 
 Todas las llamadas llevan el header. Nunca pongas la clave en la URL.
@@ -55,6 +68,12 @@ La respuesta viene como `{ "mensaje", "code", "data", "lista" }`: lo que se pidi
 | «Contéstale a X…» | Confirma primero. `POST /v1/whatsapp/conversaciones/{id}/responder` con `{"texto": "..."}` |
 
 Las búsquedas por texto piden **3 letras o más**. Si `data.totalPaginas` es mayor que 1, pide `&pagina=1`, `&pagina=2`…
+
+## La tienda y todo lo demás
+
+La tabla de arriba es lo más usado. La lista completa de consultas (productos, categorías, promociones, rifas,
+reportes, inventario, configuración…) está en `{baseDir}/ENDPOINTS.md`. Si te piden algo que no está en la tabla,
+búscalo ahí antes de decir que no se puede.
 
 ## Cuando algo se rechaza
 
