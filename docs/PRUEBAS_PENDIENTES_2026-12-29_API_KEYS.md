@@ -1,6 +1,8 @@
 # Pruebas reales en QA: API keys y OpenClaw (2026-12-29)
 
-> 🕓 **Todavía no se puede hacer ninguna**: falta programar. Plan: `PLAN_API_KEYS_2026-12-29.md`.
+> 🕓 **El back ya está programado y probado en local, pero sin subir.** La etapa A se puede hacer cuando esté en QA: antes hay que
+> correr `migration_api_key.sql` y `migration_correo_enviado.sql` en `inventario_key_qa`. La etapa B espera la pantalla.
+> Guía para conectar OpenClaw (prueba 34.1, paso 3): `openclaw/README.md`. Plan: `PLAN_API_KEYS_2026-12-29.md`.
 
 Las haces tú, paso a paso. Yo entrego antes las comprobaciones técnicas de la sección «Verificación» del plan.
 

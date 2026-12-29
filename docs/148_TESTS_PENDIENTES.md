@@ -4303,3 +4303,25 @@ clientes dados de baja), `IClienteRepository.buscarPorNombre(activos)` y promoci
   merge (p. ej. Rifa) → se rechaza y no pisa el nombre real.
 - Promociones, aviso de stock y seguimiento de pedido no le llegan al dado de baja.
 - Reactivar: `activo=1`, `fecha_baja` NULL, `usuario.enabled=true`; el nombre vuelve a verse en todo.
+
+## API keys y correos enviados (2026-12-29)
+
+`hexagonal/apikey`, `hexagonal/correoenviado`. Comprobado a mano en local; falta escribir los tests.
+
+**Debe comprobar**
+
+- `AlcanceDeApiKey`: solo lectura deja `GET`/`HEAD`; niega `POST/PUT/DELETE`, `GET /v1/imagenes/cache/limpiar`,
+  `/v1/imagenes/v3/cache/imagen/limpiar`, `/v1/pagos-tarjeta/1` y `/v1/mp/estado/x`; con `CONTESTAR_WHATSAPP` deja solo
+  `POST /v1/whatsapp/conversaciones/{id}/responder` y no `/plantilla`.
+- Ninguna clave entra a `/v1/api-keys/**` ni `/v1/auth/**` (también con diagonal al final o `%61pi-keys`), ni cambia
+  `/v1/usuarios`, `/v1/roles`, `/v1/menu`, `/v1/submenu`.
+- `VigenciaPedida`: 90 días si no se dice; vence a las 23:59:59; dar 30 días a una vigente suma a su fecha, a una vencida
+  o sin vencimiento cuenta desde hoy; fecha de hoy o de ayer → 400.
+- `ApiKey`: editar, dar tiempo, cambiar o revocar una revocada → 409; `POR_VENCER` con 7 días o menos.
+- `ValidarApiKeyService`: inventada, vencida, revocada o creador deshabilitado o sin `ROLE_ADMIN` → mismo 401; la
+  petición 61 en un minuto → 429; último uso a lo más una vez por minuto.
+- `IdentidadDeApiKey`: permisos solo del perfil (sin `usuario_submenu`); el `Usuario` del creador no cambia en la base;
+  al micro de imágenes viaja un JWT, nunca la clave.
+- `HistorialDeCorreosService`: si falla guardar, el correo sale igual y no se deshace la transacción de quien llamó.
+- `FiltroDeCorreos`: `buscar` de 2 letras → 400; `desde` mayor que `hasta` → 400; `tamano` máximo 50.
+- `RolesController.delete`: perfil con clave sin revocar → 409 con el nombre de la clave.

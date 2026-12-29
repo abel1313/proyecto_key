@@ -1,6 +1,6 @@
 # API keys — detalle del back (2026-12-29)
 
-> 🕓 **Propuesta, sin programar.** Plan general: `PLAN_API_KEYS_2026-12-29.md`. Las reglas R1 a R10 están ahí.
+> ✅ **Programado (2026-12-29), probado en local.** Plan general: `PLAN_API_KEYS_2026-12-29.md`. Las reglas R1 a R10 están ahí.
 > Cuando esté programado, el contrato vigente será el de `018_CAMBIOS_FRONT.md`.
 
 ## 1. Cómo entra una petición con clave
@@ -110,7 +110,8 @@ La clave sirve hasta las 23:59:59 del día en que vence, hora de México.
 | 409 | Nombre repetido | «Ya hay una clave con ese nombre» |
 | 429 | Más de 60 peticiones en un minuto | «Demasiadas peticiones. Espera un minuto.» |
 
-Eliminar en Gestión de roles un perfil que usa una clave se rechaza con un mensaje que dice cuál clave lo usa.
+Eliminar en Gestión de roles un perfil que usa una clave se rechaza (409) con un mensaje que dice cuál clave lo usa.
+Otros 400 al generar: «El nombre tiene que llevar de 3 a 60 letras» y «Elige un perfil que exista en Gestión de roles».
 
 ## 3. Correos enviados
 

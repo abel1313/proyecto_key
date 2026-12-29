@@ -1,5 +1,9 @@
 package com.ventas.key.mis.productos.controller;
 
+import com.ventas.key.mis.productos.entity.ApiKeyFila;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.ventas.key.mis.productos.repository.IApiKeyRepository;
+import org.springframework.http.HttpStatus;
 import com.ventas.key.mis.productos.entity.Roles;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.models.ResponseGeneric;
@@ -24,8 +28,29 @@ public class RolesController extends AbstractController<
         PginaDto<List<Roles>>,
         RolesServiceImpl> {
 
+    /** Fuera del constructor a propósito: no cambia cómo se arma el controlador. */
+    @Autowired(required = false)
+    private IApiKeyRepository apiKeys;
+
     public RolesController(RolesServiceImpl sGenerico) {
         super(sGenerico);
+    }
+
+    /**
+     * El borrado genérico contesta «Error al eliminar el registro» y se come el motivo. Si el perfil lo usa
+     * una API key hay que decir cuál, así que se revisa antes; RolesServiceImpl vuelve a impedirlo.
+     */
+    @Override
+    public ResponseEntity<ResponseGeneric<Roles>> delete(@RequestBody Integer id) {
+        var enUso = apiKeys == null ? Optional.<ApiKeyFila>empty() : apiKeys.findFirstByRolIdAndRevocadaIsNull(id);
+        if (enUso.isEmpty()) {
+            return super.delete(id);
+        }
+        ResponseGeneric<Roles> rechazo = new ResponseGeneric<>((Roles) null);
+        rechazo.setCode(HttpStatus.CONFLICT.value());
+        rechazo.setMensaje("No se puede eliminar este perfil: lo usa la API key \"" + enUso.get().getNombre()
+                + "\". Cámbiale el perfil o revócala primero.");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(rechazo);
     }
 
     @PostMapping("/{rolId}/submenus/{submenuId}")

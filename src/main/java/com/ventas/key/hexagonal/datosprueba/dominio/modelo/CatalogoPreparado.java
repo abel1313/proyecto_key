@@ -5,7 +5,7 @@ package com.ventas.key.hexagonal.datosprueba.dominio.modelo;
  * cómo encontrarlo en pantalla y qué es. Casi siempre un modelo o un artículo; desde R23 (2026-10-14)
  * también una rifa, un código de "Agregar mi compra" o un usuario de prueba.
  *
- * @param tipo         MODELO, ARTICULO, RIFA, CODIGO o USUARIO
+ * @param tipo         MODELO, ARTICULO, RIFA, CODIGO, USUARIO, CAMPANA o CLAVE
  * @param modeloId     el modelo (0 si no es catálogo)
  * @param articuloId   el artículo (en un MODELO, su primer artículo; 0 si no es catálogo)
  * @param codigoBarras lo que se copia al tocarlo en el recuadro 🧪: el código de barras del modelo; en un
@@ -20,6 +20,7 @@ public record CatalogoPreparado(String clave, String tipo, int modeloId, int art
     public static final String CODIGO = "CODIGO";
     public static final String USUARIO = "USUARIO";
     public static final String CAMPANA = "CAMPANA";
+    public static final String CLAVE = "CLAVE";
 
     /** Un dato que no es catálogo (rifa, código o usuario). */
     public static CatalogoPreparado otro(String clave, String tipo, String nombre, String paraCopiar, String queEs) {

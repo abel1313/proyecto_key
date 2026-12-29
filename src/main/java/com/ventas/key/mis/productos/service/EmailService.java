@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.correoenviado.dominio.modelo.ResultadoDeCorreo;
+import com.ventas.key.hexagonal.correoenviado.dominio.puerto.entrada.HistorialDeCorreosCasoUso;
 import com.ventas.key.mis.productos.dto.negocio.ContactosPublicosDto;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -21,6 +23,10 @@ import java.util.List;
 public class EmailService {
 
     private final JavaMailSender mailSender;
+
+    /** Historial de correos (hexagonal/correoenviado). No es final: no cambia el constructor. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private HistorialDeCorreosCasoUso historialDeCorreos;
     private final NegocioService negocioService;
     private final LogoService logoService;
 
@@ -144,6 +150,7 @@ public class EmailService {
             }
             mailSender.send(message);
             log.info("Correo enviado a: {}", ocultarCorreo(destinatario));
+            anotarEnElHistorial(destinatario, asunto, ResultadoDeCorreo.ENVIADO, null);
             return true;
         } catch (MessagingException | MailException | UnsupportedEncodingException e) {
             // MailException (ej. MailSendException por timeout/conexion SMTP con OVH) es RuntimeException
@@ -152,7 +159,14 @@ public class EmailService {
             // @Transactional (ej. UsuarioVerificacionService.solicitarCambioCorreo) hace rollback del
             // guardado que ya se habia hecho antes de mandar el correo.
             log.error("Error enviando correo a {}: {}", ocultarCorreo(destinatario), e.getMessage());
+            anotarEnElHistorial(destinatario, asunto, ResultadoDeCorreo.FALLO, e.getMessage());
             return false;
+        }
+    }
+
+    private void anotarEnElHistorial(String destinatario, String asunto, ResultadoDeCorreo resultado, String error) {
+        if (historialDeCorreos != null) {
+            historialDeCorreos.registrar(destinatario, asunto, resultado, error);
         }
     }
 

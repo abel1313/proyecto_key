@@ -31,6 +31,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 @Slf4j
@@ -160,22 +161,42 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (userDetails instanceof Usuario usuario && usuario.getId() != null) {
             try {
                 PermisosEfectivosDto permisos = usuarioService.permisosEfectivos(usuario);
-                for (Submenu s : permisos.getPantallas()) {
-                    authorities.add(new SimpleGrantedAuthority(PREFIJO_AUTORIDAD_PANTALLA + s.getRuta()));
-                }
-                for (Submenu s : permisos.getPantallasEscritura()) {
-                    authorities.add(new SimpleGrantedAuthority(
-                            PREFIJO_AUTORIDAD_PANTALLA + s.getRuta() + SUFIJO_AUTORIDAD_ESCRITURA));
-                }
-                for (AccionSubmenu a : permisos.getAcciones()) {
-                    authorities.add(new SimpleGrantedAuthority(PREFIJO_AUTORIDAD_PANTALLA
-                            + a.getSubmenu().getRuta() + SUFIJO_AUTORIDAD_ACCION + a.getClave()));
-                }
+                agregarPantallas(authorities, permisos.getPantallas(), permisos.getPantallasEscritura(),
+                        permisos.getAcciones());
             } catch (Exception e) {
                 log.warn("No se pudieron calcular las pantallas efectivas de {}: {}", usuario.getUsername(), e.getMessage());
             }
         }
         return authorities;
+    }
+
+    /**
+     * Permisos de una API key: solo lo que da el perfil, sin las excepciones personales
+     * (usuario_submenu) de quien creó la clave.
+     */
+    public static Collection<? extends GrantedAuthority> autoridadesDelPerfil(Usuario conPerfil) {
+        List<GrantedAuthority> authorities = new ArrayList<>(conPerfil.getAuthorities());
+        Set<Submenu> pantallas = conPerfil.getRoles().getSubmenus();
+        Set<Submenu> editables = conPerfil.getRoles().getSubmenusEscritura().stream()
+                .filter(editable -> pantallas.stream().anyMatch(vista -> vista.getId().equals(editable.getId())))
+                .collect(Collectors.toSet());
+        agregarPantallas(authorities, pantallas, editables, conPerfil.getRoles().getAcciones());
+        return authorities;
+    }
+
+    private static void agregarPantallas(List<GrantedAuthority> authorities, Set<Submenu> pantallas,
+                                         Set<Submenu> editables, Set<AccionSubmenu> acciones) {
+        for (Submenu s : pantallas) {
+            authorities.add(new SimpleGrantedAuthority(PREFIJO_AUTORIDAD_PANTALLA + s.getRuta()));
+        }
+        for (Submenu s : editables) {
+            authorities.add(new SimpleGrantedAuthority(
+                    PREFIJO_AUTORIDAD_PANTALLA + s.getRuta() + SUFIJO_AUTORIDAD_ESCRITURA));
+        }
+        for (AccionSubmenu a : acciones) {
+            authorities.add(new SimpleGrantedAuthority(PREFIJO_AUTORIDAD_PANTALLA
+                    + a.getSubmenu().getRuta() + SUFIJO_AUTORIDAD_ACCION + a.getClave()));
+        }
     }
 
     /**

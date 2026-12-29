@@ -27,6 +27,9 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.ventas.key.hexagonal.apikey.dominio.puerto.entrada.ValidarApiKeyCasoUso;
+import com.ventas.key.hexagonal.apikey.infraestructura.entrada.seguridad.ApiKeyFilter;
+import com.ventas.key.hexagonal.apikey.infraestructura.entrada.seguridad.IdentidadDeApiKey;
 import com.ventas.key.mis.productos.filter.JwtAuthenticationFilter;
 
 @Configuration
@@ -53,6 +56,13 @@ public class SecurityConfig {
     private String simuladorClave;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    /** API keys para asistentes externos (header X-API-Key), ver hexagonal/apikey. */
+    @Autowired
+    private ValidarApiKeyCasoUso validarApiKey;
+
+    @Autowired
+    private IdentidadDeApiKey identidadDeApiKey;
 
     /**
      * Fase 2 de PLAN_PERMISOS_PANTALLAS.md: en vez de hasRole("ADMIN") fijo, los endpoints con
@@ -466,6 +476,9 @@ public class SecurityConfig {
                                 .hasAnyAuthority(accion("productos/buscar", "quitar-imagenes"))
                         .requestMatchers("/v1/imagenes/**").hasRole("ADMIN")
 
+                        .requestMatchers("/v1/api-keys", "/v1/api-keys/**").hasRole("ADMIN")
+                        .requestMatchers("/v1/correos-enviados", "/v1/correos-enviados/**").hasRole("ADMIN")
+
                         // ── Usuarios (gestion de cuentas/roles/permisos: solo ADMIN) ──────
                         // Antes publico: devolvia el id de cliente de CUALQUIER usuario. El front solo lo llama con sesion y con el id propio; el controlador
                         // ademas exige que sea el mismo usuario o un administrador (revision de seguridad 2026-11-05).
@@ -861,6 +874,7 @@ public class SecurityConfig {
                 )
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new ApiKeyFilter(validarApiKey, identidadDeApiKey), JwtAuthenticationFilter.class)
                 .addFilterBefore(new com.ventas.key.hexagonal.whatsapp.infraestructura.simulador.SimuladorClaveFilter(
                         simuladorHabilitado, simuladorClave), JwtAuthenticationFilter.class)
                 .build();

@@ -10,6 +10,29 @@ Los endpoints que dicen `✅ proyecto-key (9091)` no pudieron moverse al micro (
 
 ---
 
+## 2026-12-29 — API keys y correos enviados (endpoints nuevos; lo de antes no cambia)
+
+Todos piden sesión de administrador; con API key, `/v1/api-keys` contesta 403. El detalle y los ejemplos están en
+`PLAN_API_KEYS_BACK_2026-12-29.md`; lo programado coincide con ese documento, con las precisiones de abajo.
+
+| Método y ruta | Entra | Sale |
+|---|---|---|
+| `GET /v1/api-keys` | — | `lista`: `{id, nombre, clave:null, ultimos4, perfil, modo, permisosExtra, estado, vence, ultimoUso, creada, creadaPor}` |
+| `POST /v1/api-keys` | `{nombre, perfil, modo, permisosExtra, vigencia, fecha}` | 201, `data` con `clave` completa |
+| `PUT /v1/api-keys/{id}` | `{nombre, perfil, modo, permisosExtra}` | `data`, «Cambios guardados» |
+| `PUT /v1/api-keys/{id}/vigencia` | `{vigencia, fecha}` | «La clave ahora vence el dd/mm/aaaa» o «La clave ya no vence» |
+| `POST /v1/api-keys/{id}/cambiar-clave` | — | `data` con la `clave` nueva |
+| `PUT /v1/api-keys/{id}/revocar` | — | «Clave revocada» |
+| `GET /v1/api-keys/{id}/bitacora?pagina&tamano` | — | `data`: `{registros[{fecha, movimiento, usuario, metodo, ruta, codigoHttp}], pagina, tamano, total, totalPaginas}` |
+| `GET /v1/correos-enviados?buscar&desde&hasta&resultado&pagina&tamano` | — | `data`: `{correos[{fecha, destinatario, asunto, resultado, error}], pagina, tamano, total, totalPaginas}` |
+
+Cambios en lo que ya existe:
+
+- `DELETE /v1/roles/delete` de un perfil que usa una API key: **409** «No se puede eliminar este perfil: lo usa la API key
+  "X". Cámbiale el perfil o revócala primero.».
+- Datos de prueba: `tipo` del recuadro 🧪 puede ser **`CLAVE`** (prueba 35). El front de hoy lo muestra como «artículo de»
+  hasta que se agregue su caso en `cache.component.ts` (`etiquetaDato`), con la entrega 3.
+
 ## 2026-12-25 — Cobros y abonos: rechazos nuevos y un estado que cambia (sin cambio de forma)
 
 - **Pasar a contado un crédito ya pagado** (`cambiarTipo` con `NORMAL`): el pedido queda con `estadoPedido = "Entregado"`, como cualquier contado cobrado. Antes se quedaba `"PAGADO"`. Los pedidos que ya estaban así siguen en `"PAGADO"` con `tipoPedido = "NORMAL"`: el front los trata como cobrados y no ofrece «Cobrar».

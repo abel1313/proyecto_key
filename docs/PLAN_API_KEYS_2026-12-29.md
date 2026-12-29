@@ -13,8 +13,8 @@
 | Paso acordado | Estado (2026-12-29) |
 |---|---|
 | 1. Subir el plan | ✅ Subido, solo documentos |
-| 2. El dueño lo lee y da su visto bueno | 🕓 **Aquí vamos** |
-| 3. Programar solo el back | ⬜ |
+| 2. El dueño lo lee y da su visto bueno | ✅ 2026-12-29 |
+| 3. Programar solo el back | ✅ Programado y probado en local; 🕓 falta que el dueño diga «sube» |
 | 4. Programar el front, cuando el dueño lo pida | ⬜ |
 
 ## Contexto
