@@ -3,6 +3,20 @@
 > 🕓 **Propuesta, sin programar.** Falta el visto bueno del dueño.
 > Detalle: `PLAN_API_KEYS_BACK_2026-12-29.md` · `PLAN_API_KEYS_FRONT_2026-12-29.md` · Pruebas: `PRUEBAS_PENDIENTES_2026-12-29_API_KEYS.md`
 
+## En qué orden leer
+
+1. Este documento: qué se hace, reglas y orden acordado.
+2. `PLAN_API_KEYS_BACK_2026-12-29.md`: lo primero que se programa.
+3. `PLAN_API_KEYS_FRONT_2026-12-29.md`: la pantalla, que va después.
+4. `PRUEBAS_PENDIENTES_2026-12-29_API_KEYS.md`: cómo se prueba al terminar.
+
+| Paso acordado | Estado (2026-12-29) |
+|---|---|
+| 1. Subir el plan | ✅ Subido, solo documentos |
+| 2. El dueño lo lee y da su visto bueno | 🕓 **Aquí vamos** |
+| 3. Programar solo el back | ⬜ |
+| 4. Programar el front, cuando el dueño lo pida | ⬜ |
+
 ## Contexto
 
 OpenClaw debe consultar la app como si fuera otro front («¿hay pedidos de María?», «¿cuánto debe?», «¿ya se entregó?», «¿se le mandó el correo?», «¿qué dijo por WhatsApp?»), pero no puede iniciar sesión: el JWT dura 15 minutos y se renueva con una cookie. Se agrega una **API key** que el administrador genera, limita y revoca, sin usuario ni contraseña de por medio.
@@ -161,3 +175,34 @@ No se escriben tests automáticos (regla del proyecto). Se comprueba así:
 - En cada ambiente: migración → back → front. Después hay que volver a entrar para ver la pantalla.
 - Una clave distinta para QA y para producción. Primero QA.
 - Al aprobar este plan se suben **solo los cuatro documentos**. El código no se sube hasta que digas «sube».
+
+## Guía para quien programe el back
+
+Se hace en este orden y no se salta ningún paso. Cada paso termina con `mvn -q compile` sin errores.
+
+1. Confirmar que el dueño ya dio su visto bueno. Leer `CLAUDE.md`, los cuatro documentos y las skills `arquitectura-hexagonal-limpia`, `preparar-prueba`, `probar-en-local` y `documentar`.
+2. Traer `dev` a la rama de trabajo y volver a compilar antes de cambiar nada.
+3. `migration_api_key.sql` y `migration_correo_enviado.sql`: correr cada una dos veces en una base desechable.
+4. `hexagonal/apikey/dominio`: modelos, reglas R1 a R10 y excepciones. Sin Spring ni JPA.
+5. Puertos, servicios, entidades y repositorios.
+6. `ApiKeyController`, con el contrato exacto del documento del back.
+7. `ApiKeyFilter` y `SecurityConfig`.
+8. `hexagonal/correoenviado` y su registro en `EmailService` y `ChatNotificacionServiceImpl`.
+9. `RolesServiceImpl`: no dejar eliminar un perfil que usa una clave.
+10. Botones 🧪 34 y 35 en `hexagonal/datosprueba`.
+11. Guía de OpenClaw (`docs/openclaw/novedades-jade/SKILL.md`).
+12. Comprobar en local toda la tabla de «Verificación» y documentar.
+13. Avisar qué pasó y qué no, y **esperar a que el dueño diga «sube»**. No empezar el front.
+
+**Errores fáciles de cometer**
+
+- Dejar las credenciales vacías en la identidad: `AuthenticationUtils.jwtToken()` falla y el micro de imágenes recibe la petición sin sesión.
+- Poner ahí la API key: `WebClientConfig` la mandaría a otro servicio.
+- Cambiarle el perfil al `Usuario` que viene de la base: Hibernate podría guardarlo. Siempre una copia nueva.
+- Poner `@Component` en `ApiKeyFilter`: Spring lo registraría dos veces.
+- Calcular permisos con `permisosEfectivos(usuario)`: sumaría las excepciones personales de quien creó la clave.
+- Comparar la ruta con el contexto `/mis-productos` incluido o con diagonal al final: una ruta prohibida se podría colar.
+- Mandar un `GET` que modifica como si fuera lectura: revisar todos los `@GetMapping`.
+- Que falle el registro de un correo y ya no se mande el correo.
+- Escribir tests automáticos: aquí se anotan en `148_TESTS_PENDIENTES.md`.
+- Inventar un texto: los de pantalla y los rechazos están en los documentos y se copian tal cual.
