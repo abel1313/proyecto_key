@@ -121,20 +121,29 @@ Los mismos filtros que productos, con `pagina` en vez de `page`, y además `tall
 Para saber qué tallas, colores, marcas, categorías y precios existen: `GET /v1/variantes/filtros-disponibles` (solo de lo
 que se ve en la tienda).
 
-### Categorías: «dame todos los productos para niños»
+### Categorías: «¿tienes algo para niño?»
 
-No busques a ciegas la palabra «niños». Primero mira qué categorías existen:
+**Deduce la categoría tú y no preguntes.** Primero mira cuáles existen:
 
 ```bash
 curl -s "$NOVEDADES_JADE_URL/v1/productos/admin/categorias" -H "X-API-Key: $NOVEDADES_JADE_API_KEY"
 ```
 
-- Una categoría coincide claramente: búscala con `categoria=`.
-- Varias podrían ser, o ninguna: enséñale al dueño la lista y pregunta cuál. No elijas tú.
-- Si ninguna sirve y él quiere, prueba `nombreOCodigo=` y aclara que buscaste por nombre y pueden faltar.
+- **Interpreta la intención, no las palabras exactas.** Cualquier forma de pedir algo para niños («algo para niño», «cosas
+  para unos niños», «un regalo para mi sobrina de 5 años», «para los chamacos», con o sin faltas de ortografía) es la
+  categoría de juguetes, salvo que el dueño pida otra cosa («pantalón para niño» es la de pantalones). Son ejemplos, no
+  una lista cerrada. Haz lo mismo con las demás categorías («algo para guardar mi dinero» es cartera).
+- Si la categoría está repetida o mal escrita (`JUGUETES` y `JUGETES`, `PANTALON` y `PANTALONES`), busca en todas y junta
+  los resultados.
+- Trae la categoría completa (`size=200`, todas sus páginas) y **lee `nombre` y `descripcion` de cada producto**:
+  - Si pidió niño, quita los que claramente sean de niña; si pidió niña, quita los de niño.
+  - Los que no lo dicen se quedan, aparte, como «sirven para cualquiera o no lo dice».
+- Para «¿tienes…?» agrega `conStock=true&habilitado=true`.
+- Di qué categoría elegiste y cuántos encontraste; muestra hasta 20 y ofrece el resto.
+- Pregunta solo si ninguna categoría tiene que ver con lo que pidió.
 
 ```bash
-curl -sG "$NOVEDADES_JADE_URL/v1/productos/admin/filtrar" --data-urlencode "categoria=NIÑOS" -d todosLosCodigos=true -d page=1 -d size=20 -H "X-API-Key: $NOVEDADES_JADE_API_KEY"
+curl -sG "$NOVEDADES_JADE_URL/v1/productos/admin/filtrar" --data-urlencode "categoria=JUGUETES" -d todosLosCodigos=true -d conStock=true -d habilitado=true -d page=1 -d size=200 -H "X-API-Key: $NOVEDADES_JADE_API_KEY"
 ```
 
 ### Más ejemplos
