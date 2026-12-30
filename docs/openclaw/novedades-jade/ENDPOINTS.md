@@ -399,6 +399,10 @@ Van detrás de `$NOVEDADES_JADE_URL`, con el header `X-API-Key`. `{id}` se cambi
 - `/v1/variantes/admin/diagnostico-imagenes/{varianteId}`
 - `/v1/variantes/admin/filtrar?nombreOCodigo=&conStock=&conImagenes=&habilitado=&codigoGenerado=&todosLosCodigos=&fechaDesde=&fechaHasta=&talla=&color=&marca=&precioMin=&precioMax=&categoria=&pagina=&size=`
 - `/v1/variantes/admin/sin-stock?pagina=&size=`
+- `/v1/variantes/buscar?termino=&pagina=&size=`
+- `/v1/variantes/buscar-filtrado?termino=&precioMin=&precioMax=&talla=&color=&marca=&categoria=&pagina=&size=`
+- `/v1/variantes/filtros-disponibles`
+- `/v1/variantes/para-pedido?termino=&pagina=&size=`
 - `/v1/variantes/imagenes/{varianteId}`
 - `/v1/variantes/imagenes/{varianteId}/paginado?pagina=&size=`
 - `/v1/variantes/porProducto/{productoId}`
