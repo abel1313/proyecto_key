@@ -8,9 +8,11 @@ import com.ventas.key.mis.productos.exeption.ExceptionDataNotFound;
 import com.ventas.key.mis.productos.exeption.ExceptionOperacionNoPermitida;
 import com.ventas.key.mis.productos.models.PginaDto;
 import com.ventas.key.mis.productos.repository.IAccionSubmenuRepository;
+import com.ventas.key.mis.productos.repository.IApiKeyRepository;
 import com.ventas.key.mis.productos.repository.IRolRepository;
 import com.ventas.key.mis.productos.repository.ISubmenuRepository;
 import com.ventas.key.mis.productos.repository.IUsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +44,9 @@ public class RolesServiceImpl extends CrudAbstractServiceImpl<
     private final ISubmenuRepository submenuRepository;
     private final IUsuarioRepository usuarioRepository;
     private final IAccionSubmenuRepository accionSubmenuRepository;
+
+    @Autowired
+    private IApiKeyRepository apiKeyRepository;
 
     public RolesServiceImpl(IRolRepository repository, ErrorGenerico error, ISubmenuRepository submenuRepository,
                              IUsuarioRepository usuarioRepository, IAccionSubmenuRepository accionSubmenuRepository) {
@@ -211,6 +216,10 @@ public class RolesServiceImpl extends CrudAbstractServiceImpl<
                     "No se puede eliminar \"" + rol.getNombreRol() + "\": tiene " + usuariosConEsteRol
                             + " usuario(s) asignado(s). Cámbiales el rol primero.");
         }
+        apiKeyRepository.findFirstByRolIdAndRevocadaIsNull(id).ifPresent(clave -> {
+            throw new ExceptionOperacionNoPermitida("No se puede eliminar \"" + rol.getNombreRol()
+                    + "\": lo usa la API key \"" + clave.getNombre() + "\". Cámbiale el perfil o revócala primero.");
+        });
         rolRepository.delete(rol);
         return rol;
     }

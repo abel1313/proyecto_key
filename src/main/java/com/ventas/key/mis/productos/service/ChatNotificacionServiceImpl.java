@@ -1,5 +1,7 @@
 package com.ventas.key.mis.productos.service;
 
+import com.ventas.key.hexagonal.correoenviado.dominio.modelo.ResultadoDeCorreo;
+import com.ventas.key.hexagonal.correoenviado.dominio.puerto.entrada.HistorialDeCorreosCasoUso;
 import com.ventas.key.mis.productos.service.api.IChatNotificacionService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,9 @@ public class ChatNotificacionServiceImpl implements IChatNotificacionService {
 
     @Autowired(required = false)
     private JavaMailSender mailSender;
+
+    @Autowired(required = false)
+    private HistorialDeCorreosCasoUso historialDeCorreos;
 
     @Value("${chat.admin-email:admin@novedades-jade.com.mx}")
     private String adminEmail;
@@ -130,8 +135,16 @@ public class ChatNotificacionServiceImpl implements IChatNotificacionService {
             mail.setText(texto);
             mailSender.send(mail);
             log.info("Email de chat enviado a {}", adminEmail);
+            anotarEnElHistorial(asunto, ResultadoDeCorreo.ENVIADO, null);
         } catch (Exception e) {
             log.error("Error enviando email de chat: {}", e.getMessage());
+            anotarEnElHistorial(asunto, ResultadoDeCorreo.FALLO, e.getMessage());
+        }
+    }
+
+    private void anotarEnElHistorial(String asunto, ResultadoDeCorreo resultado, String error) {
+        if (historialDeCorreos != null) {
+            historialDeCorreos.registrar(adminEmail, asunto, resultado, error);
         }
     }
 }

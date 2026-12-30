@@ -69,6 +69,9 @@ base64 — nombre heredado de cuando sí se guardaba el binario en la BD.
 **Marketing y redes**
 `promociones` · `promocion_detalle` · `cinta_promocion` (entidad `CintaPromocion`; desde 2026-12-16 con `explicacion`, `campana_id` y `grupo_precio_id`, ver `migration_cinta_promocion_ligas.sql`) · `hashtags_default` · `publicacion_social` · `comentario_social` · `comentario_pausa` · `mensaje_directo_social` (entidad `MensajeDirectoSocial`) · `mensaje_directo_pausa` (entidad `MensajePausa`) · `tiktok_token` · `qr_destino`
 
+**API keys y correos** (2026-12-29)
+`api_key` (entidad `ApiKeyFila`: clave de un asistente externo; solo su SHA-256 y últimos 4; `rol_id` → `roles` sin llave foránea; dominio `hexagonal/apikey`) · `api_key_bitacora` (entidad `ApiKeyBitacoraFila`) · `correo_enviado` (entidad `CorreoEnviadoFila`: destinatario, asunto y resultado, nunca el contenido; dominio `hexagonal/correoenviado`)
+
 **Configuración y negocio**
 `configuracion_negocio` · `datos_legales_negocio` (sin entidad: `DatosLegalesJdbcAdapter`, una fila con id = 1, dominio `datoslegales`) · `tema_variable` · `tema_variable_bkp_20261001` (respaldo de `tema_variable` antes del diseño Jade, lo crea `migration_tema_jade.sql`; sin entidad) · `gastos_surtir` · `inversion` · `regla_negocio` (entidad `ReglaNegocioFila`: reglas de «⚙️ Reglas del negocio» que el admin cambió; sin fila = valor de fábrica; dominio `reglasnegocio`, 2026-12-22)
 

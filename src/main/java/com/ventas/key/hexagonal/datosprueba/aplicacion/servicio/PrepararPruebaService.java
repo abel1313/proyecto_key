@@ -18,6 +18,7 @@ import com.ventas.key.hexagonal.datosprueba.dominio.modelo.PruebaQuitada;
 import com.ventas.key.hexagonal.datosprueba.dominio.puerto.entrada.PrepararPruebaCasoUso;
 import com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida.AmbientePort;
 import com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida.CatalogoPruebaPort;
+import com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida.ClavesPruebaPort;
 import com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida.CuentasPruebaPort;
 import com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida.EscenariosPruebaPort;
 import com.ventas.key.hexagonal.datosprueba.dominio.puerto.salida.PedidosPruebaPort;
@@ -71,6 +72,7 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
     private final EscenariosPruebaPort escenarios;
     private final RifasPruebaPort rifas;
     private final CuentasPruebaPort cuentas;
+    private final ClavesPruebaPort claves;
 
     @Override
     public List<EscenarioDePrueba> disponibles() {
@@ -162,6 +164,10 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
         int modelos = escenarios.darDeBajaCatalogoDeLaPrueba(escenario.prueba());
         otros += cuentas.quitarUsuarioDeLaPrueba(escenario.prueba());
         otros += escenarios.quitarCampanasDeLaPrueba(escenario.prueba());
+        // Solo la 35 da de alta claves: así las demás pruebas no dependen de la tabla api_key.
+        if (escenario == EscenarioDePrueba.P35) {
+            otros += claves.quitarClavesDeLaPrueba(escenario.prueba());
+        }
         PruebaQuitada quitada = new PruebaQuitada(escenario.prueba(), escenario.titulo(), cancelados, sinCancelar, modelos, otros, null);
         log.info("Prueba {} quitada: {} pedidos cancelados, {} sin cancelar, {} modelos dados de baja, {} rifas o usuarios desactivados",
                 escenario.prueba(), cancelados, sinCancelar, modelos, otros);
@@ -189,6 +195,8 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
             case P31 -> prueba31(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P32 -> prueba32(lineaDeUnArticuloNuevo(escenario), usuarioId);
             case P33 -> prueba33(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P34 -> prueba34(lineaDeUnArticuloNuevo(escenario), usuarioId);
+            case P35 -> prueba35(usuarioId);
             case FL -> pruebaFletes(usuarioId);
         };
         log.info("Prueba {} preparada: pedidos {} catálogo {}", escenario.prueba(), listo.pedidos(), listo.catalogo());
@@ -651,6 +659,41 @@ public class PrepararPruebaService implements PrepararPruebaCasoUso {
                         + NombresDePrueba.cliente(e.prueba(), "SR") + "», marca «Usar el saldo a favor» y cobra el resto en efectivo. En "
                         + "Reportes, hoy solo sube lo cobrado en efectivo: $" + Math.round(linea.precio() - saldoDeLaCuenta) + " y $"
                         + Math.round(linea.precio() - saldoSinRegistro) + ".");
+    }
+
+    /**
+     * API keys (2026-12-29): DEBE es un Ir pagando de $150 con $50 abonados (debe $100 y falta entregar) y LISTO una venta de
+     * contado ya entregada, para comparar lo que contesta OpenClaw con lo que se ve en pantalla.
+     */
+    private EscenarioPreparado prueba34(LineaDePedido linea, int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P34;
+        int zona = escenarios.zonaDePrueba();
+        int debe = escenarios.ventaDirecta("FIADO", e.prueba(), "DEBE", usuarioId, List.of(linea), zona, false);
+        pedidos.abonar(debe, 50.0, usuarioId);
+        int listo = escenarios.ventaDirecta("NORMAL", e.prueba(), "LISTO", usuarioId, List.of(linea), null, true);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(
+                pedido(e, "DEBE", debe, String.format("💳 Ir pagando de $%.0f con $50 abonados: debe $%.0f y falta entregar",
+                        linea.precio(), linea.precio() - 50)),
+                pedido(e, "LISTO", listo, "🛒 Contado, pagado y entregado")),
+                List.of(), "Genera la clave de OpenClaw (34.1) y pregúntale «¿Cuánto debe Prueba 34 DEBE?».", null);
+    }
+
+    /** API keys (2026-12-29): una clave en cada estado y el usuario qa.prueba35, que solo ve Créditos / Abonos. */
+    private EscenarioPreparado prueba35(int usuarioId) {
+        EscenarioDePrueba e = EscenarioDePrueba.P35;
+        String usuario = cuentas.usuarioConRol(e.prueba(), List.of("abonos"), List.of());
+        String perfil = NombresDePrueba.rol(e.prueba());
+        claves.clavesEnCadaEstado(e.prueba(), perfil, usuarioId);
+        return new EscenarioPreparado(e.prueba(), e.titulo(), List.of(), List.of(
+                CatalogoPreparado.otro("Vencida", CatalogoPreparado.CLAVE, NombresDePrueba.cliente(e.prueba(), "Vencida"),
+                        "", "Venció ayer"),
+                CatalogoPreparado.otro("Por vencer", CatalogoPreparado.CLAVE,
+                        NombresDePrueba.cliente(e.prueba(), "Por vencer"), "", "Vence en 5 días"),
+                CatalogoPreparado.otro("Revocada", CatalogoPreparado.CLAVE,
+                        NombresDePrueba.cliente(e.prueba(), "Revocada"), "", "Ya revocada"),
+                CatalogoPreparado.otro("Usuario", CatalogoPreparado.USUARIO, usuario, usuario,
+                        "Perfil " + perfil + ": solo ve Créditos / Abonos")),
+                "Abre Sistema → API keys. Para 35.5: Sistema → Usuarios → " + usuario + " → Resetear contraseña.", null);
     }
 
     /** Un modelo de prueba con un solo articulo y stock suficiente para todos los pedidos de la prueba. */
