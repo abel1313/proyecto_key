@@ -49,6 +49,10 @@ public class AbonoServiceImpl implements IAbonoService {
     /** Liga cada línea al viaje de compra de donde salieron sus piezas (fletes, fase 2). Opcional y nunca tira la venta. */
     @org.springframework.beans.factory.annotation.Autowired(required = false) private AsignadorDeViajeEnVenta asignadorDeViaje;
 
+    /** Para releer el pedido ya bloqueado. null fuera de Spring. */
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     /** Por campo (no por constructor) para no cambiar cómo se arma en las pruebas; puede ser null fuera de Spring. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private CacheService cacheService;
@@ -100,6 +104,11 @@ public class AbonoServiceImpl implements IAbonoService {
         // Con bloqueo: dos cobros a la vez leían lo mismo pagado y el segundo pisaba al primero.
         Pedido pedido = pedidoRepository.findByIdWithLock(pedidoId)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado: " + pedidoId));
+        // El abono al grupo ya había leído el pedido antes de bloquearlo y el bloqueo no refresca lo leído:
+        // sin releer, un abono confirmado mientras tanto se pisaba y el pedido pagado seguía debiendo.
+        if (entityManager != null) {
+            entityManager.refresh(pedido, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        }
 
         if (!TIPOS_CREDITO.contains(pedido.getTipoPedido())) {
             throw new RuntimeException("El pedido " + pedidoId + " es de tipo " + pedido.getTipoPedido() + " y no admite abonos");
