@@ -933,7 +933,9 @@ public class AbonoServiceImpl implements IAbonoService {
         List<DetalleVentaVariante> lineas = new ArrayList<>();
         java.util.Map<Integer, String> origenesDePrecio = clasificadorTipoPrecio == null ? null : clasificadorTipoPrecio.origenesDe(pedido.getDetalles());
         for (DetallePedido dp : pedido.getDetalles()) {
-            double precioCosto = dp.getVariante().getProducto().getPrecioCosto();
+            // Un producto sin precio de compra truena aquí y deshace el abono que liquida: cuenta como 0 (igual que el cobro con tarjeta).
+            Double costoRegistrado = dp.getVariante().getProducto().getPrecioCosto();
+            double precioCosto = costoRegistrado != null ? costoRegistrado : 0.0;
             double subTotal    = dp.getSubTotal();
             double ganancia    = gananciaDeLaLinea(subTotal, precioCosto, dp.getCantidad(), porcentajeDeComision);
 

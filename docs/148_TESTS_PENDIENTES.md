@@ -7,6 +7,13 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2027-01-01 Liquidar un crédito con un producto sin precio de compra
+Dónde vive: `AbonoServiceImpl.lineasDeVentaDe`
+
+Debe comprobar:
+- [ ] Ir pagando de $100 cuyo producto tiene `precio_costo` NULL: abonar $100 → `PAGADO`, una venta con costo 0 en la línea. Antes: error 500 y el pedido seguía en «Falta pagar».
+- [ ] Lo mismo en un Apartado y abonando al grupo.
+
 ### 2026-12-26 WhatsApp: factura, QR de la campaña, «5» al artículo de enfrente y el color VARIOS (R78)
 Dónde vive: `PreguntasDelNegocio` (`FACTURA`, `USAR_EL_QR`, `soloLeFaltaSaberDeLaFactura`, `hablaDeSuQr`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaVeElQr`, `CantidadSuelta`, `BusquedaDeArticulos.deColorVarios`, `PedidoPorWhatsappService.deColorVarios`, `RecibirMensajeWhatsappService`
 
