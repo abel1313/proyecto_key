@@ -7,6 +7,21 @@ el día que se decida. Lo más nuevo va arriba.
 Formato de cada entrada:
 
 ```
+### 2027-01-01 Dos abonos a la vez: uno al grupo y otro suelto
+Dónde vive: `AbonoServiceImpl.registrarAbono` (relee el pedido con bloqueo), `UnirPedidosService.abonar`
+
+Debe comprobar (con MySQL real; H2 no reproduce `REPEATABLE READ`):
+- [ ] Ir pagando de $100 en un grupo. Caja 1 abona $50 suelto sin confirmar; caja 2 abona $50 al grupo; confirma la 1 → `total_pagado` 100, `PAGADO`, una venta. Antes: 50 y «Falta pagar» con $100 en abonos.
+- [ ] Igual con $40 suelto y $50 al grupo → `total_pagado` 90. Antes: 50.
+- [ ] Caja 1 liquida el pedido y caja 2 le abona al grupo a la vez → la 2 recibe «ya está completamente pagado» y no guarda nada.
+
+### 2027-01-01 Liquidar un crédito con un producto sin precio de compra
+Dónde vive: `AbonoServiceImpl.lineasDeVentaDe`
+
+Debe comprobar:
+- [ ] Ir pagando de $100 cuyo producto tiene `precio_costo` NULL: abonar $100 → `PAGADO`, una venta con costo 0 en la línea. Antes: error 500 y el pedido seguía en «Falta pagar».
+- [ ] Lo mismo en un Apartado y abonando al grupo.
+
 ### 2026-12-26 WhatsApp: factura, QR de la campaña, «5» al artículo de enfrente y el color VARIOS (R78)
 Dónde vive: `PreguntasDelNegocio` (`FACTURA`, `USAR_EL_QR`, `soloLeFaltaSaberDeLaFactura`, `hablaDeSuQr`), `PoliticaDeRespuestaWhatsapp.diceQueUnaPersonaVeElQr`, `CantidadSuelta`, `BusquedaDeArticulos.deColorVarios`, `PedidoPorWhatsappService.deColorVarios`, `RecibirMensajeWhatsappService`
 
