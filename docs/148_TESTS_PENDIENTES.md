@@ -4,6 +4,13 @@ Regla en `CLAUDE.md` (2026-10-06): ya no se escriben tests automáticos mientras
 tanto. Cada cambio nuevo deja aquí **qué test le falta y qué tiene que comprobar**, para escribirlos
 el día que se decida. Lo más nuevo va arriba.
 
+### 2027-01-01 Cobrar de contado y venta directa con un producto sin precio de compra
+Dónde vive: `PedidoServiceImpl.updatePedido`, `VentaServiceImpl.saveVentaDetalle`
+
+Debe comprobar:
+- [ ] Cobrar de contado un pedido cuyo producto tiene `precio_costo` NULL → se guarda la venta, costo 0 en la línea y ganancia = subtotal − comisión. Antes: error 500 y no se cobraba.
+- [ ] Venta directa de mostrador con ese producto → igual; el stock baja una sola vez. Antes: error 500.
+
 Formato de cada entrada:
 
 ```
