@@ -261,7 +261,9 @@ public class VentaServiceImpl extends CrudAbstractServiceImpl<Venta, List<Venta>
             prod.setStock(prod.getStock() - item.getCantidad());
             iRepository.save(prod);
 
-            double precioCosto = prod.getPrecioCosto();
+            // Un producto sin precio de compra truena aquí y deshace la venta: cuenta como 0 (igual que el cobro con tarjeta).
+            Double costoRegistrado = prod.getPrecioCosto();
+            double precioCosto = costoRegistrado != null ? costoRegistrado : 0.0;
             // El subtotal se CALCULA, no se lee del request. El precio unitario si viene del
             // front, pero pasa por validarPrecioCatalogo (linea sin promocion) o por
             // validarLineasDePromocion (linea con promocion) antes de que la transaccion
